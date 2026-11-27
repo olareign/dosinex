@@ -1,6 +1,3 @@
-import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "./billing";
-import { MAX_TAILORED, MAX_TAILORED_PRO, PRO_GROQ_DAILY_RUNS, TAILOR_ENGINES } from "./tailor";
-
 /*
  * Copy and picture references for the marketing pages (/, /product, /featured, /use-cases).
  * Nothing here is presented as a real person's words: the use-case pages describe what a page can hold, with no
@@ -8,10 +5,9 @@ import { MAX_TAILORED, MAX_TAILORED_PRO, PRO_GROQ_DAILY_RUNS, TAILOR_ENGINES } f
  */
 
 export const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/product", label: "Product" },
+  { href: "/product", label: "For professionals" },
+  { href: "/hiring", label: "For hiring teams" },
   { href: "/featured", label: "Featured" },
-  { href: "/use-cases", label: "Use cases" },
   { href: "/pricing", label: "Pricing" },
 ] as const;
 
@@ -26,43 +22,11 @@ export const LANDING = {
   team: { src: "/stock/landing/team-laptops.jpg", alt: "Colleagues working together at laptops" },
 } as const;
 
-export const AUDIENCE = [
-  "Job seekers",
-  "Freelancers",
-  "Students",
-  "Creators",
-  "Consultants",
-  "Small businesses",
-  "Researchers",
-  "Volunteers",
-  "Anyone with work to show",
-] as const;
-
-export const FEATURES = [
-  {
-    icon: "grid",
-    title: "A page that looks finished",
-    text: "Add projects, experience and credentials. Your page is laid out for you, in light or dark.",
-  },
-  {
-    icon: "wand",
-    title: "A CV for every job",
-    text: "Pick one of four ATS-friendly layouts, then tailor your CV to any job with AI before you download it.",
-  },
-  {
-    icon: "mail",
-    title: "Enquiries in your inbox",
-    text: "Visitors message you from the page. Every lead is saved and emailed to you.",
-  },
-  {
-    icon: "eye",
-    title: "See who is looking",
-    text: "Page views and enquiries in one place, so you know what is working.",
-  },
-] as const;
 export type FeatureIcon =
-  | (typeof FEATURES)[number]["icon"]
+  | "grid"
   | "doc"
+  | "mail"
+  | "eye"
   | "link"
   | "bolt"
   | "check"
@@ -138,62 +102,6 @@ export const USE_CASES: readonly UseCase[] = [
   },
 ];
 
-export type Plan = {
-  name: string;
-  price: string;
-  per: string;
-  blurb: string;
-  tag: "Available now" | "Planned";
-  featured?: boolean;
-  points: readonly string[];
-};
-
-export const PLANS: readonly Plan[] = [
-  {
-    name: "Starter",
-    price: "Free",
-    per: "always",
-    blurb: "Your page, your CV and your enquiries. Free for good.",
-    tag: "Available now",
-    points: [
-      "One published page with your work",
-      "Your CV in the layout you choose",
-      "Enquiry form and WhatsApp button",
-      `Tailor your CV to a job with AI, ${TAILOR_ENGINES.groq.dailyRuns} a day`,
-      `Keep ${MAX_TAILORED} tailored CVs`,
-      "Choose whether recruiters can find you",
-    ],
-  },
-  {
-    name: "Pro",
-    price: formatNaira(PRODUCTS.talent_7.amountKobo),
-    per: `for 7 days · ${formatNaira(PRODUCTS.talent_30.amountKobo)} for 30 · ${formatNaira(PRODUCTS.talent_90.amountKobo)} for 90`,
-    blurb: "For when you are applying. Pay once; nothing renews by itself.",
-    tag: "Available now",
-    featured: true,
-    points: [
-      "Everything in Starter",
-      `More AI tailoring every day (up to ${PRO_GROQ_DAILY_RUNS}, or Claude when switched on)`,
-      `Keep ${MAX_TAILORED_PRO} tailored CVs, one per application`,
-      "Pay by card, bank transfer or USSD",
-    ],
-  },
-  {
-    name: "Recruiter",
-    price: formatNaira(PRODUCTS.recruiter_30.amountKobo),
-    per: `a month · first ${RECRUITER_TRIAL_DAYS} days free`,
-    blurb: "For hiring teams and agencies. Find people by their actual work.",
-    tag: "Available now",
-    points: [
-      "Search professionals who chose to be found",
-      "Describe who you need in plain words",
-      "See why each person matches, and what is missing",
-      "Shortlist, compare and keep notes",
-      "Message people directly; they reply to you",
-    ],
-  },
-];
-
 export const FAQS = [
   {
     q: "Is it really free?",
@@ -228,40 +136,34 @@ export const FAQS = [
 
 export const FOOTER_COLUMNS = [
   {
-    title: "Product",
+    title: "For professionals",
     links: [
-      { label: "Features", href: "/product" },
-      { label: "CV layouts", href: "/product" },
-      { label: "Enquiries", href: "/product" },
-      { label: "Insights", href: "/product" },
-      { label: "Link previews", href: "/product" },
+      { label: "What you get", href: "/product" },
+      { label: "Tailor your CV to a job", href: "/#tailor" },
+      { label: "Use cases", href: "/use-cases" },
+      { label: "Create your page", href: "/signup" },
     ],
   },
   {
-    title: "Made for everyone",
+    title: "For hiring teams",
     links: [
-      { label: "Job seekers", href: "/use-cases" },
-      { label: "Freelancers", href: "/use-cases" },
-      { label: "Students", href: "/use-cases" },
-      { label: "Small businesses", href: "/use-cases" },
-      { label: "Anyone with work to show", href: "/use-cases" },
+      { label: "How sourcing works", href: "/hiring" },
+      { label: "Start a free trial", href: "/signup?as=recruiter" },
+      { label: "Recruiter pricing", href: "/pricing#hiring" },
     ],
   },
   {
     title: "Explore",
     links: [
-      { label: "Featured users", href: "/featured" },
-      { label: "Use cases", href: "/use-cases" },
-      { label: "How it works", href: "/product#how-it-works" },
-      { label: "Questions", href: "/product#questions" },
+      { label: "Featured pages", href: "/featured" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Try the demo", href: "/login#explore" },
     ],
   },
   {
     title: "Account",
     links: [
       { label: "Sign in", href: "/login" },
-      { label: "Create your page", href: "/signup" },
-      { label: "Dashboard", href: "/dashboard" },
       { label: "Reset password", href: "/forgot-password" },
     ],
   },

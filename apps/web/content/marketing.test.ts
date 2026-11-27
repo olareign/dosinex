@@ -32,6 +32,6 @@ describe("marketing content", () => {
   });
 
   it("keeps the recruiter area and demo out of the account address space", () => {
-    for (const s of ["recruit", "recruiters", "demo"]) expect(RESERVED_SLUGS.has(s)).toBe(true);
+    for (const s of ["recruit", "recruiters", "demo", "hiring"]) expect(RESERVED_SLUGS.has(s)).toBe(true);
   });
 });

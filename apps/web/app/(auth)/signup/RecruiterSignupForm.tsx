@@ -52,7 +52,7 @@ export function RecruiterSignupForm() {
           defaultValue={state.values?.email}
         />
       </Field>
-      <Field id="password" label="Password" required hint="At least 10 characters." error={err("password")}>
+      <Field id="password" label="Password" required error={err("password")}>
         <PasswordInput {...props("password")} placeholder="At least 10 characters" autoComplete="new-password" />
       </Field>
       <div className="sp-field">

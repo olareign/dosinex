@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:stats": "tsx scripts/stats.ts"
+    "db:stats": "tsx scripts/stats.ts",
+    "seed:review": "tsx scripts/seed-review.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

@@ -9,7 +9,7 @@ export function MarketingNav() {
   return (
     <nav aria-label="Main" className="mk-nav">
       {NAV.map((item) => {
-        const current = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        const current = pathname.startsWith(item.href);
         return (
           <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined}>
             {item.label}

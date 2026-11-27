@@ -12,7 +12,7 @@ export function MarketingFooter() {
         <div className="mk-footer-top">
           <div>
             <h2>Your work deserves a proper page</h2>
-            <p>Create yours in a few minutes. It is free while we test, and no card is needed.</p>
+            <p>Create yours in a few minutes. Your page is free, and no card is needed.</p>
           </div>
           <MarketingButton href="/signup">Create your page</MarketingButton>
         </div>
