@@ -1,4 +1,5 @@
 import "server-only";
+import { DEMO_EMAIL_DOMAIN } from "@/content/demo-seed";
 import { createResetToken, RESET_TOKEN_MINUTES, resolveEmail, type CredStore, type KV } from "./credential-store";
 import type { sendEmail } from "./email";
 import { passwordChangedEmail, passwordResetEmail } from "./email-templates";
@@ -34,6 +35,8 @@ export async function requestPasswordReset(identifier: string, deps: RequestDeps
     if (!(await deps.allow(id))) return;
     const email = await resolveEmail(deps.creds, id);
     if (!email || !(await deps.accountExists(email))) return;
+    // Demo accounts have no password and must never get one.
+    if (email.endsWith(`@${DEMO_EMAIL_DOMAIN}`)) return;
 
     const token = await createResetToken(deps.kv, email, deps.now);
     const url = `${deps.origin.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}`;

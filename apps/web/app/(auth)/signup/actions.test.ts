@@ -9,6 +9,10 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next-auth", () => ({ AuthError: class AuthError extends Error {} }));
 vi.mock("@/lib/accounts", () => ({ registerAccount: state.register }));
 vi.mock("@/lib/auth", () => ({ signIn: state.signIn }));
+vi.mock("@/lib/recruiters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/recruiters")>()),
+  registerRecruiter: state.register,
+}));
 vi.mock("@/lib/env", () => ({ isAdminEmail: () => false }));
 vi.mock("@/lib/ratelimit", () => ({ allowSignup: async () => state.allowed, clientIp: () => "203.0.113.9" }));
 
@@ -76,5 +80,50 @@ describe("signUp: agreeing to the terms", () => {
     const result = await signUp({}, form({ agree: null }));
     expect(result.fieldErrors?.agree).toBeDefined();
     expect(result.formError).toBeUndefined();
+  });
+});
+
+describe("signUp: reserved addresses", () => {
+  it("refuses a demo address with a field error instead of failing", async () => {
+    const result = await signUp({}, form({ slug: "demo-tolu" }));
+    expect(result.fieldErrors?.slug).toMatch(/reserved/);
+    expect(state.register).not.toHaveBeenCalled();
+  });
+});
+
+describe("signUpRecruiter", () => {
+  const recruiterForm = (over: Record<string, string | null> = {}) => {
+    const data = new FormData();
+    const fields: Record<string, string | null> = {
+      name: "Chi Eze",
+      company: "Brightpath",
+      email: "Chi@Example.com",
+      password: "a-long-enough-password",
+      agree: "on",
+      ...over,
+    };
+    for (const [k, v] of Object.entries(fields)) if (v !== null) data.set(k, v);
+    return data;
+  };
+
+  it("needs the terms ticked and a company, and keeps what was typed", async () => {
+    const { signUpRecruiter } = await import("./actions");
+    const result = await signUpRecruiter({}, recruiterForm({ agree: null, company: "" }));
+    expect(Object.keys(result.fieldErrors ?? {}).sort()).toEqual(["agree", "company"]);
+    expect(result.values).toMatchObject({ name: "Chi Eze", email: "Chi@Example.com" });
+    expect(state.register).not.toHaveBeenCalled();
+  });
+
+  it("creates the account and signs in to the recruiter area", async () => {
+    const { signUpRecruiter } = await import("./actions");
+    await expect(signUpRecruiter({}, recruiterForm())).rejects.toThrow("NEXT_REDIRECT");
+    expect(state.register.mock.calls[0]![0]).toMatchObject({ email: "chi@example.com", input: { name: "Chi Eze", company: "Brightpath" } });
+    expect(state.signIn.mock.calls[0]![1]).toMatchObject({ redirectTo: "/recruit" });
+  });
+
+  it("says when the email is taken", async () => {
+    const { signUpRecruiter } = await import("./actions");
+    state.register.mockResolvedValue({ ok: false, reason: "EMAIL_TAKEN" });
+    expect((await signUpRecruiter({}, recruiterForm())).fieldErrors?.email).toMatch(/already has an account/);
   });
 });

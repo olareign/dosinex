@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const make = async (): Promise<Side> => {
   await db.query(
-    "truncate users, credentials, session_epochs, leads, sites, tailored_cvs, tailored_undo, stats_daily, stats_projects, stats_cv",
+    "truncate users, credentials, session_epochs, leads, sites, tailored_cvs, tailored_undo, stats_daily, stats_projects, stats_cv, payments, recruiters, shortlist_entries",
   );
   return {
     users: userStore(() => db),
@@ -42,6 +42,7 @@ const user = (id: string, slug: string, over: Partial<UserRecord> = {}): UserRec
   slug,
   role: "engineer",
   plan: "free",
+  isDemo: false,
   name: `Name ${id}`,
   createdAt: "2026-10-01T10:00:00.000Z",
   ...over,
@@ -278,7 +279,7 @@ describe("pages", () => {
 
 describe("constraints and edge cases", () => {
   it("refuses to publish a page that has no draft rather than quietly doing nothing", async () => {
-    await db.query("truncate sites");
+    await db.query("truncate sites cascade");
     await expect(
       siteStore(
         () => db,
@@ -307,7 +308,7 @@ describe("constraints and edge cases", () => {
 
 describe("page registration", () => {
   it("adds a new page to the Redis index, and survives that index being unavailable", async () => {
-    await db.query("truncate sites");
+    await db.query("truncate sites cascade");
     const added: string[] = [];
     const store = siteStore(
       () => db,
@@ -329,7 +330,7 @@ describe("page registration", () => {
   });
 
   it("rebuilds the Redis index from the database, adding only what is missing", async () => {
-    await db.query("truncate sites");
+    await db.query("truncate sites cascade");
     const store = siteStore(
       () => db,
       async () => {},

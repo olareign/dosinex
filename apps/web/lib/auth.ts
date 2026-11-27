@@ -6,7 +6,9 @@ import { recordActivity } from "./activity";
 import { getUserRecord } from "./accounts";
 import { authenticate, getSessionEpoch, isSessionCurrent } from "./credentials";
 import { env } from "./env";
-import { allowLoginAttempt, clientIp } from "./ratelimit";
+import { allowDemoEntry, allowLoginAttempt, clientIp } from "./ratelimit";
+import { demoEmailFor, demoEnabled, ensureDemo } from "./demo";
+import { getRecruiter } from "./recruiters";
 
 const SESSION_DAYS = 30;
 
@@ -58,6 +60,27 @@ export const {
             detail: "Signed in",
           });
           return { id: account?.id ?? `cred:${found.email}`, email: found.email, name: account?.name };
+        },
+      }),
+      // "Explore Dosinex": steps into a demo account. Only demo accounts can come through here, only while the demo is
+      // switched on, and demo accounts have no password, so this is also the only way into them.
+      Credentials({
+        id: "demo",
+        name: "Demo",
+        credentials: { kind: {} },
+        async authorize(input, request) {
+          if (!demoEnabled()) return null;
+          const kind = z.enum(["professional", "recruiter"]).safeParse(input?.kind);
+          if (!kind.success) return null;
+          if (!(await allowDemoEntry(clientIp(request.headers)))) throw new TooManyAttempts();
+          await ensureDemo();
+          const email = demoEmailFor(kind.data);
+          if (kind.data === "recruiter") {
+            const r = await getRecruiter(email);
+            return r?.isDemo ? { id: `demo:${email}`, email, name: r.name } : null;
+          }
+          const account = await getUserRecord(email);
+          return account?.isDemo ? { id: account.id, email, name: account.name } : null;
         },
       }),
     ],

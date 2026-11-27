@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SetupGate } from "@/components/cms/SetupGate";
+import { DemoBar } from "@/components/demo/DemoBar";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
 import { Sidebar, type NavItem } from "@/components/cms/Sidebar";
 import { TopBar } from "@/components/cms/TopBar";
@@ -60,6 +61,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard/cv", label: "CV", icon: "cv", group: "Share" },
     { href: "/dashboard/leads", label: "Leads", icon: "leads", group: "Share", badge: unread },
     { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Share" },
+    { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Share" },
   ];
   const labels = Object.fromEntries([
     ...NAV_COLLECTIONS.map((n) => [n, collections[n].label]),
@@ -70,11 +72,13 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     ["cv", "CV"],
     ["settings", "Settings"],
     ["leads", "Leads"],
+    ["billing", "Plan"],
   ]);
 
   return (
     <UnsavedChangesProvider>
       <NavDrawerProvider>
+        {account.isDemo && <DemoBar kind="professional" />}
         <div className="cms">
           <Sidebar
             slug={account.slug}

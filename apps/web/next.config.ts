@@ -20,8 +20,6 @@ const nextConfig: NextConfig = {
     // The Examples page became Featured, and Stories became Use cases; keep old links working.
     { source: "/examples", destination: "/featured", permanent: true },
     { source: "/stories", destination: "/use-cases", permanent: true },
-    // Pricing is hidden until plans are settled (temporary, so search engines do not drop the address for good).
-    { source: "/pricing", destination: "/", permanent: false },
   ],
   // The CV renderer reads its fonts from disk at request time, which file tracing cannot see.
   outputFileTracingIncludes: { "/api/cv/[slug]": ["./lib/fonts/**/*"] },

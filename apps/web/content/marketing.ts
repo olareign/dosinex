@@ -1,8 +1,10 @@
+import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "./billing";
+import { MAX_TAILORED, MAX_TAILORED_PRO, PRO_GROQ_DAILY_RUNS, TAILOR_ENGINES } from "./tailor";
+
 /*
  * Copy and picture references for the marketing pages (/, /product, /featured, /use-cases).
  * Nothing here is presented as a real person's words: the use-case pages describe what a page can hold, with no
  * invented names, quotes or results. Real stories belong here only once real users have agreed to them.
- * /pricing exists but is hidden (redirected in next.config.ts) until plans are settled.
  */
 
 export const NAV = [
@@ -10,6 +12,7 @@ export const NAV = [
   { href: "/product", label: "Product" },
   { href: "/featured", label: "Featured" },
   { href: "/use-cases", label: "Use cases" },
+  { href: "/pricing", label: "Pricing" },
 ] as const;
 
 export const LANDING = {
@@ -148,49 +151,63 @@ export type Plan = {
 export const PLANS: readonly Plan[] = [
   {
     name: "Starter",
-    price: "$0",
-    per: "while we test",
-    blurb: "Everything below is free during testing.",
+    price: "Free",
+    per: "always",
+    blurb: "Your page, your CV and your enquiries. Free for good.",
     tag: "Available now",
-    featured: true,
     points: [
-      "One published page",
+      "One published page with your work",
       "Your CV in the layout you choose",
       "Enquiry form and WhatsApp button",
-      "Tailor your CV to a job with standard AI",
-      "Basic page views",
+      `Tailor your CV to a job with AI, ${TAILOR_ENGINES.groq.dailyRuns} a day`,
+      `Keep ${MAX_TAILORED} tailored CVs`,
+      "Choose whether recruiters can find you",
     ],
   },
   {
     name: "Pro",
-    price: "$12",
-    per: "a month, planned",
-    blurb: "For people who want more control.",
-    tag: "Planned",
+    price: formatNaira(PRODUCTS.talent_7.amountKobo),
+    per: `for 7 days · ${formatNaira(PRODUCTS.talent_30.amountKobo)} for 30 · ${formatNaira(PRODUCTS.talent_90.amountKobo)} for 90`,
+    blurb: "For when you are applying. Pay once; nothing renews by itself.",
+    tag: "Available now",
+    featured: true,
     points: [
       "Everything in Starter",
-      "Tailor your CV with Claude",
-      "Your own domain",
-      "Full visitor insights",
-      "Remove the Dosinex footer",
+      `More AI tailoring every day (up to ${PRO_GROQ_DAILY_RUNS}, or Claude when switched on)`,
+      `Keep ${MAX_TAILORED_PRO} tailored CVs, one per application`,
+      "Pay by card, bank transfer or USSD",
     ],
   },
   {
     name: "Recruiter",
-    price: "From $99",
-    per: "a month, planned",
-    blurb: "For teams who review many candidates.",
-    tag: "Planned",
-    points: ["Shortlist candidate pages", "Compare CVs side by side", "Team seats", "Priority support"],
+    price: formatNaira(PRODUCTS.recruiter_30.amountKobo),
+    per: `a month · first ${RECRUITER_TRIAL_DAYS} days free`,
+    blurb: "For hiring teams and agencies. Find people by their actual work.",
+    tag: "Available now",
+    points: [
+      "Search professionals who chose to be found",
+      "Describe who you need in plain words",
+      "See why each person matches, and what is missing",
+      "Shortlist, compare and keep notes",
+      "Message people directly; they reply to you",
+    ],
   },
 ];
 
 export const FAQS = [
   {
     q: "Is it really free?",
-    a: "Yes, while we test. We will tell you well before any paid plan starts, and your page stays yours.",
+    a: "Yes. Your page, CV downloads, enquiries and standard AI tailoring stay free. Pro is an optional pass for when you are applying a lot.",
   },
-  { q: "Can I use my own domain?", a: "Not yet. It is planned for the Pro plan." },
+  {
+    q: "Does Pro renew automatically?",
+    a: "No. You pay once for 7, 30 or 90 days through Paystack. Nothing is charged again unless you buy again, and buying before a pass ends adds the days on top.",
+  },
+  {
+    q: "Can recruiters see my profile?",
+    a: "Only if you turn on “Let recruiters find me” in Settings. They see what is on your public page, never your private details, and their messages arrive in your Leads.",
+  },
+  { q: "Can I use my own domain?", a: "Not yet." },
   {
     q: "How does the AI use my information?",
     a: "Only when you tailor your CV. The job description and the parts of your page a CV is built from (your headline, summary, skills, experience, projects, certifications and education) are sent to an AI provider to write the result. Your contact details, private details, referees and photos are never sent, and your page only changes if you choose to use a version on it.",

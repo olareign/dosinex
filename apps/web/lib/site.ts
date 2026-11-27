@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 import {
   collections,
+  isDemoSlug,
   Lead,
   LeadInput,
   PublishableSite,
@@ -160,7 +161,8 @@ export async function publish(slug: string, now: Date = new Date()): Promise<Sit
  * often, and the index answers without waking the database; the admin overview reads the full list from the page store.
  */
 export async function listSiteSlugs(): Promise<string[]> {
-  return redis().smembers(keys.sites());
+  // Demo pages never appear on Featured or in the sitemap.
+  return (await redis().smembers(keys.sites())).filter((slug) => !isDemoSlug(slug));
 }
 
 // ── Views ───────────────────────────────────────────────────────────────────

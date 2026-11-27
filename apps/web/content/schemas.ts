@@ -85,6 +85,9 @@ export const RESERVED_SLUGS = new Set([
   "app",
   "auth",
   "dashboard",
+  "recruit",
+  "recruiters",
+  "demo",
   "login",
   "logout",
   "onboarding",
@@ -116,6 +119,13 @@ export const RESERVED_SLUGS = new Set([
   "_next",
   "favicon.ico",
 ]);
+
+/**
+ * Page addresses starting with this belong to the demo (see lib/demo.ts). Nobody can claim one through onboarding, so
+ * a demo page can always be told apart from a real one by its address alone.
+ */
+export const DEMO_SLUG_PREFIX = "demo-";
+export const isDemoSlug = (slug: string): boolean => slug.startsWith(DEMO_SLUG_PREFIX);
 
 export const Slug = z
   .string()
@@ -299,6 +309,11 @@ export const SiteSettings = z.object({
   cvTemplate: z.enum(CV_TEMPLATE_IDS).default(DEFAULT_CV_TEMPLATE),
   /** List the published page on the Featured page of the marketing site, ranked by views. On unless the owner opts out. */
   showInShowcase: z.boolean().default(true),
+  /**
+   * Let signed-in recruiters find the published page in talent search. Off until the owner opts in: being searched by
+   * employers is a separate use of their details from having a public page (NDPA 2023, lawful basis by consent).
+   */
+  discoverable: z.boolean().default(false),
   /** The owner chose "Skip" on the setup guide, so the dashboard stops steering them back to it. */
   setupSkipped: z.boolean().default(false),
 });
@@ -378,6 +393,10 @@ export const UserRecord = z.object({
   slug: Slug,
   role: z.enum(["engineer", "admin"]),
   plan: UserPlan.default("free"),
+  /** End of a bought Pro pass (Paystack). Pro while this is in the future, or always when `plan` is "pro". */
+  proUntil: z.iso.datetime().optional(),
+  /** A demo account: no password, hidden from everything public and from real recruiters. */
+  isDemo: z.boolean().default(false),
   name: RequiredText(120),
   createdAt: z.iso.datetime(),
 });
@@ -405,7 +424,7 @@ export const NewPassword = z
 // ── Onboarding ──────────────────────────────────────────────────────────────
 
 export const OnboardingInput = z.object({
-  slug: Slug,
+  slug: Slug.refine((s) => !isDemoSlug(s), "This address is reserved"),
   name: RequiredText(120),
   firstName: RequiredText(60),
   headline: RequiredText(80),
@@ -488,6 +507,7 @@ export type PageTemplateInput = z.input<typeof PageTemplateInput>;
 export const SettingsInput = z.object({
   theme: SiteSettings.shape.theme.describe("Default theme"),
   showInShowcase: SiteSettings.shape.showInShowcase.describe("Show my page on the Featured page"),
+  discoverable: SiteSettings.shape.discoverable.describe("Let recruiters find me in talent search"),
   whatsapp: Profile.shape.whatsapp,
   whatsappMessage: Profile.shape.whatsappMessage,
   publicEmail: Profile.shape.publicEmail,

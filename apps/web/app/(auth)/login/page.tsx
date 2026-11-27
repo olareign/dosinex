@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { demoEnabled } from "@/lib/demo";
+import { ExploreDemo } from "@/components/demo/ExploreDemo";
 import { AuthPanel } from "@/components/AuthPanel";
 import { LoginForm } from "./LoginForm";
 
@@ -39,6 +41,7 @@ export default async function LoginPage({ searchParams }: Props) {
         {" · "}
         <Link href="/signup">Create your page</Link>
       </p>
+      {demoEnabled() && <ExploreDemo />}
     </AuthPanel>
   );
 }

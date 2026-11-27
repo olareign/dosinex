@@ -3,17 +3,16 @@ import { CtaBand, Faq, PageHead, Plans, Section, SectionHead } from "@/component
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Free while we test. Paid plans are planned and shown here so you know what is coming.",
+  description: "Your page is free for good. Pro passes for job seekers, and monthly plans for recruiters, paid in naira.",
 };
 
-// Hidden for now: next.config.ts redirects /pricing to the home page until plans are settled. Delete the redirect to show it.
 export default function PricingPage() {
   return (
     <>
       <PageHead
         eyebrow="Pricing"
-        title="Free while we test, simple after"
-        lead="Starter is free now. Paid plans are planned and shown here so you know what is coming."
+        title="Free to start. Pay only when you need more."
+        lead="Your page stays free. Pro is a pass you buy when you are applying; recruiters pay monthly after a free trial."
       />
       <Section>
         <Plans />

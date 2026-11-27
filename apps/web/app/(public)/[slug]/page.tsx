@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ProfilePage } from "@/components/public/ProfilePage";
 import { publicSiteUrl } from "@/lib/env";
 import { jsonLd, pageDescription, personJsonLd } from "@/lib/seo";
+import { isDemoSlug } from "@/content/schemas";
 import { getPublished } from "@/lib/site";
 import "@/styles/public.css";
 
@@ -26,6 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: title },
     description,
     alternates: { canonical: `/${slug}` },
+    // Demo pages are reachable by link but never indexed.
+    ...(isDemoSlug(slug) ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title,
       description,

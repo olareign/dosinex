@@ -1,6 +1,6 @@
 import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
-import { TAILOR_ENGINES, type TailorEngine } from "../content/tailor";
+import { ALLOWANCE_RUNS, type TailorAllowance } from "../content/tailor";
 import { redis } from "./redis";
 
 let contact: Ratelimit | undefined;
@@ -126,12 +126,13 @@ export function clientIp(headers: Headers): string {
 export type TailorQuota = { remaining: number; limit: number };
 
 // One counter per engine per account, so a Pro account's Claude runs and standard runs never share an allowance.
-const tailorByAccount: Partial<Record<TailorEngine, Ratelimit>> = {};
-const tailorLimiter = (engine: TailorEngine): Ratelimit =>
-  (tailorByAccount[engine] ??= new Ratelimit({
+// Pro accounts on the standard engine count against a bigger allowance of their own ("groq-pro").
+const tailorByAccount: Partial<Record<TailorAllowance, Ratelimit>> = {};
+const tailorLimiter = (allowance: TailorAllowance): Ratelimit =>
+  (tailorByAccount[allowance] ??= new Ratelimit({
     redis: redis(),
-    limiter: Ratelimit.slidingWindow(TAILOR_ENGINES[engine].dailyRuns, "24 h"),
-    prefix: `ratelimit:tailor:${engine}:account`,
+    limiter: Ratelimit.slidingWindow(ALLOWANCE_RUNS[allowance], "24 h"),
+    prefix: `ratelimit:tailor:${allowance}:account`,
     analytics: false,
   }));
 
@@ -139,7 +140,7 @@ const tailorLimiter = (engine: TailorEngine): Ratelimit =>
  * AI tailorings left today for one account on one engine, without using one. Each run costs real money, so unlike the
  * other limiters this one fails closed: if the counter cannot be read, nobody gets a run until it can.
  */
-export async function tailorQuota(engine: TailorEngine, accountKey: string): Promise<TailorQuota | null> {
+export async function tailorQuota(engine: TailorAllowance, accountKey: string): Promise<TailorQuota | null> {
   try {
     const { remaining, limit } = await tailorLimiter(engine).getRemaining(accountKey.trim().toLowerCase());
     return { remaining, limit };
@@ -151,7 +152,7 @@ export async function tailorQuota(engine: TailorEngine, accountKey: string): Pro
 
 /** Uses one of today's tailorings. Null when the counter is unavailable (see `tailorQuota`). */
 export async function takeTailorRun(
-  engine: TailorEngine,
+  engine: TailorAllowance,
   accountKey: string,
 ): Promise<(TailorQuota & { allowed: boolean }) | null> {
   try {
@@ -191,5 +192,54 @@ export async function takeGroqPoolRun(limit: number): Promise<boolean | null> {
   } catch (err) {
     console.error("[tailor] rate limiter unavailable:", err instanceof Error ? err.message : err);
     return null;
+  }
+}
+
+// ── Recruiters ──────────────────────────────────────────────────────────────
+
+const recruiterLimiters: Record<string, Ratelimit> = {};
+const recruiterLimiter = (kind: RecruiterLimit): Ratelimit =>
+  (recruiterLimiters[kind] ??= new Ratelimit({
+    redis: redis(),
+    limiter: Ratelimit.slidingWindow(RECRUITER_LIMITS[kind], "24 h"),
+    prefix: `ratelimit:recruiter:${kind}`,
+    analytics: false,
+  }));
+
+/**
+ * Per recruiter, per day: AI runs (search interpretation, summaries, outreach drafts) cost money; messages reach real
+ * people, so a runaway script must not be able to spam them.
+ */
+export const RECRUITER_LIMITS = { ai: 60, message: 25 } as const;
+export type RecruiterLimit = keyof typeof RECRUITER_LIMITS;
+
+/**
+ * Takes one of today's runs. Fails closed (false) when the counter is unavailable: an AI run then falls back to the
+ * plain version, and a message waits, rather than running unmetered.
+ */
+export async function takeRecruiterRun(kind: RecruiterLimit, email: string): Promise<boolean> {
+  try {
+    return (await recruiterLimiter(kind).limit(email.trim().toLowerCase())).success;
+  } catch (err) {
+    console.error("[recruiter] rate limiter unavailable:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+let demoByIp: Ratelimit | undefined;
+
+/** Demo entries: 30 per IP per hour. Public and passwordless, so bounded; fails open (it touches only demo data). */
+export async function allowDemoEntry(ip: string): Promise<boolean> {
+  demoByIp ??= new Ratelimit({
+    redis: redis(),
+    limiter: Ratelimit.slidingWindow(30, "1 h"),
+    prefix: "ratelimit:demo:ip",
+    analytics: false,
+  });
+  try {
+    return (await demoByIp.limit(ip)).success;
+  } catch (err) {
+    console.error("[demo] rate limiter unavailable:", err instanceof Error ? err.message : err);
+    return true;
   }
 }

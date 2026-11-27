@@ -17,6 +17,9 @@ import {
 import { applyCvImport } from "@/lib/cv-import/apply";
 import { refreshProjectPreview } from "@/lib/project-preview";
 import { requireAccount } from "@/lib/session";
+import { isPro } from "@/content/billing";
+import { maxTailored } from "@/content/tailor";
+import type { UserRecord } from "@/content/schemas";
 import { saveSetupProfile, skipSetup, type SetupPart } from "@/lib/setup";
 import {
   applyTailored,
@@ -60,11 +63,14 @@ function failure(err: unknown): ActionResult {
  * refresh the dashboard, and turn domain errors into form errors.
  */
 async function run(
-  fn: (slug: string) => Promise<string | void | { id?: string; notice?: string; values?: Record<string, unknown> }>,
+  fn: (
+    slug: string,
+    account: UserRecord,
+  ) => Promise<string | void | { id?: string; notice?: string; values?: Record<string, unknown> }>,
 ): Promise<ActionResult> {
   const { account } = await requireAccount();
   try {
-    const out = await fn(account.slug);
+    const out = await fn(account.slug, account);
     const { id, notice, values } =
       typeof out === "object" && out !== null ? out : { id: out ?? undefined, notice: undefined, values: undefined };
     revalidatePath("/dashboard", "layout");
@@ -164,12 +170,12 @@ export async function saveTailoredAction(input: unknown): Promise<ActionResult> 
   const parsed = TailoredInput.safeParse(input);
   if (!parsed.success) return badRequest("Some details in this version need fixing.");
   const { id, ...rest } = parsed.data;
-  return run(async (slug) => {
+  return run(async (slug, account) => {
     if (id) {
       await updateTailored(slug, id, rest);
       return id;
     }
-    return (await saveTailored(slug, rest)).id;
+    return (await saveTailored(slug, rest, new Date(), maxTailored(isPro(account)))).id;
   });
 }
 

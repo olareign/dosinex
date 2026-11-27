@@ -23,7 +23,7 @@ export interface TailoredStore {
   list(slug: string): Promise<TailoredRecord[]>;
   get(slug: string, id: string): Promise<TailoredRecord | null>;
   /** "full" when all three slots are taken. */
-  add(slug: string, rec: NewTailored, now: Date): Promise<TailoredRecord | "full">;
+  add(slug: string, rec: NewTailored, now: Date, max?: number): Promise<TailoredRecord | "full">;
   /** False when there is no such version on this page. */
   update(slug: string, id: string, patch: Pick<TailoredRecord, "name" | "overlay">, now: Date): Promise<boolean>;
   remove(slug: string, id: string): Promise<boolean>;
@@ -77,12 +77,12 @@ export function tailoredStore(db: () => Db): TailoredStore {
       const rows = await db().query<Row>(`select ${COLUMNS} from tailored_cvs where slug = $1 and id = $2`, [slug, id]);
       return rows[0] ? toRecord(rows[0]) : null;
     },
-    async add(slug, rec, now) {
+    async add(slug, rec, now, max = MAX_TAILORED) {
       // The slot is the limit: (slug, slot) is unique, so two saves at once cannot both take the last free one.
       for (let attempt = 0; attempt < 2; attempt++) {
         const rows = await db().query<{ slot: number }>("select slot from tailored_cvs where slug = $1", [slug]);
         const taken = new Set(rows.map((r) => Number(r.slot)));
-        const slot = Array.from({ length: MAX_TAILORED }, (_, i) => i + 1).find((s) => !taken.has(s));
+        const slot = Array.from({ length: max }, (_, i) => i + 1).find((s) => !taken.has(s));
         if (slot === undefined) return "full";
         try {
           await db().query(

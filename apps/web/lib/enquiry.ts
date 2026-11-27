@@ -1,5 +1,5 @@
 import "server-only";
-import { LeadInput, type Lead, type Site } from "@/content/schemas";
+import { isDemoSlug, LeadInput, type Lead, type Site } from "@/content/schemas";
 import { sendEmail } from "./email";
 import { enquiryEmail } from "./email-templates";
 import { publicSiteUrl } from "./env";
@@ -46,6 +46,9 @@ export async function submitEnquiry(slug: string, input: unknown, deps: Deps): P
     if (err instanceof SiteError) return { ok: false, reason: "UNAVAILABLE" };
     throw err;
   }
+
+  // Demo pages keep the enquiry (so the demo shows it in Leads) but never send email to anyone.
+  if (isDemoSlug(slug)) return { ok: true, emailed: false };
 
   try {
     await (deps.send ?? sendEmail)(emailFor(site, slug, lead));
