@@ -30,6 +30,7 @@ describe("publishState", () => {
       cvTemplate: "modern" as const,
       cvTemplates: ["modern" as const],
       showInShowcase: true,
+      discoverable: false,
       setupSkipped: false,
     },
   };
@@ -42,6 +43,7 @@ describe("publishState", () => {
       cvTemplate: "modern" as const,
       cvTemplates: ["modern" as const],
       showInShowcase: true,
+      discoverable: false,
       setupSkipped: false,
     },
   });

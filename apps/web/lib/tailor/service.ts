@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { applyOverlayToSite, overlayFromSite, reconcileOverlay, TailorOverlay } from "../../content/tailor";
+import { applyOverlayToSite, MAX_TAILORED, overlayFromSite, reconcileOverlay, TailorOverlay } from "../../content/tailor";
 import { mutateDraft } from "../collections";
 import { getDraft, SiteError } from "../site";
 import { tailored } from "../store";
@@ -45,7 +45,12 @@ export const listTailored = (slug: string): Promise<TailoredRecord[]> => tailore
 export const tailoredUndo = (slug: string): Promise<UndoRecord | null> => tailored().getUndo(slug);
 
 /** Saves a new version. The overlay is checked against the page as it is now, so it never keeps ids that are gone. */
-export async function saveTailored(slug: string, input: SaveInput, now: Date = new Date()): Promise<TailoredRecord> {
+export async function saveTailored(
+  slug: string,
+  input: SaveInput,
+  now: Date = new Date(),
+  max: number = MAX_TAILORED,
+): Promise<TailoredRecord> {
   const { name, overlay } = checked(input);
   const draft = await draftOf(slug);
   const saved = await tailored().add(
@@ -59,8 +64,9 @@ export async function saveTailored(slug: string, input: SaveInput, now: Date = n
       overlay: reconcileOverlay(draft, overlay),
     },
     now,
+    max,
   );
-  if (saved === "full") throw fail("You already have 3 saved versions. Delete one to save another.");
+  if (saved === "full") throw fail(`You already have ${max} saved versions. Delete one to save another.`);
   return saved;
 }
 

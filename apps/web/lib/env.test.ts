@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseEnv } from "./env";
 
 const base = {
@@ -100,5 +100,31 @@ describe("CRON_SECRET", () => {
     expect(parseEnv(base).CRON_SECRET).toBeUndefined();
     expect(() => parseEnv({ ...base, CRON_SECRET: "short" })).toThrow(/CRON_SECRET/);
     expect(parseEnv({ ...base, CRON_SECRET: "c".repeat(32) }).CRON_SECRET).toBe("c".repeat(32));
+  });
+});
+
+describe("usablePaystackKey", () => {
+  it("keeps a live key (trimmed by the parser) and a test key outside production", async () => {
+    const { usablePaystackKey } = await import("./env");
+    expect(usablePaystackKey("production", "sk_live_abc123")).toBe("sk_live_abc123");
+    expect(usablePaystackKey("development", "sk_test_abc123")).toBe("sk_test_abc123");
+  });
+  it("switches payments off, without failing, for a test key in production or a malformed key", async () => {
+    const { usablePaystackKey } = await import("./env");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(usablePaystackKey("production", "sk_test_abc123")).toBeUndefined();
+    expect(usablePaystackKey("production", "pk_live_abc123")).toBeUndefined();
+    expect(usablePaystackKey("production", "sk_live_abc 123")).toBeUndefined();
+    expect(spy).toHaveBeenCalledTimes(3);
+    spy.mockRestore();
+  });
+});
+
+describe("parseEnv: Paystack key", () => {
+  it("trims a pasted key and never fails the whole config over it", () => {
+    expect(parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: " sk_live_abc\n" }).PAYSTACK_SECRET_KEY).toBe("sk_live_abc");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: "sk_test_abc" }).PAYSTACK_SECRET_KEY).toBeUndefined();
+    spy.mockRestore();
   });
 });

@@ -3,11 +3,12 @@
 import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { z } from "zod";
-import { NewPassword, OnboardingInput, Slug } from "@/content/schemas";
+import { NewPassword, OnboardingInput } from "@/content/schemas";
 import { registerAccount } from "@/lib/accounts";
 import { signIn } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/env";
 import { allowSignup, clientIp } from "@/lib/ratelimit";
+import { registerRecruiter, RecruiterInput } from "@/lib/recruiters";
 
 export type SignupField = "name" | "email" | "slug" | "headline" | "password" | "agree";
 export type SignupState = {
@@ -22,7 +23,7 @@ const Fields = z.object({
     .email("Enter a valid email address")
     .max(254)
     .transform((v) => v.toLowerCase()),
-  slug: Slug,
+  slug: OnboardingInput.shape.slug,
   headline: OnboardingInput.shape.headline,
   password: NewPassword,
   // A checked box posts "on"; anything else (no box, a forged post) is a refusal. The form checks too, but a server
@@ -85,6 +86,52 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
       return { values, formError: "Your account is ready. Sign in to continue." };
     }
     throw err; // the success redirect
+  }
+  return {};
+}
+
+export type RecruiterSignupField = "name" | "company" | "email" | "password" | "agree";
+export type RecruiterSignupState = {
+  values?: Partial<Record<Exclude<RecruiterSignupField, "password" | "agree">, string>> & { agree?: boolean };
+  fieldErrors?: Partial<Record<RecruiterSignupField, string>>;
+  formError?: string;
+};
+
+const RecruiterFields = RecruiterInput.extend({
+  email: Fields.shape.email,
+  password: NewPassword,
+  agree: z.literal("on", "You need to agree to the Terms of service and Privacy policy to create an account"),
+});
+
+/** "I'm hiring": a recruiter account with a free trial. No page is created. */
+export async function signUpRecruiter(_prev: RecruiterSignupState, formData: FormData): Promise<RecruiterSignupState> {
+  const raw = {
+    name: String(formData.get("name") ?? ""),
+    company: String(formData.get("company") ?? ""),
+    email: String(formData.get("email") ?? "").trim(),
+    password: String(formData.get("password") ?? ""),
+    agree: String(formData.get("agree") ?? ""),
+  };
+  const values = { name: raw.name, company: raw.company, email: raw.email, agree: raw.agree === "on" };
+  const parsed = RecruiterFields.safeParse(raw);
+  if (!parsed.success) {
+    const fieldErrors: RecruiterSignupState["fieldErrors"] = {};
+    for (const issue of parsed.error.issues) fieldErrors[issue.path[0] as RecruiterSignupField] ??= issue.message;
+    return { values, fieldErrors };
+  }
+  if (!(await allowSignup(clientIp(await headers())))) {
+    return { values, formError: "Too many sign-ups from this network. Try again in an hour." };
+  }
+  const { email, password, name, company } = parsed.data;
+  const result = await registerRecruiter({ email, password, input: { name, company } });
+  if (!result.ok) {
+    return { values, fieldErrors: { email: "That email already has an account. Sign in, or reset your password." } };
+  }
+  try {
+    await signIn("credentials", { identifier: email, password, redirectTo: "/recruit" });
+  } catch (err) {
+    if (err instanceof AuthError) return { values, formError: "Your account is ready. Sign in to continue." };
+    throw err;
   }
   return {};
 }

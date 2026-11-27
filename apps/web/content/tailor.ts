@@ -10,8 +10,10 @@ import type { Site, UserPlan } from "./schemas";
  * Pure and free of React, so the server, the dashboard and the tests share it.
  */
 
-/** How many tailored versions a person can keep. */
+/** How many tailored versions a person can keep: 3 on the free plan, 10 on Pro. */
 export const MAX_TAILORED = 3;
+export const MAX_TAILORED_PRO = 10;
+export const maxTailored = (pro: boolean): number => (pro ? MAX_TAILORED_PRO : MAX_TAILORED);
 /**
  * Who writes a tailored CV. Everyone gets the standard engine (Groq, free for us to run within its own daily limits);
  * Claude writes for accounts on the Pro plan. Each run still costs something, so each engine has its own daily cap per
@@ -22,6 +24,19 @@ export type TailorEngine = "groq" | "claude";
 export const TAILOR_ENGINES: Record<TailorEngine, { label: string; dailyRuns: number }> = {
   groq: { label: "Standard AI", dailyRuns: 5 },
   claude: { label: "Claude", dailyRuns: 20 },
+};
+
+/** Standard-engine runs a day for a Pro account (when Claude is off, or Pro is on the standard engine). */
+export const PRO_GROQ_DAILY_RUNS = 15;
+
+/** Which daily allowance a run counts against: Pro accounts on the standard engine get a bigger one of their own. */
+export type TailorAllowance = "groq" | "groq-pro" | "claude";
+export const allowanceFor = (engine: TailorEngine, pro: boolean): TailorAllowance =>
+  engine === "claude" ? "claude" : pro ? "groq-pro" : "groq";
+export const ALLOWANCE_RUNS: Record<TailorAllowance, number> = {
+  groq: TAILOR_ENGINES.groq.dailyRuns,
+  "groq-pro": PRO_GROQ_DAILY_RUNS,
+  claude: TAILOR_ENGINES.claude.dailyRuns,
 };
 
 /**

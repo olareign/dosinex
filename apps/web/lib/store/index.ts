@@ -6,6 +6,8 @@ import { adminStore, type AdminStore } from "./admin";
 import { credStore, type CredStore, type KV } from "./credentials";
 import { kvFor } from "./kv";
 import { leadStore, type LeadStore } from "./leads";
+import { paymentStore, type PaymentStore } from "./payments";
+import { recruiterStore, type RecruiterStore } from "./recruiters";
 import { siteStore, type SiteStore } from "./sites";
 import { tailoredStore, type TailoredStore } from "./tailored";
 import { userStore, type UserStore } from "./users";
@@ -20,6 +22,8 @@ export const admin = (): AdminStore => adminStore(db);
 export const users = (): UserStore => userStore(db);
 export const credentialStore = (): CredStore => credStore(db);
 export const leads = (): LeadStore => leadStore(db);
+export const payments = (): PaymentStore => paymentStore(db);
+export const recruiters = (): RecruiterStore => recruiterStore(db);
 export const tailored = (): TailoredStore => tailoredStore(db);
 export const sites = (): SiteStore =>
   siteStore(db, async (slug) => {

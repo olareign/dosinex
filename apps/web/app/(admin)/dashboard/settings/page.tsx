@@ -18,6 +18,7 @@ export default async function SettingsPage({ searchParams }: Props) {
         defaultValues={{
           theme: draft.settings.theme,
           showInShowcase: draft.settings.showInShowcase,
+          discoverable: draft.settings.discoverable,
           whatsapp,
           whatsappMessage,
           publicEmail,

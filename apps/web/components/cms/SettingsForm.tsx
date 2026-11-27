@@ -17,6 +17,8 @@ const HINTS: Record<string, string> = {
   publicEmail: "Enquiries from your page are sent here.",
   showInShowcase:
     "Published pages with the most views in the last 30 days appear on the public Featured page. Applies the next time you publish.",
+  discoverable:
+    "Recruiters signed in to Dosinex can find your published page in search and send you a message, which arrives in Leads. They never see your private details. Applies the next time you publish.",
 };
 const THEME_LABELS: Record<string, string> = { sheet: "Light", blueprint: "Dark" };
 

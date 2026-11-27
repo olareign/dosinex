@@ -46,6 +46,7 @@ describe("createEmptySite", () => {
       cvTemplate: "modern",
       cvTemplates: ["classic", "modern", "projects", "minimal"],
       showInShowcase: true,
+      discoverable: false,
       setupSkipped: false,
     });
     expect(site.updatedAt).toBe(now.toISOString());

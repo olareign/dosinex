@@ -1,5 +1,7 @@
 import {
   Activity as Pulse,
+  Banknote,
+  Briefcase,
   Inbox,
   LogIn,
   Rocket,
@@ -20,6 +22,8 @@ const ICONS: Record<ActivityType, LucideIcon> = {
   lead: Inbox,
   tailor: Sparkles,
   admin: ShieldCheck,
+  payment: Banknote,
+  recruiter: Briefcase,
 };
 
 function who(e: ActivityEvent) {

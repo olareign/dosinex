@@ -25,10 +25,13 @@ describe("marketing content", () => {
     }
   });
 
-  it("does not link to the hidden pricing page", () => {
+  it("links to the pricing page now that plans are on sale", () => {
     const navHrefs: string[] = NAV.map((n) => n.href);
-    expect(navHrefs).not.toContain("/pricing");
-    const footerHrefs = FOOTER_COLUMNS.flatMap((c) => c.links.map((l): string => l.href));
-    expect(footerHrefs.some((h) => h.startsWith("/pricing"))).toBe(false);
+    expect(navHrefs).toContain("/pricing");
+    expect(FOOTER_COLUMNS.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the recruiter area and demo out of the account address space", () => {
+    for (const s of ["recruit", "recruiters", "demo"]) expect(RESERVED_SLUGS.has(s)).toBe(true);
   });
 });

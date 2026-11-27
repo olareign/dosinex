@@ -4,6 +4,8 @@ import type { UserRecord } from "@/content/schemas";
 import { getUserRecord } from "./accounts";
 import { auth } from "./auth";
 import { isAdminEmail } from "./env";
+import { getRecruiter } from "./recruiters";
+import type { RecruiterRecord } from "./store/recruiters";
 
 export type SessionUser = { id: string; email: string };
 
@@ -20,8 +22,16 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireAccount(): Promise<SessionUser & { account: UserRecord }> {
   const user = await requireUser();
   const account = await getUserRecord(user.email);
-  if (!account) redirect("/onboarding");
+  if (!account) redirect((await getRecruiter(user.email)) ? "/recruit" : "/onboarding");
   return { ...user, account };
+}
+
+/** Signed-in recruiter, or redirect: page owners go to their dashboard, new sign-ins to /onboarding. */
+export async function requireRecruiter(): Promise<SessionUser & { recruiter: RecruiterRecord }> {
+  const user = await requireUser();
+  const recruiter = await getRecruiter(user.email);
+  if (!recruiter) redirect((await getUserRecord(user.email)) ? "/dashboard" : "/onboarding");
+  return { ...user, recruiter };
 }
 
 /**

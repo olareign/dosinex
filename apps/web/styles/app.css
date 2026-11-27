@@ -195,3 +195,98 @@ button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+
+/* Onboarding: choose a professional page or a recruiter account. Two even halves, 44px taps. */
+.ob-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--paper-sunken);
+  border-radius: 14px;
+}
+.ob-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: 10px;
+  color: var(--ink-muted);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.ob-switch a[aria-current="page"] {
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Demo entry on the sign-in page, and the bar shown inside the demo. */
+.demo-explore {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+.demo-explore h2 {
+  margin: 0;
+  font: 700 16px/1.3 var(--font-display);
+}
+.demo-buttons {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) !important;
+}
+.demo-buttons .sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: var(--blueprint);
+  color: #fff;
+  font-size: 14px;
+}
+.demo-bar p {
+  margin: 0;
+}
+.demo-bar-actions {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 6px;
+}
+.demo-bar button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.demo-bar button:disabled {
+  opacity: 0.6;
+}
+@media (max-width: 699px) {
+  .demo-bar-actions {
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .demo-bar-actions button:last-child {
+    grid-column: 1 / -1;
+  }
+  .demo-bar button {
+    min-height: 44px;
+  }
+}

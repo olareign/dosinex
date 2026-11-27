@@ -3,6 +3,7 @@
 import {
   Award,
   Briefcase,
+  CreditCard,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -46,6 +47,7 @@ const ICONS = {
   cv: FileText,
   leads: Inbox,
   settings: Settings,
+  billing: CreditCard,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;
