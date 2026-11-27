@@ -30,7 +30,7 @@ export function Gallery({
         </MediaFrame>
         <figcaption className="sp-annot">
           {cover.kind === "preview" && `Preview of ${websiteHost ?? "the project website"}.`}
-          {cover.kind === "stock" && "Stock photo. Project photos to follow."}
+          {cover.kind === "empty" && "Project photos to follow."}
         </figcaption>
       </figure>
     );

@@ -71,7 +71,7 @@ export async function getFeaturedUsers(limit = 12, now: Date = new Date()): Prom
           ? { url: avatar, alt: `Photo of ${site.profile.name}`, kind: "upload" }
           : lead
             ? projectCover(lead)
-            : { url: "/stock/landing/lagos-skyline.jpg", alt: "The Lagos skyline", kind: "stock" },
+            : { kind: "empty", alt: `${site.profile.name} has not added photos yet` },
         isPerson: Boolean(avatar),
         coverTitle: lead?.title,
         views: days.reduce((n, d) => n + d.views, 0),
