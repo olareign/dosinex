@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImageIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { Deco } from "./Deco";
@@ -79,7 +79,9 @@ const CARDS: HeroCard[] = [
     body: (
       <>
         <div className="mk-hc-photo">
-          <Image src="/stock/projects/building.jpg" alt="" fill sizes="176px" />
+          <span className="sp-frame" aria-hidden="true">
+            <ImageIcon className="sp-frame-glyph" strokeWidth={1.5} />
+          </span>
         </div>
         <div className="mk-hc-chips">
           <Chip on>Building</Chip>

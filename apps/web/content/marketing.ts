@@ -90,8 +90,8 @@ export type UseCase = {
 export const USE_CASES: readonly UseCase[] = [
   {
     who: "Engineers and builders",
-    photo: "/stock/projects/building.jpg",
-    alt: "A tall building under construction with a crane",
+    photo: "/stock/landing/lekki-bridge.jpg",
+    alt: "The Lekki-Ikoyi cable-stayed bridge",
     title: "One link on every bid",
     text: "Show the buildings, roads and sites you have delivered, then send a single link instead of a heavy PDF.",
     puts: ["Projects with role, location and status", "Registrations and certificates", "A CV clients can download"],
@@ -106,8 +106,8 @@ export const USE_CASES: readonly UseCase[] = [
   },
   {
     who: "Nurses, teachers and health workers",
-    photo: "/stock/projects/healthcare.jpg",
-    alt: "A doctor and patient at a health screening",
+    photo: "/stock/landing/team-laptops.jpg",
+    alt: "Colleagues working together at laptops",
     title: "Credentials in one place",
     text: "Certificates, training and research are easy to lose in folders. Put them in front of employers in one scroll.",
     puts: ["Certifications with scans", "Experience and education", "Referees, shown only if you choose"],
@@ -130,8 +130,8 @@ export const USE_CASES: readonly UseCase[] = [
   },
   {
     who: "Researchers and academics",
-    photo: "/stock/projects/data-ai.jpg",
-    alt: "A person coding on a laptop",
+    photo: "/stock/landing/lagos-waterfront.jpg",
+    alt: "Aerial view of the Lagos waterfront and bridge",
     title: "Publications beside your CV",
     text: "Reviewers and collaborators find your work and your CV in the same place.",
     puts: ["Research and publications", "A projects-first CV layout", "Contact details you control"],

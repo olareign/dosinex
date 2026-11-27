@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, type Project } from "./schemas";
-import { currentPreview, hostOf, needsCover, projectCover, stockPhotoUrl } from "./covers";
+import { coverUrl, currentPreview, hostOf, needsCover, projectCover } from "./covers";
 
 const base: Project = {
   id: "p",
-  title: "Geriatric Centre",
+  title: "Water treatment plant",
   location: "Surulere",
   category: "healthcare",
   role: "Site Engineer",
@@ -30,30 +30,31 @@ describe("projectCover", () => {
 
   it("uses the website picture when there is no photo", () => {
     const p = { ...base, websiteUrl: "https://www.acme.test/", preview: preview() };
-    expect(projectCover(p)).toEqual({ url: "https://blob.test/p.png", alt: "Geriatric Centre, acme.test", kind: "preview" });
+    expect(projectCover(p)).toEqual({ url: "https://blob.test/p.png", alt: "Water treatment plant, acme.test", kind: "preview" });
   });
 
   it("ignores a preview read from a different link", () => {
     const p = { ...base, websiteUrl: "https://new.test/", preview: preview() };
     expect(currentPreview(p)).toBeUndefined();
-    expect(projectCover(p).kind).toBe("stock");
+    expect(projectCover(p).kind).toBe("empty");
   });
 
   it("ignores a preview once the link is removed", () => {
-    expect(projectCover({ ...base, preview: preview() }).kind).toBe("stock");
+    expect(projectCover({ ...base, preview: preview() }).kind).toBe("empty");
   });
 
-  it("falls back to a stock photo for the category, and needs a cover", () => {
-    expect(projectCover(base)).toMatchObject({ url: "/stock/projects/healthcare.jpg", kind: "stock" });
+  it("with no photo of its own shows an empty frame, never a stock photo, and needs a cover", () => {
+    expect(projectCover(base)).toEqual({ kind: "empty", alt: "Water treatment plant: no photo yet" });
+    expect(coverUrl(projectCover(base))).toBeUndefined();
     expect(needsCover(base)).toBe(true);
     expect(needsCover({ ...base, images: [{ url: "https://blob.test/a.jpg", isCover: true }] })).toBe(false);
   });
 
-  it("has a stock photo and alt text for every category", () => {
+  it("never points at a stock picture, whatever the category", () => {
     for (const c of CATEGORIES) {
       const cover = projectCover({ ...base, category: c });
-      expect(cover.url).toBe(stockPhotoUrl(c));
-      expect(cover.alt.length).toBeGreaterThan(5);
+      expect(cover.kind).toBe("empty");
+      expect(JSON.stringify(cover)).not.toContain("/stock/");
     }
   });
 });

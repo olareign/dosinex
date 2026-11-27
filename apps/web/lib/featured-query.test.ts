@@ -13,7 +13,7 @@ import {
 const user = (over: Partial<FeaturedUser> & Pick<FeaturedUser, "slug" | "name">): FeaturedUser => ({
   headline: "Engineer",
   location: "Lagos, Nigeria",
-  cover: { url: "/x.jpg", alt: "", kind: "stock" },
+  cover: { kind: "empty", alt: "" },
   isPerson: false,
   views: 0,
   projectViews: 0,

@@ -132,14 +132,14 @@ describe("getFeaturedUsers", () => {
     expect((await getFeaturedUsers(12, now)).map((u) => u.slug)).toEqual(["shown"]);
   });
 
-  it("shows the picture of the most opened project, falling back to a stock photo for its category", async () => {
+  it("leads with the most opened project, and shows an empty frame (never a stock photo) when it has no picture", async () => {
     await addSite("ada-obi", "Ada Obi", {
       projects: [project("p1", "Clinic", "healthcare"), project("p2", "Road", "road")],
     });
     fake.strings.set("views:ada-obi:p:p2", "9");
     const [u] = await getFeaturedUsers(12, now);
     expect(u).toMatchObject({ coverTitle: "Road", projectViews: 9, projects: 2 });
-    expect(u?.cover).toMatchObject({ kind: "stock", url: "/stock/projects/road.jpg" });
+    expect(u?.cover).toEqual({ kind: "empty", alt: "Road: no photo yet" });
   });
 
   it("shows the person's own photo when they uploaded one, over any project picture", async () => {

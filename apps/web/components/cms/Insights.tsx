@@ -284,7 +284,7 @@ function Miniature({ data }: { data: InsightsData }) {
         </div>
         <div className="ov-mini-covers">
           {data.covers.map((c, i) => (
-            <span key={`${c.url}-${i}`}>
+            <span key={`${c.kind === "empty" ? "empty" : c.url}-${i}`}>
               <CoverImage cover={c} sizes="120px" />
             </span>
           ))}

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImageIcon } from "lucide-react";
 import { AutoSlide } from "./AutoSlide";
 import { Avatar } from "./Avatar";
 
@@ -37,12 +37,9 @@ export function PortfolioMock() {
         </div>
       </div>
       <div className="mk-mock-photo">
-        <Image
-          src="/stock/projects/building.jpg"
-          alt="A tall building under construction with a crane"
-          fill
-          sizes="320px"
-        />
+        <span className="sp-frame" role="img" aria-label="Your project photo goes here">
+          <ImageIcon className="sp-frame-glyph" aria-hidden="true" strokeWidth={1.5} />
+        </span>
       </div>
       <div className="mk-hc-chips">
         <span className="mk-chip mk-chip--on">Building</span>
@@ -117,9 +114,9 @@ export function DashboardPreview() {
     ["Projects", "9", "3 with photos"],
   ];
   const top = [
-    ["/stock/projects/healthcare.jpg", "Geriatric Centre", "Healthcare, Lagos", "412"],
-    ["/stock/projects/road.jpg", "Departmental road works", "Roads, Ondo", "268"],
-    ["/stock/projects/education.jpg", "School block, Ilaje", "Education, Ondo", "171"],
+    ["", "Your strongest project", "Category, city", "412"],
+    ["", "Your second project", "Category, city", "268"],
+    ["", "Your third project", "Category, city", "171"],
   ];
   const leads = [
     ["C", "A client", "Can we talk about a clinic build?", "2h", true],
@@ -161,10 +158,12 @@ export function DashboardPreview() {
               </div>
               <div className="mk-dash-card">
                 <b>Most opened projects</b>
-                {top.map(([src, title, sub, n]) => (
+                {top.map(([, title, sub, n]) => (
                   <div key={title} className="mk-top-row">
                     <span className="mk-top-thumb">
-                      <Image src={src ?? ""} alt="" fill sizes="56px" />
+                      <span className="sp-frame" aria-hidden="true">
+                        <ImageIcon className="sp-frame-glyph" strokeWidth={1.5} />
+                      </span>
                     </span>
                     <div>
                       <b>{title}</b>
