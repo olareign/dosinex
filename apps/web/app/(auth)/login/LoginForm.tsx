@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/sp/Field";
 import { PasswordInput } from "@/components/sp/PasswordInput";
@@ -26,12 +27,22 @@ export function LoginForm() {
           spellCheck={false}
           required
           className="sp-input"
+          placeholder="you@example.com or your page address"
           defaultValue={state.identifier}
         />
       </Field>
       <Field id="password" label="Password" required>
-        <PasswordInput id="password" name="password" autoComplete="current-password" required />
+        <PasswordInput
+          id="password"
+          name="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          required
+        />
       </Field>
+      <Link href="/forgot-password" className="au-forgot">
+        Forgot your password?
+      </Link>
       <div>
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </div>

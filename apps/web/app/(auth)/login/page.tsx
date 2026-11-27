@@ -3,8 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo";
-import { ExploreDemo } from "@/components/demo/ExploreDemo";
 import { AuthPanel } from "@/components/AuthPanel";
+import { DemoButtons } from "@/components/site/DemoButtons";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -23,8 +23,7 @@ export default async function LoginPage({ searchParams }: Props) {
   const { error, reset } = await searchParams;
 
   return (
-    <AuthPanel title="Sign in">
-      <p className="sp-lead">Manage your Dosinex page.</p>
+    <AuthPanel title="Welcome back" lead="Sign in to your page or your hiring account.">
       {reset && (
         <p className="sp-note" role="status">
           Password updated. Sign in with your new password.
@@ -36,12 +35,15 @@ export default async function LoginPage({ searchParams }: Props) {
         </p>
       )}
       <LoginForm />
-      <p className="sp-annot">
-        <Link href="/forgot-password">Forgot your password?</Link>
-        {" · "}
-        <Link href="/signup">Create your page</Link>
+      <p className="au-alt">
+        New to Dosinex? <Link href="/signup">Create your page</Link> or <Link href="/signup?as=recruiter">start hiring</Link>
       </p>
-      {demoEnabled() && <ExploreDemo />}
+      {demoEnabled() && (
+        <>
+          <div className="au-divider">or look around first</div>
+          <DemoButtons intro="Step into the real product with sample data. Nothing you do there is sent or charged." />
+        </>
+      )}
     </AuthPanel>
   );
 }

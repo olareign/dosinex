@@ -25,29 +25,24 @@ export default async function OnboardingPage({ searchParams }: Props) {
   const siteHost = siteUrl ? new URL(siteUrl).host : "dosinex";
 
   return (
-    <AuthPanel title={hiring ? "Find professionals" : "Claim your page"}>
-      <nav className="ob-switch" aria-label="Account type">
+    <AuthPanel
+      title={hiring ? "Set up your hiring account" : "Claim your page"}
+      lead={
+        hiring
+          ? `Search professionals who chose to be found and see the work behind each profile. Free for ${RECRUITER_TRIAL_DAYS} days, no card needed.`
+          : "Pick the address clients will visit, then tell us who you are. You fill in projects and photos next."
+      }
+      side={hiring ? "hiring" : "talent"}
+    >
+      <nav className="au-switch" aria-label="Account type">
         <Link href="/onboarding" aria-current={hiring ? undefined : "page"}>
-          I want a professional page
+          I want a page
         </Link>
         <Link href="/onboarding?as=recruiter" aria-current={hiring ? "page" : undefined}>
           I&apos;m hiring
         </Link>
       </nav>
-      {hiring ? (
-        <>
-          <p>
-            Search professionals who chose to be found, see the work behind each profile, shortlist and message them.
-            Free for {RECRUITER_TRIAL_DAYS} days, no card needed.
-          </p>
-          <RecruiterForm />
-        </>
-      ) : (
-        <>
-          <p>Pick the address clients will visit, then tell us who you are. You fill in projects and photos next.</p>
-          <OnboardingForm siteHost={siteHost} />
-        </>
-      )}
+      {hiring ? <RecruiterForm /> : <OnboardingForm siteHost={siteHost} />}
     </AuthPanel>
   );
 }

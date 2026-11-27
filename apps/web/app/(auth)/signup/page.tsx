@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Briefcase, UserRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthPanel } from "@/components/AuthPanel";
@@ -24,30 +25,25 @@ export default async function SignupPage({ searchParams }: Props) {
   const siteHost = siteUrl ? new URL(siteUrl).host : "dosinex";
 
   return (
-    <AuthPanel title={hiring ? "Find professionals" : "Create your page"}>
-      <nav className="ob-switch" aria-label="Account type">
+    <AuthPanel
+      title={hiring ? "Start hiring on Dosinex" : "Create your page"}
+      lead={
+        hiring
+          ? `Search professionals who chose to be found. Free for ${RECRUITER_TRIAL_DAYS} days, no card needed.`
+          : "Free for any profession. Tell us who you are and pick your address; you add your work next."
+      }
+      side={hiring ? "hiring" : "talent"}
+    >
+      <nav className="au-switch" aria-label="Account type">
         <Link href="/signup" aria-current={hiring ? undefined : "page"}>
-          I want a professional page
+          <UserRound size={17} aria-hidden="true" /> I want a page
         </Link>
         <Link href="/signup?as=recruiter" aria-current={hiring ? "page" : undefined}>
-          I&apos;m hiring
+          <Briefcase size={17} aria-hidden="true" /> I&apos;m hiring
         </Link>
       </nav>
-      {hiring ? (
-        <>
-          <p className="sp-lead">
-            Search professionals who chose to be found and see the work behind each profile. Free for{" "}
-            {RECRUITER_TRIAL_DAYS} days, no card needed.
-          </p>
-          <RecruiterSignupForm />
-        </>
-      ) : (
-        <>
-          <p className="sp-lead">Tell us who you are and pick your address. You add your work next.</p>
-          <SignupForm siteHost={siteHost} />
-        </>
-      )}
-      <p className="sp-annot">
+      {hiring ? <RecruiterSignupForm /> : <SignupForm siteHost={siteHost} />}
+      <p className="au-alt">
         Already have an account? <Link href="/login">Sign in</Link>
       </p>
     </AuthPanel>

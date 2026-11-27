@@ -18,12 +18,12 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   const valid = token ? (await peekResetToken(token)) !== null : false;
 
   return (
-    <AuthPanel title="Choose a new password">
+    <AuthPanel
+      title="Choose a new password"
+      lead={valid && token ? "You will be signed out everywhere and sign in again with it." : undefined}
+    >
       {valid && token ? (
-        <>
-          <p className="sp-lead">Pick a new password. You will be signed out everywhere and sign in again with it.</p>
-          <ResetForm token={token} />
-        </>
+        <ResetForm token={token} />
       ) : (
         <ExpiredLink />
       )}
