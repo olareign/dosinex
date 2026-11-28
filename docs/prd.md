@@ -7,6 +7,10 @@
 > **Status (Oct 2026): this is the original brief.** It was written for one civil engineer's portfolio. Dosinex is now live at
 > <https://dosinex.com> and open to every profession, with a CV builder, AI tailoring of a CV to a job, enquiries and
 > insights. Where this document and the code or the README differ, the code and the README are right.
+>
+> Features added since: hiring teams and paid plans ([business-baseline.md](business-baseline.md),
+> [billing.md](billing.md)), the recruiter workspace ([recruiter-workspace.md](recruiter-workspace.md)) and assessments
+> ([assessments.md](assessments.md)). Those documents are the source of truth for their features.
 
 ---
 

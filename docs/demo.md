@@ -18,6 +18,12 @@ demo screen switches side, resets the demo, or leaves.
 - Seed data is in `content/demo-seed.ts`; all fictitious, emails on the reserved `.invalid` domain, zero phone numbers.
   **A new feature updates the seed in the same change.**
 
+## Planned for assessments and the recruiter workspace
+
+The recruiter demo gets three roles with people in every pipeline stage, and one assessment with submitted, in-progress
+and expired attempts (one with integrity notes, one waiting for marking). The demo professional gets one open
+invitation. Nothing is emailed, AI marking uses the same daily limit, and reset clears it all.
+
 ## What is verified
 
 12 tests in `lib/demo.test.ts` (seed, idempotent seed, isolation both ways, opt-in, Featured/sitemap, reserved address,

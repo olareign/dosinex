@@ -28,3 +28,11 @@ reload → "already on your account", days unchanged).
 
 **The one manual live check before turning it on:** with the live key and webhook set, buy the ₦1,500 pass on your own
 account, confirm Plan shows Pro until 7 days from now and Paystack's dashboard shows the webhook delivered with 200.
+
+## Planned: assessment allowances (not built)
+
+Agreed 28 Nov 2026, see [assessments.md](assessments.md). Each recruiter plan includes a monthly number of assessment
+candidates (trial 5, Recruiter 10, Business 50). Over the allowance, per-candidate credits will be sold as a one-off
+Paystack payment through the same `startCheckout` / `settlePayment` path, so the same verify-before-grant rule applies.
+Allowances are counted from sent invitations in the database, reset on the plan's own monthly date, and checked in the
+same transaction that sends the invitations so two sends cannot overrun it.
