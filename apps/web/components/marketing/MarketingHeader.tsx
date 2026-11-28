@@ -22,11 +22,8 @@ export function MarketingHeader() {
             links={NAV}
             footer={
               <>
-                <Link href={CTA.page.href} className="mk-btn mk-btn--primary">
-                  {CTA.page.label}
-                </Link>
-                <Link href={CTA.hire.href} className="mk-btn mk-btn--ghost">
-                  {CTA.hire.label}
+                <Link href={CTA.start.href} className="mk-btn mk-btn--primary">
+                  {CTA.start.label}
                 </Link>
                 <Link href="/login" className="mk-btn mk-btn--ghost">
                   Sign in

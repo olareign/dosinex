@@ -9,6 +9,8 @@
  * cards and the form's own submit button all say the same words. What each costs is said beside the button, not in it.
  */
 export const CTA = {
+  /** The header's one button: the sign-up screen, where the person picks Professional or Hiring team. */
+  start: { label: "Get started", href: "/signup" },
   page: { label: "Create your page", href: "/signup" },
   hire: { label: "Start hiring", href: "/signup?as=recruiter" },
   hireDemo: { label: "Try the hiring demo", href: "/login#explore" },
