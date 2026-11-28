@@ -230,7 +230,7 @@ export function PricingPlans() {
             </div>
           </div>
           <Link href="/signup" className="hm-btn hm-btn-primary">
-            Start free, upgrade any time
+            Create your page
           </Link>
         </article>
         <article
@@ -303,7 +303,7 @@ export function PricingPlans() {
             </div>
           </div>
           <Link href="/signup?as=recruiter" className="hm-btn hm-btn-ghost">
-            Start free trial
+            Start hiring
           </Link>
         </article>
       </div>

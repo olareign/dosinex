@@ -36,10 +36,10 @@ export default async function OnboardingPage({ searchParams }: Props) {
     >
       <nav className="au-switch" aria-label="Account type">
         <Link href="/onboarding" aria-current={hiring ? undefined : "page"}>
-          I want a page
+          Professional
         </Link>
         <Link href="/onboarding?as=recruiter" aria-current={hiring ? "page" : undefined}>
-          I&apos;m hiring
+          Hiring team
         </Link>
       </nav>
       {hiring ? <RecruiterForm /> : <OnboardingForm siteHost={siteHost} />}

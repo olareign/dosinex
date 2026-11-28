@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { AUDIENCE, FAQS, FEATURES, USE_CASES, type UseCase } from "@/content/marketing";
+import { AUDIENCE, CTA, FAQS, FEATURES, USE_CASES, type UseCase } from "@/content/marketing";
 import { AutoSlide } from "./AutoSlide";
 import { Deco, type DecoKind } from "./Deco";
 import { Icon } from "./icons";
@@ -261,10 +261,15 @@ export function CtaBand() {
         <Deco kinds={["lines", "arcs"]} tone="white" />
         <div className="mk-cta-inner">
           <h2 id="cta-title">Put your work in front of the people who matter</h2>
-          <p>Create your page in a few minutes. It is free, and you decide who can find you.</p>
-          <MarketingButton href="/signup" onDark>
-            Create your page
-          </MarketingButton>
+          <p>Create your page in a few minutes, free, and decide who can find you. Or start hiring from real work.</p>
+          <div className="mk-cta-actions">
+            <MarketingButton href={CTA.page.href} onDark>
+              {CTA.page.label}
+            </MarketingButton>
+            <MarketingButton href={CTA.hire.href} variant="ghost" onDark>
+              {CTA.hire.label}
+            </MarketingButton>
+          </div>
         </div>
       </section>
     </div>

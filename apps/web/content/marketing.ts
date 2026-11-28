@@ -4,6 +4,16 @@
  * invented names, quotes or results. Real stories belong here only once real users have agreed to them.
  */
 
+/**
+ * The calls to action, named once. One action keeps one name everywhere: the header, the hero, the footer, the pricing
+ * cards and the form's own submit button all say the same words. What each costs is said beside the button, not in it.
+ */
+export const CTA = {
+  page: { label: "Create your page", href: "/signup" },
+  hire: { label: "Start hiring", href: "/signup?as=recruiter" },
+  hireDemo: { label: "Try the hiring demo", href: "/login#explore" },
+} as const;
+
 export const NAV = [
   { href: "/product", label: "For professionals" },
   { href: "/hiring", label: "For hiring teams" },
@@ -176,7 +186,7 @@ export const FOOTER_COLUMNS = [
       { label: "Tailor your CV", href: "/product#how-it-works" },
       { label: "Pro passes", href: "/pricing" },
       { label: "Featured pages", href: "/featured" },
-      { label: "Create your page", href: "/signup" },
+      { label: CTA.page.label, href: CTA.page.href },
     ],
   },
   {
@@ -184,8 +194,8 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: "How sourcing works", href: "/hiring" },
       { label: "Recruiter plan", href: "/pricing#hiring" },
-      { label: "Start a free trial", href: "/signup?as=recruiter" },
-      { label: "Try the hiring demo", href: "/login#explore" },
+      { label: CTA.hire.label, href: CTA.hire.href },
+      { label: CTA.hireDemo.label, href: CTA.hireDemo.href },
     ],
   },
   {

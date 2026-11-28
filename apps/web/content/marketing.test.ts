@@ -1,8 +1,16 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { RESERVED_SLUGS } from "./schemas";
-import { FOOTER_COLUMNS, marketingImagePaths, NAV, USE_CASES } from "./marketing";
+import { CTA, FOOTER_COLUMNS, marketingImagePaths, NAV, USE_CASES } from "./marketing";
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return sources(full);
+    return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [full] : [];
+  });
+}
 
 describe("marketing content", () => {
   it("only points at pictures that exist in /public", () => {
@@ -52,5 +60,23 @@ describe("marketing content", () => {
     expect(new Set(slugs).size).toBe(slugs.length);
     const linked = FOOTER_COLUMNS.flatMap((c) => c.links.map((l) => l.href)).filter((h) => h.startsWith("/use-cases#"));
     expect(linked.sort()).toEqual(slugs.map((s) => `/use-cases#${s}`).sort());
+  });
+
+  it("names each call to action once, with the same words on every page", () => {
+    expect(CTA.page.label).toBe("Create your page");
+    expect(CTA.hire.label).toBe("Start hiring");
+    const dirs = ["app/(marketing)", "app/(auth)", "components/home", "components/marketing", "components/site"];
+    const old = [
+      "Create your page, free",
+      "Create my page",
+      "Start free trial",
+      "Start a 14-day free trial",
+      "Start a free trial",
+      "Start free, upgrade any time",
+    ];
+    for (const file of dirs.flatMap((d) => sources(path.join(process.cwd(), d)))) {
+      const text = readFileSync(file, "utf8");
+      for (const label of old) expect(text, `${label} in ${file}`).not.toContain(label);
+    }
   });
 });

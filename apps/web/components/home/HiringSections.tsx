@@ -49,10 +49,10 @@ export function HiringHero() {
           </p>
           <div className="hm-stack-sm" style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
             <Link href="/signup?as=recruiter" className="hm-btn hm-btn-primary" style={{ minHeight: "54px" }}>
-              Start a 14-day free trial
+              Start hiring
             </Link>
             <Link href="#explore" className="hm-btn hm-btn-ghost" style={{ minHeight: "54px" }}>
-              Open the hiring demo
+              Try the hiring demo
             </Link>
           </div>
           <span style={{ color: "var(--muted)", fontSize: "14.5px" }}>
@@ -505,7 +505,7 @@ export function HiringTrust() {
             After a 14-day free trial. Your shortlist is kept if you stop.
           </span>
           <Link href="/signup?as=recruiter" className="hm-btn hm-btn-primary">
-            Start free trial
+            Start hiring
           </Link>
           <span style={{ color: "var(--muted)", fontSize: "13.5px", textAlign: "center" }}>
             Need several recruiters on one account? Email us for a team plan.

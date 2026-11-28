@@ -126,14 +126,14 @@ export default function ProductPage() {
           </span>
           <h1>Your work, in one place people can trust</h1>
           <p>
-            A page for your projects, roles and certificates; a CV tailored to each job; and a way for clients and hiring
-            teams to reach you. Free for any profession.
+            A page for your projects, roles and certificates; a CV tailored to each job; and a way for clients and
+            hiring teams to reach you. Free for any profession.
           </p>
           <div className="mk-hero-actions">
             <MarketingButton href="/pricing" variant="ghost">
               See Pro
             </MarketingButton>
-            <MarketingButton href="/signup">Create your page, free</MarketingButton>
+            <MarketingButton href="/signup">Create your page</MarketingButton>
           </div>
         </div>
       </section>
