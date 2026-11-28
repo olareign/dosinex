@@ -105,9 +105,6 @@
   .mk-header .mk-nav, .mk-header .mk-signin { display: none; }
   .mk-menu { display: block; }
 }
-@media (max-width: 900px) {
-  .mk-header .mk-header-second { display: none; }
-}
 @media (max-width: 520px) {
   .mk-header .mk-header-cta { display: none; }
 }

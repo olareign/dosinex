@@ -63,6 +63,7 @@ describe("marketing content", () => {
   });
 
   it("names each call to action once, with the same words on every page", () => {
+    expect(CTA.start.label).toBe("Get started");
     expect(CTA.page.label).toBe("Create your page");
     expect(CTA.hire.label).toBe("Start hiring");
     const dirs = ["app/(marketing)", "app/(auth)", "components/home", "components/marketing", "components/site"];
