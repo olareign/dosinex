@@ -151,5 +151,5 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const params = filtersToParams(filters);
   params.set("q", text.trim());
   params.set("via", by);
-  redirect(`/recruit?${params.toString()}`);
+  redirect(`/recruit/find?${params.toString()}`);
 }

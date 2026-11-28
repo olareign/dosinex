@@ -13,6 +13,7 @@ import { collections, type CollectionName } from "@/content/schemas";
 import { getCmsContext } from "@/lib/cms-data";
 import { myInvites } from "@/lib/hiring";
 import "@/styles/cms.css";
+import "@/styles/shell.css";
 
 export const metadata: Metadata = { title: { default: "Dashboard", template: "%s · Dashboard · Dosinex" } };
 
@@ -55,26 +56,31 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard", label: "Overview", icon: "overview", group: "Workspace" },
     { href: "/dashboard/profile", label: "Profile", icon: "profile", group: "Your page" },
     { href: "/dashboard/design", label: "Design", icon: "design", group: "Your page" },
-    ...NAV_COLLECTIONS.map((name) => ({
-      href: `/dashboard/${name}`,
-      label: collections[name].label,
-      icon: name,
+    {
+      href: "/dashboard/experiences",
+      label: "Your content",
+      icon: "content",
       group: "Your page",
-      count: draft[name].length,
-    })),
-    { href: "/dashboard/tailor", label: "Tailor to a job", icon: "tailor", group: "Share" },
-    { href: "/dashboard/cv", label: "CV", icon: "cv", group: "Share" },
-    { href: "/dashboard/leads", label: "Leads", icon: "leads", group: "Share", badge: unread },
+      children: NAV_COLLECTIONS.map((name) => ({
+        href: `/dashboard/${name}`,
+        label: collections[name].label,
+        icon: name,
+        count: draft[name].length,
+      })),
+    },
+    { href: "/dashboard/tailor", label: "Tailor to a job", icon: "tailor", group: "Get hired" },
+    { href: "/dashboard/cv", label: "CV", icon: "cv", group: "Get hired" },
+    { href: "/dashboard/leads", label: "Leads", icon: "leads", group: "Get hired", badge: unread },
     {
       href: "/dashboard/assessments",
       label: "Assessments",
       icon: "assessments",
-      group: "Share",
+      group: "Get hired",
       badge: openInvites || undefined,
       badgeLabel: "to do",
     },
-    { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Share" },
-    { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Share" },
+    { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Account" },
+    { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Account" },
   ];
   const labels = Object.fromEntries([
     ...NAV_COLLECTIONS.map((n) => [n, collections[n].label]),
@@ -94,21 +100,19 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <NavDrawerProvider>
         {account.isDemo && <DemoBar kind="professional" />}
         <div className="cms">
-          <Sidebar
-            slug={account.slug}
-            name={draft.profile.name}
-            avatar={draft.profile.avatar}
-            items={items}
-            live={Boolean(published)}
-            locked={locked}
-            chart={locked ? undefined : <ViewsChart days={weekViews} />}
-          />
+          <Sidebar items={items} locked={locked} chart={locked ? undefined : <ViewsChart days={weekViews} />} />
           <div className="cms-main">
             <TopBar
               state={publishState(draft, published)}
               updatedAt={draft.updatedAt}
               labels={labels}
               locked={locked}
+              user={{
+                name: draft.profile.name,
+                slug: account.slug,
+                avatar: draft.profile.avatar,
+                live: Boolean(published),
+              }}
             />
             <SetupGate locked={locked}>{children}</SetupGate>
           </div>

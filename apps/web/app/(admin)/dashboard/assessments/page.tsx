@@ -63,7 +63,7 @@ export default async function AssessmentsPage() {
                     </td>
                     <td style={{ textAlign: "right" }}>
                       <Link
-                        href={`/assess/${i.id}`}
+                        href={`/dashboard/assessments/${i.id}`}
                         className={`sp-btn ${i.effective === "invited" || i.effective === "accepted" || i.effective === "in_progress" ? "sp-btn--primary" : "sp-btn--ghost"}`}
                       >
                         {action(i.effective)}

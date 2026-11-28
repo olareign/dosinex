@@ -33,7 +33,7 @@ export default async function CandidatePage({ params, searchParams }: Props) {
 
   return (
     <main className="rc-page rc-profile">
-      <Link href={`/recruit${search ? `?${search}` : ""}`} className="rc-back">
+      <Link href={`/recruit/find${search ? `?${search}` : ""}`} className="rc-back">
         ← Back to results
       </Link>
       <header className="rc-profile-head">

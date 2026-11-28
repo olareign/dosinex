@@ -15,7 +15,7 @@ export default function RecruitError({ error, reset }: { error: Error & { digest
         <Button variant="primary" onClick={reset}>
           Try again
         </Button>
-        <Link href="/recruit" className="sp-btn sp-btn--ghost">
+        <Link href="/recruit/find" className="sp-btn sp-btn--ghost">
           Back to search
         </Link>
       </div>

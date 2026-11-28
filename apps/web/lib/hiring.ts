@@ -19,7 +19,7 @@ import {
   type Score,
   type Stage,
 } from "@/content/assessments";
-import type { Candidate } from "@/content/discovery";
+import { parsePlainQuery, searchCandidates, type Candidate } from "@/content/discovery";
 import { isDemoSlug } from "@/content/schemas";
 import type { RecruiterRecord } from "./store/recruiters";
 import { suggestMark } from "./assessment-ai";
@@ -385,3 +385,118 @@ export async function progressOf(inv: Attempt) {
 }
 
 export const EVENT_WORDS = EVENT_TEXT;
+
+// ── The recruiter's Home ───────────────────────────────────────────────────
+
+export type TodoItem = {
+  key: string;
+  slug?: string;
+  name: string;
+  text: string;
+  tag: "replied" | "follow-up" | "mark" | "gone";
+  href: string;
+  action: string;
+};
+
+/** A message with no reply this long is due a follow-up. */
+export const FOLLOW_UP_DAYS = 5;
+
+/**
+ * What needs the recruiter today, built from their own records: replies to answer, follow-ups after five quiet days,
+ * written answers waiting for a mark, and people who stopped being findable. Oldest first.
+ */
+export async function homeFor(r: RecruiterRecord, now = new Date()) {
+  const [roles, people] = await Promise.all([hiring().listRoles(r.email), peopleFor(r.isDemo)]);
+  const open = roles.filter((x) => !x.closedAt);
+  const todo: (TodoItem & { at: string })[] = [];
+  const memberLists = await Promise.all(
+    open.map(async (role) => ({ role, members: await hiring().members(r.email, role.id) })),
+  );
+  const inRole = new Map<string, Set<string>>();
+  for (const { role, members } of memberLists) {
+    inRole.set(role.id, new Set(members.map((m) => m.slug)));
+    for (const m of members) {
+      const p = people.get(m.slug);
+      const name = p?.name ?? m.slug;
+      const href = `/recruit/roles/${role.id}`;
+      if (!p && m.stage !== "hired" && m.stage !== "not_a_fit")
+        todo.push({
+          key: `g-${role.id}-${m.slug}`,
+          name,
+          text: `${role.title} · no longer available in search`,
+          tag: "gone",
+          href,
+          action: "Open role",
+          at: m.stageAt,
+        });
+      else if (m.stage === "replied")
+        todo.push({
+          key: `r-${role.id}-${m.slug}`,
+          slug: m.slug,
+          name: `${name} replied`,
+          text: `${role.title} · answer them or move them on`,
+          tag: "replied",
+          href,
+          action: "Open",
+          at: m.stageAt,
+        });
+      else if (m.stage === "contacted" && now.getTime() - new Date(m.stageAt).getTime() > FOLLOW_UP_DAYS * 86_400_000)
+        todo.push({
+          key: `f-${role.id}-${m.slug}`,
+          slug: m.slug,
+          name: `Follow up with ${name}`,
+          text: `${role.title} · contacted over ${FOLLOW_UP_DAYS} days ago`,
+          tag: "follow-up",
+          href: `/recruit/candidates/${m.slug}`,
+          action: "Message",
+          at: m.stageAt,
+        });
+    }
+  }
+  let toMark = 0;
+  const assessmentRows: {
+    id: string;
+    title: string;
+    roleTitle: string;
+    waiting: number;
+    submitted: number;
+    sent: number;
+  }[] = [];
+  for (const role of open) {
+    for (const a of (await hiring().listAssessments(r.email, role.id)).filter((x) => x.closesAt).slice(0, 3)) {
+      const res = await results(r, a.id, now);
+      if (!res) continue;
+      const waiting = res.rows.filter((x) => x.score && x.score.waiting > 0).length;
+      toMark += waiting;
+      assessmentRows.push({
+        id: a.id,
+        title: a.title,
+        roleTitle: role.title,
+        waiting,
+        submitted: res.rows.filter((x) => x.status === "submitted").length,
+        sent: res.rows.length,
+      });
+      if (waiting)
+        todo.push({
+          key: `m-${a.id}`,
+          name: `${waiting} ${waiting === 1 ? "answer" : "answers"} to mark`,
+          text: `${a.title} · ${role.title}`,
+          tag: "mark",
+          href: `/recruit/assessments/${a.id}/results`,
+          action: "Mark",
+          at: a.closesAt ?? a.createdAt,
+        });
+    }
+  }
+  todo.sort((a, b) => a.at.localeCompare(b.at));
+  return { roles: open, memberLists, inRole, people, todo, toMark, assessmentRows };
+}
+
+/** People who match a role's brief and are not in it yet, best match first. Nothing is stored: it is the live search. */
+export function suggestionsFor(brief: string, pool: Map<string, Candidate>, already: Set<string>, limit = 3) {
+  if (!brief.trim()) return [];
+  return searchCandidates(
+    [...pool.values()].filter((c) => !already.has(c.slug)),
+    parsePlainQuery(brief),
+  ).slice(0, limit);
+}

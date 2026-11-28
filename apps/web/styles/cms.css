@@ -3735,3 +3735,49 @@ textarea.tl-big {
   border-top: 1px solid rgba(255, 255, 255, 0.2);
   color: rgba(255, 255, 255, 0.78);
 }
+
+/* A collapsible group in the menu: the six page sections sit under one "Your content" line. */
+.cms-nav-group > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--side-ink);
+  font: 500 14px/1 var(--font-sans);
+  cursor: pointer;
+  list-style: none;
+}
+.cms-nav-group > summary::-webkit-details-marker {
+  display: none;
+}
+.cms-nav-group > summary:hover {
+  background: color-mix(in srgb, var(--side-ink) 8%, transparent);
+}
+.cms-nav-group > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.cms-nav-chev {
+  margin-left: 6px;
+  transition: transform 0.15s;
+}
+.cms-nav-group[open] .cms-nav-chev {
+  transform: rotate(180deg);
+}
+.cms-nav-sub {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 21px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--side-ink) 22%, transparent);
+}
+.cms-nav-sub a {
+  height: 34px;
+  font-size: 13.5px;
+}
+.cms-nav-sub a[aria-current="page"]::before {
+  display: none;
+}

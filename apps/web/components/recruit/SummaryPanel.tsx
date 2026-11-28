@@ -34,7 +34,8 @@ export function SummaryPanel({ slug, search, searched }: { slug: string; search:
       )}
       {!summary && !error && (
         <p className="rc-dim">
-          A short read of this profile{searched ? " against your search" : ""}: what is relevant, and what it does not show.
+          A short read of this profile{searched ? " against your search" : ""}: what is relevant, and what it does not
+          show.
         </p>
       )}
       {summary && (

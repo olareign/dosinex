@@ -51,7 +51,7 @@ export default async function RolePage({ params, searchParams }: Props) {
         </div>
         <div className="hr-actions">
           <Link
-            href={`/recruit${role.brief ? `?q=${encodeURIComponent(role.brief)}` : ""}`}
+            href={`/recruit/find${role.brief ? `?q=${encodeURIComponent(role.brief)}` : ""}`}
             className="sp-btn sp-btn--primary"
           >
             Find people for this role
@@ -77,8 +77,8 @@ export default async function RolePage({ params, searchParams }: Props) {
         <>
           {members.length === 0 && (
             <p className="rc-empty">
-              Nobody in this role yet. <Link href="/recruit">Search</Link> and press “Add to {role.title}” on anyone who
-              fits.
+              Nobody in this role yet. <Link href="/recruit/find">Search</Link> and press “Add to {role.title}” on
+              anyone who fits.
             </p>
           )}
           <div className="hr-board" role="list" aria-label="Pipeline stages">

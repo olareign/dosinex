@@ -1195,3 +1195,60 @@
 .ax-banner > span:first-child {
   flex: 1 1 320px;
 }
+
+/* Recruiter Home */
+.hr-kpis--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.hr-kpi--att {
+  border-left: 4px solid #f59e0b;
+}
+.hr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-list li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 18px;
+  border-top: 1px solid var(--hairline);
+}
+.hr-list li:first-child {
+  border-top: 0;
+}
+.hr-list small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+.hr-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+.hr-dot--replied {
+  background: var(--cured);
+}
+.hr-dot--follow-up {
+  background: #3b82f6;
+}
+.hr-dot--mark {
+  background: #f59e0b;
+}
+.hr-dot--gone {
+  background: var(--hivis-ink);
+}
+.hr-mini {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+@media (max-width: 1100px) {
+  .hr-kpis--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
