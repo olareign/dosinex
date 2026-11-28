@@ -4,6 +4,7 @@ import { redis } from "../redis";
 import { keys } from "../redis-keys";
 import { adminStore, type AdminStore } from "./admin";
 import { credStore, type CredStore, type KV } from "./credentials";
+import { hiringStore, type HiringStore } from "./hiring";
 import { kvFor } from "./kv";
 import { leadStore, type LeadStore } from "./leads";
 import { paymentStore, type PaymentStore } from "./payments";
@@ -24,6 +25,7 @@ export const credentialStore = (): CredStore => credStore(db);
 export const leads = (): LeadStore => leadStore(db);
 export const payments = (): PaymentStore => paymentStore(db);
 export const recruiters = (): RecruiterStore => recruiterStore(db);
+export const hiring = (): HiringStore => hiringStore(db);
 export const tailored = (): TailoredStore => tailoredStore(db);
 export const sites = (): SiteStore =>
   siteStore(db, async (slug) => {
