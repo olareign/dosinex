@@ -201,7 +201,7 @@ export function FeatureCards() {
 
 export function UseCaseCard({ useCase }: { useCase: UseCase }) {
   return (
-    <article className="mk-usecase mk-lift">
+    <article id={useCase.slug} className="mk-usecase mk-lift">
       <div className="mk-usecase-photo">
         <Image src={useCase.photo} alt={useCase.alt} fill sizes="(max-width: 900px) 100vw, 360px" />
         <span className="mk-usecase-who">{useCase.who}</span>

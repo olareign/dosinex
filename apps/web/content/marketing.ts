@@ -7,20 +7,10 @@
 export const NAV = [
   { href: "/product", label: "For professionals" },
   { href: "/hiring", label: "For hiring teams" },
+  { href: "/use-cases", label: "Use cases" },
   { href: "/featured", label: "Featured" },
   { href: "/pricing", label: "Pricing" },
 ] as const;
-
-export const LANDING = {
-  skyline: { src: "/stock/landing/lagos-skyline.jpg", alt: "Lagos skyline under a blue sky" },
-  waterfront: { src: "/stock/landing/lagos-waterfront.jpg", alt: "Aerial view of the Lagos waterfront and bridge" },
-  bridge: { src: "/stock/landing/lekki-bridge.jpg", alt: "The Lekki-Ikoyi cable-stayed bridge" },
-  traffic: { src: "/stock/landing/lagos-traffic.jpg", alt: "Aerial view of a busy Lagos street" },
-  crafts: { src: "/stock/landing/crafts-market.jpg", alt: "A crafts market stall with masks and paintings" },
-  fabrics: { src: "/stock/landing/fabrics.jpg", alt: "Folded African wax-print fabrics" },
-  classroom: { src: "/stock/landing/classroom.jpg", alt: "A girl reading in a crowded classroom" },
-  team: { src: "/stock/landing/team-laptops.jpg", alt: "Colleagues working together at laptops" },
-} as const;
 
 export const AUDIENCE = [
   "Job seekers",
@@ -77,6 +67,8 @@ export type FeatureIcon =
   | "wand";
 
 export type UseCase = {
+  /** The anchor on the use-cases page, so a link can open straight at this group. */
+  slug: string;
   /** Who it is for, as a group. Never a named person. */
   who: string;
   photo: string;
@@ -89,49 +81,55 @@ export type UseCase = {
 
 export const USE_CASES: readonly UseCase[] = [
   {
+    slug: "engineers",
     who: "Engineers and builders",
-    photo: "/stock/landing/lekki-bridge.jpg",
-    alt: "The Lekki-Ikoyi cable-stayed bridge",
+    photo: "/stock/people/road.jpg",
+    alt: "A paving crew and engineers on a road site",
     title: "One link on every bid",
     text: "Show the buildings, roads and sites you have delivered, then send a single link instead of a heavy PDF.",
     puts: ["Projects with role, location and status", "Registrations and certificates", "A CV clients can download"],
   },
   {
+    slug: "freelancers",
     who: "Freelancers and consultants",
-    photo: "/stock/landing/team-laptops.jpg",
-    alt: "Colleagues working together at laptops",
+    photo: "/stock/people/freelancer.jpg",
+    alt: "A freelancer working on a laptop by a window",
     title: "Let clients check you out before they call",
     text: "Past work and a clear way to get in touch, so the first conversation starts further along.",
     puts: ["Client work and outcomes", "A WhatsApp button and enquiry form", "Your CV, ready to download"],
   },
   {
+    slug: "health-workers",
     who: "Nurses, teachers and health workers",
-    photo: "/stock/landing/team-laptops.jpg",
-    alt: "Colleagues working together at laptops",
+    photo: "/stock/people/health.jpg",
+    alt: "A health worker in a white coat holding a phone, stethoscope around the neck",
     title: "Credentials in one place",
     text: "Certificates, training and research are easy to lose in folders. Put them in front of employers in one scroll.",
     puts: ["Certifications with scans", "Experience and education", "Referees, shown only if you choose"],
   },
   {
+    slug: "designers",
     who: "Architects, designers and makers",
-    photo: "/stock/landing/crafts-market.jpg",
-    alt: "A crafts market stall with masks and paintings",
+    photo: "/stock/people/architect.jpg",
+    alt: "An architect examining a wooden building model on a desk",
     title: "Start the pitch with the portfolio",
     text: "Pick the three projects worth talking through and let the rest sit one tap away.",
     puts: ["Photo-led project pages", "A picture pulled from any project's website", "Light and dark themes"],
   },
   {
+    slug: "students",
     who: "Students and job seekers",
-    photo: "/stock/landing/classroom.jpg",
-    alt: "A girl reading in a crowded classroom",
+    photo: "/stock/people/student.jpg",
+    alt: "A student smiling at her laptop on a bench",
     title: "A proper page before the first job",
     text: "Coursework, volunteering and early projects count. Show them properly and keep it current as you grow.",
     puts: ["Projects and volunteering", "Education and certificates", "One link for every application"],
   },
   {
+    slug: "researchers",
     who: "Researchers and academics",
-    photo: "/stock/landing/lagos-waterfront.jpg",
-    alt: "Aerial view of the Lagos waterfront and bridge",
+    photo: "/stock/people/researcher.jpg",
+    alt: "A scientist looking through a microscope in a lab",
     title: "Publications beside your CV",
     text: "Reviewers and collaborators find your work and your CV in the same place.",
     puts: ["Research and publications", "A projects-first CV layout", "Contact details you control"],
@@ -166,47 +164,41 @@ export const FAQS = [
   },
   {
     q: "Do I need photos for my projects?",
-    a: "No. Add a website link and we read its picture, title and description. Otherwise upload a photo, or we show a stock photo for the category until you do.",
+    a: "No. Add a website link and we read its picture, title and description. Otherwise upload a photo, or the project shows an empty frame until you do.",
   },
 ] as const;
 
 export const FOOTER_COLUMNS = [
   {
-    title: "Product",
+    title: "For professionals",
     links: [
-      { label: "Features", href: "/product" },
-      { label: "CV layouts", href: "/product" },
-      { label: "Enquiries", href: "/product" },
-      { label: "Insights", href: "/product" },
-      { label: "Link previews", href: "/product" },
+      { label: "What you get", href: "/product" },
+      { label: "Tailor your CV", href: "/product#how-it-works" },
+      { label: "Pro passes", href: "/pricing" },
+      { label: "Featured pages", href: "/featured" },
+      { label: "Create your page", href: "/signup" },
+    ],
+  },
+  {
+    title: "For hiring teams",
+    links: [
+      { label: "How sourcing works", href: "/hiring" },
+      { label: "Recruiter plan", href: "/pricing#hiring" },
+      { label: "Start a free trial", href: "/signup?as=recruiter" },
+      { label: "Try the hiring demo", href: "/login#explore" },
     ],
   },
   {
     title: "Made for everyone",
-    links: [
-      { label: "Job seekers", href: "/use-cases" },
-      { label: "Freelancers", href: "/use-cases" },
-      { label: "Students", href: "/use-cases" },
-      { label: "Small businesses", href: "/use-cases" },
-      { label: "Hiring teams", href: "/hiring" },
-    ],
+    links: USE_CASES.map((u) => ({ label: u.who, href: `/use-cases#${u.slug}` })),
   },
   {
-    title: "Explore",
+    title: "Help and account",
     links: [
-      { label: "Featured users", href: "/featured" },
-      { label: "Use cases", href: "/use-cases" },
-      { label: "How it works", href: "/product#how-it-works" },
-      { label: "Pricing", href: "/pricing" },
-    ],
-  },
-  {
-    title: "Account",
-    links: [
+      { label: "Questions", href: "/product#questions" },
       { label: "Sign in", href: "/login" },
-      { label: "Create your page", href: "/signup" },
-      { label: "Start hiring", href: "/signup?as=recruiter" },
       { label: "Reset password", href: "/forgot-password" },
+      { label: "Demo accounts", href: "/login#explore" },
     ],
   },
   {
@@ -220,8 +212,5 @@ export const FOOTER_COLUMNS = [
 
 /** Every picture the marketing pages point at, so a test can check each file exists. */
 export function marketingImagePaths(): string[] {
-  const paths = new Set<string>();
-  for (const l of Object.values(LANDING)) paths.add(l.src);
-  for (const u of USE_CASES) paths.add(u.photo);
-  return [...paths];
+  return [...new Set(USE_CASES.map((u) => u.photo))];
 }

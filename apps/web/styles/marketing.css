@@ -389,6 +389,11 @@
 .mk-footer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6) var(--space-12); padding: 72px 0 48px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
 .mk-footer-top h2 { margin: 0; max-width: 520px; color: #fff; font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 600; }
 .mk-footer-top p { margin: 10px 0 0; max-width: 460px; font-size: 15.5px; }
+.mk-footer-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.mk-footer-model { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 28px; margin: 0; padding: 32px 0; list-style: none; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.mk-footer-model li { display: grid; gap: 4px; align-content: start; font-size: 14px; }
+.mk-footer-model b { color: #fff; font-size: 15px; }
+.mk-usecase { scroll-margin-top: 96px; }
 .mk-footer-grid { display: flex; flex-wrap: wrap; gap: 44px 32px; padding: 56px 0; }
 .mk-footer-brand { flex: 2 1 280px; max-width: 340px; display: grid; gap: 18px; align-content: start; }
 .mk-footer-brand p { margin: 0; font-size: 14.5px; line-height: 1.7; }
@@ -488,6 +493,7 @@
 @media (max-width: 760px) {
   .mk-footer-top { padding: 52px 0 36px; }
   .mk-footer-top h2 { font-size: 24px; }
+  .mk-footer-model { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 28px 0; }
   .mk-footer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; padding: 40px 0; }
   .mk-footer-brand { grid-column: 1 / -1; max-width: none; }
   .mk-cta { padding: 64px 20px; border-radius: 22px; }
