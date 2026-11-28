@@ -25,7 +25,7 @@ export function Toast({
     return () => clearTimeout(t);
   }, [text, error, onClose]);
   return (
-    <div className={`tl-toast${error ? " tl-toast--err" : ""}`} role={error ? "alert" : "status"}>
+    <div className={`ft-toast${error ? " ft-toast--err" : ""}`} role={error ? "alert" : "status"}>
       <span>{text}</span>
       {undo && (
         <button type="button" onClick={undo}>
@@ -124,17 +124,17 @@ export function AddToRoleMenu({
     );
 
   return (
-    <div className="tl-add" ref={box}>
+    <div className="ft-add" ref={box}>
       {inRoles.map((x) => (
         <span key={x.roleId} className={`hr-st hr-st--${x.stage}`}>
           {x.title}: {STAGE_LABEL[x.stage]}
         </span>
       ))}
       {free.length > 0 && (
-        <span className="tl-sbtn">
+        <span className="ft-sbtn">
           <button
             type="button"
-            className="tl-split-main"
+            className="ft-split-main"
             disabled={pending}
             onClick={() => first && void add(first.id, "saved", "")}
           >
@@ -142,7 +142,7 @@ export function AddToRoleMenu({
           </button>
           <button
             type="button"
-            className="tl-split-more"
+            className="ft-split-more"
             aria-label="Choose role and stage"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -152,13 +152,13 @@ export function AddToRoleMenu({
         </span>
       )}
       {open && (
-        <div className="tl-pop" role="dialog" aria-label="Add to a role">
+        <div className="ft-pop" role="dialog" aria-label="Add to a role">
           <h3>Add {name} to</h3>
           <div role="radiogroup" aria-label="Role">
             {free.map((r) => (
-              <label key={r.id} className={`tl-opt${roleId === r.id ? " on" : ""}`}>
+              <label key={r.id} className={`ft-opt${roleId === r.id ? " on" : ""}`}>
                 <input type="radio" name={`role-${slug}`} checked={roleId === r.id} onChange={() => setRoleId(r.id)} />
-                <span className="tl-radio" aria-hidden="true" />
+                <span className="ft-radio" aria-hidden="true" />
                 {r.title}
                 <small>
                   {r.people} {r.people === 1 ? "person" : "people"}
@@ -166,7 +166,7 @@ export function AddToRoleMenu({
               </label>
             ))}
           </div>
-          <label className="tl-lbl">
+          <label className="ft-lbl">
             Stage
             <select className="sp-input" value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
               {BOARD_STAGES.map((s) => (
@@ -176,7 +176,7 @@ export function AddToRoleMenu({
               ))}
             </select>
           </label>
-          <label className="tl-lbl">
+          <label className="ft-lbl">
             Note, only you see it
             <input
               className="sp-input"
@@ -186,7 +186,7 @@ export function AddToRoleMenu({
               placeholder="e.g. Strong on IFRS 16; ask about notice period"
             />
           </label>
-          <div className="tl-two">
+          <div className="ft-two">
             <button type="button" className="sp-btn sp-btn--ghost" onClick={() => setOpen(false)}>
               Cancel
             </button>

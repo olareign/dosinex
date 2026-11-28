@@ -64,18 +64,18 @@ export function TalentList({
   const roleTitle = roles.find((r) => r.id === roleId)?.title;
 
   return (
-    <div className="tl-listwrap">
+    <div className="ft-listwrap">
       {ticked.length > 0 && (
-        <div className="tl-bulk" role="status">
+        <div className="ft-bulk" role="status">
           <span>{ticked.length} selected</span>
           <span style={{ flex: 1 }} />
           {roles.length > 1 && (
-            <label className="sp-visually-hidden" htmlFor="tl-bulk-role">
+            <label className="sp-visually-hidden" htmlFor="ft-bulk-role">
               Role
             </label>
           )}
           {roles.length > 1 && (
-            <select id="tl-bulk-role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+            <select id="ft-bulk-role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.title}
@@ -83,7 +83,7 @@ export function TalentList({
               ))}
             </select>
           )}
-          <button type="button" onClick={addAll} disabled={pending || !roleId} className="tl-bulk-add">
+          <button type="button" onClick={addAll} disabled={pending || !roleId} className="ft-bulk-add">
             {pending ? "Adding…" : roleTitle ? `Add to ${roleTitle}` : "Open a role first"}
           </button>
           <button type="button" onClick={() => setTicked([])}>
@@ -91,19 +91,19 @@ export function TalentList({
           </button>
         </div>
       )}
-      <section className="hr-card tl-list" aria-label="Results">
+      <section className="hr-card ft-list" aria-label="Results">
         {rows.map((r) => (
-          <article key={r.slug} className={`tl-res${r.slug === selected ? " on" : ""}`}>
+          <article key={r.slug} className={`ft-res${r.slug === selected ? " on" : ""}`}>
             <input
               type="checkbox"
-              className="tl-cb"
+              className="ft-cb"
               checked={ticked.includes(r.slug)}
               onChange={() => toggle(r.slug)}
               aria-label={`Select ${r.name}`}
             />
             <a
               href={r.href}
-              className="tl-res-link"
+              className="ft-res-link"
               aria-current={r.slug === selected ? "true" : undefined}
               onClick={(e) => {
                 e.preventDefault();
@@ -111,17 +111,17 @@ export function TalentList({
               }}
             >
               <Avatar name={r.name} size={38} />
-              <span className="tl-res-body">
-                <span className="tl-res-top">
+              <span className="ft-res-body">
+                <span className="ft-res-top">
                   <b>{r.name}</b>
                   <span className={`hr-st hr-st--${r.stageClass}`}>{r.stage}</span>
                 </span>
-                <span className="tl-ln">{r.headline}</span>
-                <span className="tl-mt">
+                <span className="ft-ln">{r.headline}</span>
+                <span className="ft-mt">
                   {r.meta && <span>{r.meta}</span>}
                   {r.asked > 0 && (
-                    <span className="tl-fit">
-                      <span className="tl-dots" aria-hidden="true">
+                    <span className="ft-fit">
+                      <span className="ft-dots" aria-hidden="true">
                         {Array.from({ length: Math.min(r.asked, 6) }, (_, i) => (
                           <i key={i} className={i < r.met ? "y" : ""} />
                         ))}
@@ -134,7 +134,7 @@ export function TalentList({
             </a>
           </article>
         ))}
-        <p className="tl-keys">↑ ↓ to move · A to add · / to search</p>
+        <p className="ft-keys">↑ ↓ to move · A to add · / to search</p>
       </section>
       {toast && <Toast text={toast.text} error={toast.error} onClose={() => setToast(null)} />}
     </div>

@@ -113,7 +113,7 @@ export function Sidebar({
                 <Fragment key={item.label}>
                   {item.group && item.group !== items[i - 1]?.group && <p className="cms-nav-label">{item.group}</p>}
                   <details className="cms-nav-group" open={open}>
-                    <summary>
+                    <summary title={item.label}>
                       <Icon className="cms-nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
                       <span className="cms-nav-text">{item.label}</span>
                       <span className="cms-count">{total}</span>
@@ -142,7 +142,7 @@ export function Sidebar({
                     <span className="sp-visually-hidden">Locked until setup is finished or skipped</span>
                   </span>
                 ) : (
-                  <Link href={item.href} aria-current={isActive(item.href) ? "page" : undefined}>
+                  <Link href={item.href} title={item.label} aria-current={isActive(item.href) ? "page" : undefined}>
                     <Icon className="cms-nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
                     <span className="cms-nav-text">{item.label}</span>
                     {item.badge ? (

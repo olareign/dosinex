@@ -127,29 +127,29 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
 
   return (
     <main className="rc-page hr tl">
-      <div className={`tl-top${selectedParam ? " tl-top--sheet" : ""}`}>
+      <div className={`ft-top${selectedParam ? " ft-top--sheet" : ""}`}>
         <div className="hr-head">
           <div>
             <h1>Find talent</h1>
             <p>Only people who chose to be found. Every match shows where the proof is.</p>
           </div>
         </div>
-        <section className="hr-card tl-brief" aria-label="Brief">
+        <section className="hr-card ft-brief" aria-label="Brief">
           <AskForm initial={q} disabled={!access.active} />
           {chips.length > 0 && (
-            <div className="tl-understood">
+            <div className="ft-understood">
               <span>We understood</span>
               {chips.map((ch) => (
-                <span key={ch.label} className="tl-chip">
+                <span key={ch.label} className="ft-chip">
                   {ch.label}
                   <Link href={ch.href} aria-label={`Remove ${ch.label}`}>
                     ×
                   </Link>
                 </span>
               ))}
-              <details className="tl-addfilter">
+              <details className="ft-addfilter">
                 <summary>+ Add filter</summary>
-                <form method="get" action="/recruit/find" className="tl-filterform" aria-label="Filters">
+                <form method="get" action="/recruit/find" className="ft-filterform" aria-label="Filters">
                   {sort && <input type="hidden" name="sort" value={sort} />}
                   {show && <input type="hidden" name="show" value={show} />}
                   {preferred && <input type="hidden" name="role" value={preferred} />}
@@ -179,7 +179,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                       placeholder="Any"
                     />
                   </label>
-                  <label className="tl-check">
+                  <label className="ft-check">
                     <input type="checkbox" name="open" value="1" defaultChecked={filters.openOnly} /> Open to work only
                   </label>
                   <button type="submit" className="sp-btn sp-btn--primary">
@@ -191,7 +191,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
           )}
         </section>
         {access.active && (
-          <div className="tl-toolbar">
+          <div className="ft-toolbar">
             <b>
               {matches.length} {matches.length === 1 ? "person" : "people"}
             </b>
@@ -205,7 +205,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
       </div>
 
       {!access.active ? (
-        <section className="hr-card tl-state">
+        <section className="hr-card ft-state">
           <b>Your free trial has ended</b>
           <p>Your roles, people and notes are kept. Choose a plan to search and message again.</p>
           <Link href="/recruit/billing" className="sp-btn sp-btn--primary">
@@ -213,7 +213,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
           </Link>
         </section>
       ) : matches.length === 0 ? (
-        <section className="hr-card tl-state" aria-live="polite">
+        <section className="hr-card ft-state" aria-live="polite">
           <b>{pool.length === 0 ? "No professionals have chosen to be found yet" : "Nobody matches all of that"}</b>
           <p>
             {pool.length === 0
@@ -227,8 +227,8 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
           )}
         </section>
       ) : (
-        <div className={`tl-split${selectedParam ? " tl-split--sheet" : ""}`}>
-          <div className="tl-listwrap">
+        <div className={`ft-split${selectedParam ? " ft-split--sheet" : ""}`}>
+          <div className="ft-listwrap">
             <TalentList rows={rows} selected={wanted} roles={roles} preferred={preferred} />
             {view.pages > 1 && (
               <nav className="rc-pager" aria-label="Pages">
@@ -245,12 +245,12 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
             )}
           </div>
           {c && (
-            <section className="hr-card tl-panel" aria-label={`${c.name}, profile`}>
-              <div className="tl-ph">
-                <Link href={link({}, ["p", "tab", "compose"])} className="tl-back">
+            <section className="hr-card ft-panel" aria-label={`${c.name}, profile`}>
+              <div className="ft-ph">
+                <Link href={link({}, ["p", "tab", "compose"])} className="ft-back">
                   ← {matches.length} people
                 </Link>
-                <div className="tl-id">
+                <div className="ft-id">
                   <Avatar name={c.name} size={56} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <h2>{c.name}</h2>
@@ -258,21 +258,21 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </div>
                   {c.availability && <span className="hr-st hr-st--replied">{c.availability}</span>}
                 </div>
-                <div className="tl-facts">
+                <div className="ft-facts">
                   {c.location && <span>{c.location}</span>}
                   {c.yearsExperience > 0 && <span>{c.yearsExperience} years</span>}
                 </div>
-                <div className="tl-acts">
+                <div className="ft-acts">
                   <AddToRoleMenu slug={c.slug} name={c.name} roles={roles} inRoles={inRoles} preferred={preferred} />
                   <Link href={link({ p: c.slug, compose: "1" }, ["tab"]) + "#message"} className="sp-btn sp-btn--ghost">
                     Draft message
                   </Link>
-                  <Link href={`/recruit/candidates/${c.slug}`} className="sp-btn sp-btn--ghost tl-full">
+                  <Link href={`/recruit/candidates/${c.slug}`} className="sp-btn sp-btn--ghost ft-full">
                     Open full page ↗
                   </Link>
                 </div>
               </div>
-              <nav className="tl-tabs" aria-label="Profile">
+              <nav className="ft-tabs" aria-label="Profile">
                 {(
                   [
                     ["overview", "Overview"],
@@ -287,7 +287,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </Link>
                 ))}
               </nav>
-              <div className="tl-pb">
+              <div className="ft-pb">
                 {compose && (
                   <div id="message">
                     <MessagePanel
@@ -301,12 +301,12 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                 {tab === "overview" && !compose && (
                   <>
                     {match && match.facts.length + match.evidence.length + match.missing.length > 0 && (
-                      <div className="tl-sec">
+                      <div className="ft-sec">
                         <h3>
                           How they match your brief · {match.facts.length + match.evidence.length} of{" "}
                           {match.facts.length + match.evidence.length + match.missing.length}
                         </h3>
-                        <ul className="tl-ev">
+                        <ul className="ft-ev">
                           {match.facts.map((f) => (
                             <li key={f}>
                               <i className="ok" aria-hidden="true">
@@ -339,15 +339,15 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                     )}
                     <SummaryPanel slug={c.slug} search={base.toString()} searched={!isEmptySearch(filters)} />
                     {c.summary && (
-                      <div className="tl-sec">
+                      <div className="ft-sec">
                         <h3>About</h3>
                         <p className="rc-pre">{c.summary}</p>
                       </div>
                     )}
                     {c.competencies.length > 0 && (
-                      <div className="tl-sec">
+                      <div className="ft-sec">
                         <h3>Key skills</h3>
-                        <ul className="tl-chips">
+                        <ul className="ft-chips">
                           {c.competencies.map((s) => (
                             <li key={s}>{s}</li>
                           ))}
@@ -355,9 +355,9 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                       </div>
                     )}
                     {c.projects.length > 0 && (
-                      <div className="tl-sec">
+                      <div className="ft-sec">
                         <h3>Projects</h3>
-                        <div className="tl-proj">
+                        <div className="ft-proj">
                           {c.projects.slice(0, 2).map((p) => (
                             <div key={p.id}>
                               <b>{p.title}</b>
@@ -370,9 +370,9 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                       </div>
                     )}
                     {c.experiences.length > 0 && (
-                      <div className="tl-sec">
+                      <div className="ft-sec">
                         <h3>Experience</h3>
-                        <div className="tl-xp">
+                        <div className="ft-xp">
                           {c.experiences.slice(0, 3).map((e, i) => (
                             <div key={`${e.company}-${i}`}>
                               <span>
@@ -387,7 +387,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </>
                 )}
                 {tab === "projects" && !compose && (
-                  <div className="tl-sec">
+                  <div className="ft-sec">
                     {c.projects.length === 0 && <p className="hr-muted">No projects on the page.</p>}
                     <ul className="rc-items">
                       {c.projects.map((p) => (
@@ -403,7 +403,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </div>
                 )}
                 {tab === "experience" && !compose && (
-                  <div className="tl-sec">
+                  <div className="ft-sec">
                     {c.experiences.length === 0 && <p className="hr-muted">No experience on the page.</p>}
                     <ul className="rc-items">
                       {c.experiences.map((e, i) => (
@@ -419,7 +419,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </div>
                 )}
                 {tab === "certificates" && !compose && (
-                  <div className="tl-sec">
+                  <div className="ft-sec">
                     {c.certifications.length + c.education.length === 0 && (
                       <p className="hr-muted">No certificates or education on the page.</p>
                     )}
@@ -444,7 +444,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                   </div>
                 )}
                 {tab === "notes" && !compose && (
-                  <div className="tl-sec">
+                  <div className="ft-sec">
                     {inRoles.length === 0 ? (
                       <p className="hr-muted">Add {first} to a role and keep a private note here. Only you see it.</p>
                     ) : (
@@ -454,7 +454,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
                     )}
                   </div>
                 )}
-                <p className="tl-priv">
+                <p className="ft-priv">
                   {first}&apos;s phone and email are never shown. Your message reaches them through Dosinex, and they
                   reply to your email if interested. Facts here are written by {first} and not checked by Dosinex.
                 </p>
