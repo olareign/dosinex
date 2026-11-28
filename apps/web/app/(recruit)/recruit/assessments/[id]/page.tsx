@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AddQuestion, Assistant, ItemEditor, SettingsForm } from "@/components/hiring/Builder";
+import { FileUpload } from "@/components/hiring/FileUpload";
+import { KIND_LABEL } from "@/content/assessments";
+import { getRecruitContext } from "@/lib/recruit-context";
+import { hiring } from "@/lib/store";
+
+export const metadata = { title: "Build an assessment" };
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> };
+
+export default async function BuilderPage({ params, searchParams }: Props) {
+  const { id } = await params;
+  const { notice } = await searchParams;
+  const { email } = await getRecruitContext();
+  const a = /^[0-9a-f-]{36}$/.test(id) ? await hiring().getAssessment(email, id) : null;
+  if (!a) notFound();
+  const [role, items, locked] = await Promise.all([
+    hiring().getRole(email, a.roleId),
+    hiring().items(a.id),
+    hiring().locked(a.id),
+  ]);
+  const attachments = new Map(
+    await Promise.all(
+      items
+        .filter((i) => i.kind === "file" || i.kind === "review")
+        .map(async (i) => [i.id, await hiring().filesForItem(i.id, null)] as const),
+    ),
+  );
+  const total = items.reduce((s, i) => s + i.points, 0);
+
+  return (
+    <main className="rc-page hr">
+      <div className="hr-head">
+        <div>
+          <div className="hr-crumb">
+            <Link href="/recruit/roles">Roles</Link> /{" "}
+            <Link href={`/recruit/roles/${a.roleId}?tab=assessments`}>{role?.title ?? "Role"}</Link> / Assessment
+          </div>
+          <h1>{a.title}</h1>
+          <p>
+            {items.length} {items.length === 1 ? "question" : "questions"} · {a.timeLimitMin} minutes · {total} points
+            {a.closesAt ? " · sent" : " · draft"}
+          </p>
+        </div>
+        <div className="hr-actions">
+          {a.closesAt && (
+            <Link href={`/recruit/assessments/${a.id}/results`} className="sp-btn sp-btn--ghost">
+              Results
+            </Link>
+          )}
+          <Link
+            href={`/recruit/assessments/${a.id}/schedule`}
+            className="sp-btn sp-btn--primary"
+            aria-disabled={items.length === 0}
+          >
+            {a.closesAt ? "Send to more people" : "Schedule and send"}
+          </Link>
+        </div>
+      </div>
+      {notice && (
+        <p className="hr-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {locked && (
+        <p className="hr-notice" role="status">
+          Someone has started this assessment, so its questions are locked. You can still change the title, instructions
+          and pass mark.
+        </p>
+      )}
+      <div className="hr-builder">
+        <nav className="hr-card hr-outline" aria-label="Questions">
+          {items.map((it, k) => (
+            <a key={it.id} href={`#q-${it.id}`}>
+              <span className="hr-qn">{k + 1}</span>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.prompt}</span>
+              <i>{it.points}</i>
+            </a>
+          ))}
+          {items.length === 0 && (
+            <span className="hr-fine" style={{ padding: 8 }}>
+              No questions yet.
+            </span>
+          )}
+        </nav>
+        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
+          {items.map((it, k) => (
+            <div key={`${it.id}-${it.kind}-${it.position}`} style={{ display: "grid", gap: 8 }}>
+              <ItemEditor assessmentId={a.id} item={it} n={k + 1} total={items.length} locked={locked} />
+              {(it.kind === "file" || it.kind === "review") && (
+                <div className="hr-card hr-pad">
+                  <span className="hr-field">
+                    Files for question {k + 1}{" "}
+                    <small>{KIND_LABEL[it.kind]}: what the candidate opens to do the task</small>
+                  </span>
+                  <FileUpload
+                    itemId={it.id}
+                    label="Attach a file"
+                    files={attachments.get(it.id) ?? []}
+                    disabled={locked}
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+          {!locked && <AddQuestion assessmentId={a.id} position={items.length} />}
+        </div>
+        <aside style={{ display: "grid", gap: 14 }}>
+          {!locked && <Assistant assessmentId={a.id} brief={role?.brief ?? ""} />}
+          <section className="hr-card">
+            <SettingsForm id={a.id} a={a} locked={locked} />
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}

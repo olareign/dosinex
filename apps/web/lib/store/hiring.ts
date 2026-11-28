@@ -267,6 +267,8 @@ export interface HiringStore {
   ): Promise<ScheduleResult>;
   invites(email: string, assessmentId: string): Promise<InviteRecord[]>;
   invite(email: string, inviteId: string): Promise<InviteRecord | null>;
+  /** For internal steps that already checked who is asking (finishing an attempt). Never call with unchecked input. */
+  inviteUnscoped(inviteId: string): Promise<InviteRecord | null>;
   extendInvite(email: string, inviteId: string, extraMinutes: number, reason: string): Promise<boolean>;
 
   // The candidate's side (by page address)
@@ -308,6 +310,8 @@ export interface HiringStore {
   fileMeta(id: string): Promise<FileMeta | null>;
   fileBytes(id: string): Promise<Uint8Array | null>;
   filesForItem(itemId: string, inviteId: string | null): Promise<FileMeta[]>;
+  /** Which assessment and recruiter an item belongs to (for checking who may see its files). */
+  itemContext(itemId: string): Promise<{ assessmentId: string; recruiterEmail: string; kind: Item["kind"] } | null>;
 }
 
 const toB64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
@@ -627,6 +631,12 @@ export function hiringStore(db: () => Db): HiringStore {
       );
       return rows[0] ? toInvite(rows[0]) : null;
     },
+    async inviteUnscoped(inviteId) {
+      const rows = await db().query<InviteRow>(`select ${INVITE_COLS} from assessment_invites i where i.id = $1`, [
+        inviteId,
+      ]);
+      return rows[0] ? toInvite(rows[0]) : null;
+    },
     async extendInvite(email, inviteId, extraMinutes, reason) {
       return (
         (
@@ -826,6 +836,15 @@ export function hiringStore(db: () => Db): HiringStore {
         size: r.size,
         createdAt: iso(r.created_at),
       }));
+    },
+    async itemContext(itemId) {
+      const rows = await db().query<{ assessment_id: string; recruiter_email: string; kind: Item["kind"] }>(
+        "select i.assessment_id, a.recruiter_email, i.kind from assessment_items i join assessments a on a.id = i.assessment_id where i.id = $1",
+        [itemId],
+      );
+      return rows[0]
+        ? { assessmentId: rows[0].assessment_id, recruiterEmail: rows[0].recruiter_email, kind: rows[0].kind }
+        : null;
     },
   };
 }

@@ -3,10 +3,24 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Match } from "@/content/discovery";
 import { initials } from "@/content/derive";
+import { AddToRole } from "@/components/hiring/RoleControls";
+import type { Stage } from "@/content/assessments";
 import { SaveButton } from "./SaveButton";
 
 /** One search result: who they are, why they matched (with where), and what was asked for but not shown. */
-export function CandidateCard({ match, saved, search }: { match: Match; saved: boolean; search: string }) {
+export function CandidateCard({
+  match,
+  saved,
+  search,
+  roles = [],
+  inRoles = [],
+}: {
+  match: Match;
+  saved: boolean;
+  search: string;
+  roles?: { id: string; title: string }[];
+  inRoles?: { roleId: string; title: string; stage: Stage }[];
+}) {
   const c = match.candidate;
   const href = `/recruit/candidates/${c.slug}${search ? `?${search}` : ""}`;
   return (
@@ -25,7 +39,9 @@ export function CandidateCard({ match, saved, search }: { match: Match; saved: b
           </h2>
           <p>{c.headline}</p>
           <p className="rc-dim">
-            {[c.location, c.yearsExperience ? `${c.yearsExperience} yrs` : "", c.availability].filter(Boolean).join(" · ")}
+            {[c.location, c.yearsExperience ? `${c.yearsExperience} yrs` : "", c.availability]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
       </header>
@@ -53,6 +69,7 @@ export function CandidateCard({ match, saved, search }: { match: Match; saved: b
           View profile
         </Link>
         <SaveButton slug={c.slug} saved={saved} name={c.name} />
+        <AddToRole slug={c.slug} name={c.name} roles={roles} inRoles={inRoles} />
       </footer>
     </article>
   );

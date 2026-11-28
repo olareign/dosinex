@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, LogOut, Search, Star } from "lucide-react";
+import { Briefcase, CreditCard, LogOut, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { recruiterSignOut } from "@/app/(recruit)/recruit/actions";
@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 const ITEMS = [
   { href: "/recruit", label: "Search", icon: Search },
+  { href: "/recruit/roles", label: "Roles", icon: Briefcase },
   { href: "/recruit/shortlist", label: "Shortlist", icon: Star },
   { href: "/recruit/billing", label: "Plan", icon: CreditCard },
 ] as const;
@@ -17,7 +18,11 @@ const ITEMS = [
 export function RecruitNav({ name, company, saved }: { name: string; company: string; saved: number }) {
   const path = usePathname();
   const current = (href: string) =>
-    href === "/recruit" ? path === "/recruit" || path.startsWith("/recruit/candidates") : path.startsWith(href);
+    href === "/recruit"
+      ? path === "/recruit" || path.startsWith("/recruit/candidates")
+      : href === "/recruit/roles"
+        ? path.startsWith("/recruit/roles") || path.startsWith("/recruit/assessments") || path.startsWith("/recruit/review")
+        : path.startsWith(href);
   return (
     <header className="rc-head">
       <Link href="/recruit" className="rc-brand" aria-label="Dosinex recruit home">

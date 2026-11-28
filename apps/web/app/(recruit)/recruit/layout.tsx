@@ -8,6 +8,7 @@ import { getRecruitContext } from "@/lib/recruit-context";
 import { recruiters } from "@/lib/store";
 import "@/styles/cms.css";
 import "@/styles/recruit.css";
+import "@/styles/hiring.css";
 
 export const metadata: Metadata = {
   title: { default: "Find talent", template: "%s · Recruit · Dosinex" },
@@ -28,8 +29,8 @@ export default async function RecruitLayout({ children }: { children: ReactNode 
       )}
       {!access.active && (
         <p className="rc-trial rc-trial--over" role="status">
-          Your free trial has ended. <Link href="/recruit/billing">Choose a plan</Link> to keep searching. Your shortlist is
-          kept.
+          Your free trial has ended. <Link href="/recruit/billing">Choose a plan</Link> to keep searching. Your
+          shortlist is kept.
         </p>
       )}
       <div className="rc-main">{children}</div>

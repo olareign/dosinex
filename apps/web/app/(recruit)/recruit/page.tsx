@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { AskForm } from "@/components/recruit/AskForm";
 import { CandidateCard } from "@/components/recruit/CandidateCard";
+import type { Stage } from "@/content/assessments";
 import { filtersFromParams, filtersToParams, isEmptySearch, searchCandidates } from "@/content/discovery";
 import { discoverableCandidates } from "@/lib/discovery";
 import { paginate } from "@/lib/featured-query";
 import { getRecruitContext } from "@/lib/recruit-context";
-import { recruiters } from "@/lib/store";
+import { hiring, recruiters } from "@/lib/store";
 
 export const metadata = { title: "Search" };
 
@@ -20,9 +21,22 @@ export default async function RecruitSearchPage({ searchParams }: { searchParams
   const page = Math.max(1, Number.parseInt(one(params.page), 10) || 1);
   const via = one(params.via);
 
-  const [pool, shortlist] = access.active
-    ? await Promise.all([discoverableCandidates(recruiter.isDemo), recruiters().shortlist(email)])
-    : [[], []];
+  const [pool, shortlist, roleList] = access.active
+    ? await Promise.all([
+        discoverableCandidates(recruiter.isDemo),
+        recruiters().shortlist(email),
+        hiring().listRoles(email),
+      ])
+    : [[], [], []];
+  const roles = roleList.filter((r) => !r.closedAt).map((r) => ({ id: r.id, title: r.title }));
+  // Which roles each person is already in, so a card can say so instead of offering to add them again.
+  const membership = new Map<string, { roleId: string; title: string; stage: Stage }[]>();
+  for (const [r, members] of await Promise.all(
+    roleList.map(async (r) => [r, await hiring().members(email, r.id)] as const),
+  )) {
+    for (const m of members)
+      membership.set(m.slug, [...(membership.get(m.slug) ?? []), { roleId: r.id, title: r.title, stage: m.stage }]);
+  }
   const matches = searchCandidates(pool, filters);
   const view = paginate(matches, page, PAGE_SIZE);
   const saved = new Set(shortlist.map((s) => s.slug));
@@ -102,7 +116,13 @@ export default async function RecruitSearchPage({ searchParams }: { searchParams
           <ul className="rc-results">
             {view.items.map((m) => (
               <li key={m.candidate.slug}>
-                <CandidateCard match={m} saved={saved.has(m.candidate.slug)} search={search} />
+                <CandidateCard
+                  match={m}
+                  saved={saved.has(m.candidate.slug)}
+                  search={search}
+                  roles={roles}
+                  inRoles={membership.get(m.candidate.slug) ?? []}
+                />
               </li>
             ))}
           </ul>
