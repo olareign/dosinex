@@ -9,9 +9,9 @@ import { parsePlainQuestions, templateById } from "@/content/assessment-template
 import { Slug } from "@/content/schemas";
 import { recordActivity } from "@/lib/activity";
 import { draftAssessment } from "@/lib/assessment-ai";
-import { addToRole, confirmMark, scheduleAssessment, suggest } from "@/lib/hiring";
+import { addToRole, confirmMark, markReplied, scheduleAssessment, suggest, undoReplied } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
-import { hiring } from "@/lib/store";
+import { hiring, recruiters } from "@/lib/store";
 
 /*
  * Roles, pipeline and assessments, from the recruiter's side. Each action re-checks the session and the plan: Server
@@ -161,6 +161,13 @@ const Settings = z.object({
 });
 
 /** Starts an assessment: drafted by the assistant from the brief, from a template, or empty. */
+/** "New assessment" from the Assessments page: the person picks the role in the same form. */
+export async function newAssessmentForRoleAction(prev: HiringResult | null, form: FormData): Promise<HiringResult> {
+  const roleId = String(form.get("roleId") ?? "");
+  if (!Id.safeParse(roleId).success) return { ok: false, error: "Choose the role this assessment is for." };
+  return newAssessmentAction(roleId, prev, form);
+}
+
 export async function newAssessmentAction(
   roleId: string,
   _: HiringResult | null,
@@ -488,4 +495,66 @@ export async function markAction(
   if (!out.ok) return out;
   revalidatePath(`/recruit/review/${i.data}`);
   return { ok: true, notice: "Mark saved." };
+}
+
+const Moved = z.array(z.object({ roleId: z.string().uuid(), from: Stage })).max(50);
+
+/** The person answered by email: move them to Replied wherever they were waiting. Returns what moved, for Undo. */
+export async function markRepliedAction(
+  slug: unknown,
+): Promise<{ ok: true; moved: { roleId: string; from: string }[]; notice: string } | { ok: false; error: string }> {
+  const ctx = await getRecruitContext();
+  const s = Slug.safeParse(slug);
+  if (!s.success) return { ok: false, error: NOT_FOUND };
+  const moved = await markReplied(ctx.recruiter, s.data);
+  revalidatePath("/recruit", "layout");
+  return {
+    ok: true,
+    moved,
+    notice: moved.length
+      ? `Moved to Replied in ${moved.length === 1 ? "one role" : `${moved.length} roles`}.`
+      : "Already past Replied in every role, so nothing moved.",
+  };
+}
+
+export async function undoRepliedAction(slug: unknown, moved: unknown): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  const s = Slug.safeParse(slug);
+  const m = Moved.safeParse(moved);
+  if (!s.success || !m.success) return { ok: false, error: "Nothing to undo." };
+  await undoReplied(ctx.recruiter, s.data, m.data);
+  revalidatePath("/recruit", "layout");
+  return { ok: true, notice: "Put back." };
+}
+
+/** "Mark all read" on Notifications. */
+export async function markNoticesSeenAction(): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  await recruiters().markNoticesSeen(ctx.email, new Date());
+  revalidatePath("/recruit", "layout");
+  return { ok: true, notice: "All marked as read." };
+}
+
+const Profile = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Enter your name (2 to 120 characters)")
+    .max(120, "Keep your name under 120 characters"),
+  company: z
+    .string()
+    .trim()
+    .min(2, "Enter your company (2 to 120 characters)")
+    .max(120, "Keep the company under 120 characters"),
+});
+
+/** Settings → Your profile: the name and company candidates see on messages and invitations. */
+export async function saveRecruiterProfileAction(_: HiringResult | null, form: FormData): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  const p = Profile.safeParse({ name: form.get("name"), company: form.get("company") });
+  if (!p.success) return { ok: false, error: "Check the highlighted field.", field: fieldErrors(p.error) };
+  if (ctx.recruiter.isDemo) return { ok: false, error: "This is a demo account, so the profile cannot be changed." };
+  await recruiters().updateProfile(ctx.email, p.data.name, p.data.company);
+  revalidatePath("/recruit", "layout");
+  return { ok: true, notice: "Saved. Candidates see this name and company from now on." };
 }

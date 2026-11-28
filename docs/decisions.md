@@ -76,6 +76,19 @@ Owner agreed to the five recommendations.
 | Profile card in the sidebar | Not shown, though the canvas draws one | **Deviation:** owner asked to remove it on 28 Nov |
 | Project photos in the profile panel | Not shown | Candidate projects carry no images yet |
 
+## Recruiter workspace v2 and Phases B and C (29 Nov 2026, owner approved the canvas)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Build order | Slice 1 workspace (sidebar, Home, Assessments hub, Messages inbox, Notifications, Audit, Settings, Team view, Templates, Billing usage, profile); slice 2 team accounts; slice 3 Phase B; slice 4 Phase C | One slice at a time, each tested and committed |
+| Status colours | Red needs you now, amber due soon, grey waiting or closed, green done, blue information; stage chips follow it | Owner: "use this rule across all pages" |
+| Audit trail | Read from append-only tables (stage history, marks, invitations, submissions, sent messages); no new table | One record of each event, never edited |
+| Notifications | Built from records; only the read mark is stored (`recruiters.notices_seen_at`, migration 0010, only moves forward) | Nothing to fall out of step |
+| Team and accounts | Page shows the owner and the fixed role table now; invites, recruiter and reviewer seats ship in slice 2 with their own migration | Needs ownership by team, not by email, across every table |
+| Code runner (Phase B) | Behind one `CodeRunner` port, off until configured; default self-hosted Piston | **Default set without owner input** (owner said build it now); change before turning on |
+| 3D system design | The browser's own 3D engine (CSS 3D), as approved on the canvas; no new library | No new dependency to download or audit |
+| Camera, screen and video files (Phase C) | Private storage behind the existing permission-checked file route, kept 90 days | **Default set without owner input**; legal review before Strict checks reach real candidates |
+
 ## Open questions
 
 - Assessment answer and integrity retention: 12 months after the window closes (proposal).
@@ -87,8 +100,8 @@ Owner agreed to the five recommendations.
 
 ## Rollout (when the owner says go)
 
-0. Apply `0008_roles_assessments.sql` and `0009_assessment_message_reminder.sql` to production Neon, in that order,
-   before this branch deploys.
+0. Apply `0008_roles_assessments.sql`, `0009_assessment_message_reminder.sql` and `0010_recruiter_notices_seen.sql`
+   to production Neon, in that order, before this branch deploys.
 
 1. Apply `apps/web/db/migrations/0007_billing_recruiters_demo.sql` to production Neon. **Done 27 Nov 2026.**
 2. In Vercel: `PAYSTACK_SECRET_KEY` (sk_live_…), `DEMO_ENABLED=true`, `CRON_SECRET`. **Done by the owner 27 Nov 2026.**

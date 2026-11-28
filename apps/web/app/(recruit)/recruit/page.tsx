@@ -3,7 +3,7 @@ import { AskForm } from "@/components/recruit/AskForm";
 import { Avatar } from "@/components/recruit/Avatar";
 import { BOARD_STAGES, STAGE_LABEL } from "@/content/assessments";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { fitOf, homeFor, suggestionsFor } from "@/lib/hiring";
+import { assessmentHub, auditFor, fitOf, homeFor, suggestionsFor, type HubStatus } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
 
 export const metadata = { title: "Home" };
@@ -15,18 +15,40 @@ const hello = (d: Date) => {
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 
+// The colour rule: anything here that needs the recruiter is red; someone who left the search is only information.
 const TAG: Record<string, { label: string; cls: string }> = {
-  replied: { label: "Replied", cls: "replied" },
-  "follow-up": { label: "Follow-up due", cls: "offer" },
-  mark: { label: "To mark", cls: "offer" },
-  gone: { label: "Unavailable", cls: "not_a_fit" },
+  replied: { label: "Reply needed", cls: "tone-now" },
+  "follow-up": { label: "Follow-up due", cls: "tone-now" },
+  mark: { label: "To mark", cls: "tone-now" },
+  gone: { label: "Unavailable", cls: "tone-wait" },
 };
 
 /** The recruiter's start, as drawn on the canvas: what needs them today, their roles, and new matches. */
 export default async function RecruitHome() {
   const { recruiter, access } = await getRecruitContext();
   const now = new Date();
-  const h = await homeFor(recruiter, now);
+  const [h, hub, recent] = await Promise.all([
+    homeFor(recruiter, now),
+    assessmentHub(recruiter, now),
+    auditFor(recruiter, 4),
+  ]);
+  const openA = hub.rows.filter((r) => r.status === "open" || r.status === "closing");
+  const closing = hub.rows.filter((r) => r.status === "closing").length;
+  // The most pressing assessment state per role, for the roles table.
+  const RANK: Record<HubStatus | "mark", number> = { mark: 0, closing: 1, open: 2, draft: 3, closed: 4 };
+  const roleAssess = (roleId: string) => {
+    const mine = hub.rows.filter((r) => r.roleId === roleId);
+    if (mine.length === 0) return null;
+    const waiting = mine.reduce((n, r) => n + r.waiting, 0);
+    if (waiting) return { label: `${waiting} to mark`, cls: "tone-now" };
+    const top = [...mine].sort((a, b) => RANK[a.status] - RANK[b.status])[0]!;
+    return {
+      closing: { label: "Closes soon", cls: "tone-soon" },
+      open: { label: "Open", cls: "tone-info" },
+      draft: { label: "Draft", cls: "tone-wait" },
+      closed: { label: "Closed", cls: "tone-wait" },
+    }[top.status];
+  };
   const people = h.memberLists.reduce((n, x) => n + x.members.length, 0);
   const first = recruiter.name.split(" ")[0];
   const matches = h.roles.flatMap((role) =>
@@ -61,21 +83,24 @@ export default async function RecruitHome() {
       </div>
 
       <section className="hr-kpis hr-kpis--4" aria-label="At a glance">
+        <div className={`hr-card hr-kpi${h.todo.length ? " hr-kpi--bad" : ""}`}>
+          <span>Needs you now</span>
+          <b>{h.todo.length}</b>
+          <small className="hr-fine">
+            {h.todo.length ? (
+              <span className="hr-tone-bad">
+                {h.replies} {h.replies === 1 ? "reply" : "replies"}, {h.followUps} follow-ups, {h.toMark} to mark
+              </span>
+            ) : (
+              "All clear"
+            )}
+          </small>
+        </div>
         <div className="hr-card hr-kpi">
           <span>People in your roles</span>
           <b>{people}</b>
           <small className="hr-fine">
             across {h.roles.length} open {h.roles.length === 1 ? "role" : "roles"}
-          </small>
-        </div>
-        <div className={`hr-card hr-kpi${h.todo.length ? " hr-kpi--att" : ""}`}>
-          <span>Waiting on you</span>
-          <b>{h.todo.length}</b>
-          <small className="hr-fine">
-            <span className={h.todo.length ? "hr-tone-warn" : ""}>
-              {h.todo.length ? "Needs attention" : "All clear"}
-            </span>
-            {h.todo.length > 0 && ` · ${h.replies} ${h.replies === 1 ? "reply" : "replies"}, ${h.followUps} follow-ups`}
           </small>
         </div>
         <div className={`hr-card hr-kpi${rateGood ? " hr-kpi--good" : ""}`}>
@@ -92,10 +117,13 @@ export default async function RecruitHome() {
             )}
           </small>
         </div>
-        <div className="hr-card hr-kpi">
-          <span>New matches</span>
-          <b>{matches.length}</b>
-          <small className="hr-fine">fit your open roles</small>
+        <div className={`hr-card hr-kpi${closing ? " hr-kpi--att" : ""}`}>
+          <span>Assessments open</span>
+          <b>{openA.length}</b>
+          <small className="hr-fine">
+            {closing ? `${closing} closing within 2 days · ` : ""}
+            {hub.allowance.used} of {hub.allowance.limit} candidates used
+          </small>
         </div>
       </section>
 
@@ -104,7 +132,7 @@ export default async function RecruitHome() {
           <section className="hr-card" aria-labelledby="todo-h">
             <div className="hr-card-h">
               <h2 id="todo-h">To do today</h2>
-              <span className="hr-fine">Oldest first</span>
+              <span className="hr-fine">Most urgent first</span>
             </div>
             {h.todo.length === 0 ? (
               <p className="hr-pad hr-muted">
@@ -123,7 +151,7 @@ export default async function RecruitHome() {
                       <b>{t.name}</b>
                       <small>{t.text}</small>
                     </span>
-                    <span className={`hr-st hr-st--${TAG[t.tag]!.cls} hr-hide-sm`}>{TAG[t.tag]!.label}</span>
+                    <span className={`hr-st ${TAG[t.tag]!.cls} hr-hide-sm`}>{TAG[t.tag]!.label}</span>
                     <Link href={t.href} className="sp-btn sp-btn--ghost hr-sm">
                       {t.action}
                     </Link>
@@ -153,6 +181,7 @@ export default async function RecruitHome() {
                       <tr>
                         <th>Role</th>
                         <th className="hr-hide-sm">Pipeline</th>
+                        <th>Assessment</th>
                         <th>New matches</th>
                         <th className="hr-hide-sm">Last activity</th>
                       </tr>
@@ -190,7 +219,21 @@ export default async function RecruitHome() {
                               </div>
                             </td>
                             <td>
-                              {n ? <span className="hr-new">{n} new</span> : <span className="hr-muted">None</span>}
+                              {(() => {
+                                const ra = roleAssess(r.id);
+                                return ra ? (
+                                  <span className={`hr-st ${ra.cls}`}>{ra.label}</span>
+                                ) : (
+                                  <span className="hr-muted">None</span>
+                                );
+                              })()}
+                            </td>
+                            <td>
+                              {n ? (
+                                <span className="hr-st tone-info">{n} new</span>
+                              ) : (
+                                <span className="hr-muted">None</span>
+                              )}
                             </td>
                             <td className="hr-hide-sm hr-muted">
                               {last ? <LocalTime iso={last} format="date" /> : "No activity"}
@@ -263,6 +306,32 @@ export default async function RecruitHome() {
               adjust.
             </span>
             <AskForm initial="" disabled={!access.active} />
+          </section>
+          <section className="hr-card" aria-labelledby="act-h">
+            <div className="hr-card-h">
+              <h2 id="act-h">Recent activity</h2>
+              <Link href="/recruit/audit" className="hr-link">
+                Audit trail
+              </Link>
+            </div>
+            {recent.length === 0 ? (
+              <p className="hr-pad hr-muted">Nothing yet. What you and candidates do appears here.</p>
+            ) : (
+              <ul className="hr-todo hr-todo--tight">
+                {recent.map((e) => (
+                  <li key={`${e.kind}-${e.at}-${e.slug}`}>
+                    <span className={`hr-st ${e.who === "them" ? "tone-done" : "tone-wait"}`} aria-hidden="true" />
+                    <span style={{ minWidth: 0 }}>
+                      <b style={{ fontWeight: 500, whiteSpace: "normal" }}>{e.what}</b>
+                      <small>
+                        {e.about} · <LocalTime iso={e.at} format="datetime" />
+                      </small>
+                    </span>
+                    <span />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </aside>
       </div>

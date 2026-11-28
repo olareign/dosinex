@@ -499,7 +499,9 @@ export async function homeFor(r: RecruiterRecord, now = new Date()) {
         });
     }
   }
-  todo.sort((a, b) => a.at.localeCompare(b.at));
+  // Most urgent first: someone waiting on an answer, then follow-ups, then marking; oldest first within each.
+  const RANK = { replied: 0, "follow-up": 1, mark: 2, gone: 3 } as const;
+  todo.sort((a, b) => RANK[a.tag] - RANK[b.tag] || a.at.localeCompare(b.at));
   const replies = todo.filter((t) => t.tag === "replied").length;
   const followUps = todo.filter((t) => t.tag === "follow-up").length;
   const messaged = new Set((await leads().bySender(r.email, 500)).map((m) => m.slug));
@@ -541,6 +543,34 @@ export async function undoContacted(r: RecruiterRecord, slug: string, roleIds: s
   for (const role of await hiring().rolesFor(r.email, slug))
     if (role.stage === "contacted" && roleIds.includes(role.roleId))
       await hiring().moveMember(r.email, role.roleId, slug, "saved", now);
+}
+
+/**
+ * "Mark replied": the person answered by email, so everyone still in Saved or Contacted moves to Replied in every open
+ * role they are in. Returns the roles and the stage each came from, so Undo can put back exactly those.
+ */
+export async function markReplied(r: RecruiterRecord, slug: string, now = new Date()) {
+  const moved: { roleId: string; from: Stage }[] = [];
+  for (const role of await hiring().rolesFor(r.email, slug))
+    if (
+      (role.stage === "saved" || role.stage === "contacted") &&
+      (await hiring().moveMember(r.email, role.roleId, slug, "replied", now))
+    )
+      moved.push({ roleId: role.roleId, from: role.stage });
+  return moved;
+}
+
+/** Undo for "Mark replied": only people still in Replied go back, so a later move is never overwritten. */
+export async function undoReplied(
+  r: RecruiterRecord,
+  slug: string,
+  moved: { roleId: string; from: Stage }[],
+  now = new Date(),
+) {
+  for (const role of await hiring().rolesFor(r.email, slug)) {
+    const m = moved.find((x) => x.roleId === role.roleId);
+    if (m && role.stage === "replied") await hiring().moveMember(r.email, role.roleId, slug, m.from, now);
+  }
 }
 
 /** Messages the recruiter has sent, newest first, each with where the person is now. */
@@ -624,4 +654,204 @@ export async function sendReminders(now = new Date()): Promise<number> {
     }
   }
   return sent;
+}
+
+// ── The recruiter's Assessments hub ────────────────────────────────────────
+
+export type HubStatus = "draft" | "open" | "closing" | "closed";
+
+/** Every assessment across the recruiter's open roles, with where it stands and what is waiting for a mark. */
+export async function assessmentHub(r: RecruiterRecord, now = new Date()) {
+  const roles = (await hiring().listRoles(r.email)).filter((x) => !x.closedAt);
+  const rows: {
+    id: string;
+    title: string;
+    roleId: string;
+    roleTitle: string;
+    timeLimitMin: number;
+    closesAt: string | null;
+    status: HubStatus;
+    sent: number;
+    submitted: number;
+    waiting: number;
+  }[] = [];
+  for (const role of roles) {
+    for (const a of await hiring().listAssessments(r.email, role.id)) {
+      const res = a.closesAt ? await results(r, a.id, now) : null;
+      const closes = a.closesAt ? new Date(a.closesAt).getTime() : null;
+      const status: HubStatus =
+        closes === null
+          ? "draft"
+          : closes <= now.getTime()
+            ? "closed"
+            : closes - now.getTime() <= 2 * 86_400_000
+              ? "closing"
+              : "open";
+      rows.push({
+        id: a.id,
+        title: a.title,
+        roleId: role.id,
+        roleTitle: role.title,
+        timeLimitMin: a.timeLimitMin,
+        closesAt: a.closesAt,
+        status,
+        sent: res?.rows.length ?? 0,
+        submitted: res?.rows.filter((x) => x.status === "submitted").length ?? 0,
+        waiting: res?.rows.reduce((n, x) => n + (x.score?.waiting ?? 0), 0) ?? 0,
+      });
+    }
+  }
+  const w = allowanceWindow(r, now);
+  const used = await hiring().invitesSince(r.email, w.from);
+  return { roles, rows, allowance: { used, limit: w.limit, resetsAt: w.resetsAt?.toISOString() ?? null } };
+}
+
+// ── Audit trail and recent activity ────────────────────────────────────────
+
+export type AuditKind = "stage" | "mark" | "sent" | "submitted" | "message";
+export type AuditEntry = {
+  kind: AuditKind;
+  at: string;
+  who: "you" | "them";
+  what: string;
+  about: string;
+  slug: string;
+};
+
+const STAGE_WORDS: Record<Stage, string> = {
+  saved: "Saved",
+  contacted: "Contacted",
+  replied: "Replied",
+  interviewing: "Interviewing",
+  offer: "Offer",
+  hired: "Hired",
+  not_a_fit: "Not a fit",
+};
+
+/**
+ * Everything that happened on the recruiter's account, newest first, built from append-only records (stage history,
+ * marks, invitations, submissions and sent messages). Only their own records; nothing is editable.
+ */
+export async function auditFor(r: RecruiterRecord, limit = 500): Promise<AuditEntry[]> {
+  const [rows, sent, people] = await Promise.all([
+    hiring().activity(r.email, limit),
+    leads().bySender(r.email, limit),
+    peopleFor(r.isDemo),
+  ]);
+  const name = (slug: string) => people.get(slug)?.name ?? "Someone no longer listed";
+  const out: AuditEntry[] = rows.map((x) => {
+    const n = name(x.slug);
+    if (x.kind === "stage")
+      return {
+        kind: x.kind,
+        at: x.at,
+        who: "you" as const,
+        what: x.fromStage
+          ? `Moved ${n} from ${STAGE_WORDS[x.fromStage]} to ${STAGE_WORDS[x.toStage!]}`
+          : `Added ${n} to the role as ${STAGE_WORDS[x.toStage!]}`,
+        about: x.about,
+        slug: x.slug,
+      };
+    if (x.kind === "mark")
+      return {
+        kind: x.kind,
+        at: x.at,
+        who: "you" as const,
+        what: `Confirmed a mark of ${x.points} for ${n}`,
+        about: x.about,
+        slug: x.slug,
+      };
+    if (x.kind === "sent")
+      return {
+        kind: x.kind,
+        at: x.at,
+        who: "you" as const,
+        what: `Sent an assessment to ${n}`,
+        about: x.about,
+        slug: x.slug,
+      };
+    return {
+      kind: x.kind,
+      at: x.at,
+      who: "them" as const,
+      what: `${n} submitted their answers`,
+      about: x.about,
+      slug: x.slug,
+    };
+  });
+  for (const m of sent)
+    out.push({
+      kind: "message",
+      at: m.createdAt,
+      who: "you",
+      what: `Messaged ${name(m.slug)}`,
+      about: "Message",
+      slug: m.slug,
+    });
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
+}
+
+// ── Notifications ──────────────────────────────────────────────────────────
+
+export type Notice = {
+  key: string;
+  kind: "now" | "soon" | "info";
+  group: "assessments" | "messages" | "people";
+  title: string;
+  sub: string;
+  at: string;
+  href: string;
+  action: string;
+  unread: boolean;
+};
+
+/**
+ * What changed for the recruiter, newest first: what needs them (from Home's to-do), assessments closing soon,
+ * submissions and replies. Built from records; only the read mark is stored.
+ */
+export async function noticesFor(r: RecruiterRecord, now = new Date()) {
+  const [h, hub, audit, seen] = await Promise.all([
+    homeFor(r, now),
+    assessmentHub(r, now),
+    auditFor(r, 60),
+    recruiters().noticesSeenAt(r.email),
+  ]);
+  const unread = (at: string) => !seen || at > seen;
+  const list: Notice[] = h.todo.map((t) => ({
+    key: `todo-${t.key}`,
+    kind: t.tag === "gone" ? "info" : "now",
+    group: t.tag === "mark" ? "assessments" : t.tag === "gone" ? "people" : "messages",
+    title: t.name,
+    sub: t.text,
+    at: t.at,
+    href: t.href,
+    action: t.action,
+    unread: unread(t.at),
+  }));
+  for (const a of hub.rows.filter((x) => x.status === "closing"))
+    list.push({
+      key: `closing-${a.id}`,
+      kind: "soon",
+      group: "assessments",
+      title: `${a.title} closes soon`,
+      sub: `${a.roleTitle} · ${a.sent - a.submitted} of ${a.sent} have not submitted`,
+      at: a.closesAt!,
+      href: `/recruit/assessments/${a.id}/results`,
+      action: "Results",
+      unread: true,
+    });
+  for (const e of audit.filter((x) => x.kind === "submitted"))
+    list.push({
+      key: `sub-${e.at}-${e.slug}`,
+      kind: "info",
+      group: "assessments",
+      title: e.what,
+      sub: e.about,
+      at: e.at,
+      href: "/recruit/assessments?f=mark",
+      action: "Open",
+      unread: unread(e.at),
+    });
+  list.sort((a, b) => b.at.localeCompare(a.at));
+  return { list, unread: list.filter((n) => n.unread).length };
 }

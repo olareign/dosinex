@@ -203,6 +203,16 @@ const INVITE_COLS =
 const ASSESSMENT_COLS =
   "a.id, a.role_id, a.recruiter_email, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen, a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at, a.updated_at";
 
+export type ActivityRow = {
+  kind: "stage" | "mark" | "sent" | "submitted";
+  at: string;
+  slug: string;
+  about: string;
+  fromStage: Stage | null;
+  toStage: Stage | null;
+  points: number | null;
+};
+
 export type ScheduleResult = { ok: true; sent: number } | { ok: false; reason: "ALLOWANCE"; left: number };
 
 export interface HiringStore {
@@ -292,6 +302,11 @@ export interface HiringStore {
     { inviteId: string; slug: string; title: string; closesAt: string; recruiterName: string; company: string }[]
   >;
   invites(email: string, assessmentId: string): Promise<InviteRecord[]>;
+  /**
+   * The recruiter's own record of what happened, newest first, read from the append-only tables: stage moves,
+   * confirmed marks, invitations sent and answers submitted. Nothing here is editable.
+   */
+  activity(email: string, limit: number): Promise<ActivityRow[]>;
   invite(email: string, inviteId: string): Promise<InviteRecord | null>;
   /** For internal steps that already checked who is asking (finishing an attempt). Never call with unchecked input. */
   inviteUnscoped(inviteId: string): Promise<InviteRecord | null>;
@@ -675,6 +690,44 @@ export function hiringStore(db: () => Db): HiringStore {
         closesAt: iso(r.closes_at),
         recruiterName: r.name,
         company: r.company,
+      }));
+    },
+    async activity(email, limit) {
+      const rows = await db().query<{
+        kind: ActivityRow["kind"];
+        at: unknown;
+        slug: string;
+        about: string;
+        from_stage: Stage | null;
+        to_stage: Stage | null;
+        points: string | number | null;
+      }>(
+        `select * from (
+           select 'stage' as kind, e.at, e.slug, r.title as about, e.from_stage, e.to_stage, null::numeric as points
+             from role_events e join roles r on r.id = e.role_id where r.recruiter_email = $1
+           union all
+           select 'mark', m.at, i.slug, a.title, null, null, m.points
+             from assessment_marks m join assessment_invites i on i.id = m.invite_id
+             join assessments a on a.id = i.assessment_id
+            where a.recruiter_email = $1 and m.source = 'recruiter'
+           union all
+           select 'sent', i.sent_at, i.slug, a.title, null, null, null
+             from assessment_invites i join assessments a on a.id = i.assessment_id where i.recruiter_email = $1
+           union all
+           select 'submitted', i.submitted_at, i.slug, a.title, null, null, null
+             from assessment_invites i join assessments a on a.id = i.assessment_id
+            where i.recruiter_email = $1 and i.submitted_at is not null
+         ) x order by at desc limit $2`,
+        [email, limit],
+      );
+      return rows.map((r) => ({
+        kind: r.kind,
+        at: iso(r.at),
+        slug: r.slug,
+        about: r.about,
+        fromStage: r.from_stage,
+        toStage: r.to_stage,
+        points: r.points === null ? null : Number(r.points),
       }));
     },
     async invites(email, assessmentId) {
