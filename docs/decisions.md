@@ -35,8 +35,25 @@ Settled with defaults because the owner said "build it now". Each can be changed
 | Featured strip on Home | Removed from Home; the Featured page and nav link remain | The approved canvas replaced it with the example pages |
 | Footer | The first footer (call to action, brand blurb, five columns, legal bar, wordmark) on every public page; none on sign-in and sign-up | Owner asked for it to be compulsory on all pages except authentication |
 
+## Assessments (28 Nov 2026)
+
+Owner agreed to the five recommendations.
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| First release | Phase A: objective questions, written answers, file tasks, document review, AI drafting and AI-suggested marking. Coding and design tasks in Phase B; camera and screen integrity, video answers and badges in Phase C | Owner chose the recommendation. Ships the most useful part for every profession first |
+| Integrity | Standard by default (full screen, tab and paste detection, shuffling, server timer). Strict (camera, screen) opt-in in Phase C, after legal advice | Works on slow connections and with screen readers; camera data needs explicit NDPA consent |
+| Detect, not prevent | Integrity is reported as a timeline; never an automatic fail | A browser cannot see a second device or person; claiming otherwise would mislead recruiters |
+| Who can be invited | Anyone in the recruiter's role; the professional accepts or declines | Keeps consent with the professional; no cold tests to people who never heard from the recruiter |
+| Pricing | Monthly allowance per plan plus per-candidate credits over it; free for professionals | Matches cost per candidate; keeps the free entry for professionals |
+| Professional upsell | Practice tests and skill badges later (Phase C) | Badges need Dosinex-written, validated assessments first |
+| AI role | Drafts, parses imports, suggests marks with quotes; recruiter confirms every mark and every send | Rule book §15 and baseline §12: recruiters own hiring decisions |
+| Recruiter workspace | Roles with a fixed, recruiter-moved pipeline; replaces saved searches and shortlist | Assessments need somewhere to live; designed on the canvas and awaiting approval |
+
 ## Open questions
 
+- Assessment answer and integrity retention: 12 months after the window closes (proposal).
+- Per-candidate credit price for assessments (about ₦500) once AI and storage costs are measured.
 - VAT: do invoices need a VAT line (and registration) before volume? Paystack's receipt is the only receipt today.
 - Refund policy wording for passes (terms page).
 - Recruiter licensing (Labour Act) before recruiters can message talent at scale — legal advice.

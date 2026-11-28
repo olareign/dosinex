@@ -34,11 +34,28 @@ approve generated content; recruiters own hiring decisions; matching is evidence
 
 **Pricing hypotheses (§15):** Recruiter Starter ₦20,000/month, Business from ₦50,000/month. Provisional.
 
+## Additions agreed after v1.0
+
+| Date | Decision |
+|---|---|
+| 28 Nov 2026 | **Recruiter workspace:** roles with a fixed pipeline (Saved, Contacted, Replied, Interviewing, Offer, Hired / Not a fit) that only the recruiter moves. This refines #13–14: still not an applicant tracker, no applications or job posts, but recruiters can track the people they sourced. See [recruiter-workspace.md](recruiter-workspace.md). |
+| 28 Nov 2026 | **Assessments:** recruiters can send people in a role an assessment of any kind (objective questions, written answers, file tasks, document review; coding and design tasks next; camera-based integrity later). AI drafts and suggests marks; the recruiter confirms every mark and decides. Taking an assessment is free for professionals. See [assessments.md](assessments.md). |
+
+## Revenue model (current)
+
+| Who | Free | Paid |
+|---|---|---|
+| Professionals | Page, CV downloads, enquiries, standard AI tailoring, taking assessments | **Pro pass** ₦1,500 / 7 days, ₦3,000 / 30 days, ₦7,500 / 90 days (no auto-renew). Later: practice tests and skill badges. |
+| Hiring teams | 14-day trial: search, shortlist, messages, 1 assessment for up to 5 people | **Recruiter** ₦20,000 a month: up to 10 assessment candidates a month. **Business** from ₦50,000 a month: several seats, 50 candidates a month, coding, design and strict-integrity tasks. **Credits** for candidates over the allowance (about ₦500 each, to be costed). |
+
+All prices are proposals until tested with the pilot organisations. Cost drivers to watch: AI tokens (drafting and
+marking), file storage, and in Phase B code execution.
+
 ## Still to validate (§40)
 
 Market size, priority segments, competitor reality, final prices, willingness to pay (both sides), AI usage limits,
-trial length, infrastructure and operating budget, CAC, revenue projections, legal classification of sourcing
-(recruiter licensing), AI matching quality, retention.
+trial length, assessment costs per candidate (AI, storage, code runs) and the right allowances, infrastructure and operating budget, CAC, revenue projections, legal classification of sourcing
+(recruiter licensing), legal basis for monitoring candidates during assessments (NDPA 2023), AI matching and marking quality, retention.
 
 ## Competitors to study (§17)
 
