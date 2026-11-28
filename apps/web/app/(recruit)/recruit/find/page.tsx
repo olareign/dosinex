@@ -16,7 +16,9 @@ import {
   searchCandidates,
   type Match,
 } from "@/content/discovery";
+import { Slug } from "@/content/schemas";
 import { discoverableCandidate, discoverableCandidates } from "@/lib/discovery";
+import { paginate } from "@/lib/featured-query";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring } from "@/lib/store";
 
@@ -38,7 +40,8 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
   const filters = isEmptySearch(fromParams) && q ? parsePlainQuery(q) : fromParams;
   const sort = one(params.sort);
   const show = one(params.show);
-  const selectedParam = one(params.p);
+  // Only a well-formed page address is ever looked up.
+  const selectedParam = Slug.safeParse(one(params.p)).success ? one(params.p) : "";
   const tab: Tab = (TABS as readonly string[]).includes(one(params.tab)) ? (one(params.tab) as Tab) : "overview";
   const compose = one(params.compose) === "1";
   const preferred = one(params.role);
@@ -63,7 +66,8 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
   if (sort === "years")
     matches = [...matches].sort((a, b) => b.candidate.yearsExperience - a.candidate.yearsExperience);
   if (sort === "name") matches = [...matches].sort((a, b) => a.candidate.name.localeCompare(b.candidate.name));
-  const shown = matches.slice(0, 40);
+  const view = paginate(matches, Math.max(1, Number.parseInt(one(params.page), 10) || 1), 20);
+  const shown = view.items;
 
   // The person in the panel: the one asked for, else the first result. Someone outside the results still opens.
   const wanted = selectedParam || shown[0]?.candidate.slug || "";
@@ -77,6 +81,7 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
   if (sort) base.set("sort", sort);
   if (show) base.set("show", show);
   if (preferred) base.set("role", preferred);
+  if (view.page > 1) base.set("page", String(view.page));
   const link = (over: Record<string, string>, drop: string[] = []) => {
     const p = new URLSearchParams(base.toString());
     for (const k of drop) p.delete(k);
@@ -105,16 +110,16 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
   const chips: { label: string; href: string }[] = [
     ...filters.keywords.map((k) => ({
       label: k,
-      href: link({}, ["q", "p"]).replace(
+      href: link({}, ["q", "p", "page"]).replace(
         /([?&])k=[^&]*/,
         "$1k=" + encodeURIComponent(filters.keywords.filter((x) => x !== k).join(",")),
       ),
     })),
-    ...(filters.location ? [{ label: filters.location, href: link({}, ["q", "place", "p"]) }] : []),
+    ...(filters.location ? [{ label: filters.location, href: link({}, ["q", "place", "p", "page"]) }] : []),
     ...(filters.minYears !== null
-      ? [{ label: `${filters.minYears}+ years`, href: link({}, ["q", "years", "p"]) }]
+      ? [{ label: `${filters.minYears}+ years`, href: link({}, ["q", "years", "p", "page"]) }]
       : []),
-    ...(filters.openOnly ? [{ label: "Open to work", href: link({}, ["q", "open", "p"]) }] : []),
+    ...(filters.openOnly ? [{ label: "Open to work", href: link({}, ["q", "open", "p", "page"]) }] : []),
   ];
   const role = open.find((r) => r.id === preferred);
   const tabHref = (t: Tab) => link({ p: wanted, tab: t }, ["compose"]);
@@ -223,7 +228,22 @@ export default async function FindTalent({ searchParams }: { searchParams: Promi
         </section>
       ) : (
         <div className={`tl-split${selectedParam ? " tl-split--sheet" : ""}`}>
-          <TalentList rows={rows} selected={wanted} roles={roles} preferred={preferred} />
+          <div className="tl-listwrap">
+            <TalentList rows={rows} selected={wanted} roles={roles} preferred={preferred} />
+            {view.pages > 1 && (
+              <nav className="rc-pager" aria-label="Pages">
+                {view.page > 1 && (
+                  <Link href={link({ page: String(view.page - 1) }, ["p", "tab", "compose"])}>Previous</Link>
+                )}
+                <span>
+                  {view.from}–{view.to} of {view.total}
+                </span>
+                {view.page < view.pages && (
+                  <Link href={link({ page: String(view.page + 1) }, ["p", "tab", "compose"])}>Next</Link>
+                )}
+              </nav>
+            )}
+          </div>
           {c && (
             <section className="hr-card tl-panel" aria-label={`${c.name}, profile`}>
               <div className="tl-ph">

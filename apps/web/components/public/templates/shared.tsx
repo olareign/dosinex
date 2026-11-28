@@ -38,7 +38,10 @@ export function TplHeader(ctx: PageContext & { variant: Variant }) {
   const hasWhatsApp = Boolean(site.profile.whatsapp);
   return (
     // The Spotlight header is always dark glass, to sit on its dark opening whichever theme the page is in.
-    <header className={`tpl-header tpl-header--${variant}`} data-theme={variant === "spotlight" ? "blueprint" : undefined}>
+    <header
+      className={`tpl-header tpl-header--${variant}`}
+      data-theme={variant === "spotlight" ? "blueprint" : undefined}
+    >
       <div className="tpl-wrap tpl-header-in">
         <Link href={basePath} className="tpl-brand">
           <span className="tpl-mono" aria-hidden="true">
@@ -93,7 +96,13 @@ export function TplHeader(ctx: PageContext & { variant: Variant }) {
 export function Portrait({ site, sizes, priority }: { site: PageContext["site"]; sizes: string; priority?: boolean }) {
   const { avatar, name } = site.profile;
   if (avatar) {
-    return <CoverImage cover={{ url: avatar, alt: `Portrait of ${name}`, kind: "upload" }} sizes={sizes} priority={priority} />;
+    return (
+      <CoverImage
+        cover={{ url: avatar, alt: `Portrait of ${name}`, kind: "upload" }}
+        sizes={sizes}
+        priority={priority}
+      />
+    );
   }
   return (
     <span className="tpl-initials" role="img" aria-label={`Initials of ${name}`}>
@@ -102,7 +111,17 @@ export function Portrait({ site, sizes, priority }: { site: PageContext["site"];
   );
 }
 
-export function SectionHead({ id, kicker, title, aside }: { id: string; kicker: string; title: string; aside?: ReactNode }) {
+export function SectionHead({
+  id,
+  kicker,
+  title,
+  aside,
+}: {
+  id: string;
+  kicker: string;
+  title: string;
+  aside?: ReactNode;
+}) {
   return (
     <div className="tpl-head" data-reveal>
       <div>
@@ -318,7 +337,9 @@ export function TplFooter({ site }: PageContext) {
   return (
     <footer className="tpl-footer">
       <div className="tpl-wrap tpl-footer-in">
-        <span>{site.publishedAt ? `Last published ${publishedDate(site.publishedAt)}` : "Draft · not yet published"}</span>
+        <span>
+          {site.publishedAt ? `Last published ${publishedDate(site.publishedAt)}` : "Draft · not yet published"}
+        </span>
         <Link href="/">Made with Dosinex</Link>
       </div>
     </footer>

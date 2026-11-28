@@ -18,11 +18,12 @@ demo screen switches side, resets the demo, or leaves.
 - Seed data is in `content/demo-seed.ts`; all fictitious, emails on the reserved `.invalid` domain, zero phone numbers.
   **A new feature updates the seed in the same change.**
 
-## Planned for assessments and the recruiter workspace
+## Assessments and the recruiter workspace (built)
 
-The recruiter demo gets three roles with people in every pipeline stage, and one assessment with submitted, in-progress
-and expired attempts (one with integrity notes, one waiting for marking). The demo professional gets one open
-invitation. Nothing is emailed, AI marking uses the same daily limit, and reset clears it all.
+The recruiter demo has three roles with people in several pipeline stages, the old shortlist shown as a "Shortlist"
+role, one sent message (so Messages and the reply rate show), and one assessment with a recruiter's message and a
+24-hour reminder, with submitted, in-progress and not-started attempts. The demo professional has an open invitation.
+Nothing is emailed (reminders skip demo people), AI marking uses the same daily limit, and reset clears it all.
 
 ## What is verified
 

@@ -7,15 +7,7 @@ import { ViewBeacon } from "../ViewBeacon";
 import { whatsappHref, type PageContext } from "../view-model";
 import { TemplateEffects } from "./TemplateEffects";
 import { TplProjects } from "./TplProjects";
-import {
-  Portrait,
-  TplContact,
-  TplCredentials,
-  TplExperience,
-  TplFooter,
-  TplHeader,
-  TplTestimonials,
-} from "./shared";
+import { Portrait, TplContact, TplCredentials, TplExperience, TplFooter, TplHeader, TplTestimonials } from "./shared";
 
 /**
  * Bento: everything in friendly, colour-tinted cards. One screen answers who this is, where they are, what they have
@@ -90,7 +82,10 @@ export function Bento(ctx: PageContext) {
                 <ArrowUpRight className="bento-action-go" size={22} strokeWidth={2} aria-hidden="true" />
               </a>
             )}
-            <div className={`bento-card bento-action bento-action--cv${hasWhatsApp ? "" : " bento-action--wide"}`} data-tone="4">
+            <div
+              className={`bento-card bento-action bento-action--cv${hasWhatsApp ? "" : " bento-action--wide"}`}
+              data-tone="4"
+            >
               <FileText size={26} strokeWidth={1.75} aria-hidden="true" />
               <span>
                 <small>Take it with you</small>

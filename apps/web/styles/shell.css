@@ -262,8 +262,9 @@
   margin: 0;
   padding: 24px 28px 40px;
 }
+/* App screens use the whole content area, like the professional dashboard: no empty band on wide screens. */
 .rs .rc-page {
-  max-width: 1280px;
+  max-width: none;
   width: 100%;
 }
 .rs .rc-trial {
@@ -384,5 +385,41 @@
   }
   .rs-brand--top {
     display: none;
+  }
+}
+
+/* Phone: the top bar keeps search, theme, alerts and the account photo; the name and New role move out of the way. */
+@media (max-width: 900px) {
+  .rs-top .rs-newrole {
+    display: none;
+  }
+  .rs-top {
+    gap: 8px;
+  }
+  .rs-gs {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .rs-top .um-name,
+  .rs-top .um-chev {
+    display: none;
+  }
+  .rs-top .um-tag {
+    padding: 3px;
+  }
+  .rs-top > span[style] {
+    display: none;
+  }
+}
+.rs-gs {
+  min-width: 0;
+}
+.rs-top {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .rs-top .um-name {
+    max-width: 110px;
   }
 }

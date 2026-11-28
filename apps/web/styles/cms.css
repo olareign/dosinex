@@ -1058,7 +1058,7 @@
 
 /* Admin tables */
 .cms-admin {
-  max-width: 1280px;
+  width: 100%;
 }
 .cms-table-wrap {
   overflow-x: auto;

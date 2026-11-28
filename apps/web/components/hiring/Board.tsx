@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { moveStageAction, removeFromRoleAction } from "@/app/(recruit)/recruit/hiring-actions";
 import { Avatar } from "@/components/recruit/Avatar";
 import { Toast } from "@/components/recruit/AddToRoleMenu";
+import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
 import { BOARD_STAGES, STAGES, STAGE_LABEL, type Stage } from "@/content/assessments";
 
 export type Card = {
@@ -29,6 +30,7 @@ export function Board({ roleId, cards: initial }: { roleId: string; cards: Card[
   const [cards, setCards] = useState(initial);
   const [menu, setMenu] = useState<string | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
+  const [removing, setRemoving] = useState<{ slug: string; name: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
@@ -64,6 +66,7 @@ export function Board({ roleId, cards: initial }: { roleId: string; cards: Card[
   };
   const remove = (slug: string, name: string) => {
     setMenu(null);
+    setRemoving(null);
     start(async () => {
       const r = await removeFromRoleAction(roleId, slug);
       if (r.ok) setCards((cs) => cs.filter((c) => c.slug !== slug));
@@ -147,7 +150,10 @@ export function Board({ roleId, cards: initial }: { roleId: string; cards: Card[
                           type="button"
                           role="menuitem"
                           className="bd-opt bad"
-                          onClick={() => remove(c.slug, c.name)}
+                          onClick={() => {
+                            setMenu(null);
+                            setRemoving({ slug: c.slug, name: c.name });
+                          }}
                         >
                           Remove from role
                         </button>
@@ -168,6 +174,14 @@ export function Board({ roleId, cards: initial }: { roleId: string; cards: Card[
           );
         })}
       </div>
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${removing?.name ?? ""} from this role?`}
+        body="They leave the pipeline. Their stage history and any assessment answers are kept."
+        confirmLabel="Remove"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => removing && remove(removing.slug, removing.name)}
+      />
       {toast && <Toast text={toast.text} error={toast.error} onClose={() => setToast(null)} />}
     </div>
   );

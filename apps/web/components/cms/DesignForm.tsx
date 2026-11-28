@@ -130,12 +130,7 @@ export function DesignForm({ initial, draftVersion }: { initial: PageTemplateId;
                 <Smartphone size={16} strokeWidth={1.75} aria-hidden="true" /> Phone
               </button>
             </div>
-            <a
-              className="sp-annot cms-cv-open"
-              href={`/preview?design=${chosen}`}
-              target="_blank"
-              rel="noopener"
-            >
+            <a className="sp-annot cms-cv-open" href={`/preview?design=${chosen}`} target="_blank" rel="noopener">
               Open full size <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
             </a>
           </div>

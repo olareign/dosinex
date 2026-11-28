@@ -218,3 +218,22 @@ describe("assessment message and reminder", () => {
     expect(await hiring().claimReminders(NOW)).toEqual([]);
   });
 });
+
+describe("another recruiter's roles", () => {
+  it("cannot be added to, noted on, moved or undone, and nothing changes", async () => {
+    const r = await demoRecruiter();
+    const role = (await hiring().listRoles(r.email))[0]!;
+    const member = (await hiring().members(r.email, role.id))[0]!;
+    const other = { ...r, email: "someone-else@example.com" };
+    const [free] = (await discoverableCandidates(true)).map((c) => c.slug);
+    expect(await hiring().addMember(other.email, role.id, free!, "saved", "", NOW)).toBe(false);
+    expect(await hiring().noteMember(other.email, role.id, member.slug, "mine now")).toBe(false);
+    expect(await hiring().moveMember(other.email, role.id, member.slug, "hired", NOW)).toBe(false);
+    expect(await markContacted(other, member.slug, NOW)).toEqual([]);
+    await undoContacted(other, member.slug, [role.id], NOW);
+    const after = (await hiring().members(r.email, role.id)).find((m) => m.slug === member.slug)!;
+    expect(after.stage).toBe(member.stage);
+    expect(after.note).toBe(member.note);
+    expect(await messagesFor(other)).toEqual([]);
+  });
+});

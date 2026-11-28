@@ -4,14 +4,22 @@ import { LocalTime } from "@/components/cms/LocalTime";
 import { Avatar } from "@/components/recruit/Avatar";
 import { STAGE_LABEL } from "@/content/assessments";
 import { messagesFor } from "@/lib/hiring";
+import { paginate } from "@/lib/featured-query";
 import { getRecruitContext } from "@/lib/recruit-context";
 
 export const metadata = { title: "Messages" };
 
 /** Every message the recruiter has sent, newest first, with whether the person has answered. */
-export default async function Messages() {
+export default async function Messages({ searchParams }: { searchParams: Promise<{ page?: string; s?: string }> }) {
+  const sp = await searchParams;
   const { recruiter } = await getRecruitContext();
-  const rows = await messagesFor(recruiter);
+  const all = await messagesFor(recruiter);
+  const q = (sp.s ?? "").trim().toLowerCase();
+  const found = q ? all.filter((m) => `${m.name} ${m.message}`.toLowerCase().includes(q)) : all;
+  const view = paginate(found, Math.max(1, Number.parseInt(sp.page ?? "", 10) || 1), 20);
+  const rows = view.items;
+  const href = (page: number) =>
+    `/recruit/messages?${new URLSearchParams({ ...(q ? { s: sp.s ?? "" } : {}), page: String(page) })}`;
   return (
     <main className="rc-page hr">
       <div className="hr-head">
@@ -25,7 +33,26 @@ export default async function Messages() {
           Find talent
         </Link>
       </div>
-      {rows.length === 0 ? (
+      {all.length > 0 && (
+        <form method="get" action="/recruit/messages" className="hr-tools" role="search">
+          <label>
+            <span>Search</span>
+            <input
+              type="search"
+              name="s"
+              defaultValue={sp.s ?? ""}
+              placeholder="Name or words in the message"
+              maxLength={100}
+            />
+          </label>
+          <button type="submit" className="sp-btn sp-btn--ghost">
+            Search
+          </button>
+        </form>
+      )}
+      {all.length > 0 && rows.length === 0 ? (
+        <p className="hr-muted">No message matches “{sp.s}”.</p>
+      ) : rows.length === 0 ? (
         <section className="hr-card tl-empty-role">
           <Mail size={40} strokeWidth={1.5} aria-hidden="true" />
           <b>No messages sent yet</b>
@@ -68,6 +95,15 @@ export default async function Messages() {
             })}
           </ul>
         </section>
+      )}
+      {view.pages > 1 && (
+        <nav className="rc-pager" aria-label="Pages">
+          {view.page > 1 && <Link href={href(view.page - 1)}>Previous</Link>}
+          <span>
+            {view.from}–{view.to} of {view.total}
+          </span>
+          {view.page < view.pages && <Link href={href(view.page + 1)}>Next</Link>}
+        </nav>
       )}
     </main>
   );

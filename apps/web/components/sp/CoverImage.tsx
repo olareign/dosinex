@@ -25,6 +25,13 @@ export function CoverImage({ cover, sizes, priority }: { cover: Cover; sizes: st
     );
   }
   return (
-    <Image src={cover.url} alt={cover.alt} fill sizes={sizes} priority={priority} unoptimized={!optimisable(cover.url)} />
+    <Image
+      src={cover.url}
+      alt={cover.alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      unoptimized={!optimisable(cover.url)}
+    />
   );
 }

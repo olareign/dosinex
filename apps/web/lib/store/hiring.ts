@@ -624,7 +624,14 @@ export function hiringStore(db: () => Db): HiringStore {
         { text: "select pg_advisory_xact_lock(hashtext($1))", params: [`allowance:${email}`] },
         {
           text: "update assessments set opens_at = $2, closes_at = $3, invite_message = coalesce($5, ''), reminder_hours = coalesce($6, 24), updated_at = $4 where id = $1",
-          params: [assessmentId, args.opensAt, args.closesAt, args.now.toISOString(), args.message ?? "", args.reminderHours ?? 24],
+          params: [
+            assessmentId,
+            args.opensAt,
+            args.closesAt,
+            args.now.toISOString(),
+            args.message ?? "",
+            args.reminderHours ?? 24,
+          ],
         },
         ...fresh.map((f) => ({
           text: `insert into assessment_invites (id, assessment_id, recruiter_email, slug, status, sent_at)

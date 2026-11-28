@@ -6,13 +6,7 @@ const H = 84;
 /** A tiny drawing of each page design: enough to tell the three apart at a glance. Decorative; the label names it. */
 export function DesignThumb({ id }: { id: PageTemplateId }) {
   return (
-    <svg
-      className="cms-design-thumb"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className="cms-design-thumb" viewBox={`0 0 ${W} ${H}`} role="img" aria-hidden="true" focusable="false">
       {id === "spotlight" && (
         <>
           <rect width={W} height={H} fill="#f6f7fc" />

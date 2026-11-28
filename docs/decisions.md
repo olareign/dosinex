@@ -61,6 +61,21 @@ Owner agreed to the five recommendations.
 | Large text | Over 200 characters arriving at once is recorded as "large input" | Catches pasting by other means without blocking typing |
 | One question per screen | Always, for now | "All on one page" was not built; the setting is hidden rather than shown and ignored |
 
+## Recruiter workspace and Phase A gaps (28 Nov 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Build what the canvas shows | Home, Find talent with profile panel, role pipeline with Move menu, Messages, states | Owner approved the design; "implement ALL" |
+| Shortlist | Moved into a role called "Shortlist" on first open, one fixed id per recruiter so it is never made twice | Canvas guide: "Today's shortlist moves into a role called Shortlist" |
+| Messages page | Built from the enquiries the recruiter sent (`leads` by sender email); no new table | One record of a message, not two |
+| Reply rate | People messaged who are now Replied, Interviewing, Offer or Hired in any role | Replies reach the recruiter's own email, so the stage is the signal |
+| New matches | The live search of each role's brief, minus people already in it; not "since yesterday" | Nothing stored; a daily re-run log would be a later addition |
+| Sending a message | Moves Saved to Contacted in the recruiter's roles, with Undo that only reverts people still in Contacted | Canvas, confirm dialog |
+| Reminder schedule | Daily job (Vercel free plan) | **Deviation:** the design says 24 hours before; daily runs may send up to a day early |
+| Email dates | `formatWhen` in WAT ("27 Oct 2026, 9:12 AM WAT") | Rule book: dates only through a shared helper |
+| Profile card in the sidebar | Not shown, though the canvas draws one | **Deviation:** owner asked to remove it on 28 Nov |
+| Project photos in the profile panel | Not shown | Candidate projects carry no images yet |
+
 ## Open questions
 
 - Assessment answer and integrity retention: 12 months after the window closes (proposal).
@@ -71,6 +86,9 @@ Owner agreed to the five recommendations.
 - Real price tests: run the pilot at the proposed prices and adjust.
 
 ## Rollout (when the owner says go)
+
+0. Apply `0008_roles_assessments.sql` and `0009_assessment_message_reminder.sql` to production Neon, in that order,
+   before this branch deploys.
 
 1. Apply `apps/web/db/migrations/0007_billing_recruiters_demo.sql` to production Neon. **Done 27 Nov 2026.**
 2. In Vercel: `PAYSTACK_SECRET_KEY` (sk_live_…), `DEMO_ENABLED=true`, `CRON_SECRET`. **Done by the owner 27 Nov 2026.**
