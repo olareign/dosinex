@@ -122,9 +122,15 @@ describe("usablePaystackKey", () => {
 
 describe("parseEnv: Paystack key", () => {
   it("trims a pasted key and never fails the whole config over it", () => {
-    expect(parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: " sk_live_abc\n" }).PAYSTACK_SECRET_KEY).toBe("sk_live_abc");
+    expect(
+      parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: " sk_live_abc\n" })
+        .PAYSTACK_SECRET_KEY,
+    ).toBe("sk_live_abc");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: "sk_test_abc" }).PAYSTACK_SECRET_KEY).toBeUndefined();
+    expect(
+      parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: "sk_test_abc" })
+        .PAYSTACK_SECRET_KEY,
+    ).toBeUndefined();
     spy.mockRestore();
   });
 });

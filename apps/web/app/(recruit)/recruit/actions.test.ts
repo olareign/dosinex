@@ -154,7 +154,7 @@ describe("recruiter actions", () => {
     const fd = new FormData();
     fd.set("slug", "ada");
     fd.set("message", "Hello Ada, we have a backend role. Open to a chat?");
-    expect(await sendMessageAction({}, fd)).toEqual({ sent: true });
+    expect(await sendMessageAction({}, fd)).toEqual({ sent: true, moved: [] });
     const [lead] = await listLeads("ada", 0);
     expect(lead).toMatchObject({ name: "Chi Eze", email: state.email, company: "Brightpath" });
     expect(state.sent).toHaveLength(1);

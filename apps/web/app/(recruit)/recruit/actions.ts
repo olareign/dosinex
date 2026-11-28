@@ -10,6 +10,7 @@ import { recordActivity } from "@/lib/activity";
 import { signOut } from "@/lib/auth";
 import { startCheckout } from "@/lib/billing";
 import { discoverableCandidate } from "@/lib/discovery";
+import { markContacted, undoContacted } from "@/lib/hiring";
 import { submitEnquiry } from "@/lib/enquiry";
 import { takeRecruiterRun } from "@/lib/ratelimit";
 import { getRecruitContext } from "@/lib/recruit-context";
@@ -86,7 +87,7 @@ export async function draftMessageAction(
   return { ok: true, value: await draftOutreach(ctx.recruiter, candidate, opp) };
 }
 
-export type MessageState = { error?: string; sent?: boolean; message?: string };
+export type MessageState = { error?: string; sent?: boolean; message?: string; moved?: string[] };
 
 /**
  * Sends the (recruiter-approved) message. It lands in the professional's Leads, and they get the usual enquiry email
@@ -115,7 +116,21 @@ export async function sendMessageAction(_prev: MessageState, formData: FormData)
     return { error: GONE, message };
   }
   await recordActivity({ type: "recruiter", email: recruiter.email, slug: s.data, detail: "Messaged a professional" });
-  return { sent: true };
+  // Saved becomes Contacted in the recruiter's own roles; the screen offers Undo for exactly these.
+  const moved = await markContacted(recruiter, s.data);
+  if (moved.length) revalidatePath("/recruit", "layout");
+  return { sent: true, moved };
+}
+
+/** Undo for "moved to Contacted" after a message: only those who are still in Contacted go back to Saved. */
+export async function undoContactedAction(slug: unknown, roleIds: unknown): Promise<Result> {
+  const ctx = await getRecruitContext();
+  const s = Slug.safeParse(slug);
+  const ids = z.array(z.string().uuid()).max(50).safeParse(roleIds);
+  if (!s.success || !ids.success) return { ok: false, error: "Nothing to undo." };
+  await undoContacted(ctx.recruiter, s.data, ids.data);
+  revalidatePath("/recruit", "layout");
+  return { ok: true, notice: "Moved back to Saved." };
 }
 
 export async function buyRecruiterPlan(_prev: BuyState, formData: FormData): Promise<BuyState> {

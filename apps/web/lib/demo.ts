@@ -190,6 +190,8 @@ async function seedHiring(now: Date): Promise<void> {
   await hiring().schedule(r, aid, {
     opensAt: new Date(now.getTime() - 2 * DAY_MS).toISOString(),
     closesAt: new Date(now.getTime() + 5 * DAY_MS).toISOString(),
+    message: "Thanks for your interest in the role. This takes about 45 minutes and works on a phone.",
+    reminderHours: 24,
     slugs: [P("amaka"), P("zainab"), P("tolu")],
     ids: invites,
     since: new Date(0),

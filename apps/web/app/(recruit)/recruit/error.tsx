@@ -8,7 +8,8 @@ export default function RecruitError({ error, reset }: { error: Error & { digest
     <main className="rc-page">
       <h1 className="rc-title">Something went wrong</h1>
       <p className="sp-alert" role="alert">
-        We couldn&rsquo;t load this page. Your shortlist is safe.
+        <b>This page didn&rsquo;t finish loading.</b> Your roles, people and notes are safe. Check your connection and
+        try again.
         {error.digest && <> Reference: {error.digest}</>}
       </p>
       <div className="rc-card-actions">
@@ -16,7 +17,10 @@ export default function RecruitError({ error, reset }: { error: Error & { digest
           Try again
         </Button>
         <Link href="/recruit/find" className="sp-btn sp-btn--ghost">
-          Back to search
+          Use filters instead
+        </Link>
+        <Link href="/recruit" className="sp-btn sp-btn--ghost">
+          Back to Home
         </Link>
       </div>
     </main>

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ItemInput, RoleInput, Stage, type ItemKind } from "@/content/assessments";
+import { ItemInput, RoleInput, Stage, STAGE_LABEL, type ItemKind } from "@/content/assessments";
 import { parsePlainQuestions, templateById } from "@/content/assessment-templates";
 import { Slug } from "@/content/schemas";
 import { recordActivity } from "@/lib/activity";
@@ -65,17 +65,63 @@ export async function updateRoleAction(roleId: string, _: HiringResult | null, f
   return { ok: true, notice: "Role saved." };
 }
 
-export async function addToRoleAction(slug: unknown, roleId: unknown): Promise<HiringResult> {
+export async function addToRoleAction(
+  slug: unknown,
+  roleId: unknown,
+  stage: unknown = "saved",
+  note: unknown = "",
+): Promise<HiringResult> {
   const ctx = await active();
   if (!ctx) return { ok: false, error: EXPIRED };
   const s = Slug.safeParse(slug);
   const r = Id.safeParse(roleId);
-  if (!s.success || !r.success) return { ok: false, error: NOT_FOUND };
-  const out = await addToRole(ctx.recruiter, r.data, s.data, "saved");
+  const st = Stage.safeParse(stage);
+  const n = z.string().trim().max(500, "Keep the note under 500 characters").safeParse(note);
+  if (!s.success || !r.success || !st.success) return { ok: false, error: NOT_FOUND };
+  if (!n.success)
+    return {
+      ok: false,
+      error: n.error.issues[0]?.message ?? "Check the note.",
+      field: { note: "Keep the note under 500 characters" },
+    };
+  const out = await addToRole(ctx.recruiter, r.data, s.data, st.data, new Date(), n.data);
   if (out === "GONE") return { ok: false, error: "This professional is no longer available in search." };
   if (out === "NO_ROLE") return { ok: false, error: NOT_FOUND };
   revalidatePath("/recruit", "layout");
-  return { ok: true, notice: out === "exists" ? "Already in that role." : "Added. They are in Saved." };
+  return {
+    ok: true,
+    notice: out === "exists" ? "Already in that role." : `Added. They are in ${STAGE_LABEL[st.data]}.`,
+    id: out === "added" ? "added" : undefined,
+  };
+}
+
+/** Adds several people to one role at once (the checkboxes on Find talent). People already in the role are left alone. */
+export async function addManyToRoleAction(slugs: unknown, roleId: unknown): Promise<HiringResult> {
+  const ctx = await active();
+  if (!ctx) return { ok: false, error: EXPIRED };
+  const list = z.array(Slug).max(50).safeParse(slugs);
+  const r = Id.safeParse(roleId);
+  if (!list.success || !r.success || list.data.length === 0) return { ok: false, error: NOT_FOUND };
+  let added = 0;
+  for (const slug of list.data) {
+    const out = await addToRole(ctx.recruiter, r.data, slug, "saved");
+    if (out === "NO_ROLE") return { ok: false, error: NOT_FOUND };
+    if (out === "added") added += 1;
+  }
+  revalidatePath("/recruit", "layout");
+  return { ok: true, notice: `${added} added${added < list.data.length ? ", the rest were already there" : ""}.` };
+}
+
+/** Keeps the recruiter's private note on a person in a role. */
+export async function noteMemberAction(roleId: unknown, slug: unknown, note: unknown): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  const r = Id.safeParse(roleId);
+  const s = Slug.safeParse(slug);
+  const n = z.string().trim().max(500).safeParse(note);
+  if (!r.success || !s.success || !n.success) return { ok: false, error: "Keep the note under 500 characters." };
+  if (!(await hiring().noteMember(ctx.email, r.data, s.data, n.data))) return { ok: false, error: NOT_FOUND };
+  revalidatePath(`/recruit/roles/${r.data}`);
+  return { ok: true, notice: "Note saved." };
 }
 
 export async function moveStageAction(roleId: unknown, slug: unknown, stage: unknown): Promise<HiringResult> {
@@ -381,7 +427,14 @@ export async function scheduleAction(
     .getAll("slug")
     .map(String)
     .filter((s) => Slug.safeParse(s).success);
-  const out = await scheduleAssessment(ctx.recruiter, assessmentId, { slugs, opensAt, closesAt });
+  const reminder = Number(form.get("reminderHours"));
+  const out = await scheduleAssessment(ctx.recruiter, assessmentId, {
+    slugs,
+    opensAt,
+    closesAt,
+    message: String(form.get("message") ?? "").slice(0, 600),
+    reminderHours: [0, 24, 48].includes(reminder) ? reminder : 24,
+  });
   if (!out.ok) return { ok: false, error: out.error };
   await recordActivity({ type: "recruiter", email: ctx.email, detail: `Sent an assessment to ${out.sent} people` });
   redirect(

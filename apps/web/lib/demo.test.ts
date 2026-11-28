@@ -111,14 +111,24 @@ describe("demo isolation", () => {
     const r = await submitEnquiry(
       DEMO_PEOPLE[1]!.slug,
       { name: "V", email: "v@example.com", message: "Hello there" },
-      { getSite: async () => Site.parse({ ...DEMO_PEOPLE[1]!.site, updatedAt: NOW.toISOString() }), allow: async () => true, send },
+      {
+        getSite: async () => Site.parse({ ...DEMO_PEOPLE[1]!.site, updatedAt: NOW.toISOString() }),
+        allow: async () => true,
+        send,
+      },
     );
     expect(r).toEqual({ ok: true, emailed: false });
     expect(send).not.toHaveBeenCalled();
   });
 
   it("never starts a payment for a demo account", async () => {
-    const r = await startCheckout({ email: DEMO_TALENT_EMAIL, audience: "talent", product: "talent_7", isDemo: true, returnPath: "/" });
+    const r = await startCheckout({
+      email: DEMO_TALENT_EMAIL,
+      audience: "talent",
+      product: "talent_7",
+      isDemo: true,
+      returnPath: "/",
+    });
     expect(r).toMatchObject({ ok: false, reason: "DEMO" });
   });
 
@@ -132,7 +142,9 @@ describe("reset", () => {
   it("removes demo rows only, then rebuilds", async () => {
     await seedDemo(NOW);
     await addLiveProfessional();
-    await db().query("insert into leads (id, slug, name, email, message, created_at, read) values ('l1', 'real-ada', 'A', 'a@x.com', 'm', now(), false)");
+    await db().query(
+      "insert into leads (id, slug, name, email, message, created_at, read) values ('l1', 'real-ada', 'A', 'a@x.com', 'm', now(), false)",
+    );
     await recruiters().unsave(DEMO_RECRUITER_EMAIL, DEMO_PEOPLE[0]!.slug);
     expect(await resetDemo(NOW)).toBe(true);
     expect(await recruiters().shortlist(DEMO_RECRUITER_EMAIL)).toHaveLength(2);

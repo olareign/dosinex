@@ -297,6 +297,139 @@ export function TakeRunner(p: Props) {
     </>
   );
 
+  /* The handlers below run on events, never during render; the rule cannot see that through a helper. */
+  /* eslint-disable react-hooks/refs */
+  /** One question with its answer control. In "all on one page" mode every question is drawn, one under another. */
+  const renderQuestion = (item: PublicItem, k: number) => (
+    <section key={item.id} id={`qs-${item.id}`} className="ax-qs">
+      <span className="ax-qn">
+        Question {k + 1} of {p.items.length} · {item.points} {item.points === 1 ? "point" : "points"}
+        {item.section ? ` · ${item.section}` : ""}
+      </span>
+      <h1 id={`q-${item.id}`}>{item.prompt}</h1>
+
+      {(p.attachments[item.id] ?? []).map((f) => (
+        <a
+          key={f.id}
+          href={`/api/assess/file/${f.id}`}
+          className="hr-choice"
+          style={{ textDecoration: "none", color: "inherit" }}
+          target="_blank"
+          rel="noopener"
+        >
+          <b style={{ flex: 1 }}>{f.name}</b>
+          <span className="hr-fine">Open</span>
+        </a>
+      ))}
+
+      {(item.kind === "single" || item.kind === "multi") && (
+        <div
+          role={item.kind === "single" ? "radiogroup" : "group"}
+          aria-labelledby={`q-${item.id}`}
+          style={{ display: "grid", gap: 10 }}
+        >
+          {item.options.map((o, i) => {
+            const on = choiceOf(item.id).includes(i);
+            return (
+              <label key={i} className="ax-opt" aria-checked={on}>
+                <input
+                  type={item.kind === "single" ? "radio" : "checkbox"}
+                  name={`a-${item.id}`}
+                  checked={on}
+                  onChange={() =>
+                    setAnswer(item.id, {
+                      choice:
+                        item.kind === "single"
+                          ? [i]
+                          : on
+                            ? choiceOf(item.id).filter((x) => x !== i)
+                            : [...choiceOf(item.id), i],
+                    })
+                  }
+                />
+                {o}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {item.kind === "truefalse" && (
+        <div role="radiogroup" aria-labelledby={`q-${item.id}`} style={{ display: "grid", gap: 10 }}>
+          {[true, false].map((t) => {
+            const v = answers[item.id];
+            const on = Boolean(v && "truth" in v && v.truth === t);
+            return (
+              <label key={String(t)} className="ax-opt" aria-checked={on}>
+                <input
+                  type="radio"
+                  name={`a-${item.id}`}
+                  checked={on}
+                  onChange={() => setAnswer(item.id, { truth: t })}
+                />
+                {t ? "True" : "False"}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {item.kind === "number" && (
+        <input
+          className="sp-input"
+          type="number"
+          inputMode="decimal"
+          step="any"
+          aria-labelledby={`q-${item.id}`}
+          style={{ maxWidth: 240, fontSize: 16 }}
+          value={(() => {
+            const v = answers[item.id];
+            return v && "number" in v && v.number !== null ? v.number : "";
+          })()}
+          onPaste={blockPaste}
+          onChange={(e) => setAnswer(item.id, { number: e.target.value === "" ? null : Number(e.target.value) })}
+          placeholder="Your answer"
+        />
+      )}
+      {(item.kind === "gap" || item.kind === "short") && (
+        <input
+          className="sp-input"
+          aria-labelledby={`q-${item.id}`}
+          style={{ fontSize: 16 }}
+          value={textOf(item.id)}
+          maxLength={2000}
+          onPaste={blockPaste}
+          onChange={(e) => typeText(item.id, e.target.value)}
+          placeholder="Your answer"
+        />
+      )}
+      {(item.kind === "long" || item.kind === "review") && (
+        <>
+          <textarea
+            className="ax-ta"
+            aria-labelledby={`q-${item.id}`}
+            value={textOf(item.id)}
+            maxLength={20000}
+            onPaste={blockPaste}
+            onDrop={(e) => e.preventDefault()}
+            onChange={(e) => typeText(item.id, e.target.value)}
+            placeholder="Type your answer here"
+          />
+          <span className="ax-note">Paste is turned off for this assessment · {wordCount(textOf(item.id))} words</span>
+        </>
+      )}
+      {item.kind === "file" && (
+        <FileUpload
+          itemId={item.id}
+          inviteId={p.inviteId}
+          label="Upload your file"
+          files={p.files[item.id] ?? []}
+          onUploaded={(f) => setAnswers((a) => ({ ...a, [item.id]: { fileId: f.id } }))}
+        />
+      )}
+    </section>
+  );
+
+  /* eslint-enable react-hooks/refs */
+
   return (
     <div className="ax">
       <header className="ax-bar">
@@ -339,7 +472,11 @@ export function TakeRunner(p: Props) {
                 className={`${isAnswered(answers[it.id]) ? "d" : ""} ${flags.has(it.id) ? "f" : ""}`}
                 aria-current={k === at ? "step" : undefined}
                 aria-label={`Question ${k + 1}${isAnswered(answers[it.id]) ? ", answered" : ""}${flags.has(it.id) ? ", flagged" : ""}`}
-                onClick={() => setAt(k)}
+                onClick={() => {
+                  setAt(k);
+                  if (!p.onePerScreen)
+                    document.getElementById(`qs-${it.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
               >
                 {k + 1}
               </button>
@@ -384,167 +521,59 @@ export function TakeRunner(p: Props) {
             </div>
           )}
 
-          <span className="ax-qn">
-            Question {at + 1} of {p.items.length} · {item.points} {item.points === 1 ? "point" : "points"}
-            {item.section ? ` · ${item.section}` : ""}
-          </span>
-          <h1 id={`q-${item.id}`}>{item.prompt}</h1>
-
-          {(p.attachments[item.id] ?? []).map((f) => (
-            <a
-              key={f.id}
-              href={`/api/assess/file/${f.id}`}
-              className="hr-choice"
-              style={{ textDecoration: "none", color: "inherit" }}
-              target="_blank"
-              rel="noopener"
-            >
-              <b style={{ flex: 1 }}>{f.name}</b>
-              <span className="hr-fine">Open</span>
-            </a>
-          ))}
-
-          {(item.kind === "single" || item.kind === "multi") && (
-            <div
-              role={item.kind === "single" ? "radiogroup" : "group"}
-              aria-labelledby={`q-${item.id}`}
-              style={{ display: "grid", gap: 10 }}
-            >
-              {item.options.map((o, i) => {
-                const on = choiceOf(item.id).includes(i);
-                return (
-                  <label key={i} className="ax-opt" aria-checked={on}>
-                    <input
-                      type={item.kind === "single" ? "radio" : "checkbox"}
-                      name={`a-${item.id}`}
-                      checked={on}
-                      onChange={() =>
-                        setAnswer(item.id, {
-                          choice:
-                            item.kind === "single"
-                              ? [i]
-                              : on
-                                ? choiceOf(item.id).filter((x) => x !== i)
-                                : [...choiceOf(item.id), i],
-                        })
-                      }
-                    />
-                    {o}
-                  </label>
-                );
-              })}
-            </div>
-          )}
-          {item.kind === "truefalse" && (
-            <div role="radiogroup" aria-labelledby={`q-${item.id}`} style={{ display: "grid", gap: 10 }}>
-              {[true, false].map((t) => {
-                const v = answers[item.id];
-                const on = Boolean(v && "truth" in v && v.truth === t);
-                return (
-                  <label key={String(t)} className="ax-opt" aria-checked={on}>
-                    <input
-                      type="radio"
-                      name={`a-${item.id}`}
-                      checked={on}
-                      onChange={() => setAnswer(item.id, { truth: t })}
-                    />
-                    {t ? "True" : "False"}
-                  </label>
-                );
-              })}
-            </div>
-          )}
-          {item.kind === "number" && (
-            <input
-              className="sp-input"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              aria-labelledby={`q-${item.id}`}
-              style={{ maxWidth: 240, fontSize: 16 }}
-              value={(() => {
-                const v = answers[item.id];
-                return v && "number" in v && v.number !== null ? v.number : "";
-              })()}
-              onPaste={blockPaste}
-              onChange={(e) => setAnswer(item.id, { number: e.target.value === "" ? null : Number(e.target.value) })}
-              placeholder="Your answer"
-            />
-          )}
-          {(item.kind === "gap" || item.kind === "short") && (
-            <input
-              className="sp-input"
-              aria-labelledby={`q-${item.id}`}
-              style={{ fontSize: 16 }}
-              value={textOf(item.id)}
-              maxLength={2000}
-              onPaste={blockPaste}
-              onChange={(e) => typeText(item.id, e.target.value)}
-              placeholder="Your answer"
-            />
-          )}
-          {(item.kind === "long" || item.kind === "review") && (
-            <>
-              <textarea
-                className="ax-ta"
-                aria-labelledby={`q-${item.id}`}
-                value={textOf(item.id)}
-                maxLength={20000}
-                onPaste={blockPaste}
-                onDrop={(e) => e.preventDefault()}
-                onChange={(e) => typeText(item.id, e.target.value)}
-                placeholder="Type your answer here"
-              />
-              <span className="ax-note">
-                Paste is turned off for this assessment · {wordCount(textOf(item.id))} words
-              </span>
-            </>
-          )}
-          {item.kind === "file" && (
-            <FileUpload
-              itemId={item.id}
-              inviteId={p.inviteId}
-              label="Upload your file"
-              files={p.files[item.id] ?? []}
-              onUploaded={(f) => setAnswers((a) => ({ ...a, [item.id]: { fileId: f.id } }))}
-            />
-          )}
+          {p.onePerScreen ? renderQuestion(item, at) : p.items.map((it, k) => renderQuestion(it, k))}
 
           <div className="ax-foot">
-            <button
-              type="button"
-              className="sp-btn sp-btn--ghost"
-              onClick={() => setAt((x) => Math.max(0, x - 1))}
-              disabled={at === 0}
-            >
-              ← Previous
-            </button>
-            <button
-              type="button"
-              className="sp-btn sp-btn--ghost"
-              aria-pressed={flags.has(item.id)}
-              onClick={() =>
-                setFlags((f) =>
-                  f.has(item.id) ? new Set([...f].filter((x) => x !== item.id)) : new Set([...f, item.id]),
-                )
-              }
-            >
-              {flags.has(item.id) ? "Unflag" : "Flag for later"}
-            </button>
-            <span style={{ flex: 1 }} className="ax-hide-sm" />
-            {at < p.items.length - 1 ? (
-              <button type="button" className="sp-btn sp-btn--primary ax-next" onClick={() => setAt((x) => x + 1)}>
-                Next question →
-              </button>
+            {p.onePerScreen ? (
+              <>
+                <button
+                  type="button"
+                  className="sp-btn sp-btn--ghost"
+                  onClick={() => setAt((x) => Math.max(0, x - 1))}
+                  disabled={at === 0}
+                >
+                  ← Previous
+                </button>
+                <button
+                  type="button"
+                  className="sp-btn sp-btn--ghost"
+                  aria-pressed={flags.has(item.id)}
+                  onClick={() =>
+                    setFlags((f) =>
+                      f.has(item.id) ? new Set([...f].filter((x) => x !== item.id)) : new Set([...f, item.id]),
+                    )
+                  }
+                >
+                  {flags.has(item.id) ? "Unflag" : "Flag for later"}
+                </button>
+                <span style={{ flex: 1 }} className="ax-hide-sm" />
+                {at < p.items.length - 1 ? (
+                  <button type="button" className="sp-btn sp-btn--primary ax-next" onClick={() => setAt((x) => x + 1)}>
+                    Next question →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="sp-btn sp-btn--primary ax-next"
+                    onClick={() => setAsking(true)}
+                    disabled={submitting}
+                  >
+                    {submitting ? "Submitting…" : "Review and submit"}
+                  </button>
+                )}
+              </>
             ) : (
-              <button
-                type="button"
-                className="sp-btn sp-btn--primary ax-next"
-                onClick={() => setAsking(true)}
-                disabled={submitting}
-              >
-                {submitting ? "Submitting…" : "Review and submit"}
-              </button>
+              <>
+                <span style={{ flex: 1 }} className="ax-hide-sm" />
+                <button
+                  type="button"
+                  className="sp-btn sp-btn--primary ax-next"
+                  onClick={() => setAsking(true)}
+                  disabled={submitting}
+                >
+                  {submitting ? "Submitting…" : "Review and submit"}
+                </button>
+              </>
             )}
           </div>
         </main>

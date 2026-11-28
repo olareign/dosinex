@@ -1,8 +1,9 @@
 "use client";
 
-import { Briefcase, ChevronDown, CreditCard, HelpCircle, Home, Search, Star } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, CreditCard, HelpCircle, Home, Mail, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -10,7 +11,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 type Role = { id: string; title: string; people: number };
 
 /** Left menu on a wide screen, bottom tabs on a phone. Short on purpose: Home, Find talent, Roles, Shortlist, Plan. */
-export function RecruitSide({ roles, saved }: { roles: Role[]; saved: number }) {
+export function RecruitSide({ roles }: { roles: Role[] }) {
   const path = usePathname();
   const on = (href: string, exact = false) => (exact ? path === href : path === href || path.startsWith(`${href}/`));
   const inRoles =
@@ -44,13 +45,12 @@ export function RecruitSide({ roles, saved }: { roles: Role[]; saved: number }) 
               </Link>
             ))}
             <Link href="/recruit/roles" aria-current={cur(on("/recruit/roles", true))} className="rs-add">
-              {roles.length ? "All roles and new role" : "+ Open a role"}
+              + New role
             </Link>
           </div>
         </details>
-        <Link href="/recruit/shortlist" aria-current={cur(on("/recruit/shortlist"))}>
-          <Star size={18} strokeWidth={1.75} aria-hidden="true" /> Shortlist
-          {saved > 0 && <span className="rs-n">{saved}</span>}
+        <Link href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
+          <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> Messages
         </Link>
         <p className="rs-label">Account</p>
         <Link href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
@@ -64,7 +64,7 @@ export function RecruitSide({ roles, saved }: { roles: Role[]; saved: number }) 
   );
 }
 
-export function RecruitTabs({ saved }: { saved: number }) {
+export function RecruitTabs() {
   const path = usePathname();
   const items = [
     { href: "/recruit", label: "Home", icon: Home, on: path === "/recruit" },
@@ -83,7 +83,7 @@ export function RecruitTabs({ saved }: { saved: number }) {
         path.startsWith("/recruit/assessments") ||
         path.startsWith("/recruit/review"),
     },
-    { href: "/recruit/shortlist", label: "Shortlist", icon: Star, on: path.startsWith("/recruit/shortlist") },
+    { href: "/recruit/messages", label: "Messages", icon: Mail, on: path.startsWith("/recruit/messages") },
     { href: "/recruit/billing", label: "Plan", icon: CreditCard, on: path.startsWith("/recruit/billing") },
   ];
   return (
@@ -92,7 +92,6 @@ export function RecruitTabs({ saved }: { saved: number }) {
         <Link key={href} href={href} aria-current={on ? "page" : undefined}>
           <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
           <span>{label}</span>
-          {href === "/recruit/shortlist" && saved > 0 && <b className="rs-n">{saved}</b>}
         </Link>
       ))}
     </nav>
@@ -102,25 +101,64 @@ export function RecruitTabs({ saved }: { saved: number }) {
 export function RecruitTop({
   name,
   company,
+  waiting,
   signOut,
 }: {
   name: string;
   company: string;
+  waiting: number;
   signOut: () => Promise<void>;
 }) {
+  // "/" jumps to search, unless the person is already typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      document.getElementById("rs-q")?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <header className="rs-top">
       <Link href="/recruit" className="rs-brand rs-brand--top" aria-label="Dosinex recruit home">
         <Logo height={22} />
       </Link>
+      <form action="/recruit/find" method="get" role="search" className="rs-gs">
+        <Search size={16} aria-hidden="true" />
+        <label className="sp-visually-hidden" htmlFor="rs-q">
+          Search people
+        </label>
+        <input
+          id="rs-q"
+          name="q"
+          type="search"
+          placeholder="Search people, e.g. IFRS accountant in Abuja"
+          maxLength={600}
+        />
+        <kbd aria-hidden="true">/</kbd>
+      </form>
       <span style={{ flex: 1 }} />
       <ThemeToggle />
+      <Link
+        href="/recruit"
+        className="rs-bell"
+        aria-label={waiting ? `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you` : "Nothing waiting"}
+      >
+        <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
+        {waiting > 0 && <i aria-hidden="true" />}
+      </Link>
+      <Link href="/recruit/roles" className="sp-btn sp-btn--primary rs-newrole">
+        <Plus size={16} aria-hidden="true" /> New role
+      </Link>
       <UserMenu
         name={name}
         detail={company}
         links={[
           { href: "/recruit/billing", label: "Plan and billing" },
-          { href: "/recruit/shortlist", label: "Shortlist" },
+          { href: "/recruit/messages", label: "Messages" },
         ]}
         signOut={signOut}
       />

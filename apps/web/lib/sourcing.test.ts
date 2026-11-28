@@ -16,7 +16,17 @@ const ada: Candidate = {
   availability: "",
   competencies: ["TypeScript"],
   experiences: [],
-  projects: [{ id: "p1", title: "Payments API", role: "Lead", location: "Lagos", years: "2024", scope: "Node.js", status: "completed" }],
+  projects: [
+    {
+      id: "p1",
+      title: "Payments API",
+      role: "Lead",
+      location: "Lagos",
+      years: "2024",
+      scope: "Node.js",
+      status: "completed",
+    },
+  ],
   certifications: [],
   education: [],
 };
@@ -24,18 +34,41 @@ const allow = async () => true;
 
 describe("interpretSearch", () => {
   it("uses the model's filters after checking and clamping them", async () => {
-    const ask = vi.fn(async () => ({ keywords: ["Node.js", " ", "x".repeat(90)], location: "Lagos", minYears: 400, openOnly: true }));
+    const ask = vi.fn(async () => ({
+      keywords: ["Node.js", " ", "x".repeat(90)],
+      location: "Lagos",
+      minYears: 400,
+      openOnly: true,
+    }));
     const r = await interpretSearch("r@x.com", "senior node dev in lagos", { ask, allow });
     expect(r.by).toBe("ai");
-    expect(r.filters).toEqual({ keywords: ["Node.js", "x".repeat(40)], location: "Lagos", minYears: 70, openOnly: true });
+    expect(r.filters).toEqual({
+      keywords: ["Node.js", "x".repeat(40)],
+      location: "Lagos",
+      minYears: 70,
+      openOnly: true,
+    });
   });
 
   it("falls back to plain keywords when AI is off, over its limit, fails or answers in the wrong shape", async () => {
     const plain = { keywords: ["Node.js"], location: "", minYears: 5, openOnly: false };
     expect(await interpretSearch("r", "Node.js 5 years", { ask: null })).toEqual({ filters: plain, by: "plain" });
-    expect(await interpretSearch("r", "Node.js 5 years", { ask: async () => ({}), allow: async () => false })).toEqual({ filters: plain, by: "plain" });
-    expect(await interpretSearch("r", "Node.js 5 years", { ask: async () => { throw new Error("down"); }, allow })).toEqual({ filters: plain, by: "plain" });
-    expect(await interpretSearch("r", "Node.js 5 years", { ask: async () => ({ keywords: "nope" }), allow })).toEqual({ filters: plain, by: "plain" });
+    expect(await interpretSearch("r", "Node.js 5 years", { ask: async () => ({}), allow: async () => false })).toEqual({
+      filters: plain,
+      by: "plain",
+    });
+    expect(
+      await interpretSearch("r", "Node.js 5 years", {
+        ask: async () => {
+          throw new Error("down");
+        },
+        allow,
+      }),
+    ).toEqual({ filters: plain, by: "plain" });
+    expect(await interpretSearch("r", "Node.js 5 years", { ask: async () => ({ keywords: "nope" }), allow })).toEqual({
+      filters: plain,
+      by: "plain",
+    });
   });
 
   it("never asks the model about an empty request", async () => {
@@ -47,7 +80,11 @@ describe("interpretSearch", () => {
 
 describe("summariseCandidate", () => {
   it("sends only the recruiter-visible profile", async () => {
-    const ask = vi.fn<(a: { user: string }) => Promise<unknown>>(async () => ({ summary: "S", strengths: ["a"], gaps: [] }));
+    const ask = vi.fn<(a: { user: string }) => Promise<unknown>>(async () => ({
+      summary: "S",
+      strengths: ["a"],
+      gaps: [],
+    }));
     await summariseCandidate("r", ada, SearchFilters.parse({ keywords: ["Go"] }), { ask, allow });
     const sent = JSON.parse(ask.mock.calls[0]![0].user);
     expect(Object.keys(sent.profile)).not.toContain("publicEmail");
@@ -55,7 +92,9 @@ describe("summariseCandidate", () => {
   });
 
   it("without AI, builds the summary from the evidence and names what is not shown", async () => {
-    const r = await summariseCandidate("r", ada, SearchFilters.parse({ keywords: ["TypeScript", "Go"] }), { ask: null });
+    const r = await summariseCandidate("r", ada, SearchFilters.parse({ keywords: ["TypeScript", "Go"] }), {
+      ask: null,
+    });
     expect(r.by).toBe("plain");
     expect(r.summary.strengths).toEqual(["TypeScript: listed as a key skill"]);
     expect(r.summary.gaps).toEqual(["Go: not shown on the profile"]);

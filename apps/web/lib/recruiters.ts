@@ -17,7 +17,8 @@ export type RecruiterInput = z.infer<typeof RecruiterInput>;
 
 export const getRecruiter = (email: string): Promise<RecruiterRecord | null> => recruiters().get(email);
 
-export type CreateRecruiterResult = { ok: true; record: RecruiterRecord } | { ok: false; reason: "HAS_PAGE" | "EXISTS" };
+export type CreateRecruiterResult =
+  { ok: true; record: RecruiterRecord } | { ok: false; reason: "HAS_PAGE" | "EXISTS" };
 
 export async function createRecruiter(args: {
   email: string;

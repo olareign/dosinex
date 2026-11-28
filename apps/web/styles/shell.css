@@ -319,3 +319,70 @@
     color: var(--on-blueprint);
   }
 }
+
+/* Recruiter top bar: search, alerts and the main action, as drawn on the canvas. */
+.rs-gs {
+  flex: 1;
+  max-width: 460px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+}
+.rs-gs:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.rs-gs input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.rs-gs kbd {
+  font: 600 0.72rem var(--font-sans);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 0 6px;
+  background: var(--paper-sunken);
+  color: var(--ink-muted);
+}
+.rs-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+}
+.rs-bell i {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid var(--paper-raised);
+}
+@media (max-width: 900px) {
+  .rs-gs kbd,
+  .rs-newrole {
+    display: none;
+  }
+  .rs-brand--top {
+    display: none;
+  }
+}

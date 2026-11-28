@@ -288,6 +288,12 @@ export default async function AssessPage({ params, searchParams }: Props) {
                   ))}
                 </ul>
               </div>
+              {a.inviteMessage && (
+                <div className="hr-msgbox">
+                  <b>A note from {inv.sender}</b>
+                  <blockquote className="hr-muted">{a.inviteMessage}</blockquote>
+                </div>
+              )}
               {a.instructions && (
                 <div style={{ display: "grid", gap: 6 }}>
                   <b>Instructions</b>
