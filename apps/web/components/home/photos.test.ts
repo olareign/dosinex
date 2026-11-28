@@ -22,7 +22,20 @@ describe("site photos", () => {
 
   it("every photo is credited", () => {
     const credits = readFileSync(join(ROOT, "public/stock/CREDITS.md"), "utf8");
-    for (const name of ["woman-desk", "engineer", "handshake", "freelancer", "road", "drain", "ledger", "charts"]) {
+    for (const name of [
+      "woman-desk",
+      "engineer",
+      "handshake",
+      "freelancer",
+      "road",
+      "drain",
+      "ledger",
+      "charts",
+      "health",
+      "architect",
+      "student",
+      "researcher",
+    ]) {
       expect(credits).toContain(`people/${name}.jpg`);
     }
   });

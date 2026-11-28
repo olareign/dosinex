@@ -18,6 +18,9 @@ export function MarketingHeader() {
           <Link href="/login" className="mk-signin">
             Sign in
           </Link>
+          <Link href="/signup?as=recruiter" className="mk-signin mk-header-hire">
+            Start hiring
+          </Link>
           <Link href="/signup" className="mk-btn mk-btn--primary mk-btn--sm mk-header-cta">
             Create your page
           </Link>
@@ -28,6 +31,9 @@ export function MarketingHeader() {
               <>
                 <Link href="/signup" className="mk-btn mk-btn--primary">
                   Create your page
+                </Link>
+                <Link href="/signup?as=recruiter" className="mk-btn mk-btn--ghost">
+                  Start hiring
                 </Link>
                 <Link href="/login" className="mk-btn mk-btn--ghost">
                   Sign in

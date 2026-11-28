@@ -1,29 +1,58 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
 import { FOOTER_COLUMNS } from "@/content/marketing";
+import { env } from "@/lib/env";
 import { Deco } from "./Deco";
 import { MarketingButton } from "./MarketingButton";
 
 export function MarketingFooter() {
+  const supportEmail = env().SUPPORT_EMAIL;
   return (
     <footer className="mk-footer">
       <Deco kinds={["lines", "waves"]} tone="white" />
       <div className="mk-wrap">
         <div className="mk-footer-top">
           <div>
-            <h2>Your work deserves a proper page</h2>
-            <p>Create yours in a few minutes. Your page is free, and no card is needed.</p>
+            <h2>Show your work. Get found for it.</h2>
+            <p>
+              Make your page in a few minutes, or start hiring from the work people have actually done. No card is
+              needed for either.
+            </p>
           </div>
-          <MarketingButton href="/signup">Create your page</MarketingButton>
+          <div className="mk-footer-cta">
+            <MarketingButton href="/signup">Create your page</MarketingButton>
+            <MarketingButton href="/signup?as=recruiter" variant="ghost">
+              Start hiring
+            </MarketingButton>
+          </div>
         </div>
+        <ul className="mk-footer-model" aria-label="How Dosinex is paid for">
+          <li>
+            <b>Free for good</b>
+            <span>Your page, CV downloads and enquiries</span>
+          </li>
+          <li>
+            <b>Pro from {formatNaira(PRODUCTS.talent_7.amountKobo)}</b>
+            <span>A pass for when you are applying. It never renews by itself.</span>
+          </li>
+          <li>
+            <b>{formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month</b>
+            <span>For hiring teams, after {RECRUITER_TRIAL_DAYS} days free</span>
+          </li>
+          <li>
+            <b>Paid through Paystack</b>
+            <span>Card, bank transfer or USSD, in naira</span>
+          </li>
+        </ul>
         <div className="mk-footer-grid">
           <div className="mk-footer-brand">
             <Link href="/" className="mk-brand">
               <Logo height={30} onDark />
             </Link>
             <p>
-              One link for your projects, your CV and your enquiries. Built for anyone whose work deserves a proper
-              page.
+              A page for your projects, a CV tailored to every job, and a way for hiring teams to find people by the
+              work they have done.
             </p>
           </div>
           {FOOTER_COLUMNS.map((col) => (
@@ -34,6 +63,7 @@ export function MarketingFooter() {
                   {l.label}
                 </Link>
               ))}
+              {col.title === "Help and account" && supportEmail && <a href={`mailto:${supportEmail}`}>Email support</a>}
             </nav>
           ))}
         </div>
@@ -45,8 +75,8 @@ export function MarketingFooter() {
           </span>
         </div>
         <p className="mk-footer-credit">
-          Photos from Unsplash: Emmanuel Ikwuegbu, Cytonn Photography, Vitaly Gariev, Christian Agbede, Boris Busorgin
-          and Jakub Żerdzicki.
+          Photos from Unsplash: Emmanuel Ikwuegbu, Cytonn Photography, Vitaly Gariev, Christian Agbede, Boris Busorgin,
+          Jakub Żerdzicki and others.
         </p>
       </div>
       <div className="mk-wordmark" aria-hidden="true">
