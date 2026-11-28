@@ -21,8 +21,8 @@ export default async function ShortlistPage() {
       <h1 className="rc-title">Shortlist</h1>
       {entries.length === 0 ? (
         <p className="rc-empty">
-          Nobody saved yet. <Link href="/recruit">Search for professionals</Link> and press Save on anyone you want to
-          come back to.
+          Nobody saved yet. <Link href="/recruit/find">Search for professionals</Link> and press Save on anyone you want
+          to come back to.
         </p>
       ) : (
         <div className="rc-compare-wrap">

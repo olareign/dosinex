@@ -4,9 +4,10 @@ import { Eye, Menu, Rocket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
-import { publishAction } from "@/app/(admin)/dashboard/actions";
+import { publishAction, signOutAction } from "@/app/(admin)/dashboard/actions";
 import { issueHref, type PublishState } from "@/content/cms";
 import { Button } from "@/components/sp/Button";
+import { UserMenu } from "@/components/shell/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LocalTime } from "./LocalTime";
 import { MENU_BUTTON_ID, useNavDrawer } from "./NavDrawer";
@@ -33,7 +34,9 @@ export function TopBar({
   updatedAt,
   labels,
   locked = false,
+  user,
 }: {
+  user: { name: string; slug: string; avatar?: string; live: boolean };
   state: PublishState;
   updatedAt: string;
   labels: Record<string, string>;
@@ -140,6 +143,17 @@ export function TopBar({
             </Button>
           </>
         )}
+        <UserMenu
+          name={user.name}
+          detail={`/${user.slug}${user.live ? " · live" : " · not published"}`}
+          avatar={user.avatar}
+          links={[
+            ...(user.live ? [{ href: `/${user.slug}`, label: "View your site", external: true }] : []),
+            { href: "/dashboard/settings", label: "Settings" },
+            { href: "/dashboard/billing", label: "Plan" },
+          ]}
+          signOut={signOutAction}
+        />
       </div>
       <UnsavedDialog
         open={asking}

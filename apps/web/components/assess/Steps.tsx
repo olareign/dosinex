@@ -187,7 +187,7 @@ export function DeviceCheck({ inviteId, minutes }: { inviteId: string; minutes: 
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         return;
       }
-      router.refresh();
+      router.push(`/assess/${inviteId}`);
     });
 
   return (
@@ -269,7 +269,7 @@ export function RateAndContinue({ inviteId, rated }: { inviteId: string; rated: 
         const r = await rateAction(inviteId, rating, note);
         if (!r.ok) return setMsg({ text: r.error, error: true });
       }
-      router.push(`/assess/${inviteId}?step=next`);
+      router.push(`/dashboard/assessments/${inviteId}?step=next`);
     });
   return (
     <>

@@ -1,0 +1,321 @@
+/* styles/shell.css — the signed-in tag (top right) shared by the dashboard and the recruiter workspace. */
+.um {
+  position: relative;
+}
+.um > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.um > summary::-webkit-details-marker {
+  display: none;
+}
+.um-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 600 0.88rem/1 var(--font-sans);
+}
+.um-tag:hover {
+  border-color: var(--rule);
+}
+.um-tag:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.um-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: 700 0.75rem/1 var(--font-sans);
+  object-fit: cover;
+  flex: none;
+}
+.um-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.um-chev {
+  color: var(--ink-muted);
+}
+.um[open] .um-chev {
+  transform: rotate(180deg);
+}
+.um-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 250px;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+}
+.um-who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 4px;
+}
+.um-who b {
+  display: block;
+  font: 700 0.92rem/1.2 var(--font-sans);
+}
+.um-who small {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.um-pop a,
+.um-pop button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font: 500 0.9rem/1 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+}
+.um-pop button {
+  justify-content: flex-start;
+}
+.um-pop a:hover,
+.um-pop button:hover {
+  background: var(--paper-sunken);
+}
+@media (max-width: 700px) {
+  .um-name {
+    display: none;
+  }
+  .um-tag {
+    padding-right: 8px;
+  }
+}
+
+/* ── Recruiter workspace shell ─────────────────────────────────────────── */
+.rs {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.rs-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+  padding: 18px 14px;
+  background: var(--paper-raised);
+  border-right: 1px solid var(--hairline);
+  box-sizing: border-box;
+}
+.rs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  text-decoration: none;
+}
+.rs-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: 700 0.7rem/1.4 var(--font-sans);
+}
+.rs-nav {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.rs-label {
+  margin: 14px 10px 4px;
+  font: 600 0.72rem/1 var(--font-sans);
+  color: var(--ink-muted);
+}
+.rs-label:first-child {
+  margin-top: 0;
+}
+.rs-nav a,
+.rs-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--ink-muted);
+  font: 500 0.92rem/1 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+}
+.rs-group > summary::-webkit-details-marker {
+  display: none;
+}
+.rs-nav a:hover,
+.rs-group > summary:hover {
+  background: var(--paper-sunken);
+  color: var(--ink);
+}
+.rs-nav a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.rs-nav a:focus-visible,
+.rs-group > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.rs-n {
+  margin-left: auto;
+  font: 600 0.75rem/1 var(--font-sans);
+  color: var(--ink-muted);
+}
+.rs-chev {
+  margin-left: 6px;
+  transition: transform 0.15s;
+}
+.rs-group[open] .rs-chev {
+  transform: rotate(180deg);
+}
+.rs-sub {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 20px;
+  padding-left: 10px;
+  border-left: 1px solid var(--hairline);
+}
+.rs-sub a {
+  min-height: 34px;
+  font-size: 0.86rem;
+}
+.rs-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-add {
+  color: var(--blueprint) !important;
+  font-weight: 600 !important;
+}
+.rs-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rs-body > .rc-main {
+  flex: 1;
+}
+.rs-top {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 28px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid var(--hairline);
+}
+.rs-brand--top {
+  display: none;
+}
+.rs-tabs {
+  display: none;
+}
+.rs .rc-main {
+  max-width: none;
+  margin: 0;
+  padding: 24px 28px 40px;
+}
+.rs .rc-page {
+  max-width: 1280px;
+  width: 100%;
+}
+.rs .rc-trial {
+  margin: 0;
+}
+@media (max-width: 899px) {
+  .rs {
+    display: block;
+    padding-bottom: 72px;
+  }
+  .rs-side {
+    display: none;
+  }
+  .rs-top {
+    padding: 8px 12px;
+  }
+  .rs-brand--top {
+    display: inline-flex;
+  }
+  .rs .rc-main {
+    padding: 16px 12px 28px;
+  }
+  .rs-tabs {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 9;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--paper-raised);
+    border-top: 1px solid var(--hairline);
+  }
+  .rs-tabs a {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 8px 2px;
+    color: var(--ink-muted);
+    font: 600 0.7rem/1.2 var(--font-sans);
+    text-decoration: none;
+  }
+  .rs-tabs a[aria-current="page"] {
+    color: var(--blueprint);
+  }
+  .rs-tabs .rs-n {
+    position: absolute;
+    top: 4px;
+    right: 22%;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--blueprint);
+    color: var(--on-blueprint);
+  }
+}
