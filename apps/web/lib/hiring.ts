@@ -1,0 +1,387 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import {
+  ALERT_AT,
+  allowanceWindow,
+  AnswerValue,
+  attemptDeadline,
+  autoMark,
+  effectiveStatus,
+  EVENT_TEXT,
+  FOUL_KINDS,
+  GRACE_MS,
+  isAnswered,
+  latestSuggestion,
+  score,
+  type EventKind,
+  type InviteStatus,
+  type Item,
+  type Score,
+  type Stage,
+} from "@/content/assessments";
+import type { Candidate } from "@/content/discovery";
+import { isDemoSlug } from "@/content/schemas";
+import type { RecruiterRecord } from "./store/recruiters";
+import { suggestMark } from "./assessment-ai";
+import { discoverableCandidate, discoverableCandidates } from "./discovery";
+import { sendEmail } from "./email";
+import { publicSiteUrl } from "./env";
+import { hiring, users } from "./store";
+import type { AssessmentRecord, InviteRecord } from "./store/hiring";
+
+/*
+ * Roles, pipelines and assessments: the rules that need more than one store, AI or email. Server Actions call these
+ * after checking who is signed in; every function here takes the signed-in recruiter's email or the candidate's own
+ * page address and only touches rows that belong to it.
+ */
+
+// ── People ─────────────────────────────────────────────────────────────────
+
+/** Everyone the recruiter may see, by page address. Someone who stops being findable drops out of this map. */
+export async function peopleFor(demo: boolean): Promise<Map<string, Candidate>> {
+  return new Map((await discoverableCandidates(demo)).map((c) => [c.slug, c]));
+}
+
+export async function addToRole(r: RecruiterRecord, roleId: string, slug: string, stage: Stage, now = new Date()) {
+  if (!(await discoverableCandidate(slug, r.isDemo))) return "GONE" as const;
+  const added = await hiring().addMember(r.email, roleId, slug, stage, "", now);
+  return added === false ? ("NO_ROLE" as const) : added;
+}
+
+// ── Scheduling ─────────────────────────────────────────────────────────────
+
+export type ScheduleOutcome = { ok: true; sent: number } | { ok: false; error: string };
+
+export async function scheduleAssessment(
+  r: RecruiterRecord,
+  assessmentId: string,
+  args: { slugs: string[]; opensAt: string; closesAt: string },
+  now = new Date(),
+): Promise<ScheduleOutcome> {
+  const a = await hiring().getAssessment(r.email, assessmentId);
+  if (!a) return { ok: false, error: "That assessment was not found." };
+  if ((await hiring().items(a.id)).length === 0)
+    return { ok: false, error: "Add at least one question before sending." };
+  if (new Date(args.closesAt) <= now) return { ok: false, error: "Choose a closing time in the future." };
+  const members = new Set((await hiring().members(r.email, a.roleId)).map((m) => m.slug));
+  const people = await peopleFor(r.isDemo);
+  const slugs = [...new Set(args.slugs)].filter((s) => members.has(s) && people.has(s));
+  if (slugs.length === 0) return { ok: false, error: "Choose at least one person from this role." };
+  const w = allowanceWindow(r, now);
+  const result = await hiring().schedule(r.email, a.id, {
+    opensAt: args.opensAt,
+    closesAt: args.closesAt,
+    slugs,
+    ids: slugs.map(() => randomUUID()),
+    since: w.from,
+    limit: w.limit,
+    now,
+  });
+  if (!result.ok)
+    return {
+      ok: false,
+      error:
+        result.left === 0
+          ? `You have used all ${w.limit} assessment candidates for this ${w.resetsAt ? "month" : "trial"}.`
+          : `Only ${result.left} more ${result.left === 1 ? "person" : "people"} this ${w.resetsAt ? "month" : "trial"}. Choose fewer people.`,
+    };
+  // After the invitations are saved: email each person. A failed email never undoes the invitation, and the demo never
+  // emails anyone. The invitation is also on their dashboard.
+  if (!r.isDemo) {
+    for (const slug of slugs) {
+      if (isDemoSlug(slug)) continue;
+      void notifyInvited(slug, r, a).catch((err) =>
+        console.error("[hiring] invitation email failed:", err instanceof Error ? err.message : err),
+      );
+    }
+  }
+  return { ok: true, sent: result.sent };
+}
+
+async function notifyInvited(slug: string, r: RecruiterRecord, a: AssessmentRecord) {
+  const owner = await users().getBySlug(slug);
+  if (!owner) return;
+  const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
+  const closes = a.closesAt ? new Date(a.closesAt).toUTCString() : "";
+  const text = `${r.name} at ${r.company} invited you to an assessment: ${a.title} (${a.timeLimitMin} minutes).\n\nOpen it before ${closes} to accept or decline:\n${link}\n\nYou choose whether to take it. Your phone and email are never shared with them.`;
+  await sendEmail({
+    to: owner.email,
+    subject: `${r.company} invited you to an assessment`,
+    text,
+    html: `<p>${escape(r.name)} at ${escape(r.company)} invited you to an assessment: <b>${escape(a.title)}</b> (${a.timeLimitMin} minutes).</p><p><a href="${link}">Open it on Dosinex</a> before ${escape(closes)} to accept or decline.</p><p>You choose whether to take it. Your phone and email are never shared with them.</p>`,
+  });
+}
+
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// ── Finishing an attempt ───────────────────────────────────────────────────
+
+/**
+ * Locks an attempt and marks what can be marked automatically. Runs once: a second call (a double submit, or the
+ * results page noticing the time ran out) finds it already submitted and does nothing.
+ */
+export async function finishAttempt(inviteId: string, auto: boolean, now = new Date()): Promise<boolean> {
+  if (!(await hiring().submit(inviteId, now))) return false;
+  const inv = await hiring().inviteUnscoped(inviteId);
+  if (!inv) return true;
+  const [items, answers] = await Promise.all([hiring().items(inv.assessmentId), hiring().answers(inviteId)]);
+  for (const it of items) {
+    const pts = autoMark(it, answers.get(it.id) ?? null);
+    if (pts !== null) await hiring().addMark(inviteId, it.id, { points: pts, source: "auto" }, now);
+  }
+  await hiring().logEvent(inviteId, auto ? "auto_submitted" : "submitted", "", now);
+  return true;
+}
+
+/** Finishes any attempt whose time ran out, so results never show someone as "in progress" forever. */
+async function settleExpired(a: AssessmentRecord, invites: InviteRecord[], now: Date) {
+  for (const inv of invites) {
+    if (inv.status === "in_progress" && effectiveStatus(inv, a, now) === "submitted")
+      await finishAttempt(inv.id, true, now);
+  }
+}
+
+// ── Results ────────────────────────────────────────────────────────────────
+
+export type ResultRow = {
+  invite: InviteRecord;
+  status: InviteStatus;
+  person: Candidate | null;
+  score: Score | null;
+  minutes: number | null;
+  foul: number;
+};
+
+export async function results(r: RecruiterRecord, assessmentId: string, now = new Date()) {
+  const a = await hiring().getAssessment(r.email, assessmentId);
+  if (!a) return null;
+  let invites = await hiring().invites(r.email, a.id);
+  await settleExpired(a, invites, now);
+  invites = await hiring().invites(r.email, a.id);
+  const [items, people] = await Promise.all([hiring().items(a.id), peopleFor(r.isDemo)]);
+  const rows: ResultRow[] = [];
+  for (const inv of invites) {
+    const status = effectiveStatus(inv, a, now);
+    const [marks, events] = await Promise.all([hiring().marks(inv.id), hiring().events(inv.id)]);
+    rows.push({
+      invite: inv,
+      status,
+      person: people.get(inv.slug) ?? null,
+      score: status === "submitted" ? score(items, marks) : null,
+      minutes:
+        inv.startedAt && (inv.submittedAt || status === "in_progress")
+          ? Math.round(
+              ((inv.submittedAt ? new Date(inv.submittedAt) : now).getTime() - new Date(inv.startedAt).getTime()) /
+                60_000,
+            )
+          : null,
+      foul: events.filter((e) => FOUL_KINDS.includes(e.kind)).length,
+    });
+  }
+  return { assessment: a, items, rows };
+}
+
+export async function reviewData(r: RecruiterRecord, inviteId: string, now = new Date()) {
+  const inv = await hiring().invite(r.email, inviteId);
+  if (!inv) return null;
+  const a = await hiring().getAssessment(r.email, inv.assessmentId);
+  if (!a) return null;
+  if (inv.status === "in_progress" && effectiveStatus(inv, a, now) === "submitted")
+    await finishAttempt(inv.id, true, now);
+  const fresh = (await hiring().invite(r.email, inviteId))!;
+  const [items, answers, marks, events, people] = await Promise.all([
+    hiring().items(a.id),
+    hiring().answers(inviteId),
+    hiring().marks(inviteId),
+    hiring().events(inviteId),
+    peopleFor(r.isDemo),
+  ]);
+  const files = new Map<string, { id: string; name: string; size: number }[]>();
+  for (const it of items) {
+    if (it.kind === "file" || it.kind === "review") files.set(it.id, await hiring().filesForItem(it.id, inviteId));
+  }
+  return {
+    invite: fresh,
+    assessment: a,
+    items,
+    answers,
+    marks,
+    events,
+    person: people.get(inv.slug) ?? null,
+    files,
+    score: score(items, marks),
+  };
+}
+
+const answerText = (it: Item, v: AnswerValue | undefined): string => {
+  if (!v) return "";
+  if ("text" in v) return v.text;
+  if ("choice" in v) return v.choice.map((i) => it.options[i] ?? "").join("; ");
+  if ("truth" in v) return v.truth ? "True" : "False";
+  if ("number" in v) return v.number === null ? "" : String(v.number);
+  return "";
+};
+
+/** Asks the assistant for a mark and keeps it as a suggestion. It does not count until the recruiter confirms. */
+export async function suggest(r: RecruiterRecord, inviteId: string, itemId: string, now = new Date()) {
+  const data = await reviewData(r, inviteId, now);
+  const it = data?.items.find((i) => i.id === itemId);
+  if (!data || !it || data.invite.status !== "submitted")
+    return { ok: false as const, error: "That answer was not found." };
+  if (it.kind === "file")
+    return {
+      ok: false as const,
+      error: "Open the file and mark it yourself. The assistant does not read uploaded files yet.",
+    };
+  const s = await suggestMark(r.email, it, answerText(it, data.answers.get(it.id)));
+  if (!s) return { ok: false as const, error: "The assistant is not available right now. You can mark it yourself." };
+  await hiring().addMark(
+    inviteId,
+    itemId,
+    { points: s.points, source: "ai", quote: s.quote, confidence: s.confidence, comment: s.reason },
+    now,
+  );
+  return { ok: true as const };
+}
+
+export async function confirmMark(
+  r: RecruiterRecord,
+  inviteId: string,
+  itemId: string,
+  points: number,
+  comment: string,
+  now = new Date(),
+) {
+  const inv = await hiring().invite(r.email, inviteId);
+  if (!inv || inv.status !== "submitted")
+    return { ok: false as const, error: "Marks can be given once the answers are submitted." };
+  const it = (await hiring().items(inv.assessmentId)).find((i) => i.id === itemId);
+  if (!it) return { ok: false as const, error: "That question was not found." };
+  if (!(points >= 0 && points <= it.points))
+    return { ok: false as const, error: `Give a mark from 0 to ${it.points}.` };
+  await hiring().addMark(inviteId, itemId, { points, source: "recruiter", comment }, now);
+  return { ok: true as const };
+}
+
+export { latestSuggestion };
+
+// ── The candidate's side ───────────────────────────────────────────────────
+
+export async function myInvites(slug: string, now = new Date()) {
+  const list = await hiring().invitesForSlug(slug);
+  return list.map((i) => ({ ...i, effective: effectiveStatus(i, i.assessment, now) }));
+}
+
+export async function myInvite(slug: string, inviteId: string, now = new Date()) {
+  const inv = await hiring().inviteForSlug(slug, inviteId);
+  if (!inv) return null;
+  if (inv.status === "in_progress" && effectiveStatus(inv, inv.assessment, now) === "submitted") {
+    await finishAttempt(inv.id, true, now);
+    return { ...(await hiring().inviteForSlug(slug, inviteId))!, effective: "submitted" as InviteStatus };
+  }
+  return { ...inv, effective: effectiveStatus(inv, inv.assessment, now) };
+}
+
+export type Attempt = NonNullable<Awaited<ReturnType<typeof myInvite>>>;
+
+/** The deadline for an attempt in progress, or null. */
+export const deadlineOf = (inv: Attempt): Date | null =>
+  inv.startedAt ? attemptDeadline(inv.startedAt, inv.assessment.timeLimitMin, inv.extraMinutes) : null;
+
+/** Is this attempt open for writing right now (in progress, before the deadline plus a short grace)? */
+export function writable(inv: Attempt, now: Date): boolean {
+  const d = deadlineOf(inv);
+  return inv.effective === "in_progress" && d !== null && now.getTime() <= d.getTime() + GRACE_MS;
+}
+
+export async function startAttempt(slug: string, inviteId: string, now = new Date()) {
+  const inv = await myInvite(slug, inviteId, now);
+  if (!inv) return { ok: false as const, error: "That assessment was not found." };
+  if (inv.effective === "in_progress") return { ok: true as const };
+  if (inv.effective !== "invited" && inv.effective !== "accepted")
+    return { ok: false as const, error: "This assessment can no longer be started." };
+  if (inv.assessment.opensAt && new Date(inv.assessment.opensAt) > now)
+    return { ok: false as const, error: "This assessment has not opened yet." };
+  if (!(await hiring().start(slug, inviteId, now)))
+    return { ok: false as const, error: "This assessment can no longer be started." };
+  await hiring().logEvent(inviteId, "started", "", now);
+  return { ok: true as const };
+}
+
+export async function saveAnswer(slug: string, inviteId: string, itemId: string, raw: unknown, now = new Date()) {
+  const inv = await myInvite(slug, inviteId, now);
+  if (!inv || !writable(inv, now))
+    return { ok: false as const, error: "Time is up. Your saved answers were submitted." };
+  const it = (await hiring().items(inv.assessmentId)).find((i) => i.id === itemId);
+  const v = AnswerValue.safeParse(raw);
+  if (!it || !v.success || !fits(it, v.data)) return { ok: false as const, error: "That answer could not be saved." };
+  await hiring().saveAnswer(inviteId, itemId, v.data, now);
+  return { ok: true as const };
+}
+
+/** An answer must have the shape its question expects (a choice for a choice question, and so on). */
+function fits(it: Item, v: AnswerValue): boolean {
+  switch (it.kind) {
+    case "single":
+      return "choice" in v && v.choice.length <= 1 && v.choice.every((i) => i < it.options.length);
+    case "multi":
+      return "choice" in v && v.choice.every((i) => i < it.options.length);
+    case "truefalse":
+      return "truth" in v;
+    case "number":
+      return "number" in v;
+    case "file":
+      return "fileId" in v;
+    default:
+      return "text" in v;
+  }
+}
+
+export type EventOutcome = { count: number; alertAt: number };
+
+/** Records what happened during an attempt. On the third recorded event the recruiter is told straight away. */
+export async function logEvent(
+  slug: string,
+  inviteId: string,
+  kind: EventKind,
+  detail: string,
+  now = new Date(),
+): Promise<EventOutcome | null> {
+  const inv = await myInvite(slug, inviteId, now);
+  if (!inv || inv.effective !== "in_progress") return null;
+  if (!FOUL_KINDS.includes(kind) && kind !== "offline") return null;
+  await hiring().logEvent(inviteId, kind, detail, now);
+  const count = (await hiring().events(inviteId)).filter((e) => FOUL_KINDS.includes(e.kind)).length;
+  if (count >= ALERT_AT && (await hiring().markAlerted(inviteId, now)) && !isDemoSlug(slug)) {
+    void alertRecruiter(inv, count).catch((err) =>
+      console.error("[hiring] alert email failed:", err instanceof Error ? err.message : err),
+    );
+  }
+  return { count, alertAt: ALERT_AT };
+}
+
+async function alertRecruiter(inv: Attempt, count: number) {
+  const link = new URL(`/recruit/review/${inv.id}`, publicSiteUrl()).toString();
+  await sendEmail({
+    to: inv.recruiterEmail,
+    subject: `Integrity notes on ${inv.assessment.title}`,
+    text: `${count} events have been recorded for one person taking ${inv.assessment.title}. This is not an automatic fail; see the timeline before deciding:\n${link}`,
+    html: `<p>${count} events have been recorded for one person taking <b>${escape(inv.assessment.title)}</b>. This is not an automatic fail; <a href="${link}">see the timeline</a> before deciding.</p>`,
+  });
+}
+
+export async function submitAttempt(slug: string, inviteId: string, now = new Date()) {
+  const inv = await myInvite(slug, inviteId, now);
+  if (!inv) return { ok: false as const, error: "That assessment was not found." };
+  if (inv.effective === "submitted") return { ok: true as const };
+  if (inv.effective !== "in_progress") return { ok: false as const, error: "This assessment was not started." };
+  await finishAttempt(inviteId, false, now);
+  return { ok: true as const };
+}
+
+export async function progressOf(inv: Attempt) {
+  const [items, answers] = await Promise.all([hiring().items(inv.assessmentId), hiring().answers(inv.id)]);
+  return { items, answers, answered: items.filter((i) => isAnswered(answers.get(i.id))).length };
+}
+
+export const EVENT_WORDS = EVENT_TEXT;

@@ -35,7 +35,8 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
         <p>
           {access.active ? (
             <>
-              {access.reason === "trial" ? "Free trial" : "Paid"} until <LocalTime iso={access.until} format="datetime" />.
+              {access.reason === "trial" ? "Free trial" : "Paid"} until{" "}
+              <LocalTime iso={access.until} format="datetime" />.
             </>
           ) : (
             <>

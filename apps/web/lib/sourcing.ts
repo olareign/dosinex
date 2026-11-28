@@ -1,12 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import {
-  matchCandidate,
-  parsePlainQuery,
-  SearchFilters,
-  type Candidate,
-  type Match,
-} from "@/content/discovery";
+import { matchCandidate, parsePlainQuery, SearchFilters, type Candidate, type Match } from "@/content/discovery";
 import { env } from "./env";
 import { takeRecruiterRun } from "./ratelimit";
 import { groqStructured } from "./tailor/groq";
@@ -30,9 +24,9 @@ function defaultAsk(): Ask | null {
   return ({ system, user, schema }) => groqStructured({ apiKey, model: e.GROQ_MODEL, system, user, schema });
 }
 
-type Deps = { ask?: Ask | null; allow?: (email: string) => Promise<boolean> };
+export type Deps = { ask?: Ask | null; allow?: (email: string) => Promise<boolean> };
 
-async function withAi<T>(
+export async function withAi<T>(
   email: string,
   deps: Deps,
   run: (ask: Ask) => Promise<T>,
@@ -84,7 +78,10 @@ export async function interpretSearch(
       })
       .parse(raw);
     return SearchFilters.parse({
-      keywords: loose.keywords.map((k) => k.trim().slice(0, 40)).filter(Boolean).slice(0, 12),
+      keywords: loose.keywords
+        .map((k) => k.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 12),
       location: loose.location.trim().slice(0, 80),
       minYears: loose.minYears === null ? null : Math.max(0, Math.min(loose.minYears, 70)),
       openOnly: loose.openOnly,
@@ -149,8 +146,14 @@ export async function summariseCandidate(
     const s = z.object({ summary: z.string(), strengths: z.array(z.string()), gaps: z.array(z.string()) }).parse(raw);
     return {
       summary: s.summary.trim().slice(0, 800),
-      strengths: s.strengths.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 4),
-      gaps: s.gaps.map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 4),
+      strengths: s.strengths
+        .map((x) => x.trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(0, 4),
+      gaps: s.gaps
+        .map((x) => x.trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(0, 4),
     };
   });
   return ai.by === "ai" ? { summary: ai.value, by: "ai" } : { summary: plainSummary(match), by: "plain" };
@@ -175,7 +178,9 @@ export function plainOutreach(r: { name: string; company: string }, c: Candidate
     `Hi ${c.name.split(" ")[0]},`,
     "",
     `I'm ${r.name} from ${r.company}. I came across your Dosinex profile${project ? ` and your work on “${project}”` : ""}.`,
-    opportunity.trim() ? `We're looking for: ${opportunity.trim()}` : "I think your experience could fit a role we're hiring for.",
+    opportunity.trim()
+      ? `We're looking for: ${opportunity.trim()}`
+      : "I think your experience could fit a role we're hiring for.",
     "",
     "Would you be open to a short call this week?",
     "",

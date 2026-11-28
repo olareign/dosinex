@@ -7,7 +7,8 @@ import { filtersFromParams, filtersToParams, isEmptySearch } from "@/content/dis
 import { Slug } from "@/content/schemas";
 import { discoverableCandidate } from "@/lib/discovery";
 import { getRecruitContext } from "@/lib/recruit-context";
-import { recruiters } from "@/lib/store";
+import { hiring, recruiters } from "@/lib/store";
+import { AddToRole } from "@/components/hiring/RoleControls";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -27,6 +28,8 @@ export default async function CandidatePage({ params, searchParams }: Props) {
   const filters = filtersFromParams(await searchParams);
   const search = filtersToParams(filters).toString();
   const entry = (await recruiters().shortlist(email)).find((e) => e.slug === c.slug);
+  const [roleList, inRoles] = await Promise.all([hiring().listRoles(email), hiring().rolesFor(email, c.slug)]);
+  const roles = roleList.filter((r) => !r.closedAt).map((r) => ({ id: r.id, title: r.title }));
 
   return (
     <main className="rc-page rc-profile">
@@ -44,6 +47,7 @@ export default async function CandidatePage({ params, searchParams }: Props) {
           </p>
         </div>
         <div className="rc-profile-actions">
+          <AddToRole slug={c.slug} name={c.name} roles={roles} inRoles={inRoles} />
           <SaveButton slug={c.slug} saved={Boolean(entry)} name={c.name} />
           <a href={`/${c.slug}`} target="_blank" rel="noopener" className="sp-btn sp-btn--ghost">
             Open public page

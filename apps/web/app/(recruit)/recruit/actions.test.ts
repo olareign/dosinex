@@ -12,7 +12,11 @@ vi.mock("@/lib/redis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/redis")>()),
   redis: () => state.redis,
 }));
-vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: () => Promise<T>) => fn, revalidateTag: vi.fn(), revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  unstable_cache: <T>(fn: () => Promise<T>) => fn,
+  revalidateTag: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT ${to}`);
@@ -71,7 +75,15 @@ async function professional(slug: string, discoverable: boolean) {
         publicEmail: `${slug}@example.com`,
       },
       projects: [
-        { id: "p1", title: "Payments API", location: "Lagos", category: "fintech", role: "Lead", startYear: 2024, status: "completed" },
+        {
+          id: "p1",
+          title: "Payments API",
+          location: "Lagos",
+          category: "fintech",
+          role: "Lead",
+          startYear: 2024,
+          status: "completed",
+        },
       ],
       settings: { discoverable },
       updatedAt: NOW.toISOString(),
@@ -119,7 +131,10 @@ describe("recruiter actions", () => {
     await recruiters().remove(state.email);
     await recruiter(-1);
     await recruiters().save(state.email, "ada", "", NOW);
-    expect(await saveCandidate("ada", "x")).toMatchObject({ ok: false, error: expect.stringMatching(/trial has ended/) });
+    expect(await saveCandidate("ada", "x")).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/trial has ended/),
+    });
     expect(await draftMessageAction("ada", "")).toMatchObject({ ok: false });
     const fd = new FormData();
     fd.set("slug", "ada");
@@ -152,7 +167,10 @@ describe("recruiter actions", () => {
     const fd = new FormData();
     fd.set("slug", "ada");
     fd.set("message", "Hello Ada, we have a backend role. Open to a chat?");
-    expect(await sendMessageAction({}, fd)).toMatchObject({ error: expect.stringMatching(/limit/), message: expect.stringContaining("Hello Ada") });
+    expect(await sendMessageAction({}, fd)).toMatchObject({
+      error: expect.stringMatching(/limit/),
+      message: expect.stringContaining("Hello Ada"),
+    });
     expect(await listLeads("ada", 0)).toEqual([]);
   });
 });

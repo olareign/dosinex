@@ -54,12 +54,16 @@ export async function removeCandidate(slug: unknown): Promise<Result> {
   // Removing works even after the trial: a recruiter can always tidy their own list.
   const { email } = await getRecruitContext();
   const s = Slug.safeParse(slug);
-  if (!s.success || !(await recruiters().unsave(email, s.data))) return { ok: false, error: "That person is not on your shortlist." };
+  if (!s.success || !(await recruiters().unsave(email, s.data)))
+    return { ok: false, error: "That person is not on your shortlist." };
   revalidatePath("/recruit", "layout");
   return { ok: true, notice: "Removed from your shortlist." };
 }
 
-export async function summariseAction(slug: unknown, search: unknown): Promise<Result<{ summary: Summary; by: "ai" | "plain" }>> {
+export async function summariseAction(
+  slug: unknown,
+  search: unknown,
+): Promise<Result<{ summary: Summary; by: "ai" | "plain" }>> {
   const ctx = await activeRecruiter();
   if (!ctx) return { ok: false, error: EXPIRED };
   const s = Slug.safeParse(slug);
@@ -69,7 +73,10 @@ export async function summariseAction(slug: unknown, search: unknown): Promise<R
   return { ok: true, value: await summariseCandidate(ctx.email, candidate, filtersFromParams(params)) };
 }
 
-export async function draftMessageAction(slug: unknown, opportunity: unknown): Promise<Result<{ message: string; by: "ai" | "plain" }>> {
+export async function draftMessageAction(
+  slug: unknown,
+  opportunity: unknown,
+): Promise<Result<{ message: string; by: "ai" | "plain" }>> {
   const ctx = await activeRecruiter();
   if (!ctx) return { ok: false, error: EXPIRED };
   const s = Slug.safeParse(slug);
@@ -103,7 +110,8 @@ export async function sendMessageAction(_prev: MessageState, formData: FormData)
   );
   if (!result.ok) {
     if (result.reason === "INVALID") return { error: result.fieldErrors.message ?? "Check your message.", message };
-    if (result.reason === "RATE_LIMITED") return { error: "You've sent today's limit of messages. Try again tomorrow.", message };
+    if (result.reason === "RATE_LIMITED")
+      return { error: "You've sent today's limit of messages. Try again tomorrow.", message };
     return { error: GONE, message };
   }
   await recordActivity({ type: "recruiter", email: recruiter.email, slug: s.data, detail: "Messaged a professional" });
@@ -137,7 +145,8 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const text = String(formData.get("q") ?? "").slice(0, 600);
   const ctx = await activeRecruiter();
   if (!ctx) return { error: EXPIRED, text };
-  if (!text.trim()) return { error: "Describe who you're looking for, e.g. “Node.js developer in Lagos, 3+ years”.", text };
+  if (!text.trim())
+    return { error: "Describe who you're looking for, e.g. “Node.js developer in Lagos, 3+ years”.", text };
   const { filters, by } = await interpretSearch(ctx.email, text);
   const params = filtersToParams(filters);
   params.set("q", text.trim());
