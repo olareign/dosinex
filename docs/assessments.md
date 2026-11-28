@@ -47,6 +47,9 @@ gets it, reads the results and decides what happens next. AI drafts and suggests
 | ASM-07 | Schedule: select people already in the role; open window; time limit; integrity level (Phase A: Standard only); one reminder 24 hours before the window closes. |
 | ASM-08 | Professional invite by email and on the dashboard; accept or decline; the deadline is always visible. |
 | ASM-09 | Take page: one question per screen or all on one page (recruiter's choice); progress; server-held timer; autosave; resume after a dropped connection; submit with a confirm dialog. |
+| ASM-19 | **Device check before the timer starts:** connection test (speed and delay), battery level and charging state where the browser shares it (otherwise a plug-in reminder), full-screen support, and a checklist to close other tabs and apps and silence notifications. Weak connection or battery under 50% and not charging are shown as "fix before you start", never as a block. |
+| ASM-20 | **Live checks during the test:** a status column (connection, battery, full screen, integrity so far); a banner when the connection is weak (answers keep saving on the device), when battery falls under 15%, and when full screen is left. |
+| ASM-21 | **Foul-play alert:** when the person switches away from the window, leaves full screen or tries to paste, a blocking alert says exactly what happened, when, on which question, that the timer kept running, and how many times it has been recorded. On the third time the recruiter is told straight away. Still never an automatic fail; the person can add a note after submitting. |
 | ASM-10 | **Standard integrity:** full screen requested; leaving the tab or window, exiting full screen, paste and large sudden text are recorded with time; paste is blocked in answer boxes; questions and options shuffled; optional question pool (draw N of M). |
 | ASM-11 | Integrity report per person: a timeline of events in plain words. Never an automatic fail. Shown to the recruiter, and the professional is told before starting exactly what is recorded. |
 | ASM-12 | Automatic marking of objective items; AI-suggested marks for open items with quotes and a confidence level; recruiter confirms. Totals use confirmed marks only. |
@@ -78,7 +81,7 @@ gets it, reads the results and decides what happens next. AI drafts and suggests
 
 ## Integrity: what we can and cannot do
 
-We **detect and report**; we do not claim to prevent. A browser cannot see a second phone, another person in the room
+We **detect and report**; we do not claim to prevent. We cannot see or close other tabs: we ask the person to close them before starting and detect when the window loses focus. Battery level is only available in some browsers (Chromium); elsewhere we show a reminder instead. A browser cannot see a second phone, another person in the room
 or an AI tool on another device. Standard integrity is light enough for slow connections and works with screen
 readers. Strict integrity (Phase C) needs explicit consent for camera and screen data under the NDPA 2023 and a
 retention limit; it will not be built before legal advice.
