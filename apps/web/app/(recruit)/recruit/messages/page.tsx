@@ -53,7 +53,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
       {all.length > 0 && rows.length === 0 ? (
         <p className="hr-muted">No message matches “{sp.s}”.</p>
       ) : rows.length === 0 ? (
-        <section className="hr-card tl-empty-role">
+        <section className="hr-card ft-empty-role">
           <Mail size={40} strokeWidth={1.5} aria-hidden="true" />
           <b>No messages sent yet</b>
           <p>

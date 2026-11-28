@@ -25,15 +25,19 @@ export function RecruitSide({ roles }: { roles: Role[] }) {
       </Link>
       <nav className="rs-nav" aria-label="Recruit">
         <p className="rs-label">Hiring</p>
-        <Link href="/recruit" aria-current={cur(on("/recruit", true))}>
-          <Home size={18} strokeWidth={1.75} aria-hidden="true" /> Home
+        <Link title="Home" href="/recruit" aria-current={cur(on("/recruit", true))}>
+          <Home size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Home</span>
         </Link>
-        <Link href="/recruit/find" aria-current={cur(on("/recruit/find") || on("/recruit/candidates"))}>
-          <Search size={18} strokeWidth={1.75} aria-hidden="true" /> Find talent
+        <Link
+          title="Find talent"
+          href="/recruit/find"
+          aria-current={cur(on("/recruit/find") || on("/recruit/candidates"))}
+        >
+          <Search size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Find talent</span>
         </Link>
         <details className="rs-group" open={inRoles}>
-          <summary>
-            <Briefcase size={18} strokeWidth={1.75} aria-hidden="true" /> Roles
+          <summary title="Roles">
+            <Briefcase size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Roles</span>
             <span className="rs-n">{roles.length}</span>
             <ChevronDown size={14} aria-hidden="true" className="rs-chev" />
           </summary>
@@ -49,15 +53,16 @@ export function RecruitSide({ roles }: { roles: Role[] }) {
             </Link>
           </div>
         </details>
-        <Link href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
-          <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> Messages
+        <Link title="Messages" href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
+          <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Messages</span>
         </Link>
         <p className="rs-label">Account</p>
-        <Link href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
-          <CreditCard size={18} strokeWidth={1.75} aria-hidden="true" /> Plan and billing
+        <Link title="Plan and billing" href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
+          <CreditCard size={18} strokeWidth={1.75} aria-hidden="true" />{" "}
+          <span className="rs-text">Plan and billing</span>
         </Link>
-        <Link href="/product#questions">
-          <HelpCircle size={18} strokeWidth={1.75} aria-hidden="true" /> Help
+        <Link href="/product#questions" title="Help">
+          <HelpCircle size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Help</span>
         </Link>
       </nav>
     </aside>

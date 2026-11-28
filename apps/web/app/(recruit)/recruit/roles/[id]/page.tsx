@@ -142,7 +142,7 @@ export default async function RolePage({ params, searchParams }: Props) {
       {view === "pipeline" && (
         <>
           {members.length === 0 ? (
-            <section className="hr-card tl-empty-role">
+            <section className="hr-card ft-empty-role">
               <Briefcase size={40} strokeWidth={1.5} aria-hidden="true" />
               <b>No one in this role yet</b>
               <p>

@@ -29,7 +29,7 @@ export function ExtraTime({ inviteId, name, given }: { inviteId: string; name: s
       {open && (
         <div className="xt-pop" role="dialog" aria-label={`Extra time for ${name}`}>
           <b>Extra time for {name}</b>
-          <label className="tl-lbl">
+          <label className="ft-lbl">
             Minutes
             <select className="sp-input" value={minutes} onChange={(e) => setMinutes(e.target.value)}>
               {[5, 10, 15, 30, 45, 60, 90].map((m) => (
@@ -39,7 +39,7 @@ export function ExtraTime({ inviteId, name, given }: { inviteId: string; name: s
               ))}
             </select>
           </label>
-          <label className="tl-lbl">
+          <label className="ft-lbl">
             Reason, kept on their record
             <input
               className="sp-input"
@@ -49,7 +49,7 @@ export function ExtraTime({ inviteId, name, given }: { inviteId: string; name: s
               placeholder="e.g. Accessibility, or a power cut"
             />
           </label>
-          <div className="tl-two">
+          <div className="ft-two">
             <button type="button" className="sp-btn sp-btn--ghost" onClick={() => setOpen(false)}>
               Cancel
             </button>

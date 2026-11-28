@@ -15,7 +15,7 @@ export function ResultControls() {
     router.replace(`${path}?${p.toString()}`, { scroll: false });
   };
   return (
-    <div className="tl-ctl">
+    <div className="ft-ctl">
       <label>
         <span>Sort</span>
         <select value={params.get("sort") ?? ""} onChange={(e) => set("sort", e.target.value)}>

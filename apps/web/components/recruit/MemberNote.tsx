@@ -19,7 +19,7 @@ export function MemberNote({
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="tl-note">
+    <div className="ft-note">
       <label>
         <b>{role}</b>
         <textarea

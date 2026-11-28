@@ -270,7 +270,7 @@
 .rs .rc-trial {
   margin: 0;
 }
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .rs {
     display: block;
     padding-bottom: 72px;
@@ -421,5 +421,70 @@
 @media (max-width: 1100px) {
   .rs-top .um-name {
     max-width: 110px;
+  }
+}
+
+/* Tablet (700-1099px): the recruiter sidebar collapses to an icon rail; Roles opens as a flyout beside it. */
+.rs-rail-only {
+  display: none !important;
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .rs {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .rs-side {
+    overflow: visible;
+    padding: 18px 10px;
+  }
+  .rs-brand {
+    padding: 2px 0 2px 12px;
+    overflow: hidden;
+  }
+  .rs-brand img {
+    max-width: 30px;
+    object-fit: cover;
+    object-position: left center;
+  }
+  .rs-tag,
+  .rs-label,
+  .rs-group > summary .rs-n,
+  .rs-chev,
+  .rs-nav > a .rs-n {
+    display: none;
+  }
+  .rs-nav > a,
+  .rs-group > summary {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+  }
+  .rs-nav > a .rs-text,
+  .rs-group > summary .rs-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rs-group {
+    position: relative;
+  }
+  .rs-group > .rs-sub {
+    display: none;
+  }
+  .rs-group[open] > .rs-sub {
+    display: grid;
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 0;
+    z-index: 30;
+    min-width: 220px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--paper-raised);
+    box-shadow: var(--shadow-lift);
   }
 }
