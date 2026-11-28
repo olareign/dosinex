@@ -1,5 +1,8 @@
 import { ImageIcon } from "lucide-react";
+import { AutoSlide } from "./AutoSlide";
 import { Avatar } from "./Avatar";
+
+const WEEKS = [28, 34, 30, 46, 42, 58, 54, 72, 66, 88, 80, 104];
 
 function Bars({ values, height = 56 }: { values: readonly number[]; height?: number }) {
   return (
@@ -98,6 +101,112 @@ export function InsightsMock() {
       <b>Views, last 7 days</b>
       <span className="mk-big">248</span>
       <Bars values={[30, 45, 38, 60, 52, 78, 90]} height={70} />
+    </div>
+  );
+}
+
+/** The Home page dashboard preview, with example figures. */
+export function DashboardPreview() {
+  const kpis = [
+    ["Page views", "1,284", "+18% this month"],
+    ["Enquiries", "23", "5 unread"],
+    ["CV downloads", "86", "Modern layout"],
+    ["Projects", "9", "3 with photos"],
+  ];
+  const top = [
+    ["", "Your strongest project", "Category, city", "412"],
+    ["", "Your second project", "Category, city", "268"],
+    ["", "Your third project", "Category, city", "171"],
+  ];
+  const leads = [
+    ["C", "A client", "Can we talk about a clinic build?", "2h", true],
+    ["R", "A recruiter", "Interested in your road work.", "1d", true],
+    ["V", "A visitor", "Are you available in March?", "3d", false],
+  ] as const;
+  return (
+    <>
+      <div className="mk-dash">
+        <div className="mk-dash-inner">
+          <div className="mk-dash-head">
+            <div className="mk-mock-row">
+              <Avatar label="YN" size={40} />
+              <div>
+                <b>Your name</b>
+                <div className="mk-muted">your-link/your-name</div>
+              </div>
+            </div>
+            <span className="mk-chip mk-chip--on">Published</span>
+          </div>
+          <div className="mk-kpis">
+            {kpis.map(([label, value, delta]) => (
+              <div key={label} className="mk-kpi">
+                <span className="mk-muted">{label}</span>
+                <b>{value}</b>
+                <span className="mk-kpi-delta">{delta}</span>
+              </div>
+            ))}
+          </div>
+          <AutoSlide>
+            <div className="mk-dash-grid mk-cards--swipe">
+              <div className="mk-dash-card">
+                <b>Views by week</b>
+                <Bars values={WEEKS.map((w) => Math.round((w / 104) * 100))} height={130} />
+                <div className="mk-dash-axis">
+                  <span>Week 1</span>
+                  <span>Week 12</span>
+                </div>
+              </div>
+              <div className="mk-dash-card">
+                <b>Most opened projects</b>
+                {top.map(([, title, sub, n]) => (
+                  <div key={title} className="mk-top-row">
+                    <span className="mk-top-thumb">
+                      <span className="sp-frame" aria-hidden="true">
+                        <ImageIcon className="sp-frame-glyph" strokeWidth={1.5} />
+                      </span>
+                    </span>
+                    <div>
+                      <b>{title}</b>
+                      <div className="mk-muted">{sub}</div>
+                    </div>
+                    <b className="mk-num">{n}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="mk-dash-card">
+                <b>Latest enquiries</b>
+                {leads.map(([label, name, text, when, unread]) => (
+                  <div key={name} className="mk-lead-row">
+                    <Avatar label={label} size={34} />
+                    <div>
+                      <b>{name}</b>
+                      <div className="mk-muted">{text}</div>
+                    </div>
+                    <span className="mk-muted">{when}</span>
+                    {unread && <span className="mk-dot mk-pulse" aria-label="Unread" role="img" />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </AutoSlide>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function CvPreviewMock() {
+  return (
+    <div className="mk-mock mk-mock--wide">
+      <b>Preview your CV</b>
+      <div className="mk-tabs">
+        <span>Classic</span>
+        <span className="mk-tabs-on">Modern</span>
+        <span>Minimal</span>
+      </div>
+      <div className="mk-cv-sheet">
+        <Lines n={9} />
+      </div>
     </div>
   );
 }

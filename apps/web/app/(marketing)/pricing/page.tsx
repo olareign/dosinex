@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Faq } from "@/components/marketing/Sections";
+import { Faq, PageHead } from "@/components/marketing/Sections";
 import { CloseBand, PriceSummary, Section, SectionHead } from "@/components/site/Blocks";
 
 export const metadata: Metadata = {
@@ -11,17 +11,11 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <>
-      <section className="ds-hero" aria-labelledby="pricing-title">
-        <div className="mk-wrap ds-hero-copy">
-          <h1 id="pricing-title" className="ds-display">
-            Free to start. Pay only when it earns its keep.
-          </h1>
-          <p className="ds-lead">
-            Your page stays free. Professionals buy a pass when they are applying; hiring teams pay monthly after a free
-            trial. Prices in naira through Paystack: card, bank transfer or USSD.
-          </p>
-        </div>
-      </section>
+      <PageHead
+        eyebrow="Pricing"
+        title="Free to start. Pay only when it earns its keep."
+        lead="Your page stays free. Professionals buy a pass when they are applying; hiring teams pay monthly after a free trial. Prices in naira through Paystack: card, bank transfer or USSD."
+      />
       <Section labelledBy="plans-title">
         <h2 id="plans-title" className="sp-visually-hidden">
           Plans
