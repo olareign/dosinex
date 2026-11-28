@@ -21,7 +21,8 @@ button:focus-visible {
 }
 
 .sp-heading {
-  font: 800 44px/1.08 var(--font-display); letter-spacing: -.025em;
+  font: 800 44px/1.08 var(--font-display);
+  letter-spacing: -0.025em;
   margin: 0;
 }
 .sp-lead {

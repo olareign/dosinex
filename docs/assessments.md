@@ -146,8 +146,11 @@ driver in production; battery and connection readings on real phones; behaviour 
 
 ## Not built yet (Phase A gaps)
 
-- The 24-hour reminder email before a window closes (ASM-07) needs a scheduled job.
-- "All questions on one page" (ASM-09): the test always shows one question per screen, so the setting is hidden.
 - Optional written feedback from the recruiter to the professional (ASM-15).
-- Extra time is stored and applied (ASM-16) but has no button on the results screen yet.
-- The recruiter Home dashboard and the Find talent side panel from the recruiter-workspace design.
+- Strict integrity (camera and screen checks), and the Coding and Design question types: marked "Later" on the canvas.
+
+Built on 28 Nov 2026 (were gaps): the reminder email (ASM-07, `lib/hiring.ts` `sendReminders`, job
+`/api/cron/reminders`, migration `0009`), "all questions on one page" (ASM-09, `TakeRunner`), extra time on the results
+screen (ASM-16, `components/hiring/ExtraTime.tsx`), the recruiter's message with the invitation, and "Preview as
+candidate". **Reminder timing limit:** Vercel's free plan runs jobs once a day, so a reminder can go out up to a day
+earlier than the hour chosen. An hourly job on a paid plan removes that.

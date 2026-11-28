@@ -26,7 +26,6 @@ export function ProjectCard({ project, href }: { project: ProjectCardData; href:
       <MediaFrame>
         <CoverImage cover={project.cover} sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 400px" />
         <span className="sp-media-chip">{CATEGORY_LABELS[project.category]}</span>
-        
       </MediaFrame>
       <div className="sp-card-body">
         <h3 className="sp-card-title">{project.title}</h3>

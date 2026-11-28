@@ -24,6 +24,7 @@ import { isDemoSlug } from "@/content/schemas";
 import type { RecruiterRecord } from "./store/recruiters";
 import { suggestMark } from "./assessment-ai";
 import { discoverableCandidate, discoverableCandidates } from "./discovery";
+import { formatWhen } from "./dates";
 import { sendEmail } from "./email";
 import { publicSiteUrl } from "./env";
 import { hiring, leads, recruiters, users } from "./store";
@@ -111,7 +112,7 @@ async function notifyInvited(slug: string, r: RecruiterRecord, a: AssessmentReco
   const owner = await users().getBySlug(slug);
   if (!owner) return;
   const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
-  const closes = a.closesAt ? new Date(a.closesAt).toUTCString() : "";
+  const closes = a.closesAt ? formatWhen(a.closesAt) : "";
   const note = a.inviteMessage ? `\n\n${r.name} wrote:\n${a.inviteMessage}` : "";
   const text = `${r.name} at ${r.company} invited you to an assessment: ${a.title} (${a.timeLimitMin} minutes).${note}\n\nOpen it before ${closes} to accept or decline:\n${link}\n\nYou choose whether to take it. Your phone and email are never shared with them.`;
   await sendEmail({
@@ -609,7 +610,7 @@ export async function sendReminders(now = new Date()): Promise<number> {
     const owner = await users().getBySlug(d.slug);
     if (!owner) continue;
     const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
-    const closes = new Date(d.closesAt).toUTCString();
+    const closes = formatWhen(d.closesAt);
     try {
       await sendEmail({
         to: owner.email,

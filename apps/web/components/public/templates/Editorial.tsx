@@ -9,15 +9,7 @@ import { ViewBeacon } from "../ViewBeacon";
 import { whatsappHref, type PageContext } from "../view-model";
 import { TemplateEffects } from "./TemplateEffects";
 import { TplProjects } from "./TplProjects";
-import {
-  Portrait,
-  TplContact,
-  TplCredentials,
-  TplExperience,
-  TplFooter,
-  TplHeader,
-  TplTestimonials,
-} from "./shared";
+import { Portrait, TplContact, TplCredentials, TplExperience, TplFooter, TplHeader, TplTestimonials } from "./shared";
 
 /**
  * Editorial: a calm, warm reading layout. A serif name over an arched portrait, an introduction that reads like a

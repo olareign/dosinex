@@ -109,7 +109,11 @@ export function MobileMenu({
                 <ul className="sp-menu-links">
                   {links.map((l, i) => (
                     <li key={l.href} style={{ animationDelay: `${40 + i * 35}ms` }}>
-                      <Link href={l.href} aria-current={isCurrent(l, pathname) ? "page" : undefined} onClick={() => setOpen(false)}>
+                      <Link
+                        href={l.href}
+                        aria-current={isCurrent(l, pathname) ? "page" : undefined}
+                        onClick={() => setOpen(false)}
+                      >
                         {l.label}
                       </Link>
                     </li>

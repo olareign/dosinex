@@ -1163,7 +1163,7 @@
 
 /* The hiring screens use the full width: boards and side-by-side panels need it. */
 .rc-page.hr {
-  max-width: 1360px;
+  max-width: none;
   width: 100%;
 }
 .hr-board {
@@ -1196,7 +1196,7 @@
   flex: 1 1 100%;
 }
 .rc-main:has(> .rc-page.hr) {
-  max-width: 1360px;
+  max-width: none;
 }
 /* The test fills the whole window: the question column and both side columns run to the bottom. */
 .ax {
@@ -1550,7 +1550,7 @@
 }
 .tl-split {
   display: grid;
-  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, clamp(360px, 30%, 520px)) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -2207,4 +2207,85 @@
 .hr-msgbox blockquote {
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* Phone rules (<700px): taps at least 44px, controls 16px, anything alone on its row stretches. */
+@media (max-width: 700px) {
+  .bd-mv,
+  .bd-opt,
+  .tl-opt,
+  .hr-sm,
+  .tl-tabs a,
+  .tl-addfilter summary,
+  .tl-bulk button,
+  .tl-bulk select,
+  .tl-toast button,
+  .xt > button {
+    min-height: 44px !important;
+  }
+  .tl-chip a {
+    width: 44px;
+    height: 44px;
+    margin: -12px -8px -12px -10px;
+  }
+  .tl-pop select,
+  .tl-pop input,
+  .xt-pop select,
+  .xt-pop input,
+  .tl-note textarea {
+    font-size: 16px;
+  }
+  .tl-acts > a,
+  .hr-head .hr-actions > a,
+  .tl-state .sp-btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .tl-two {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .tl-filterform,
+  .tl-pop,
+  .xt-pop {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 80px;
+    width: auto;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 50;
+  }
+}
+
+/* Wide children (the board scrolls inside itself) must never stretch the page wider than the screen. */
+.hr > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.tl-note textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* List and profile side by side need room; below that, the list opens the profile as its own view. */
+@media (max-width: 1180px) {
+  .tl-split {
+    grid-template-columns: 1fr;
+  }
+  .tl-split:not(.tl-split--sheet) .tl-panel {
+    display: none;
+  }
+  .tl-split--sheet .tl-listwrap {
+    display: none;
+  }
+  .tl-top--sheet {
+    display: none;
+  }
+  .tl-split--sheet .tl-back {
+    display: flex;
+  }
 }
