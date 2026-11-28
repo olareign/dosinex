@@ -45,6 +45,9 @@ export default async function BuilderPage({ params, searchParams }: Props) {
           </p>
         </div>
         <div className="hr-actions">
+          <Link href={`/recruit/assessments/${a.id}/preview`} className="sp-btn sp-btn--ghost">
+            Preview as candidate
+          </Link>
           {a.closesAt && (
             <Link href={`/recruit/assessments/${a.id}/results`} className="sp-btn sp-btn--ghost">
               Results

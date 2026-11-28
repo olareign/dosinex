@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ALERT_AT,
   allowanceWindow,
@@ -26,7 +26,7 @@ import { suggestMark } from "./assessment-ai";
 import { discoverableCandidate, discoverableCandidates } from "./discovery";
 import { sendEmail } from "./email";
 import { publicSiteUrl } from "./env";
-import { hiring, users } from "./store";
+import { hiring, leads, recruiters, users } from "./store";
 import type { AssessmentRecord, InviteRecord } from "./store/hiring";
 
 /*
@@ -42,9 +42,16 @@ export async function peopleFor(demo: boolean): Promise<Map<string, Candidate>> 
   return new Map((await discoverableCandidates(demo)).map((c) => [c.slug, c]));
 }
 
-export async function addToRole(r: RecruiterRecord, roleId: string, slug: string, stage: Stage, now = new Date()) {
+export async function addToRole(
+  r: RecruiterRecord,
+  roleId: string,
+  slug: string,
+  stage: Stage,
+  now = new Date(),
+  note = "",
+) {
   if (!(await discoverableCandidate(slug, r.isDemo))) return "GONE" as const;
-  const added = await hiring().addMember(r.email, roleId, slug, stage, "", now);
+  const added = await hiring().addMember(r.email, roleId, slug, stage, note, now);
   return added === false ? ("NO_ROLE" as const) : added;
 }
 
@@ -55,7 +62,7 @@ export type ScheduleOutcome = { ok: true; sent: number } | { ok: false; error: s
 export async function scheduleAssessment(
   r: RecruiterRecord,
   assessmentId: string,
-  args: { slugs: string[]; opensAt: string; closesAt: string },
+  args: { slugs: string[]; opensAt: string; closesAt: string; message?: string; reminderHours?: number },
   now = new Date(),
 ): Promise<ScheduleOutcome> {
   const a = await hiring().getAssessment(r.email, assessmentId);
@@ -71,6 +78,8 @@ export async function scheduleAssessment(
   const result = await hiring().schedule(r.email, a.id, {
     opensAt: args.opensAt,
     closesAt: args.closesAt,
+    message: (args.message ?? "").trim().slice(0, 600),
+    reminderHours: args.reminderHours ?? 24,
     slugs,
     ids: slugs.map(() => randomUUID()),
     since: w.from,
@@ -103,12 +112,13 @@ async function notifyInvited(slug: string, r: RecruiterRecord, a: AssessmentReco
   if (!owner) return;
   const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
   const closes = a.closesAt ? new Date(a.closesAt).toUTCString() : "";
-  const text = `${r.name} at ${r.company} invited you to an assessment: ${a.title} (${a.timeLimitMin} minutes).\n\nOpen it before ${closes} to accept or decline:\n${link}\n\nYou choose whether to take it. Your phone and email are never shared with them.`;
+  const note = a.inviteMessage ? `\n\n${r.name} wrote:\n${a.inviteMessage}` : "";
+  const text = `${r.name} at ${r.company} invited you to an assessment: ${a.title} (${a.timeLimitMin} minutes).${note}\n\nOpen it before ${closes} to accept or decline:\n${link}\n\nYou choose whether to take it. Your phone and email are never shared with them.`;
   await sendEmail({
     to: owner.email,
     subject: `${r.company} invited you to an assessment`,
     text,
-    html: `<p>${escape(r.name)} at ${escape(r.company)} invited you to an assessment: <b>${escape(a.title)}</b> (${a.timeLimitMin} minutes).</p><p><a href="${link}">Open it on Dosinex</a> before ${escape(closes)} to accept or decline.</p><p>You choose whether to take it. Your phone and email are never shared with them.</p>`,
+    html: `<p>${escape(r.name)} at ${escape(r.company)} invited you to an assessment: <b>${escape(a.title)}</b> (${a.timeLimitMin} minutes).</p>${a.inviteMessage ? `<blockquote>${escape(a.inviteMessage)}</blockquote>` : ""}<p><a href="${link}">Open it on Dosinex</a> before ${escape(closes)} to accept or decline.</p><p>You choose whether to take it. Your phone and email are never shared with them.</p>`,
   });
 }
 
@@ -489,7 +499,14 @@ export async function homeFor(r: RecruiterRecord, now = new Date()) {
     }
   }
   todo.sort((a, b) => a.at.localeCompare(b.at));
-  return { roles: open, memberLists, inRole, people, todo, toMark, assessmentRows };
+  const replies = todo.filter((t) => t.tag === "replied").length;
+  const followUps = todo.filter((t) => t.tag === "follow-up").length;
+  const messaged = new Set((await leads().bySender(r.email, 500)).map((m) => m.slug));
+  const answered = new Set(
+    memberLists.flatMap(({ members }) => members.filter((m) => ANSWERED.includes(m.stage)).map((m) => m.slug)),
+  );
+  const reply = { messaged: messaged.size, answered: [...messaged].filter((s) => answered.has(s)).length };
+  return { roles: open, memberLists, inRole, people, todo, toMark, assessmentRows, replies, followUps, reply };
 }
 
 /** People who match a role's brief and are not in it yet, best match first. Nothing is stored: it is the live search. */
@@ -499,4 +516,111 @@ export function suggestionsFor(brief: string, pool: Map<string, Candidate>, alre
     [...pool.values()].filter((c) => !already.has(c.slug)),
     parsePlainQuery(brief),
   ).slice(0, limit);
+}
+
+// ── Messages, replies and the shortlist ────────────────────────────────────
+
+/** Stages that mean the person answered, or went further than that. */
+export const ANSWERED: readonly Stage[] = ["replied", "interviewing", "offer", "hired"];
+
+/**
+ * After a message is sent, everyone still in Saved moves to Contacted, in every open role they are in. Returns the roles
+ * moved, so the screen can offer Undo. Only the recruiter's own pipeline changes.
+ */
+export async function markContacted(r: RecruiterRecord, slug: string, now = new Date()) {
+  const moved: string[] = [];
+  for (const role of await hiring().rolesFor(r.email, slug))
+    if (role.stage === "saved" && (await hiring().moveMember(r.email, role.roleId, slug, "contacted", now)))
+      moved.push(role.roleId);
+  return moved;
+}
+
+/** Undo for the above: only people still in Contacted go back, so a later move is never overwritten. */
+export async function undoContacted(r: RecruiterRecord, slug: string, roleIds: string[], now = new Date()) {
+  for (const role of await hiring().rolesFor(r.email, slug))
+    if (role.stage === "contacted" && roleIds.includes(role.roleId))
+      await hiring().moveMember(r.email, role.roleId, slug, "saved", now);
+}
+
+/** Messages the recruiter has sent, newest first, each with where the person is now. */
+export async function messagesFor(r: RecruiterRecord, now = new Date()) {
+  const [sent, people] = await Promise.all([leads().bySender(r.email, 200), peopleFor(r.isDemo)]);
+  const rows = [];
+  for (const m of sent) {
+    const inRoles = await hiring().rolesFor(r.email, m.slug);
+    rows.push({
+      ...m,
+      name: people.get(m.slug)?.name ?? "No longer available",
+      headline: people.get(m.slug)?.headline ?? "",
+      available: people.has(m.slug),
+      inRoles,
+      replied: inRoles.some((x) => ANSWERED.includes(x.stage)),
+      quiet:
+        !inRoles.some((x) => ANSWERED.includes(x.stage)) &&
+        now.getTime() - new Date(m.createdAt).getTime() > FOLLOW_UP_DAYS * 86_400_000,
+    });
+  }
+  return rows;
+}
+
+/** One-time move of the old shortlist into a role called "Shortlist", so nothing is lost. Does nothing once moved. */
+export async function convertShortlist(r: RecruiterRecord, now = new Date()) {
+  const list = await recruiters().shortlist(r.email);
+  if (list.length === 0) return;
+  // A fixed id per recruiter, so two requests arriving together can never make two "Shortlist" roles.
+  const id = createHash("sha1").update(`shortlist:${r.email.toLowerCase()}`).digest("hex");
+  const roleId = `${id.slice(0, 8)}-${id.slice(8, 12)}-4${id.slice(13, 16)}-8${id.slice(17, 20)}-${id.slice(20, 32)}`;
+  if (!(await hiring().getRole(r.email, roleId))) {
+    try {
+      await hiring().createRole(r.email, roleId, { title: "Shortlist", place: "", brief: "" }, now);
+    } catch {
+      // The other request got there first; carry on and add the people to its role.
+    }
+  }
+  const role = { id: roleId };
+  for (const e of list) {
+    await hiring().addMember(r.email, role.id, e.slug, "saved", e.note, now);
+    await recruiters().unsave(r.email, e.slug);
+  }
+}
+
+/** How many of what a brief asks for a person shows: "3 of 4". Null when the brief has no filters to count. */
+export function fitOf(brief: string, c: Candidate): { met: number; total: number } | null {
+  const f = parsePlainQuery(brief);
+  const total = f.keywords.length + (f.location ? 1 : 0) + (f.minYears !== null ? 1 : 0) + (f.openOnly ? 1 : 0);
+  if (total === 0) return null;
+  const m = searchCandidates([c], f)[0];
+  if (!m) return { met: 0, total };
+  return { met: Math.max(0, total - m.missing.length), total };
+}
+
+// ── Reminders ──────────────────────────────────────────────────────────────
+
+/**
+ * Emails people who have not started an assessment that is about to close. Safe to run as often as you like: each person
+ * is claimed in the database before the email is sent, so none is reminded twice. Demo people are never emailed, and a
+ * failed email is logged, never retried into a duplicate.
+ */
+export async function sendReminders(now = new Date()): Promise<number> {
+  const due = await hiring().claimReminders(now);
+  let sent = 0;
+  for (const d of due) {
+    if (isDemoSlug(d.slug)) continue;
+    const owner = await users().getBySlug(d.slug);
+    if (!owner) continue;
+    const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
+    const closes = new Date(d.closesAt).toUTCString();
+    try {
+      await sendEmail({
+        to: owner.email,
+        subject: `Reminder: ${d.title} closes soon`,
+        text: `${d.recruiterName} at ${d.company} is waiting for you to take ${d.title}. It closes ${closes}.\n\nOpen it here:\n${link}\n\nYou choose whether to take it.`,
+        html: `<p>${escape(d.recruiterName)} at ${escape(d.company)} is waiting for you to take <b>${escape(d.title)}</b>. It closes ${escape(closes)}.</p><p><a href="${link}">Open it on Dosinex</a>. You choose whether to take it.</p>`,
+      });
+      sent += 1;
+    } catch (err) {
+      console.error("[hiring] reminder email failed:", err instanceof Error ? err.message : err);
+    }
+  }
+  return sent;
 }

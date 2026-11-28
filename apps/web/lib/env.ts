@@ -63,7 +63,6 @@ const EnvSchema = z
     if (env.NODE_ENV === "production" && !env.AUTH_RESEND_KEY) {
       ctx.addIssue({ code: "custom", path: ["AUTH_RESEND_KEY"], message: "Required in production" });
     }
-
   });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -81,7 +80,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Invalid environment configuration:\n${issues}\nSee .env.example.`);
   }
-  return { ...parsed.data, PAYSTACK_SECRET_KEY: usablePaystackKey(parsed.data.NODE_ENV, parsed.data.PAYSTACK_SECRET_KEY) };
+  return {
+    ...parsed.data,
+    PAYSTACK_SECRET_KEY: usablePaystackKey(parsed.data.NODE_ENV, parsed.data.PAYSTACK_SECRET_KEY),
+  };
 }
 
 /**

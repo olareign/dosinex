@@ -2,14 +2,29 @@
 
 import { Sparkles } from "lucide-react";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { draftMessageAction, sendMessageAction, type MessageState } from "@/app/(recruit)/recruit/actions";
+import {
+  draftMessageAction,
+  sendMessageAction,
+  undoContactedAction,
+  type MessageState,
+} from "@/app/(recruit)/recruit/actions";
 import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
 
 /**
  * Contact: describe the opportunity, optionally let the assistant draft a first message, edit it, then send. Nothing
  * is sent until the recruiter presses Send and confirms. The professional replies by email if they choose to.
  */
-export function MessagePanel({ slug, firstName }: { slug: string; firstName: string }) {
+export function MessagePanel({
+  slug,
+  firstName,
+  sender = "",
+  roles = [],
+}: {
+  slug: string;
+  firstName: string;
+  sender?: string;
+  roles?: { id: string; title: string; stage: string }[];
+}) {
   const [state, action, sending] = useActionState<MessageState, FormData>(sendMessageAction, {});
   const [opportunity, setOpportunity] = useState("");
   const [draftNote, setDraftNote] = useState<string | null>(null);
@@ -17,6 +32,9 @@ export function MessagePanel({ slug, firstName }: { slug: string; firstName: str
   const box = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [asking, setAsking] = useState(false);
+  const [undone, setUndone] = useState<string | null>(null);
+  const [undoing, startUndo] = useTransition();
+  const saved = roles.filter((r) => r.stage === "saved");
 
   const draft = () =>
     start(async () => {
@@ -40,6 +58,29 @@ export function MessagePanel({ slug, firstName }: { slug: string; firstName: str
           {firstName} has your message and your email address. If they&apos;re interested, they&apos;ll reply to you
           directly.
         </p>
+        {state.moved && state.moved.length > 0 && (
+          <p className="hr-row" role="status">
+            <span>
+              {undone ??
+                `${firstName} was moved to Contacted in ${state.moved.length === 1 ? "one role" : `${state.moved.length} roles`}.`}
+            </span>
+            {!undone && (
+              <button
+                type="button"
+                className="sp-btn sp-btn--ghost"
+                disabled={undoing}
+                onClick={() =>
+                  startUndo(async () => {
+                    const r = await undoContactedAction(slug, state.moved);
+                    setUndone(r.ok ? (r.notice ?? "Moved back.") : r.error);
+                  })
+                }
+              >
+                Undo
+              </button>
+            )}
+          </p>
+        )}
       </section>
     );
   }
@@ -101,7 +142,7 @@ export function MessagePanel({ slug, firstName }: { slug: string; firstName: str
       <ConfirmDialog
         open={asking}
         title={`Send this message to ${firstName}?`}
-        body="They'll see your name, company and email address, and can reply to you directly."
+        body={`${sender ? `From ${sender}. ` : ""}Replies go to your email, and ${firstName} sees your name, company and email address.${saved.length ? ` ${firstName} will be moved to Contacted in ${saved.map((r) => r.title).join(", ")}. You can undo this.` : ""}`}
         confirmLabel="Send"
         onCancel={() => setAsking(false)}
         onConfirm={() => {

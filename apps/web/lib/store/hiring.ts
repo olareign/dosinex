@@ -47,6 +47,9 @@ export type AssessmentRecord = {
   timeLimitMin: number;
   passMark: number | null;
   onePerScreen: boolean;
+  inviteMessage: string;
+  /** Hours before it closes to remind people who have not started; 0 means no reminder. */
+  reminderHours: number;
   opensAt: string | null;
   closesAt: string | null;
   createdAt: string;
@@ -112,6 +115,8 @@ type AssessmentRow = {
   time_limit_min: number;
   pass_mark: number | null;
   one_per_screen: boolean;
+  invite_message: string;
+  reminder_hours: number;
   opens_at: unknown;
   closes_at: unknown;
   created_at: unknown;
@@ -126,6 +131,8 @@ const toAssessment = (r: AssessmentRow): AssessmentRecord => ({
   timeLimitMin: r.time_limit_min,
   passMark: r.pass_mark,
   onePerScreen: r.one_per_screen,
+  inviteMessage: r.invite_message,
+  reminderHours: r.reminder_hours,
   opensAt: isoOrNull(r.opens_at),
   closesAt: isoOrNull(r.closes_at),
   createdAt: iso(r.created_at),
@@ -194,7 +201,7 @@ const toInvite = (r: InviteRow): InviteRecord => ({
 const INVITE_COLS =
   "i.id, i.assessment_id, i.recruiter_email, i.slug, i.status, i.sent_at, i.responded_at, i.started_at, i.submitted_at, i.extra_minutes, i.extra_reason, i.alerted_at, i.rating, i.rating_note, i.candidate_note";
 const ASSESSMENT_COLS =
-  "a.id, a.role_id, a.recruiter_email, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen, a.opens_at, a.closes_at, a.created_at, a.updated_at";
+  "a.id, a.role_id, a.recruiter_email, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen, a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at, a.updated_at";
 
 export type ScheduleResult = { ok: true; sent: number } | { ok: false; reason: "ALLOWANCE"; left: number };
 
@@ -263,8 +270,27 @@ export interface HiringStore {
   schedule(
     email: string,
     assessmentId: string,
-    args: { opensAt: string; closesAt: string; slugs: string[]; ids: string[]; since: Date; limit: number; now: Date },
+    args: {
+      opensAt: string;
+      closesAt: string;
+      message?: string;
+      reminderHours?: number;
+      slugs: string[];
+      ids: string[];
+      since: Date;
+      limit: number;
+      now: Date;
+    },
   ): Promise<ScheduleResult>;
+  /**
+   * People due a reminder: invited or accepted, not started, in a window that closes within the assessment's reminder
+   * hours. Each is claimed (reminded_at set) before it is returned, so two workers or a retry never remind twice.
+   */
+  claimReminders(
+    now: Date,
+  ): Promise<
+    { inviteId: string; slug: string; title: string; closesAt: string; recruiterName: string; company: string }[]
+  >;
   invites(email: string, assessmentId: string): Promise<InviteRecord[]>;
   invite(email: string, inviteId: string): Promise<InviteRecord | null>;
   /** For internal steps that already checked who is asking (finishing an attempt). Never call with unchecked input. */
@@ -337,7 +363,7 @@ export function hiringStore(db: () => Db): HiringStore {
         AssessmentRow & { a_id: string; a_created_at: unknown; role_title: string; company: string; sender: string }
     >(
       `select ${INVITE_COLS}, a.id as a_id, a.role_id, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen,
-              a.opens_at, a.closes_at, a.created_at as a_created_at, a.updated_at, r.title as role_title, rc.company, rc.name as sender
+              a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at as a_created_at, a.updated_at, r.title as role_title, rc.company, rc.name as sender
          from assessment_invites i
          join assessments a on a.id = i.assessment_id
          join roles r on r.id = a.role_id
@@ -597,8 +623,8 @@ export function hiringStore(db: () => Db): HiringStore {
       await db().batch([
         { text: "select pg_advisory_xact_lock(hashtext($1))", params: [`allowance:${email}`] },
         {
-          text: "update assessments set opens_at = $2, closes_at = $3, updated_at = $4 where id = $1",
-          params: [assessmentId, args.opensAt, args.closesAt, args.now.toISOString()],
+          text: "update assessments set opens_at = $2, closes_at = $3, invite_message = coalesce($5, ''), reminder_hours = coalesce($6, 24), updated_at = $4 where id = $1",
+          params: [assessmentId, args.opensAt, args.closesAt, args.now.toISOString(), args.message ?? "", args.reminderHours ?? 24],
         },
         ...fresh.map((f) => ({
           text: `insert into assessment_invites (id, assessment_id, recruiter_email, slug, status, sent_at)
@@ -616,6 +642,33 @@ export function hiringStore(db: () => Db): HiringStore {
       )[0]!.n;
       if (sent < fresh.length) return { ok: false, reason: "ALLOWANCE", left: Math.max(0, left - sent) };
       return { ok: true, sent };
+    },
+    async claimReminders(now) {
+      const rows = await db().query<{
+        id: string;
+        slug: string;
+        title: string;
+        closes_at: unknown;
+        name: string;
+        company: string;
+      }>(
+        `update assessment_invites i set reminded_at = $1
+           from assessments a, recruiters rc
+          where a.id = i.assessment_id and rc.email = a.recruiter_email
+            and i.reminded_at is null and i.status in ('invited', 'accepted')
+            and a.reminder_hours > 0 and a.closes_at is not null
+            and a.closes_at > $1 and a.closes_at - make_interval(hours => a.reminder_hours) <= $1
+         returning i.id, i.slug, a.title, a.closes_at, rc.name, rc.company`,
+        [now.toISOString()],
+      );
+      return rows.map((r) => ({
+        inviteId: r.id,
+        slug: r.slug,
+        title: r.title,
+        closesAt: iso(r.closes_at),
+        recruiterName: r.name,
+        company: r.company,
+      }));
     },
     async invites(email, assessmentId) {
       const rows = await db().query<InviteRow>(

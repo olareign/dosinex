@@ -39,7 +39,10 @@ async function call(secret: string, path: string, init: RequestInit, deps: Payst
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message = z.object({ message: z.string() }).safeParse(body);
-    throw new PaystackError(message.success ? message.data.message : `Paystack refused (${response.status})`, "rejected");
+    throw new PaystackError(
+      message.success ? message.data.message : `Paystack refused (${response.status})`,
+      "rejected",
+    );
   }
   return body;
 }
@@ -99,7 +102,11 @@ const VerifyResponse = z.object({
 });
 
 /** Asks Paystack what happened to a transaction. Statuses other than exactly "success" are never treated as paid. */
-export async function verifyTransaction(secret: string, reference: string, deps: PaystackDeps = {}): Promise<Verification> {
+export async function verifyTransaction(
+  secret: string,
+  reference: string,
+  deps: PaystackDeps = {},
+): Promise<Verification> {
   const body = await call(secret, `/transaction/verify/${encodeURIComponent(reference)}`, { method: "GET" }, deps);
   const parsed = VerifyResponse.safeParse(body);
   if (!parsed.success) throw new PaystackError("Unexpected answer from Paystack", "unconfirmed");

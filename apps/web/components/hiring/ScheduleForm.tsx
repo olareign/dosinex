@@ -103,6 +103,26 @@ export function ScheduleForm({
         </div>
         <input type="hidden" name="tz" value={now.getTimezoneOffset()} />
         <span className="hr-fine">In your own time zone. Each person gets the full time limit once they start.</span>
+        <label className="hr-field">
+          Reminder
+          <select className="sp-input" name="reminderHours" defaultValue="24">
+            <option value="24">24 hours before it closes</option>
+            <option value="48">48 hours before it closes</option>
+            <option value="0">No reminder</option>
+          </select>
+          <span className="hr-fine">Sent once, only to people who have not started.</span>
+        </label>
+        <label className="hr-field">
+          Message to them <small>optional</small>
+          <textarea
+            className="sp-input"
+            name="message"
+            rows={4}
+            maxLength={600}
+            placeholder="e.g. Thanks for your interest in the role. This takes about 45 minutes and you can do it on your phone."
+          />
+          <span className="hr-fine">Shown with the invitation and in the email.</span>
+        </label>
         <div className="hr-field">
           Integrity
           <span className="hr-choice ok" style={{ display: "grid", gap: 2 }}>

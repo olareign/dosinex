@@ -37,7 +37,13 @@ function paystack(tx: { status: string; amount: number; currency?: string; refer
     const ref = String(url).split("/").pop()!;
     return Response.json({
       status: true,
-      data: { status: tx.status, amount: tx.amount, currency: tx.currency ?? "NGN", reference: tx.reference ?? ref, id: 99 },
+      data: {
+        status: tx.status,
+        amount: tx.amount,
+        currency: tx.currency ?? "NGN",
+        reference: tx.reference ?? ref,
+        id: 99,
+      },
     });
   }) as unknown as typeof fetch;
 }
@@ -50,10 +56,20 @@ describe("startCheckout", () => {
   it("creates a pending payment and returns Paystack's page", async () => {
     const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
-      return Response.json({ status: true, data: { authorization_url: "https://checkout.paystack.com/x", reference: body.reference } });
+      return Response.json({
+        status: true,
+        data: { authorization_url: "https://checkout.paystack.com/x", reference: body.reference },
+      });
     }) as unknown as typeof fetch;
     const result = await startCheckout(
-      { email: EMAIL, audience: "talent", product: "talent_30", isDemo: false, returnPath: "/dashboard/billing", now: NOW },
+      {
+        email: EMAIL,
+        audience: "talent",
+        product: "talent_30",
+        isDemo: false,
+        returnPath: "/dashboard/billing",
+        now: NOW,
+      },
       { fetch: fetchMock },
     );
     expect(result).toEqual({ ok: true, url: "https://checkout.paystack.com/x" });
@@ -66,19 +82,45 @@ describe("startCheckout", () => {
 
   it("is off without a key, refuses demo accounts and products for the other side", async () => {
     state.secret = undefined;
-    expect(await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" })).toMatchObject({ ok: false, reason: "OFF" });
+    expect(
+      await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" }),
+    ).toMatchObject({ ok: false, reason: "OFF" });
     state.secret = "sk_test_abc";
-    expect(await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: true, returnPath: "/" })).toMatchObject({ ok: false, reason: "DEMO" });
-    expect(await startCheckout({ email: EMAIL, audience: "talent", product: "recruiter_30", isDemo: false, returnPath: "/" })).toMatchObject({ ok: false, reason: "WRONG_PRODUCT" });
-    expect(await startCheckout({ email: EMAIL, audience: "talent", product: "free_money", isDemo: false, returnPath: "/" })).toMatchObject({ ok: false, reason: "WRONG_PRODUCT" });
+    expect(
+      await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: true, returnPath: "/" }),
+    ).toMatchObject({ ok: false, reason: "DEMO" });
+    expect(
+      await startCheckout({
+        email: EMAIL,
+        audience: "talent",
+        product: "recruiter_30",
+        isDemo: false,
+        returnPath: "/",
+      }),
+    ).toMatchObject({ ok: false, reason: "WRONG_PRODUCT" });
+    expect(
+      await startCheckout({ email: EMAIL, audience: "talent", product: "free_money", isDemo: false, returnPath: "/" }),
+    ).toMatchObject({ ok: false, reason: "WRONG_PRODUCT" });
     expect(await payments().listFor(EMAIL)).toEqual([]);
   });
 
   it("marks the payment failed when Paystack refuses, and keeps it pending when Paystack does not answer", async () => {
-    const refuse = vi.fn(async () => Response.json({ status: false, message: "Invalid key" }, { status: 401 })) as unknown as typeof fetch;
-    expect(await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" }, { fetch: refuse })).toMatchObject({ ok: false, reason: "PROVIDER" });
-    const down = vi.fn(async () => { throw new TypeError("network"); }) as unknown as typeof fetch;
-    await startCheckout({ email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" }, { fetch: down });
+    const refuse = vi.fn(async () =>
+      Response.json({ status: false, message: "Invalid key" }, { status: 401 }),
+    ) as unknown as typeof fetch;
+    expect(
+      await startCheckout(
+        { email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" },
+        { fetch: refuse },
+      ),
+    ).toMatchObject({ ok: false, reason: "PROVIDER" });
+    const down = vi.fn(async () => {
+      throw new TypeError("network");
+    }) as unknown as typeof fetch;
+    await startCheckout(
+      { email: EMAIL, audience: "talent", product: "talent_7", isDemo: false, returnPath: "/" },
+      { fetch: down },
+    );
     const statuses = (await payments().listFor(EMAIL)).map((p) => p.status).sort();
     expect(statuses).toEqual(["failed", "pending"]);
   });
@@ -92,11 +134,17 @@ describe("settlePayment", () => {
   it("adds the days once, from now, when Paystack confirms the exact amount", async () => {
     await addUser();
     await pending();
-    const result = await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 300000 }), now: () => NOW });
+    const result = await settlePayment("dsx_1", {
+      fetch: paystack({ status: "success", amount: 300000 }),
+      now: () => NOW,
+    });
     expect(result).toEqual({ state: "paid", until: "2026-12-27T10:00:00.000Z", product: "talent_30" });
     expect((await users().get(EMAIL))?.proUntil).toBe("2026-12-27T10:00:00.000Z");
     // The webhook arriving after the return page changes nothing.
-    expect(await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 300000 }) })).toMatchObject({ state: "already", status: "paid" });
+    expect(await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 300000 }) })).toMatchObject({
+      state: "already",
+      status: "paid",
+    });
     expect((await users().get(EMAIL))?.proUntil).toBe("2026-12-27T10:00:00.000Z");
   });
 
@@ -104,7 +152,10 @@ describe("settlePayment", () => {
     await addUser();
     await pending();
     const f = paystack({ status: "success", amount: 300000 });
-    const results = await Promise.all([settlePayment("dsx_1", { fetch: f, now: () => NOW }), settlePayment("dsx_1", { fetch: f, now: () => NOW })]);
+    const results = await Promise.all([
+      settlePayment("dsx_1", { fetch: f, now: () => NOW }),
+      settlePayment("dsx_1", { fetch: f, now: () => NOW }),
+    ]);
     expect(results.filter((r) => r.state === "paid")).toHaveLength(1);
     expect((await users().get(EMAIL))?.proUntil).toBe("2026-12-27T10:00:00.000Z");
   });
@@ -121,34 +172,57 @@ describe("settlePayment", () => {
   it("never pays out on a wrong amount, currency or reference", async () => {
     await addUser();
     await pending();
-    expect(await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 100 }) })).toMatchObject({ state: "review" });
+    expect(await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 100 }) })).toMatchObject({
+      state: "review",
+    });
     expect((await payments().get("dsx_1"))?.status).toBe("review");
     await pending("talent_30", "dsx_2");
-    expect(await settlePayment("dsx_2", { fetch: paystack({ status: "success", amount: 300000, currency: "USD" }) })).toMatchObject({ state: "review" });
+    expect(
+      await settlePayment("dsx_2", { fetch: paystack({ status: "success", amount: 300000, currency: "USD" }) }),
+    ).toMatchObject({ state: "review" });
     await pending("talent_30", "dsx_3");
-    expect(await settlePayment("dsx_3", { fetch: paystack({ status: "success", amount: 300000, reference: "someone_else" }) })).toMatchObject({ state: "review" });
+    expect(
+      await settlePayment("dsx_3", {
+        fetch: paystack({ status: "success", amount: 300000, reference: "someone_else" }),
+      }),
+    ).toMatchObject({ state: "review" });
     expect((await users().get(EMAIL))?.proUntil).toBeUndefined();
   });
 
   it("marks failed and abandoned checkouts, leaves unclear ones pending", async () => {
     await addUser();
     await pending("talent_30", "dsx_f");
-    expect(await settlePayment("dsx_f", { fetch: paystack({ status: "failed", amount: 300000 }) })).toMatchObject({ state: "failed" });
+    expect(await settlePayment("dsx_f", { fetch: paystack({ status: "failed", amount: 300000 }) })).toMatchObject({
+      state: "failed",
+    });
     await pending("talent_30", "dsx_o");
-    expect(await settlePayment("dsx_o", { fetch: paystack({ status: "ongoing", amount: 300000 }) })).toMatchObject({ state: "pending" });
-    const down = vi.fn(async () => { throw new TypeError("network"); }) as unknown as typeof fetch;
+    expect(await settlePayment("dsx_o", { fetch: paystack({ status: "ongoing", amount: 300000 }) })).toMatchObject({
+      state: "pending",
+    });
+    const down = vi.fn(async () => {
+      throw new TypeError("network");
+    }) as unknown as typeof fetch;
     expect(await settlePayment("dsx_o", { fetch: down })).toMatchObject({ state: "pending" });
-    const broken = vi.fn(async () => Response.json({ status: true, data: { status: "success" } })) as unknown as typeof fetch;
+    const broken = vi.fn(async () =>
+      Response.json({ status: true, data: { status: "success" } }),
+    ) as unknown as typeof fetch;
     expect(await settlePayment("dsx_o", { fetch: broken })).toMatchObject({ state: "pending" });
     expect((await payments().get("dsx_o"))?.status).toBe("pending");
   });
 
   it("extends a recruiter's paid month, not a talent account", async () => {
     await recruiters().create({
-      email: EMAIL, name: "R", company: "Acme", createdAt: NOW.toISOString(), trialUntil: NOW.toISOString(), isDemo: false,
+      email: EMAIL,
+      name: "R",
+      company: "Acme",
+      createdAt: NOW.toISOString(),
+      trialUntil: NOW.toISOString(),
+      isDemo: false,
     });
     await pending("recruiter_30");
-    expect(await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 2000000 }), now: () => NOW })).toMatchObject({ state: "paid" });
+    expect(
+      await settlePayment("dsx_1", { fetch: paystack({ status: "success", amount: 2000000 }), now: () => NOW }),
+    ).toMatchObject({ state: "paid" });
     expect((await recruiters().get(EMAIL))?.paidUntil).toBe("2026-12-27T10:00:00.000Z");
   });
 
@@ -168,4 +242,3 @@ describe("isValidSignature", () => {
     expect(isValidSignature("sk_test_abc", body, "zz")).toBe(false);
   });
 });
-

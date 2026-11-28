@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/cms/LocalTime";
+import { ExtraTime } from "@/components/hiring/ExtraTime";
 import { STATUS_LABEL, type InviteStatus } from "@/content/assessments";
 import { results } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
@@ -191,7 +192,13 @@ export default async function ResultsPage({ params, searchParams }: Props) {
                       <Link href={`/recruit/review/${r.invite.id}`} className="sp-btn sp-btn--ghost">
                         {r.score?.waiting ? "Mark" : "Review"}
                       </Link>
-                    ) : null}
+                    ) : r.status === "declined" ? null : (
+                      <ExtraTime
+                        inviteId={r.invite.id}
+                        name={r.person?.name ?? r.invite.slug}
+                        given={r.invite.extraMinutes}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}

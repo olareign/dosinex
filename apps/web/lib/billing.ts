@@ -12,8 +12,7 @@ import { payments } from "./store";
  */
 
 export type CheckoutResult =
-  | { ok: true; url: string }
-  | { ok: false; reason: "OFF" | "DEMO" | "WRONG_PRODUCT" | "PROVIDER"; message: string };
+  { ok: true; url: string } | { ok: false; reason: "OFF" | "DEMO" | "WRONG_PRODUCT" | "PROVIDER"; message: string };
 
 export async function startCheckout(
   args: { email: string; audience: Audience; product: unknown; isDemo: boolean; returnPath: string; now?: Date },
@@ -52,7 +51,8 @@ export async function startCheckout(
   } catch (err) {
     console.error("[billing] checkout could not start:", err instanceof Error ? err.message : err);
     // An unconfirmed start leaves the row pending: if Paystack did take money later, the webhook still settles it.
-    if (err instanceof PaystackError && err.kind === "rejected") await payments().close(reference, "failed", new Date());
+    if (err instanceof PaystackError && err.kind === "rejected")
+      await payments().close(reference, "failed", new Date());
     return { ok: false, reason: "PROVIDER", message: "We couldn't open the payment page. Try again in a minute." };
   }
 }

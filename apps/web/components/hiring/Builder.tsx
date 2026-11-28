@@ -106,7 +106,13 @@ export function SettingsForm({
         </label>
       </div>
       {locked && <input type="hidden" name="timeLimitMin" value={a.timeLimitMin} />}
-      <input type="hidden" name="onePerScreen" value="on" />
+      <label className="hr-field">
+        Questions shown
+        <select className="sp-input" name="onePerScreen" defaultValue={a.onePerScreen ? "on" : "off"}>
+          <option value="on">One per screen</option>
+          <option value="off">All on one page</option>
+        </select>
+      </label>
       <button type="submit" className="sp-btn sp-btn--ghost" disabled={pending} style={{ justifySelf: "start" }}>
         {pending ? "Saving…" : "Save settings"}
       </button>

@@ -58,7 +58,11 @@ export function credStore(db: () => Db): CredStore {
       );
       const row = rows[0];
       if (!row) return null;
-      return { hash: row.password_hash, ...(row.username && { username: row.username }), updatedAt: iso(row.updated_at) };
+      return {
+        hash: row.password_hash,
+        ...(row.username && { username: row.username }),
+        updatedAt: iso(row.updated_at),
+      };
     },
     async save(email, record) {
       try {

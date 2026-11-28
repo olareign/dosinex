@@ -27,6 +27,8 @@ export interface LeadStore {
   markAllRead(slug: string): Promise<void>;
   /** Enquiries across every page, newest first, for the admin console. */
   search(query: LeadSearch): Promise<{ rows: LeadWithSlug[]; total: number }>;
+  /** Messages sent by one person (a recruiter), newest first, across every page. Their own words only. */
+  bySender(email: string, limit: number): Promise<{ slug: string; message: string; createdAt: string }[]>;
   /** Totals across every page: all enquiries and the unread ones. */
   totals(): Promise<{ total: number; unread: number }>;
   /** Enquiry counts for every page that has any, in one query. */
@@ -81,6 +83,13 @@ export function leadStore(db: () => Db): LeadStore {
           createdAt: iso(r.created_at),
         }),
       );
+    },
+    async bySender(email, limit) {
+      const rows = await db().query<{ slug: string; message: string; created_at: unknown }>(
+        "select slug, message, created_at from leads where lower(email) = lower($1) order by created_at desc, id desc limit $2",
+        [email, limit],
+      );
+      return rows.map((r) => ({ slug: r.slug, message: r.message, createdAt: iso(r.created_at) }));
     },
     async count(slug) {
       const rows = await db().query<{ n: number }>("select count(*)::int as n from leads where slug = $1", [slug]);
