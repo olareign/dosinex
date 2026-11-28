@@ -16,8 +16,20 @@ vi.mock("@/lib/env", async (importOriginal) => ({
 }));
 
 const { seedDemo } = await import("./demo");
-const { convertShortlist, fitOf, homeFor, markContacted, messagesFor, scheduleAssessment, undoContacted } =
-  await import("./hiring");
+const {
+  assessmentHub,
+  auditFor,
+  convertShortlist,
+  fitOf,
+  homeFor,
+  markContacted,
+  markReplied,
+  messagesFor,
+  noticesFor,
+  scheduleAssessment,
+  undoContacted,
+  undoReplied,
+} = await import("./hiring");
 const { hiring, leads, recruiters } = await import("./store");
 const { discoverableCandidates } = await import("./discovery");
 
@@ -235,5 +247,73 @@ describe("another recruiter's roles", () => {
     expect(after.stage).toBe(member.stage);
     expect(after.note).toBe(member.note);
     expect(await messagesFor(other)).toEqual([]);
+  });
+});
+
+describe("mark replied", () => {
+  it("moves Saved and Contacted to Replied, leaves later stages alone, and Undo restores exactly what moved", async () => {
+    const r = await demoRecruiter();
+    const [a, b] = (await hiring().listRoles(r.email)).filter((x) => !x.closedAt);
+    const [slug] = (await discoverableCandidates(true)).map((c) => c.slug);
+    for (const x of await hiring().rolesFor(r.email, slug!)) await hiring().removeMember(r.email, x.roleId, slug!);
+    await hiring().addMember(r.email, a!.id, slug!, "contacted", "", NOW);
+    await hiring().addMember(r.email, b!.id, slug!, "interviewing", "", NOW);
+    const moved = await markReplied(r, slug!, NOW);
+    expect(moved).toEqual([{ roleId: a!.id, from: "contacted" }]);
+    const stage = async (roleId: string) =>
+      (await hiring().rolesFor(r.email, slug!)).find((x) => x.roleId === roleId)?.stage;
+    expect(await stage(a!.id)).toBe("replied");
+    expect(await stage(b!.id)).toBe("interviewing");
+    await undoReplied(r, slug!, moved, NOW);
+    expect(await stage(a!.id)).toBe("contacted");
+  });
+
+  it("does nothing in another recruiter's roles", async () => {
+    const r = await demoRecruiter();
+    const other = { ...r, email: "someone-else@example.com" };
+    const role = (await hiring().listRoles(r.email))[0]!;
+    const m = (await hiring().members(r.email, role.id)).find((x) => x.stage === "contacted" || x.stage === "saved");
+    if (!m) return;
+    expect(await markReplied(other, m.slug, NOW)).toEqual([]);
+    expect((await hiring().members(r.email, role.id)).find((x) => x.slug === m.slug)?.stage).toBe(m.stage);
+  });
+});
+
+describe("notifications", () => {
+  it("counts everything as unread until the recruiter marks them seen, then only what is newer", async () => {
+    const r = await demoRecruiter();
+    const before = await noticesFor(r, NOW);
+    expect(before.list.length).toBeGreaterThan(0);
+    await recruiters().markNoticesSeen(r.email, new Date("2100-01-01T00:00:00.000Z"));
+    const after = await noticesFor(r, NOW);
+    // Closing-soon notices stay unread on purpose: they are about a deadline, not an event.
+    expect(after.list.filter((n) => n.unread).every((n) => n.kind === "soon")).toBe(true);
+  });
+
+  it("never moves the read mark backwards", async () => {
+    const r = await demoRecruiter();
+    await recruiters().markNoticesSeen(r.email, new Date("2030-01-01T00:00:00.000Z"));
+    await recruiters().markNoticesSeen(r.email, new Date("2020-01-01T00:00:00.000Z"));
+    expect(await recruiters().noticesSeenAt(r.email)).toBe("2030-01-01T00:00:00.000Z");
+  });
+});
+
+describe("audit trail and assessments hub", () => {
+  it("lists the recruiter's own moves, sends and messages, newest first, and nothing of anyone else's", async () => {
+    const r = await demoRecruiter();
+    const mine = await auditFor(r);
+    expect(mine.length).toBeGreaterThan(0);
+    expect([...mine].sort((a, b) => b.at.localeCompare(a.at))).toEqual(mine);
+    expect(mine.some((e) => e.kind === "stage")).toBe(true);
+    expect(await auditFor({ ...r, email: "someone-else@example.com" })).toEqual([]);
+  });
+
+  it("shows each assessment once with its status and what waits for a mark, scoped to the recruiter", async () => {
+    const r = await demoRecruiter();
+    const hub = await assessmentHub(r, NOW);
+    expect(hub.rows.length).toBeGreaterThan(0);
+    expect(new Set(hub.rows.map((x) => x.id)).size).toBe(hub.rows.length);
+    for (const row of hub.rows) expect(["draft", "open", "closing", "closed"]).toContain(row.status);
+    expect((await assessmentHub({ ...r, email: "someone-else@example.com" }, NOW)).rows).toEqual([]);
   });
 });

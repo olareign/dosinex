@@ -6,7 +6,8 @@ import { productsFor, recruiterAccess } from "@/content/billing";
 import { settlePayment, type SettleResult } from "@/lib/billing";
 import { paymentsEnabled } from "@/lib/env";
 import { getRecruitContext } from "@/lib/recruit-context";
-import { payments } from "@/lib/store";
+import { allowanceWindow } from "@/content/assessments";
+import { hiring, payments } from "@/lib/store";
 import { buyRecruiterPlan } from "../actions";
 import "@/styles/billing.css";
 
@@ -25,11 +26,44 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
   }
   const access = recruiterAccess(result?.state === "paid" ? { ...recruiter, paidUntil: result.until } : recruiter);
   const history = await payments().listFor(email, 10);
+  const w = allowanceWindow(recruiter, new Date());
+  const used = await hiring().invitesSince(email, w.from);
+  const pct = Math.min(100, Math.round((used / Math.max(1, w.limit)) * 100));
 
   return (
     <main className="rc-page">
-      <h1 className="rc-title">Plan</h1>
+      <div className="hr-head">
+        <div>
+          <h1>Plan and billing</h1>
+          <p>What you are on, what is left this month, and your receipts.</p>
+        </div>
+      </div>
       {result && <PaymentResult result={result} />}
+      <section className="rc-block" aria-labelledby="use-h">
+        <h2 id="use-h">{w.resetsAt ? "This month" : "Your trial"}</h2>
+        <div className="hr-row" style={{ justifyContent: "space-between" }}>
+          <b>Assessment candidates</b>
+          <span className="hr-muted">
+            {used} of {w.limit} used
+          </span>
+        </div>
+        <div className="hr-prog" role="img" aria-label={`${used} of ${w.limit} used`}>
+          <i
+            style={{
+              width: `${pct}%`,
+              background: pct >= 100 ? "#b42318" : pct >= 80 ? "#d97706" : undefined,
+            }}
+          />
+        </div>
+        <p className="rc-dim">
+          {w.resetsAt ? (
+            <>
+              Resets <LocalTime iso={w.resetsAt.toISOString()} format="date" />.{" "}
+            </>
+          ) : null}
+          Limits only stop new sends. Nothing you have is ever locked or deleted.
+        </p>
+      </section>
       <section className="rc-block">
         <h2>Your access</h2>
         <p>
@@ -40,13 +74,12 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
             </>
           ) : (
             <>
-              Ended <LocalTime iso={access.until} format="date" />. Your shortlist is kept.
+              Ended <LocalTime iso={access.until} format="date" />. Your roles, people and notes are kept.
             </>
           )}
         </p>
         <p className="rc-dim">
-          Search professionals who chose to be found, read summaries against your search, shortlist and compare, and
-          message them directly.
+          Search professionals who chose to be found, add them to roles, send assessments and message them directly.
         </p>
       </section>
       <section className="rc-block">

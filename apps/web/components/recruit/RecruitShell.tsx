@@ -1,6 +1,21 @@
 "use client";
 
-import { Bell, Briefcase, ChevronDown, CreditCard, HelpCircle, Home, Mail, Plus, Search } from "lucide-react";
+import {
+  Bell,
+  Briefcase,
+  ChevronDown,
+  ClipboardList,
+  CreditCard,
+  FileClock,
+  HelpCircle,
+  Home,
+  LogOut,
+  Mail,
+  Plus,
+  Search,
+  Settings,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
@@ -10,12 +25,37 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 type Role = { id: string; title: string; people: number };
 
-/** Left menu on a wide screen, bottom tabs on a phone. Short on purpose: Home, Find talent, Roles, Shortlist, Plan. */
-export function RecruitSide({ roles }: { roles: Role[] }) {
+export type SideCounts = { toMark: number; followUps: number; notices: number };
+
+/** A red count: something here needs the recruiter now (the colour rule). Reads as words for screen readers. */
+function Due({ n, label }: { n: number; label: string }) {
+  return n > 0 ? (
+    <span className="rs-due" aria-label={`${n} ${label}`}>
+      {n}
+    </span>
+  ) : null;
+}
+
+/**
+ * Left menu on a wide screen, an icon rail on a tablet, bottom tabs on a phone. Hiring first, then the workspace;
+ * Settings and Log out sit at the bottom.
+ */
+export function RecruitSide({
+  roles,
+  counts,
+  signOut,
+}: {
+  roles: Role[];
+  counts: SideCounts;
+  signOut: () => Promise<void>;
+}) {
   const path = usePathname();
   const on = (href: string, exact = false) => (exact ? path === href : path === href || path.startsWith(`${href}/`));
-  const inRoles =
-    path.startsWith("/recruit/roles") || path.startsWith("/recruit/assessments") || path.startsWith("/recruit/review");
+  const inRoles = path.startsWith("/recruit/roles");
+  const inAssess =
+    path.startsWith("/recruit/assessments") ||
+    path.startsWith("/recruit/review") ||
+    path.startsWith("/recruit/templates");
   const cur = (v: boolean) => (v ? ("page" as const) : undefined);
   return (
     <aside className="rs-side" aria-label="Recruit menu">
@@ -53,10 +93,25 @@ export function RecruitSide({ roles }: { roles: Role[] }) {
             </Link>
           </div>
         </details>
+        <Link title="Assessments" href="/recruit/assessments" aria-current={cur(inAssess)}>
+          <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Assessments</span>
+          <Due n={counts.toMark} label="answers to mark" />
+        </Link>
         <Link title="Messages" href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
           <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Messages</span>
+          <Due n={counts.followUps} label="follow-ups due" />
         </Link>
-        <p className="rs-label">Account</p>
+        <p className="rs-label">Workspace</p>
+        <Link title="Notifications" href="/recruit/notifications" aria-current={cur(on("/recruit/notifications"))}>
+          <Bell size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Notifications</span>
+          <Due n={counts.notices} label="unread" />
+        </Link>
+        <Link title="Team and accounts" href="/recruit/team" aria-current={cur(on("/recruit/team"))}>
+          <Users size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Team and accounts</span>
+        </Link>
+        <Link title="Audit trail" href="/recruit/audit" aria-current={cur(on("/recruit/audit"))}>
+          <FileClock size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Audit trail</span>
+        </Link>
         <Link title="Plan and billing" href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
           <CreditCard size={18} strokeWidth={1.75} aria-hidden="true" />{" "}
           <span className="rs-text">Plan and billing</span>
@@ -65,6 +120,16 @@ export function RecruitSide({ roles }: { roles: Role[] }) {
           <HelpCircle size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Help</span>
         </Link>
       </nav>
+      <div className="rs-bottom">
+        <Link title="Settings" href="/recruit/settings" aria-current={cur(on("/recruit/settings"))}>
+          <Settings size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Settings</span>
+        </Link>
+        <form action={signOut}>
+          <button type="submit" title="Log out" className="rs-out">
+            <LogOut size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Log out</span>
+          </button>
+        </form>
+      </div>
     </aside>
   );
 }
@@ -83,13 +148,15 @@ export function RecruitTabs() {
       href: "/recruit/roles",
       label: "Roles",
       icon: Briefcase,
-      on:
-        path.startsWith("/recruit/roles") ||
-        path.startsWith("/recruit/assessments") ||
-        path.startsWith("/recruit/review"),
+      on: path.startsWith("/recruit/roles"),
     },
     { href: "/recruit/messages", label: "Messages", icon: Mail, on: path.startsWith("/recruit/messages") },
-    { href: "/recruit/billing", label: "Plan", icon: CreditCard, on: path.startsWith("/recruit/billing") },
+    {
+      href: "/recruit/assessments",
+      label: "Assess",
+      icon: ClipboardList,
+      on: path.startsWith("/recruit/assessments") || path.startsWith("/recruit/review"),
+    },
   ];
   return (
     <nav className="rs-tabs" aria-label="Recruit">
@@ -148,9 +215,9 @@ export function RecruitTop({
       <span style={{ flex: 1 }} />
       <ThemeToggle />
       <Link
-        href="/recruit"
+        href="/recruit/notifications"
         className="rs-bell"
-        aria-label={waiting ? `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you` : "Nothing waiting"}
+        aria-label={waiting ? `Notifications, ${waiting} unread` : "Notifications, none unread"}
       >
         <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
         {waiting > 0 && <i aria-hidden="true" />}
@@ -162,8 +229,11 @@ export function RecruitTop({
         name={name}
         detail={company}
         links={[
+          { href: "/recruit/notifications", label: "Notifications" },
+          { href: "/recruit/team", label: "Team and accounts" },
+          { href: "/recruit/audit", label: "Audit trail" },
           { href: "/recruit/billing", label: "Plan and billing" },
-          { href: "/recruit/messages", label: "Messages" },
+          { href: "/recruit/settings", label: "Settings" },
         ]}
         signOut={signOut}
       />

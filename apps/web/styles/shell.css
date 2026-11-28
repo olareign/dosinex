@@ -130,7 +130,7 @@
   height: 100dvh;
   overflow-y: auto;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   gap: 18px;
   padding: 18px 14px;
   background: var(--paper-raised);
@@ -486,5 +486,88 @@
     border-radius: 14px;
     background: var(--paper-raised);
     box-shadow: var(--shadow-lift);
+  }
+}
+
+/* Counts that need the recruiter now are red (the colour rule); totals stay grey (.rs-n). */
+.rs-due {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #b42318;
+  color: #fff;
+  font: 700 0.72rem/1 var(--font-sans);
+}
+[data-theme="blueprint"] .rs-due {
+  background: #ef4444;
+}
+.rs-bottom {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+.rs-bottom a,
+.rs-out {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-muted);
+  font: 500 0.92rem/1 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.rs-bottom a:hover,
+.rs-out:hover {
+  background: var(--paper-sunken);
+  color: var(--ink);
+}
+.rs-bottom a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.rs-out {
+  color: #b42318;
+}
+[data-theme="blueprint"] .rs-out {
+  color: #fda29b;
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .rs-due {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 0.62rem;
+    padding: 0 4px;
+  }
+  .rs-nav > a {
+    position: relative;
+  }
+  .rs-bottom a,
+  .rs-out {
+    justify-content: center;
+    padding: 0;
+    min-height: 44px;
+  }
+  .rs-bottom .rs-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

@@ -49,6 +49,11 @@ export interface RecruiterStore {
   /** Adds or updates a note. "full" at SHORTLIST_MAX; false when the page does not exist. */
   save(email: string, slug: string, note: string, now: Date): Promise<true | false | "full">;
   unsave(email: string, slug: string): Promise<boolean>;
+  /** Changes the name and company shown to candidates. False when there is no such recruiter. */
+  updateProfile(email: string, name: string, company: string): Promise<boolean>;
+  /** When Notifications were last opened; null when never. */
+  noticesSeenAt(email: string): Promise<string | null>;
+  markNoticesSeen(email: string, at: Date): Promise<void>;
 }
 
 export function recruiterStore(db: () => Db): RecruiterStore {
@@ -73,6 +78,28 @@ export function recruiterStore(db: () => Db): RecruiterStore {
     async list() {
       const rows = await db().query<Row>(`select ${COLUMNS} from recruiters order by created_at desc`);
       return rows.map(toRecord);
+    },
+    async updateProfile(email, name, company) {
+      const rows = await db().query("update recruiters set name = $2, company = $3 where email = $1 returning email", [
+        email.toLowerCase(),
+        name,
+        company,
+      ]);
+      return rows.length > 0;
+    },
+    async noticesSeenAt(email) {
+      const rows = await db().query<{ notices_seen_at: unknown }>(
+        "select notices_seen_at from recruiters where email = $1",
+        [email.toLowerCase()],
+      );
+      return rows[0]?.notices_seen_at ? iso(rows[0].notices_seen_at) : null;
+    },
+    async markNoticesSeen(email, at) {
+      // Only ever forward: a slow request cannot move the mark back and make old notices unread again.
+      await db().query(
+        "update recruiters set notices_seen_at = greatest(coalesce(notices_seen_at, $2), $2) where email = $1",
+        [email.toLowerCase(), at.toISOString()],
+      );
     },
     async remove(email) {
       await db().query("delete from recruiters where email = $1", [email.toLowerCase()]);

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { DemoBar } from "@/components/demo/DemoBar";
 import { RecruitSide, RecruitTabs, RecruitTop } from "@/components/recruit/RecruitShell";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { convertShortlist, homeFor } from "@/lib/hiring";
+import { convertShortlist, homeFor, noticesFor } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring } from "@/lib/store";
 import { recruiterSignOut } from "./actions";
@@ -22,18 +22,26 @@ export default async function RecruitLayout({ children }: { children: ReactNode 
   const { email, recruiter, access } = await getRecruitContext();
   // The old shortlist becomes a role called "Shortlist" the first time, so nothing is lost.
   await convertShortlist(recruiter);
-  const [roles, home] = await Promise.all([hiring().listRoles(email), homeFor(recruiter)]);
+  const [roles, home, notices] = await Promise.all([
+    hiring().listRoles(email),
+    homeFor(recruiter),
+    noticesFor(recruiter),
+  ]);
   const open = roles.filter((r) => !r.closedAt).map((r) => ({ id: r.id, title: r.title, people: r.members }));
   return (
     <div className="rc">
       {recruiter.isDemo && <DemoBar kind="recruiter" />}
       <div className="rs">
-        <RecruitSide roles={open} />
+        <RecruitSide
+          roles={open}
+          counts={{ toMark: home.toMark, followUps: home.followUps, notices: notices.unread }}
+          signOut={recruiterSignOut}
+        />
         <div className="rs-body">
           <RecruitTop
             name={recruiter.name}
             company={recruiter.company}
-            waiting={home.todo.length}
+            waiting={notices.unread}
             signOut={recruiterSignOut}
           />
           {access.reason === "trial" && !recruiter.isDemo && (
