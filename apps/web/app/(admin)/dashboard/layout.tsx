@@ -11,6 +11,7 @@ import { publishState } from "@/content/cms";
 import { missingRequired, setupLocked } from "@/content/setup";
 import { collections, type CollectionName } from "@/content/schemas";
 import { getCmsContext } from "@/lib/cms-data";
+import { myInvites } from "@/lib/hiring";
 import "@/styles/cms.css";
 
 export const metadata: Metadata = { title: { default: "Dashboard", template: "%s · Dashboard · Dosinex" } };
@@ -26,6 +27,10 @@ const NAV_COLLECTIONS: CollectionName[] = [
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { account, draft, published, unread, weekViews } = await getCmsContext();
+  // Invitations still waiting for an answer or a start, shown as a count beside Assessments.
+  const openInvites = (await myInvites(account.slug)).filter(
+    (i) => i.effective === "invited" || i.effective === "accepted" || i.effective === "in_progress",
+  ).length;
   // The setup guide stays in the menu until the page is live and has what it needs; then it is just clutter.
   const required = {
     summary: draft.profile.summary,
@@ -60,6 +65,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard/tailor", label: "Tailor to a job", icon: "tailor", group: "Share" },
     { href: "/dashboard/cv", label: "CV", icon: "cv", group: "Share" },
     { href: "/dashboard/leads", label: "Leads", icon: "leads", group: "Share", badge: unread },
+    {
+      href: "/dashboard/assessments",
+      label: "Assessments",
+      icon: "assessments",
+      group: "Share",
+      badge: openInvites || undefined,
+      badgeLabel: "to do",
+    },
     { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Share" },
     { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Share" },
   ];
@@ -73,6 +86,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     ["settings", "Settings"],
     ["leads", "Leads"],
     ["billing", "Plan"],
+    ["assessments", "Assessments"],
   ]);
 
   return (

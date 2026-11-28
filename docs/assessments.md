@@ -1,6 +1,6 @@
 # Assessments (feature spec)
 
-Status: **Phase A agreed by the owner on 28 Nov 2026. Design next, then build.** Nothing here is built yet.
+Status: **Phase A built on branch `feat/redesign-and-purge` (28 Nov 2026), not yet deployed.** Migration `0008_roles_assessments.sql` must be applied before the code ships. See "What is verified" and "Not built yet" at the end.
 Requirement IDs (ASM-…) are used in tests and in the implementation status once code ships.
 
 ## Why
@@ -116,6 +116,38 @@ Marking per type; timer and window edges (start late, expire mid-attempt, resume
 assessment returns 404; a professional cannot see other people's answers; paste blocked and recorded; AI mark never
 counts until confirmed; allowance reached; demo isolation (no email, demo only sees demo); phone-width browser smoke.
 
+## Where it lives in the code
+
+| Part | Files |
+|---|---|
+| Rules (marking, deadlines, expiry, allowance, events) | `content/assessments.ts`, tests in `content/assessments.test.ts` |
+| Templates and plain import | `content/assessment-templates.ts` |
+| Data | `db/migrations/0008_roles_assessments.sql`, `lib/store/hiring.ts`, tests in `lib/store/hiring.test.ts` |
+| Rules that need several stores, AI or email | `lib/hiring.ts`, `lib/assessment-ai.ts` |
+| Recruiter screens | `app/(recruit)/recruit/roles`, `assessments`, `review`; actions in `hiring-actions.ts` |
+| Professional screens | `app/(admin)/dashboard/assessments`, `app/(assess)/assess/[id]`; actions in `app/(assess)/assess/actions.ts` |
+| Files | `app/api/assess/file` (upload) and `app/api/assess/file/[id]` (download, permission-checked) |
+| Demo | `seedHiring` in `lib/demo.ts` |
+
 ## What is verified
 
-Nothing yet. This document is the agreed scope for the design.
+- Unit and database tests (PGlite with the real migrations): marking for every automatic type, all-or-nothing multiple
+  choice, recruiter marks winning over automatic ones, AI suggestions never counting, expiry on read with extra time
+  and grace, the monthly allowance, ownership (another recruiter finds nothing), the allowance under two sends at once,
+  starting only inside the window and only by the invited person, submitting once, questions locking after a start,
+  file bytes round-tripping, templates being valid, and the plain import.
+- Clicked through on the local review server with the demo: roles list, pipeline board and Move, results, marking a
+  written answer (score updated), the professional's invitation list, the test with live checks, a recorded event and
+  the foul-play alert, submitting, the receipt with rating, and "what happens next" with the event record.
+
+**Not verified:** the AI draft and AI marking against a live Groq key (the template fallback was exercised); the
+invitation and alert emails against Resend (they log to the console locally); file upload size limits on Neon's HTTP
+driver in production; battery and connection readings on real phones; behaviour on a real low-end Android phone.
+
+## Not built yet (Phase A gaps)
+
+- The 24-hour reminder email before a window closes (ASM-07) needs a scheduled job.
+- "All questions on one page" (ASM-09): the test always shows one question per screen, so the setting is hidden.
+- Optional written feedback from the recruiter to the professional (ASM-15).
+- Extra time is stored and applied (ASM-16) but has no button on the results screen yet.
+- The recruiter Home dashboard and the Find talent side panel from the recruiter-workspace design.
