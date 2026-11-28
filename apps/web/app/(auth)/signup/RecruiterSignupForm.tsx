@@ -85,7 +85,7 @@ export function RecruiterSignupForm() {
         )}
       </div>
       <div>
-        <SubmitButton pendingLabel="Setting up…">Start free trial</SubmitButton>
+        <SubmitButton pendingLabel="Setting up…">Start hiring</SubmitButton>
       </div>
     </form>
   );

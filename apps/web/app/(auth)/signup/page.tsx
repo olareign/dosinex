@@ -36,10 +36,10 @@ export default async function SignupPage({ searchParams }: Props) {
     >
       <nav className="au-switch" aria-label="Account type">
         <Link href="/signup" aria-current={hiring ? undefined : "page"}>
-          <UserRound size={17} aria-hidden="true" /> I want a page
+          <UserRound size={17} aria-hidden="true" /> Professional
         </Link>
         <Link href="/signup?as=recruiter" aria-current={hiring ? "page" : undefined}>
-          <Briefcase size={17} aria-hidden="true" /> I&apos;m hiring
+          <Briefcase size={17} aria-hidden="true" /> Hiring team
         </Link>
       </nav>
       {hiring ? <RecruiterSignupForm /> : <SignupForm siteHost={siteHost} />}

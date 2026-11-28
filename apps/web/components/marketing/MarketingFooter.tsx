@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
-import { FOOTER_COLUMNS } from "@/content/marketing";
+import { CTA, FOOTER_COLUMNS } from "@/content/marketing";
 import { env } from "@/lib/env";
 import { Deco } from "./Deco";
 import { MarketingButton } from "./MarketingButton";
@@ -21,9 +21,9 @@ export function MarketingFooter() {
             </p>
           </div>
           <div className="mk-footer-cta">
-            <MarketingButton href="/signup">Create your page</MarketingButton>
-            <MarketingButton href="/signup?as=recruiter" variant="ghost">
-              Start hiring
+            <MarketingButton href={CTA.page.href}>{CTA.page.label}</MarketingButton>
+            <MarketingButton href={CTA.hire.href} variant="ghost">
+              {CTA.hire.label}
             </MarketingButton>
           </div>
         </div>

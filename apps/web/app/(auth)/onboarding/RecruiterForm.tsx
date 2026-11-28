@@ -34,7 +34,7 @@ export function RecruiterForm() {
         <input {...control("company")} autoComplete="organization" />
       </Field>
       <div>
-        <SubmitButton pendingLabel="Setting up…">Start free trial</SubmitButton>
+        <SubmitButton pendingLabel="Setting up…">Start hiring</SubmitButton>
       </div>
     </form>
   );

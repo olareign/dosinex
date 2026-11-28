@@ -124,7 +124,7 @@ export function SignupForm({ siteHost }: { siteHost: string }) {
         )}
       </div>
       <div>
-        <SubmitButton pendingLabel="Creating your page…">Create my page</SubmitButton>
+        <SubmitButton pendingLabel="Creating your page…">Create your page</SubmitButton>
       </div>
     </form>
   );

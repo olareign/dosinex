@@ -42,7 +42,7 @@ export function HomeHero() {
           style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center", width: "100%" }}
         >
           <Link href="/signup" className="hm-btn hm-btn-primary" style={{ minHeight: "54px", fontSize: "16px" }}>
-            Create your page, free{" "}
+            Create your page{" "}
             <span className="hm-arrow">
               <svg
                 width="14"
@@ -62,7 +62,7 @@ export function HomeHero() {
             className="hm-btn hm-btn-ghost"
             style={{ minHeight: "54px", fontSize: "16px" }}
           >
-            I&apos;m hiring
+            Start hiring
           </Link>
         </div>
         <ul
@@ -975,7 +975,7 @@ export function HomeTwoSides() {
               </div>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "4px" }}>
                 <Link href="/signup" className="hm-btn hm-btn-primary">
-                  Create your page, free
+                  Create your page
                 </Link>
                 <Link href="/product" className="hm-btn hm-btn-ghost">
                   What you get
@@ -1075,7 +1075,7 @@ export function HomeTwoSides() {
               </div>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "4px" }}>
                 <Link href="/signup?as=recruiter" className="hm-btn hm-btn-white">
-                  Start a 14-day free trial
+                  Start hiring
                 </Link>
                 <Link href="/hiring" className="hm-btn hm-btn-outline-white">
                   How it works
@@ -1693,7 +1693,7 @@ export function HomeHiring() {
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <Link href="/signup?as=recruiter" className="hm-btn hm-btn-white">
-              Start a 14-day free trial
+              Start hiring
             </Link>
             <Link href="/hiring" className="hm-btn hm-btn-outline-white">
               See how sourcing works
@@ -1999,7 +1999,7 @@ export function HomePricing() {
               </div>
             </div>
             <Link href="/signup" className="hm-btn hm-btn-primary">
-              Start free, upgrade any time
+              Create your page
             </Link>
           </article>
           <article
@@ -2059,7 +2059,7 @@ export function HomePricing() {
               </div>
             </div>
             <Link href="/signup?as=recruiter" className="hm-btn hm-btn-ghost">
-              Start free trial
+              Start hiring
             </Link>
           </article>
         </div>

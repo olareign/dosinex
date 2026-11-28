@@ -91,7 +91,7 @@ export function TwoPaths() {
           ]}
         />
         <div className="ds-actions">
-          <MarketingButton href="/signup">Create your page, free</MarketingButton>
+          <MarketingButton href="/signup">Create your page</MarketingButton>
           <MarketingButton href="/product" variant="ghost">
             What you get
           </MarketingButton>
@@ -111,8 +111,8 @@ export function TwoPaths() {
               into a search.
             </>,
             <>
-              <b>See why each person matches.</b> Every match says where on their page the evidence is, and what is
-              not shown.
+              <b>See why each person matches.</b> Every match says where on their page the evidence is, and what is not
+              shown.
             </>,
             <>
               <b>Shortlist, compare, message.</b> Keep notes, compare side by side, and write to people directly.
@@ -223,7 +223,7 @@ export function PriceSummary() {
         `Keep ${MAX_TAILORED_PRO} tailored CVs, one per application`,
         "Card, bank transfer or USSD",
       ],
-      cta: { href: "/signup", label: "Start free, upgrade any time" },
+      cta: { href: "/signup", label: "Create your page" },
       featured: true,
     },
     {
@@ -238,7 +238,7 @@ export function PriceSummary() {
         "Shortlist, compare and keep notes",
         "Message people directly",
       ],
-      cta: { href: "/signup?as=recruiter", label: "Start free trial" },
+      cta: { href: "/signup?as=recruiter", label: "Start hiring" },
     },
   ];
   return (
