@@ -22,6 +22,42 @@ export const LANDING = {
   team: { src: "/stock/landing/team-laptops.jpg", alt: "Colleagues working together at laptops" },
 } as const;
 
+export const AUDIENCE = [
+  "Job seekers",
+  "Engineers",
+  "Freelancers",
+  "Accountants",
+  "Students",
+  "Health workers",
+  "Designers",
+  "Consultants",
+  "Hiring teams",
+  "Anyone with work to show",
+] as const;
+
+export const FEATURES = [
+  {
+    icon: "grid",
+    title: "A page that proves your work",
+    text: "Projects with your role, dates, photos and links; certificates with scans. Laid out for you, in light or dark.",
+  },
+  {
+    icon: "wand",
+    title: "A CV for every job",
+    text: "Pick one of four layouts, then tailor it to any job with AI, using only what is on your page.",
+  },
+  {
+    icon: "search",
+    title: "Found by hiring teams",
+    text: "Switch it on and recruiters can find you by what you have done, with the evidence beside your name.",
+  },
+  {
+    icon: "mail",
+    title: "Enquiries in your inbox",
+    text: "Clients and recruiters message you from the page. Every lead is saved and emailed to you.",
+  },
+] as const;
+
 export type FeatureIcon =
   | "grid"
   | "doc"

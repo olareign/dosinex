@@ -12,7 +12,7 @@ import {
 } from "@/components/marketing/Mocks";
 import { CtaBand, Faq, Section, SectionHead } from "@/components/marketing/Sections";
 import { MarketingButton } from "@/components/marketing/MarketingButton";
-import { MatchVisual } from "@/components/site/MatchVisual";
+import { Deco } from "@/components/marketing/Deco";
 import { CAPABILITIES, JOURNEY } from "@/content/product";
 import { publicSiteUrl } from "@/lib/env";
 
@@ -118,24 +118,23 @@ export default function ProductPage() {
 
   return (
     <>
-      <section className="ds-hero" aria-labelledby="product-title">
-        <div className="mk-wrap ds-hero-grid">
-          <div className="ds-hero-copy">
-            <h1 id="product-title" className="ds-display">
-              Your work, in one place people can trust.
-            </h1>
-            <p className="ds-lead">
-              A page for your projects, roles and certificates; a CV in the layout you choose, tailored to each job; and
-              a way for clients and hiring teams to reach you. Free for any profession.
-            </p>
-            <div className="ds-actions">
-              <MarketingButton href="/signup">Create your page, free</MarketingButton>
-              <MarketingButton href="/pricing" variant="ghost">
-                See Pro
-              </MarketingButton>
-            </div>
+      <section className="mk-phero">
+        <Deco kinds={["dots", "arcs", "blob"]} />
+        <div className="mk-wrap">
+          <span className="mk-eyebrow">
+            <i aria-hidden="true" /> For professionals
+          </span>
+          <h1>Your work, in one place people can trust</h1>
+          <p>
+            A page for your projects, roles and certificates; a CV tailored to each job; and a way for clients and hiring
+            teams to reach you. Free for any profession.
+          </p>
+          <div className="mk-hero-actions">
+            <MarketingButton href="/pricing" variant="ghost">
+              See Pro
+            </MarketingButton>
+            <MarketingButton href="/signup">Create your page, free</MarketingButton>
           </div>
-          <MatchVisual />
         </div>
       </section>
 

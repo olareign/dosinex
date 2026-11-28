@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { MarketingButton } from "@/components/marketing/MarketingButton";
 import { CloseBand, ResultCard, Section, SectionHead, Steps, Ticks } from "@/components/site/Blocks";
 import { DemoButtons } from "@/components/site/DemoButtons";
-import { MatchVisual } from "@/components/site/MatchVisual";
+import { Deco } from "@/components/marketing/Deco";
 import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
 import { demoEnabled } from "@/lib/demo";
 
@@ -60,29 +60,26 @@ export default function HiringPage() {
   const demo = demoEnabled();
   return (
     <>
-      <section className="ds-hero" aria-labelledby="hiring-title">
-        <div className="mk-wrap ds-hero-grid">
-          <div className="ds-hero-copy">
-            <h1 id="hiring-title" className="ds-display">
-              Hire from the work, not the keywords.
-            </h1>
-            <p className="ds-lead">
-              Search professionals in every field by what they have done. Every match comes with its evidence, so you
-              spend your time on the right conversations.
-            </p>
-            <div className="ds-actions">
-              <MarketingButton href="/signup?as=recruiter">Start a {RECRUITER_TRIAL_DAYS}-day free trial</MarketingButton>
-              {demo && (
-                <MarketingButton href="/login#explore" variant="ghost">
-                  Try the demo
-                </MarketingButton>
-              )}
-            </div>
-            <p className="ds-note">
-              Then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card to start, nothing renews by itself.
-            </p>
+      <section className="mk-phero">
+        <Deco kinds={["dots", "arcs", "blob"]} />
+        <div className="mk-wrap">
+          <span className="mk-eyebrow">
+            <i aria-hidden="true" /> For hiring teams
+          </span>
+          <h1>Hire from the work, not the keywords</h1>
+          <p>
+            Search professionals in every field by what they have done. Every match comes with its evidence, so you spend
+            your time on the right conversations. Free for {RECRUITER_TRIAL_DAYS} days, then{" "}
+            {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month.
+          </p>
+          <div className="mk-hero-actions">
+            {demo && (
+              <MarketingButton href="/login#explore" variant="ghost">
+                Try the demo
+              </MarketingButton>
+            )}
+            <MarketingButton href="/signup?as=recruiter">Start free trial</MarketingButton>
           </div>
-          <MatchVisual />
         </div>
       </section>
 
