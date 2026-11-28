@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ClipboardCheck,
   Award,
   Briefcase,
   CreditCard,
@@ -48,6 +49,7 @@ const ICONS = {
   leads: Inbox,
   settings: Settings,
   billing: CreditCard,
+  assessments: ClipboardCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

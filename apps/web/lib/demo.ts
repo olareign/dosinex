@@ -10,7 +10,10 @@ import { DEMO_SLUG_PREFIX, Site, UserRecord } from "@/content/schemas";
 import { db } from "./db";
 import { env } from "./env";
 import { addLead, publish } from "./site";
-import { recruiters, sites, users } from "./store";
+import { finishAttempt } from "./hiring";
+import { hiring, recruiters, sites, users } from "./store";
+import { templateById } from "@/content/assessment-templates";
+import type { Stage } from "@/content/assessments";
 
 /*
  * The demo: one professional and one recruiter anyone can step into from the sign-in page, among five more demo
@@ -28,7 +31,8 @@ export type DemoKind = "professional" | "recruiter";
 
 export const demoEnabled = (): boolean => env().DEMO_ENABLED;
 
-export const demoEmailFor = (kind: DemoKind): string => (kind === "recruiter" ? DEMO_RECRUITER_EMAIL : DEMO_TALENT_EMAIL);
+export const demoEmailFor = (kind: DemoKind): string =>
+  kind === "recruiter" ? DEMO_RECRUITER_EMAIL : DEMO_TALENT_EMAIL;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -80,6 +84,138 @@ export async function seedDemo(now: Date = new Date()): Promise<void> {
       now,
     );
   }
+
+  await seedHiring(now);
+}
+
+const P = (key: string) => `${DEMO_SLUG_PREFIX}${key}`;
+
+/**
+ * Roles, a pipeline with people in every stage, and one assessment with a submitted answer waiting for marking, a
+ * declined invitation, and an open one for the demo professional (docs/assessments.md, ASM-18). Built through the
+ * same store calls the app uses; seeded only once.
+ */
+async function seedHiring(now: Date): Promise<void> {
+  const r = DEMO_RECRUITER_EMAIL;
+  if ((await hiring().listRoles(r)).length > 0) return;
+  const hour = 60 * 60 * 1000;
+  const backend = crypto.randomUUID();
+  const finance = crypto.randomUUID();
+  const roads = crypto.randomUUID();
+  await hiring().createRole(
+    r,
+    backend,
+    {
+      title: "Backend engineer",
+      place: "Lagos",
+      brief: "Backend engineer for payments, Node.js and PostgreSQL, 4+ years",
+    },
+    new Date(now.getTime() - 9 * DAY_MS),
+  );
+  await hiring().createRole(
+    r,
+    finance,
+    { title: "Finance manager", place: "Abuja", brief: "Chartered accountant, IFRS reporting and audit, 5+ years" },
+    new Date(now.getTime() - 6 * DAY_MS),
+  );
+  await hiring().createRole(
+    r,
+    roads,
+    {
+      title: "Site engineer, roads",
+      place: "Enugu",
+      brief: "Civil engineer for road works, site supervision, 5+ years",
+    },
+    new Date(now.getTime() - 3 * DAY_MS),
+  );
+  const put = async (role: string, key: string, path: Stage[], daysAgo: number) => {
+    const t = new Date(now.getTime() - daysAgo * DAY_MS);
+    await hiring().addMember(r, role, P(key), "saved", "", t);
+    for (const [k, stage] of path.entries())
+      await hiring().moveMember(r, role, P(key), stage, new Date(t.getTime() + (k + 1) * hour));
+  };
+  await put(backend, "tolu", ["contacted", "replied"], 5);
+  await put(backend, "amaka", [], 2);
+  await put(backend, "zainab", ["contacted"], 4);
+  await put(finance, "ngozi", ["contacted", "replied", "interviewing"], 5);
+  await put(finance, "musa", [], 1);
+  await put(roads, "chidi", ["contacted"], 2);
+
+  // An assessment for the backend role: a few marked automatically, one written answer waiting for the recruiter.
+  const t = templateById("general")!;
+  const aid = crypto.randomUUID();
+  await hiring().createAssessment(
+    r,
+    backend,
+    {
+      id: aid,
+      title: "Backend engineering check",
+      instructions: "Answer in your own words. You may not use AI tools.",
+      timeLimitMin: 30,
+      passMark: 15,
+      onePerScreen: true,
+    },
+    new Date(now.getTime() - 4 * DAY_MS),
+  );
+  const items = [
+    {
+      section: "Knowledge",
+      kind: "single" as const,
+      prompt:
+        "Two payment callbacks for the same transfer arrive at the same time. What stops the balance being credited twice?",
+      options: [
+        "A longer timeout",
+        "An idempotency key checked inside one transaction",
+        "Retrying until it works",
+        "Logging both",
+      ],
+      answerKey: { options: [1] },
+      guide: [],
+      points: 5,
+    },
+    {
+      section: "Knowledge",
+      kind: "truefalse" as const,
+      prompt: "Storing money as a floating-point number is safe for naira amounts.",
+      options: [],
+      answerKey: { truth: false },
+      guide: [],
+      points: 5,
+    },
+    ...t.items.slice(0, 1).map((it) => ({ ...it, section: "Written" })),
+  ];
+  const ids = items.map(() => crypto.randomUUID());
+  for (const [k, it] of items.entries()) await hiring().putItem(r, aid, { ...it, id: ids[k]!, position: k });
+  const invites = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await hiring().schedule(r, aid, {
+    opensAt: new Date(now.getTime() - 2 * DAY_MS).toISOString(),
+    closesAt: new Date(now.getTime() + 5 * DAY_MS).toISOString(),
+    slugs: [P("amaka"), P("zainab"), P("tolu")],
+    ids: invites,
+    since: new Date(0),
+    limit: 1000,
+    now: new Date(now.getTime() - 2 * DAY_MS),
+  });
+  // Amaka took it yesterday: answered, left the tab once, waiting for a mark on the written answer.
+  const started = new Date(now.getTime() - DAY_MS);
+  await hiring().respond(P("amaka"), invites[0]!, true, started);
+  await hiring().start(P("amaka"), invites[0]!, started);
+  await hiring().logEvent(invites[0]!, "started", "", started);
+  await hiring().saveAnswer(invites[0]!, ids[0]!, { choice: [1] }, new Date(started.getTime() + 3 * 60_000));
+  await hiring().saveAnswer(invites[0]!, ids[1]!, { truth: false }, new Date(started.getTime() + 5 * 60_000));
+  await hiring().logEvent(invites[0]!, "blur", "12 seconds", new Date(started.getTime() + 9 * 60_000));
+  await hiring().saveAnswer(
+    invites[0]!,
+    ids[2]!,
+    {
+      text: "I built the customer onboarding flow for a lending app: I designed the API, wrote the PostgreSQL schema and cut sign-up time from four days to one. Approval rates went up because fewer people dropped off halfway.",
+    },
+    new Date(started.getTime() + 21 * 60_000),
+  );
+  await finishAttempt(invites[0]!, false, new Date(started.getTime() + 24 * 60_000));
+  await hiring().rate(P("amaka"), invites[0]!, 4, "");
+  // Zainab declined; Tolu (the demo professional) has an open invitation to try.
+  await hiring().respond(P("zainab"), invites[1]!, false, new Date(now.getTime() - DAY_MS));
 }
 
 /** Deletes every demo row and nothing else. Live rows cannot match: their addresses cannot start with `demo-`. */
@@ -110,6 +246,9 @@ export async function resetDemo(now: Date = new Date()): Promise<boolean> {
 
 /** Makes sure the demo exists before someone steps into it (first use after a deploy or a reset). */
 export async function ensureDemo(now: Date = new Date()): Promise<void> {
-  const [talent, recruiter] = await Promise.all([users().get(DEMO_TALENT_EMAIL), recruiters().get(DEMO_RECRUITER_EMAIL)]);
+  const [talent, recruiter] = await Promise.all([
+    users().get(DEMO_TALENT_EMAIL),
+    recruiters().get(DEMO_RECRUITER_EMAIL),
+  ]);
   if (!talent || !recruiter) await seedDemo(now);
 }

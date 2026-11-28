@@ -106,9 +106,7 @@ export function SettingsForm({
         </label>
       </div>
       {locked && <input type="hidden" name="timeLimitMin" value={a.timeLimitMin} />}
-      <label className="hr-row" style={{ fontSize: "0.9rem" }}>
-        <input type="checkbox" name="onePerScreen" defaultChecked={a.onePerScreen} /> One question per screen
-      </label>
+      <input type="hidden" name="onePerScreen" value="on" />
       <button type="submit" className="sp-btn sp-btn--ghost" disabled={pending} style={{ justifySelf: "start" }}>
         {pending ? "Saving…" : "Save settings"}
       </button>

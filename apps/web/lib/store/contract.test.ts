@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const make = async (): Promise<Side> => {
   await db.query(
-    "truncate users, credentials, session_epochs, leads, sites, tailored_cvs, tailored_undo, stats_daily, stats_projects, stats_cv, payments, recruiters, shortlist_entries",
+    "truncate users, credentials, session_epochs, leads, sites, tailored_cvs, tailored_undo, stats_daily, stats_projects, stats_cv, payments, recruiters, shortlist_entries cascade",
   );
   return {
     users: userStore(() => db),

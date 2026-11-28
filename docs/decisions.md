@@ -50,6 +50,17 @@ Owner agreed to the five recommendations.
 | AI role | Drafts, parses imports, suggests marks with quotes; recruiter confirms every mark and every send | Rule book §15 and baseline §12: recruiters own hiring decisions |
 | Recruiter workspace | Roles with a fixed, recruiter-moved pipeline; replaces saved searches and shortlist | Assessments need somewhere to live; designed on the canvas and awaiting approval |
 
+## Assessments, Phase A build (28 Nov 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Where files live | In Postgres (`assessment_files`, 4 MB a file), served only through a route that checks who is asking | Private by default with no new provider; volumes are small (10–50 candidates a month). Move to object storage if volumes grow |
+| Recruiter account as the owner key | Every hiring row carries or reaches the recruiter's email; another account's id returns 404 | The app has one recruiter per account and no tenant table yet |
+| Expiry and time-out | Worked out when read; an attempt past its deadline is finished (and auto-marked) the next time anyone looks | Rule book §7: no timers that can fail |
+| AI fallbacks | Drafting falls back to a profession template; marking falls back to "no suggestion" | The product works with AI off or over its limit |
+| Large text | Over 200 characters arriving at once is recorded as "large input" | Catches pasting by other means without blocking typing |
+| One question per screen | Always, for now | "All on one page" was not built; the setting is hidden rather than shown and ignored |
+
 ## Open questions
 
 - Assessment answer and integrity retention: 12 months after the window closes (proposal).

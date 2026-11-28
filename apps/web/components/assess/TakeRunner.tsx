@@ -1,0 +1,690 @@
+"use client";
+
+import { AlertTriangle, BatteryMedium, Check, Maximize, ShieldCheck, Wifi } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { logEventAction, saveAnswerAction, submitAction } from "@/app/(assess)/assess/actions";
+import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
+import { FileUpload } from "@/components/hiring/FileUpload";
+import {
+  ALERT_AT,
+  EVENT_TEXT,
+  isAnswered,
+  wordCount,
+  type AnswerValue,
+  type EventKind,
+  type Item,
+} from "@/content/assessments";
+
+/*
+ * The test itself. The server holds the deadline; this screen only counts down to it. Answers save a moment after
+ * typing stops; if the connection drops they wait on this device and save when it returns. Leaving the window,
+ * leaving full screen and paste attempts are recorded and shown to the person straight away, with exactly what
+ * happened. Nothing here can fail them: the recruiter sees the record and decides.
+ */
+
+type PublicItem = Pick<Item, "id" | "kind" | "prompt" | "options" | "points" | "section">;
+type Files = Record<string, { id: string; name: string; size: number }[]>;
+
+type Props = {
+  inviteId: string;
+  title: string;
+  company: string;
+  items: PublicItem[];
+  saved: Record<string, AnswerValue>;
+  files: Files;
+  attachments: Files;
+  deadline: string;
+  serverNow: string;
+  onePerScreen: boolean;
+  foulSoFar: number;
+};
+
+type Battery = { level: number; charging: boolean } | null;
+type Net = { online: boolean; weak: boolean; label: string };
+type Foul = { kind: EventKind; at: Date; question: number; count: number; seconds?: number } | null;
+
+const QUEUE = (id: string) => `dosinex:assess:${id}`;
+const fmt = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+
+function readNet(): Net {
+  const c = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number } }).connection;
+  if (!navigator.onLine) return { online: false, weak: true, label: "Offline" };
+  const weak = Boolean(
+    c && (c.effectiveType === "slow-2g" || c.effectiveType === "2g" || (c.downlink !== undefined && c.downlink < 0.4)),
+  );
+  return { online: true, weak, label: weak ? "Weak" : "Good" };
+}
+
+export function TakeRunner(p: Props) {
+  const router = useRouter();
+  const [at, setAt] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>(p.saved);
+  const [flags, setFlags] = useState<Set<string>>(new Set());
+  const [save, setSave] = useState<"saved" | "saving" | "queued" | "error">("saved");
+  const [left, setLeft] = useState(() => new Date(p.deadline).getTime() - new Date(p.serverNow).getTime());
+  const [net, setNet] = useState<Net>({ online: true, weak: false, label: "Good" });
+  const [battery, setBattery] = useState<Battery>(null);
+  const [fullscreen, setFullscreen] = useState(true);
+  const [foulCount, setFoulCount] = useState(p.foulSoFar);
+  const [foul, setFoul] = useState<Foul>(null);
+  const [asking, setAsking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const blurAt = useRef<Date | null>(null);
+  const atRef = useRef(at);
+  // The browser clock may be wrong: count down from the server's own time, corrected for the difference.
+  const skew = useRef(0);
+  useEffect(() => {
+    atRef.current = at;
+  }, [at]);
+  useEffect(() => {
+    skew.current = new Date(p.serverNow).getTime() - Date.now();
+  }, [p.serverNow]);
+
+  const item = p.items[at]!;
+  const answered = p.items.filter((i) => isAnswered(answers[i.id])).length;
+
+  // ── Saving, with a queue that survives a dropped connection ──
+  const flush = useCallback(async () => {
+    let queue: Record<string, AnswerValue> = {};
+    try {
+      queue = JSON.parse(localStorage.getItem(QUEUE(p.inviteId)) ?? "{}") as Record<string, AnswerValue>;
+    } catch {
+      queue = {};
+    }
+    const ids = Object.keys(queue);
+    if (ids.length === 0) return;
+    setSave("saving");
+    for (const id of ids) {
+      try {
+        const r = await saveAnswerAction(p.inviteId, id, queue[id]);
+        if (!r.ok) {
+          setSave("error");
+          return;
+        }
+        delete queue[id];
+        try {
+          localStorage.setItem(QUEUE(p.inviteId), JSON.stringify(queue));
+        } catch {
+          /* storage full or blocked: the answer is saved on the server already */
+        }
+      } catch {
+        setSave("queued");
+        return;
+      }
+    }
+    setSave("saved");
+  }, [p.inviteId]);
+
+  const setAnswer = (itemId: string, v: AnswerValue) => {
+    setAnswers((a) => ({ ...a, [itemId]: v }));
+    try {
+      const q = JSON.parse(localStorage.getItem(QUEUE(p.inviteId)) ?? "{}") as Record<string, AnswerValue>;
+      q[itemId] = v;
+      localStorage.setItem(QUEUE(p.inviteId), JSON.stringify(q));
+    } catch {
+      /* private mode: we still save straight to the server below */
+    }
+    clearTimeout(timers.current[itemId]);
+    timers.current[itemId] = setTimeout(() => {
+      if (navigator.onLine) void flush();
+      else setSave("queued");
+    }, 700);
+  };
+
+  // ── Recording events and telling the person what happened ──
+  const record = useCallback(
+    async (kind: EventKind, detail = "", seconds?: number) => {
+      const out = await logEventAction(p.inviteId, kind, detail).catch(() => null);
+      const count = out?.count ?? foulCount + 1;
+      setFoulCount(count);
+      if (kind !== "offline") setFoul({ kind, at: new Date(), question: atRef.current + 1, count, seconds });
+    },
+    [p.inviteId, foulCount],
+  );
+
+  useEffect(() => {
+    if (foul && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [foul]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") blurAt.current = new Date();
+      else if (blurAt.current) {
+        const secs = Math.round((Date.now() - blurAt.current.getTime()) / 1000);
+        blurAt.current = null;
+        if (secs >= 1) void record("blur", `${secs} ${secs === 1 ? "second" : "seconds"}`, secs);
+      }
+    };
+    const onBlur = () => {
+      if (!blurAt.current) blurAt.current = new Date();
+    };
+    const onFocus = () => {
+      if (blurAt.current && document.visibilityState === "visible") {
+        const secs = Math.round((Date.now() - blurAt.current.getTime()) / 1000);
+        blurAt.current = null;
+        // A focus change shorter than a second is usually the browser itself (a permission prompt, a dialog).
+        if (secs >= 1) void record("blur", `${secs} ${secs === 1 ? "second" : "seconds"}`, secs);
+      }
+    };
+    const onFs = () => {
+      const on = Boolean(document.fullscreenElement);
+      setFullscreen(on);
+      if (!on) void record("fullscreen_exit");
+    };
+    const onOnline = () => {
+      setNet(readNet());
+      void flush();
+    };
+    const onOffline = () => {
+      setNet(readNet());
+      void logEventAction(p.inviteId, "offline", "").catch(() => null);
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("fullscreenchange", onFs);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    // First readings after the screen is up (not during the effect itself, which would render twice).
+    const first = setTimeout(() => {
+      setFullscreen(Boolean(document.fullscreenElement) || !document.fullscreenEnabled);
+      setNet(readNet());
+      void flush();
+    }, 0);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("fullscreenchange", onFs);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      clearTimeout(first);
+    };
+  }, [record, flush, p.inviteId]);
+
+  // Battery, where the browser shares it (Chromium); elsewhere we simply do not show a level.
+  useEffect(() => {
+    let alive = true;
+    const nav = navigator as Navigator & {
+      getBattery?: () => Promise<{
+        level: number;
+        charging: boolean;
+        addEventListener: (e: string, f: () => void) => void;
+      }>;
+    };
+    void nav.getBattery?.().then((b) => {
+      const read = () => alive && setBattery({ level: b.level, charging: b.charging });
+      read();
+      b.addEventListener("levelchange", read);
+      b.addEventListener("chargingchange", read);
+    });
+    const tick = setInterval(() => setNet(readNet()), 5000);
+    return () => {
+      alive = false;
+      clearInterval(tick);
+    };
+  }, []);
+
+  // ── The timer; at zero the answers are submitted ──
+  const finish = useCallback(async () => {
+    setSubmitting(true);
+    await flush();
+    const r = await submitAction(p.inviteId).catch(() => null);
+    if (r && !r.ok) setSubmitting(false);
+    try {
+      localStorage.removeItem(QUEUE(p.inviteId));
+    } catch {
+      /* nothing to clear */
+    }
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    router.refresh();
+  }, [flush, p.inviteId, router]);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      const ms = new Date(p.deadline).getTime() - (Date.now() + skew.current);
+      setLeft(ms);
+      if (ms <= 0) {
+        clearInterval(t);
+        void finish();
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [p.deadline, finish]);
+
+  const blockPaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    void record("paste", `question ${at + 1}`);
+  };
+
+  const weakNet = !net.online || net.weak;
+  const lowBattery = battery !== null && battery.level < 0.15 && !battery.charging;
+  const textOf = (id: string) => {
+    const v = answers[id];
+    return v && "text" in v ? v.text : "";
+  };
+  function typeText(itemId: string, v: string) {
+    if (v.length - textOf(itemId).length > 200) void record("large_input", `question ${atRef.current + 1}`);
+    setAnswer(itemId, { text: v });
+  }
+  const choiceOf = (id: string) => {
+    const v = answers[id];
+    return v && "choice" in v ? v.choice : [];
+  };
+
+  const status = (
+    <>
+      <span className={`ax-pill${!net.online ? " ax-pill--b" : net.weak ? " ax-pill--w" : ""}`}>
+        <Wifi size={13} aria-hidden="true" /> {net.label}
+      </span>
+      {battery && (
+        <span className={`ax-pill${lowBattery ? " ax-pill--b" : ""}`}>
+          <BatteryMedium size={13} aria-hidden="true" /> {Math.round(battery.level * 100)}%
+        </span>
+      )}
+      <span className={`ax-pill${foulCount ? " ax-pill--w" : ""}`}>
+        {foulCount ? `${foulCount} recorded` : "No issues"}
+      </span>
+    </>
+  );
+
+  return (
+    <div className="ax">
+      <header className="ax-bar">
+        <b>{p.title}</b>
+        <span className="hr-muted ax-hide-sm">· {p.company}</span>
+        <span style={{ flex: 1 }} />
+        <span className={`ax-saved${save === "saved" ? "" : " ax-saved--warn"}`} role="status">
+          <Check size={14} aria-hidden="true" />
+          {save === "saved"
+            ? "Saved"
+            : save === "saving"
+              ? "Saving…"
+              : save === "queued"
+                ? "Saved on this device"
+                : "Not saved, check your connection"}
+        </span>
+        <span className={`ax-timer${left < 5 * 60_000 ? " ax-timer--low" : ""}`} role="timer" aria-label="Time left">
+          {fmt(left)} left
+        </span>
+        <button
+          type="button"
+          className="sp-btn sp-btn--ghost ax-hide-sm"
+          onClick={() => setAsking(true)}
+          disabled={submitting}
+        >
+          Submit
+        </button>
+      </header>
+      <div className="ax-mstat" role="status">
+        {status}
+      </div>
+      <div className="ax-exam">
+        <nav className="ax-nav" aria-label="Questions">
+          <b style={{ fontSize: "0.82rem" }}>Questions</b>
+          <div className="ax-nums">
+            {p.items.map((it, k) => (
+              <button
+                key={it.id}
+                type="button"
+                className={`${isAnswered(answers[it.id]) ? "d" : ""} ${flags.has(it.id) ? "f" : ""}`}
+                aria-current={k === at ? "step" : undefined}
+                aria-label={`Question ${k + 1}${isAnswered(answers[it.id]) ? ", answered" : ""}${flags.has(it.id) ? ", flagged" : ""}`}
+                onClick={() => setAt(k)}
+              >
+                {k + 1}
+              </button>
+            ))}
+          </div>
+          <span className="hr-fine">■ Answered · ● Flagged</span>
+          <span className="hr-fine">
+            {answered} of {p.items.length} answered
+          </span>
+        </nav>
+
+        <main className="ax-q">
+          {!fullscreen && (
+            <div className="ax-banner ax-banner--w" role="alert">
+              <span>
+                <b>You left full screen.</b> This was recorded for {p.company}. Return to full screen to continue.
+              </span>
+              <button
+                type="button"
+                className="sp-btn sp-btn--ghost"
+                style={{ marginLeft: "auto" }}
+                onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
+              >
+                <Maximize size={15} aria-hidden="true" /> Return to full screen
+              </button>
+            </div>
+          )}
+          {weakNet && (
+            <div className="ax-banner ax-banner--w" role="status">
+              <span>
+                <b>{net.online ? "Your connection is weak." : "You are offline."}</b> Keep going: answers are kept on
+                this device and save when the signal returns. The timer keeps running.
+              </span>
+            </div>
+          )}
+          {lowBattery && (
+            <div className="ax-banner ax-banner--b" role="alert">
+              <span>
+                <b>Battery at {Math.round((battery?.level ?? 0) * 100)}%.</b> Plug in your charger now. If your device
+                switches off, your saved answers are kept, but the timer keeps running.
+              </span>
+            </div>
+          )}
+
+          <span className="ax-qn">
+            Question {at + 1} of {p.items.length} · {item.points} {item.points === 1 ? "point" : "points"}
+            {item.section ? ` · ${item.section}` : ""}
+          </span>
+          <h1 id={`q-${item.id}`}>{item.prompt}</h1>
+
+          {(p.attachments[item.id] ?? []).map((f) => (
+            <a
+              key={f.id}
+              href={`/api/assess/file/${f.id}`}
+              className="hr-choice"
+              style={{ textDecoration: "none", color: "inherit" }}
+              target="_blank"
+              rel="noopener"
+            >
+              <b style={{ flex: 1 }}>{f.name}</b>
+              <span className="hr-fine">Open</span>
+            </a>
+          ))}
+
+          {(item.kind === "single" || item.kind === "multi") && (
+            <div
+              role={item.kind === "single" ? "radiogroup" : "group"}
+              aria-labelledby={`q-${item.id}`}
+              style={{ display: "grid", gap: 10 }}
+            >
+              {item.options.map((o, i) => {
+                const on = choiceOf(item.id).includes(i);
+                return (
+                  <label key={i} className="ax-opt" aria-checked={on}>
+                    <input
+                      type={item.kind === "single" ? "radio" : "checkbox"}
+                      name={`a-${item.id}`}
+                      checked={on}
+                      onChange={() =>
+                        setAnswer(item.id, {
+                          choice:
+                            item.kind === "single"
+                              ? [i]
+                              : on
+                                ? choiceOf(item.id).filter((x) => x !== i)
+                                : [...choiceOf(item.id), i],
+                        })
+                      }
+                    />
+                    {o}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {item.kind === "truefalse" && (
+            <div role="radiogroup" aria-labelledby={`q-${item.id}`} style={{ display: "grid", gap: 10 }}>
+              {[true, false].map((t) => {
+                const v = answers[item.id];
+                const on = Boolean(v && "truth" in v && v.truth === t);
+                return (
+                  <label key={String(t)} className="ax-opt" aria-checked={on}>
+                    <input
+                      type="radio"
+                      name={`a-${item.id}`}
+                      checked={on}
+                      onChange={() => setAnswer(item.id, { truth: t })}
+                    />
+                    {t ? "True" : "False"}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {item.kind === "number" && (
+            <input
+              className="sp-input"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              aria-labelledby={`q-${item.id}`}
+              style={{ maxWidth: 240, fontSize: 16 }}
+              value={(() => {
+                const v = answers[item.id];
+                return v && "number" in v && v.number !== null ? v.number : "";
+              })()}
+              onPaste={blockPaste}
+              onChange={(e) => setAnswer(item.id, { number: e.target.value === "" ? null : Number(e.target.value) })}
+              placeholder="Your answer"
+            />
+          )}
+          {(item.kind === "gap" || item.kind === "short") && (
+            <input
+              className="sp-input"
+              aria-labelledby={`q-${item.id}`}
+              style={{ fontSize: 16 }}
+              value={textOf(item.id)}
+              maxLength={2000}
+              onPaste={blockPaste}
+              onChange={(e) => typeText(item.id, e.target.value)}
+              placeholder="Your answer"
+            />
+          )}
+          {(item.kind === "long" || item.kind === "review") && (
+            <>
+              <textarea
+                className="ax-ta"
+                aria-labelledby={`q-${item.id}`}
+                value={textOf(item.id)}
+                maxLength={20000}
+                onPaste={blockPaste}
+                onDrop={(e) => e.preventDefault()}
+                onChange={(e) => typeText(item.id, e.target.value)}
+                placeholder="Type your answer here"
+              />
+              <span className="ax-note">
+                Paste is turned off for this assessment · {wordCount(textOf(item.id))} words
+              </span>
+            </>
+          )}
+          {item.kind === "file" && (
+            <FileUpload
+              itemId={item.id}
+              inviteId={p.inviteId}
+              label="Upload your file"
+              files={p.files[item.id] ?? []}
+              onUploaded={(f) => setAnswers((a) => ({ ...a, [item.id]: { fileId: f.id } }))}
+            />
+          )}
+
+          <div className="ax-foot">
+            <button
+              type="button"
+              className="sp-btn sp-btn--ghost"
+              onClick={() => setAt((x) => Math.max(0, x - 1))}
+              disabled={at === 0}
+            >
+              ← Previous
+            </button>
+            <button
+              type="button"
+              className="sp-btn sp-btn--ghost"
+              aria-pressed={flags.has(item.id)}
+              onClick={() =>
+                setFlags((f) =>
+                  f.has(item.id) ? new Set([...f].filter((x) => x !== item.id)) : new Set([...f, item.id]),
+                )
+              }
+            >
+              {flags.has(item.id) ? "Unflag" : "Flag for later"}
+            </button>
+            <span style={{ flex: 1 }} className="ax-hide-sm" />
+            {at < p.items.length - 1 ? (
+              <button type="button" className="sp-btn sp-btn--primary ax-next" onClick={() => setAt((x) => x + 1)}>
+                Next question →
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sp-btn sp-btn--primary ax-next"
+                onClick={() => setAsking(true)}
+                disabled={submitting}
+              >
+                {submitting ? "Submitting…" : "Review and submit"}
+              </button>
+            )}
+          </div>
+        </main>
+
+        <aside className="ax-rail" aria-label="Live checks">
+          <h2>Live checks</h2>
+          <div className={`ax-stt${!net.online ? " ax-stt--b" : net.weak ? " ax-stt--w" : ""}`}>
+            <span className="ax-ic">
+              <Wifi size={17} aria-hidden="true" />
+            </span>
+            <span>
+              <b>Connection: {net.label}</b>
+              <small>
+                {net.online && !net.weak ? "Answers saving normally" : "Saving on this device until it improves"}
+              </small>
+            </span>
+          </div>
+          <div className={`ax-stt${lowBattery ? " ax-stt--b" : ""}`}>
+            <span className="ax-ic">
+              <BatteryMedium size={17} aria-hidden="true" />
+            </span>
+            <span>
+              <b>Battery: {battery ? `${Math.round(battery.level * 100)}%` : "not shared"}</b>
+              <small>
+                {battery
+                  ? battery.charging
+                    ? "Charging"
+                    : lowBattery
+                      ? "Plug in now"
+                      : "Not charging"
+                  : "Keep your charger nearby"}
+              </small>
+            </span>
+          </div>
+          <div className={`ax-stt${fullscreen ? "" : " ax-stt--w"}`}>
+            <span className="ax-ic">
+              <Maximize size={17} aria-hidden="true" />
+            </span>
+            <span>
+              <b>Full screen: {fullscreen ? "on" : "off"}</b>
+              <small>Stay in this window until you submit</small>
+            </span>
+          </div>
+          <div className={`ax-stt${foulCount ? " ax-stt--w" : ""}`}>
+            <span className="ax-ic">
+              <ShieldCheck size={17} aria-hidden="true" />
+            </span>
+            <span>
+              <b>Integrity: {foulCount ? `${foulCount} ${foulCount === 1 ? "event" : "events"}` : "no issues"}</b>
+              <small>{foulCount ? "Recorded and shown to the recruiter" : "Nothing recorded so far"}</small>
+            </span>
+          </div>
+          <p className="hr-fine">
+            Leaving this window, leaving full screen and paste attempts are recorded and shown to {p.company}. Your
+            answers save every few seconds, so a dropped connection loses nothing.
+          </p>
+        </aside>
+      </div>
+
+      <dialog ref={dialog} className="ax-foul" aria-labelledby="foul-h" onClose={() => setFoul(null)}>
+        {foul && (
+          <>
+            <h2 id="foul-h">
+              <AlertTriangle size={20} aria-hidden="true" style={{ verticalAlign: "-3px" }} />{" "}
+              {foul.kind === "paste"
+                ? "Paste is not allowed"
+                : foul.kind === "fullscreen_exit"
+                  ? "You left full screen"
+                  : foul.kind === "large_input"
+                    ? "A large block of text appeared"
+                    : "You left the assessment"}
+            </h2>
+            <p style={{ margin: 0 }}>
+              {foul.kind === "blur"
+                ? "Your screen switched to another tab, window or app while the test was running. This is not allowed, and it has been recorded."
+                : foul.kind === "paste"
+                  ? "Pasting into answers is turned off. Nothing was pasted, and the attempt has been recorded."
+                  : foul.kind === "fullscreen_exit"
+                    ? "The test must stay in full screen. Leaving it has been recorded."
+                    : "Over 200 characters arrived at once. This has been recorded in case it was pasted another way."}{" "}
+              {p.company} will see it.
+            </p>
+            <dl>
+              <dt>What happened</dt>
+              <dd>{EVENT_TEXT[foul.kind]}</dd>
+              <dt>When</dt>
+              <dd>
+                {foul.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                {foul.seconds ? `, for ${foul.seconds} seconds` : ""}
+              </dd>
+              <dt>On question</dt>
+              <dd>
+                {foul.question} of {p.items.length}
+              </dd>
+              <dt>Timer</dt>
+              <dd>Kept running, {fmt(left)} left</dd>
+            </dl>
+            <div className="ax-count">
+              <span>Times recorded</span>
+              {Array.from({ length: ALERT_AT }, (_, k) => (
+                <i key={k} className={k < foul.count ? "on" : ""} />
+              ))}
+              <span>
+                {foul.count >= ALERT_AT
+                  ? `${foul.count} recorded. ${p.company} has been told.`
+                  : `${foul.count} of ${ALERT_AT}. On the ${ALERT_AT}rd, ${p.company} is told straight away.`}
+              </span>
+            </div>
+            <p className="hr-fine" style={{ margin: "0 0 14px" }}>
+              It is not an automatic fail. If something outside your control caused it, such as a call or a pop-up, you
+              can explain in a note after you submit.
+            </p>
+            <button
+              type="button"
+              className="sp-btn sp-btn--primary"
+              style={{ width: "100%" }}
+              autoFocus
+              onClick={() => {
+                dialog.current?.close();
+                void document.documentElement.requestFullscreen?.().catch(() => undefined);
+              }}
+            >
+              Return to the assessment
+            </button>
+          </>
+        )}
+      </dialog>
+
+      <ConfirmDialog
+        open={asking}
+        title="Submit your answers?"
+        body={`${answered} of ${p.items.length} answered.${answered < p.items.length ? " Unanswered questions get no points." : ""} You cannot change answers after submitting.`}
+        confirmLabel="Submit"
+        pending={submitting}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          void finish();
+        }}
+      />
+    </div>
+  );
+}
