@@ -36,12 +36,18 @@ export default async function LoginPage({ searchParams }: Props) {
       )}
       <LoginForm />
       <p className="au-alt">
-        New to Dosinex? <Link href="/signup">Create your page</Link> or <Link href="/signup?as=recruiter">start hiring</Link>
+        New to Dosinex? <Link href="/signup">Create your page</Link> or{" "}
+        <Link href="/signup?as=recruiter">start hiring</Link>
       </p>
       {demoEnabled() && (
         <>
-          <div className="au-divider">or look around first</div>
-          <DemoButtons intro="Step into the real product with sample data. Nothing you do there is sent or charged." />
+          <div className="au-divider" aria-hidden="true">
+            Explore Dosinex
+          </div>
+          <DemoButtons plain />
+          <p className="ds-note" style={{ textAlign: "center", marginTop: "calc(var(--space-2) * -1)" }}>
+            Demo accounts. Sample people, no password, nothing sent or charged.
+          </p>
         </>
       )}
     </AuthPanel>

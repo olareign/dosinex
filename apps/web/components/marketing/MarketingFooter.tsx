@@ -44,6 +44,10 @@ export function MarketingFooter() {
             <Link href="/privacy">Privacy policy</Link>
           </span>
         </div>
+        <p className="mk-footer-credit">
+          Photos from Unsplash: Emmanuel Ikwuegbu, Cytonn Photography, Vitaly Gariev, Christian Agbede, Boris Busorgin
+          and Jakub Żerdzicki.
+        </p>
       </div>
       <div className="mk-wordmark" aria-hidden="true">
         Dosinex

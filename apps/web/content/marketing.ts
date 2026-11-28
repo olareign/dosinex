@@ -172,34 +172,40 @@ export const FAQS = [
 
 export const FOOTER_COLUMNS = [
   {
-    title: "For professionals",
+    title: "Product",
     links: [
-      { label: "What you get", href: "/product" },
-      { label: "Tailor your CV to a job", href: "/#tailor" },
-      { label: "Use cases", href: "/use-cases" },
-      { label: "Create your page", href: "/signup" },
+      { label: "Features", href: "/product" },
+      { label: "CV layouts", href: "/product" },
+      { label: "Enquiries", href: "/product" },
+      { label: "Insights", href: "/product" },
+      { label: "Link previews", href: "/product" },
     ],
   },
   {
-    title: "For hiring teams",
+    title: "Made for everyone",
     links: [
-      { label: "How sourcing works", href: "/hiring" },
-      { label: "Start a free trial", href: "/signup?as=recruiter" },
-      { label: "Recruiter pricing", href: "/pricing#hiring" },
+      { label: "Job seekers", href: "/use-cases" },
+      { label: "Freelancers", href: "/use-cases" },
+      { label: "Students", href: "/use-cases" },
+      { label: "Small businesses", href: "/use-cases" },
+      { label: "Hiring teams", href: "/hiring" },
     ],
   },
   {
     title: "Explore",
     links: [
-      { label: "Featured pages", href: "/featured" },
+      { label: "Featured users", href: "/featured" },
+      { label: "Use cases", href: "/use-cases" },
+      { label: "How it works", href: "/product#how-it-works" },
       { label: "Pricing", href: "/pricing" },
-      { label: "Try the demo", href: "/login#explore" },
     ],
   },
   {
     title: "Account",
     links: [
       { label: "Sign in", href: "/login" },
+      { label: "Create your page", href: "/signup" },
+      { label: "Start hiring", href: "/signup?as=recruiter" },
       { label: "Reset password", href: "/forgot-password" },
     ],
   },
