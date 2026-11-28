@@ -23,6 +23,18 @@ Settled with defaults because the owner said "build it now". Each can be changed
 | Migration number | 0007 (0006 is reserved for the separate-admin branch) | Both branches can ship in either order. |
 | Paystack test key in production | Payments switched off and logged, site keeps running | **Deviation** from the rule book ("refuse to boot"): a typo in one key must not take every page down. A test key still can never take payments in production. |
 
+## Site redesign (28 Nov 2026)
+
+| Decision | Choice | Why / who asked |
+| --- | --- | --- |
+| Sign-in layout | Form on the right, photo panel on the left; the panel is hidden below 1024px so phones show only the form | Owner asked for the form on the right and no image on small screens |
+| Demo accounts | Two plain buttons under the form ("As a professional", "As a recruiter"), after an "Explore Dosinex" divider, as in d-scims; no card | Owner asked for them below the form, side by side, without a card |
+| Home, For hiring teams, Pricing | New design from the approved canvas; styles in `styles/home.css`, every class prefixed `hm-` and scoped under `.hm` | Owner approved the canvas; scoping keeps the app screens untouched |
+| Photos | Eight Unsplash photos saved in `public/stock/people/` and credited in `public/stock/CREDITS.md` and the footer | Owner asked for relevant human pictures; saved locally so the site never depends on Unsplash being up |
+| Example pages | Three made-up pages (civil engineer, accountant, analyst), each labelled "Example page" | Cards had to look populated; the labels keep them from reading as real testimonials |
+| Featured strip on Home | Removed from Home; the Featured page and nav link remain | The approved canvas replaced it with the example pages |
+| Footer | The first footer (call to action, brand blurb, five columns, legal bar, wordmark) on every public page; none on sign-in and sign-up | Owner asked for it to be compulsory on all pages except authentication |
+
 ## Open questions
 
 - VAT: do invoices need a VAT line (and registration) before volume? Paystack's receipt is the only receipt today.

@@ -6,9 +6,10 @@ import { enterDemo, type DemoState } from "@/lib/demo-actions";
 
 /**
  * One tap into the real product with sample data, as either side. Used on the sign-in screen and on the public site.
- * The button that was pressed says what is happening while the demo opens.
+ * The button that was pressed says what is happening while the demo opens. `plain` is the compact pair used under the
+ * sign-in form: two outlined buttons side by side, with no description.
  */
-export function DemoButtons({ intro }: { intro?: string }) {
+export function DemoButtons({ intro, plain = false }: { intro?: string; plain?: boolean }) {
   const [state, action, pending] = useActionState<DemoState, FormData>(enterDemo, {});
   return (
     <div className="ds-demo" id="explore">
@@ -18,16 +19,16 @@ export function DemoButtons({ intro }: { intro?: string }) {
           {state.error}
         </p>
       )}
-      <form action={action} className="ds-demo-buttons">
+      <form action={action} className={plain ? "ds-demo-buttons ds-demo-buttons--plain" : "ds-demo-buttons"}>
         <button type="submit" name="kind" value="professional" className="ds-demo-btn" disabled={pending}>
           <UserRound size={20} strokeWidth={1.8} aria-hidden="true" />
           <b>As a professional</b>
-          <span>Page, CV, tailoring</span>
+          {!plain && <span>Page, CV, tailoring</span>}
         </button>
         <button type="submit" name="kind" value="recruiter" className="ds-demo-btn" disabled={pending}>
           <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />
-          <b>As a hiring team</b>
-          <span>Search, shortlist, message</span>
+          <b>{plain ? "As a recruiter" : "As a hiring team"}</b>
+          {!plain && <span>Search, shortlist, message</span>}
         </button>
       </form>
       {pending && (
