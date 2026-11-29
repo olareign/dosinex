@@ -1,6 +1,6 @@
 import { LocalTime } from "@/components/cms/LocalTime";
 import { formatNaira, PRODUCTS } from "@/content/billing";
-import type { PaymentRecord } from "@/lib/store/payments";
+import type { PaymentRecord } from "@/lib/billing-api";
 
 const STATUS: Record<PaymentRecord["status"], string> = {
   pending: "Waiting for Paystack",

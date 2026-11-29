@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AppConfigModule, loadEnv } from "./config/app-config.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { BillingModule } from "./billing/billing.module.js";
 import { LeadsModule } from "./leads/leads.module.js";
 import { RedisModule } from "./redis/redis.module.js";
 import { RemindersModule } from "./reminders/reminders.module.js";
@@ -28,6 +29,7 @@ function jobModules(): DynamicModule[] {
     RedisModule,
     HealthModule,
     LeadsModule,
+    BillingModule,
     ...jobModules(),
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

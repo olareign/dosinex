@@ -1,6 +1,5 @@
-import "server-only";
-import { PRODUCTS, ProductId } from "../../content/billing";
-import { iso, type Db } from "../db/types";
+import { PRODUCTS, ProductId } from "@dosinex/shared/billing";
+import { iso, type Db } from "@dosinex/shared";
 
 /*
  * Paystack checkouts. Settling is one statement: the payment row moves from pending to paid and the account's paid-up

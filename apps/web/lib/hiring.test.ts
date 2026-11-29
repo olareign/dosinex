@@ -11,7 +11,7 @@ vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: () => Promise<T>) => fn, 
 vi.mock("@/lib/activity", () => ({ recordActivity: async () => {} }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
-  env: () => ({ DEMO_ENABLED: true, PAYSTACK_SECRET_KEY: "sk_test_abc" }),
+  env: () => ({ DEMO_ENABLED: true }),
   publicSiteUrl: () => new URL("https://dosinex.test"),
 }));
 

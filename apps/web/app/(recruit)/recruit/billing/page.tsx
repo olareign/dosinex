@@ -3,11 +3,10 @@ import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { PaymentResult } from "@/components/billing/PaymentResult";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { productsFor, recruiterAccess } from "@/content/billing";
-import { settlePayment, type SettleResult } from "@/lib/billing";
-import { paymentsEnabled } from "@/lib/env";
+import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { allowanceWindow } from "@/content/assessments";
-import { hiring, payments } from "@/lib/store";
+import { hiring } from "@/lib/store";
 import { buyRecruiterPlan } from "../actions";
 import "@/styles/billing.css";
 
@@ -21,11 +20,10 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
 
   let result: SettleResult | null = null;
   if (reference && reference.length <= 100) {
-    const own = await payments().get(reference);
-    result = own && own.email === email ? await settlePayment(reference) : { state: "unknown" };
+    result = await settleMine(email, reference);
   }
   const access = recruiterAccess(result?.state === "paid" ? { ...recruiter, paidUntil: result.until } : recruiter);
-  const history = await payments().listFor(email, 10);
+  const { items: history, paymentsOn } = await paymentHistory(email, 10);
   const w = allowanceWindow(recruiter, new Date());
   const used = await hiring().invitesSince(email, w.from);
   const pct = Math.min(100, Math.round((used / Math.max(1, w.limit)) * 100));
@@ -91,7 +89,7 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
           disabledReason={
             recruiter.isDemo
               ? "This is a demo account, so nothing can be bought here."
-              : paymentsEnabled()
+              : paymentsOn
                 ? undefined
                 : "Payments are not switched on yet."
           }

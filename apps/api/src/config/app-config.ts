@@ -27,6 +27,8 @@ export const envSchema = z
     INTERNAL_API_SECRET: z
       .string()
       .min(32, "INTERNAL_API_SECRET must be at least 32 characters (openssl rand -hex 32)"),
+    // Paystack secret key (sk_live_ in production). Without it, checkouts answer "payments are off" instead of failing.
+    PAYSTACK_SECRET_KEY: z.string().trim().optional(),
     EMAIL_TYPE: z.enum(["off", "console", "resend"]).default("off"),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM: z.string().optional(),
@@ -49,6 +51,23 @@ export const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/**
+ * The Paystack key when it can be used: shaped like a secret key, and a live key in production (a test key there
+ * would take "payments" that never reach the bank). Otherwise payments are off, loudly, and the rest keeps working.
+ */
+export function usablePaystackKey(nodeEnv: string, key: string | undefined): string | undefined {
+  if (!key) return undefined;
+  if (!/^sk_(live|test)_[A-Za-z0-9]+$/.test(key)) {
+    console.error("[config] PAYSTACK_SECRET_KEY does not look like a Paystack secret key; payments are OFF");
+    return undefined;
+  }
+  if (nodeEnv === "production" && key.startsWith("sk_test_")) {
+    console.error("[config] PAYSTACK_SECRET_KEY is a test key in production; payments are OFF");
+    return undefined;
+  }
+  return key;
+}
 
 /** Parses the environment, or throws one error listing every problem (never the values themselves). */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {

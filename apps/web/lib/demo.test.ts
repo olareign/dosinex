@@ -13,7 +13,7 @@ vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: () => Promise<T>) => fn, 
 vi.mock("@/lib/activity", () => ({ recordActivity: async () => {} }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
-  env: () => ({ DEMO_ENABLED: state.demo, PAYSTACK_SECRET_KEY: "sk_test_abc" }),
+  env: () => ({ DEMO_ENABLED: state.demo }),
   publicSiteUrl: () => new URL("https://dosinex.test"),
 }));
 
@@ -21,7 +21,6 @@ const { clearDemo, ensureDemo, resetDemo, seedDemo } = await import("./demo");
 const { discoverableCandidate, discoverableCandidates } = await import("./discovery");
 const { listSiteSlugs, publish } = await import("./site");
 const { submitEnquiry } = await import("./enquiry");
-const { startCheckout } = await import("./billing");
 const { recruiters, sites, users } = await import("./store");
 const { authenticate } = await import("./credentials");
 
@@ -121,16 +120,7 @@ describe("demo isolation", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("never starts a payment for a demo account", async () => {
-    const r = await startCheckout({
-      email: DEMO_TALENT_EMAIL,
-      audience: "talent",
-      product: "talent_7",
-      isDemo: true,
-      returnPath: "/",
-    });
-    expect(r).toMatchObject({ ok: false, reason: "DEMO" });
-  });
+  // "A demo account can never pay" is enforced and tested in the API (apps/api/src/billing).
 
   it("demo accounts cannot sign in with a password", async () => {
     await seedDemo(NOW);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadEnv } from "./app-config.js";
 
 const base = { DATABASE_URL: "postgres://u:p@localhost:5432/db", INTERNAL_API_SECRET: "x".repeat(40) };
@@ -32,5 +32,22 @@ describe("configuration", () => {
     } catch (err) {
       expect(String(err)).not.toContain("re_secret_value");
     }
+  });
+});
+
+describe("Paystack key", () => {
+  it("keeps a live key, and a test key outside production", async () => {
+    const { usablePaystackKey } = await import("./app-config.js");
+    expect(usablePaystackKey("production", "sk_live_abc123")).toBe("sk_live_abc123");
+    expect(usablePaystackKey("development", "sk_test_abc123")).toBe("sk_test_abc123");
+  });
+  it("switches payments off, without failing, for a test key in production or a malformed key", async () => {
+    const { usablePaystackKey } = await import("./app-config.js");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(usablePaystackKey("production", "sk_test_abc123")).toBeUndefined();
+    expect(usablePaystackKey("production", "pk_live_abc123")).toBeUndefined();
+    expect(usablePaystackKey("production", "sk_live_abc 123")).toBeUndefined();
+    expect(usablePaystackKey("production", undefined)).toBeUndefined();
+    spy.mockRestore();
   });
 });

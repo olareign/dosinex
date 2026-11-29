@@ -1,65 +1,56 @@
-import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({
-  secret: "sk_test_abc" as string | undefined,
-  settled: [] as string[],
-  result: { state: "paid" } as { state: string },
-}));
-vi.mock("@/lib/env", () => ({ env: () => ({ PAYSTACK_SECRET_KEY: state.secret }) }));
-vi.mock("@/lib/billing", () => ({
-  settlePayment: async (ref: string) => {
-    state.settled.push(ref);
-    return state.result;
+const state = vi.hoisted(() => ({ recorded: [] as { email: string; product: string }[] }));
+vi.mock("@/lib/env", () => ({ env: () => ({ API_URL: "https://api.dosinex.test" }) }));
+vi.mock("@/lib/billing-api", () => ({
+  recordPaid: async (email: string, product: string) => {
+    state.recorded.push({ email, product });
   },
 }));
 
 const { POST } = await import("./route");
 
-const sign = (body: string, key = "sk_test_abc") => createHmac("sha512", key).update(body).digest("hex");
-const post = (body: string, signature?: string) =>
+const CHARGE = JSON.stringify({ event: "charge.success", data: { reference: "dsx_1" } });
+const post = (body: string, signature = "abc") =>
   POST(
     new Request("https://dosinex.test/api/paystack/webhook", {
       method: "POST",
       body,
-      headers: signature ? { "x-paystack-signature": signature } : {},
+      headers: { "x-paystack-signature": signature },
     }),
   );
 
-const CHARGE = JSON.stringify({ event: "charge.success", data: { reference: "dsx_1", amount: 1 } });
-
 beforeEach(() => {
-  state.secret = "sk_test_abc";
-  state.settled = [];
-  state.result = { state: "paid" };
+  state.recorded = [];
+  vi.unstubAllGlobals();
 });
 
-describe("POST /api/paystack/webhook", () => {
-  it("settles a signed charge.success by its reference", async () => {
-    expect((await post(CHARGE, sign(CHARGE))).status).toBe(200);
-    expect(state.settled).toEqual(["dsx_1"]);
+describe("POST /api/paystack/webhook (forwards to the API)", () => {
+  it("forwards the exact bytes and the signature, and records a payment the API settled", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ state: "paid", email: "a@x.com", product: "talent_7" }));
+    vi.stubGlobal("fetch", f);
+    expect((await post(CHARGE, "sig123")).status).toBe(200);
+    const [url, init] = f.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.dosinex.test/v1/billing/paystack-webhook");
+    expect(Buffer.from(init!.body as ArrayBuffer).toString()).toBe(CHARGE);
+    expect((init!.headers as Record<string, string>)["x-paystack-signature"]).toBe("sig123");
+    expect(state.recorded).toEqual([{ email: "a@x.com", product: "talent_7" }]);
   });
-
-  it("refuses unsigned, wrongly signed and altered bodies without settling", async () => {
+  it("passes the API's refusal back (bad signature stays 401) and records nothing", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 401 })));
     expect((await post(CHARGE)).status).toBe(401);
-    expect((await post(CHARGE, sign(CHARGE, "sk_test_other"))).status).toBe(401);
-    expect((await post(CHARGE.replace("dsx_1", "dsx_2"), sign(CHARGE))).status).toBe(401);
-    expect(state.settled).toEqual([]);
+    expect(state.recorded).toEqual([]);
   });
-
-  it("acknowledges other events and does nothing with them", async () => {
-    const other = JSON.stringify({ event: "transfer.success", data: { reference: "x" } });
-    expect((await post(other, sign(other))).status).toBe(200);
-    expect(state.settled).toEqual([]);
+  it("asks Paystack to retry when the API cannot be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed")));
+    expect((await post(CHARGE)).status).toBe(503);
   });
-
-  it("asks Paystack to retry when the payment could not be confirmed yet", async () => {
-    state.result = { state: "pending" };
-    expect((await post(CHARGE, sign(CHARGE))).status).toBe(503);
-  });
-
-  it("is closed while payments are off", async () => {
-    state.secret = undefined;
-    expect((await post(CHARGE, sign(CHARGE))).status).toBe(503);
+  it("refuses an oversized body without calling the API", async () => {
+    const f = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", f);
+    expect((await post("x".repeat(70 * 1024))).status).toBe(413);
+    expect(f).not.toHaveBeenCalled();
   });
 });

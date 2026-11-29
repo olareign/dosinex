@@ -4,10 +4,9 @@ import { PaymentResult } from "@/components/billing/PaymentResult";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { isPro, productsFor } from "@/content/billing";
 import { MAX_TAILORED, MAX_TAILORED_PRO, PRO_GROQ_DAILY_RUNS, TAILOR_ENGINES } from "@/content/tailor";
-import { settlePayment, type SettleResult } from "@/lib/billing";
+import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
 import { getCmsContext } from "@/lib/cms-data";
-import { env, paymentsEnabled } from "@/lib/env";
-import { payments } from "@/lib/store";
+import { env } from "@/lib/env";
 import { buyTalentPass } from "./actions";
 import "@/styles/billing.css";
 
@@ -22,14 +21,13 @@ export default async function BillingPage({ searchParams }: Props) {
   // Coming back from Paystack: settle it now (the webhook may already have), but only a payment of this account.
   let result: SettleResult | null = null;
   if (reference && reference.length <= 100) {
-    const own = await payments().get(reference);
-    result = own && own.email === email ? await settlePayment(reference) : { state: "unknown" };
+    result = await settleMine(email, reference);
   }
 
   const fresh = result?.state === "paid" ? { ...account, proUntil: result.until } : account;
   const pro = isPro(fresh);
   const claudeOn = Boolean(env().ANTHROPIC_API_KEY);
-  const history = await payments().listFor(email, 10);
+  const { items: history, paymentsOn } = await paymentHistory(email, 10);
 
   return (
     <main className="cms-content">
@@ -79,7 +77,7 @@ export default async function BillingPage({ searchParams }: Props) {
           disabledReason={
             account.isDemo
               ? "This is a demo account, so nothing can be bought here."
-              : paymentsEnabled()
+              : paymentsOn
                 ? undefined
                 : "Payments are not switched on yet. Everything is free in the meantime."
           }

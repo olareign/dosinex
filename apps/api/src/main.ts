@@ -5,7 +5,7 @@ import { AppModule } from "./app.module.js";
 import { AppConfig } from "./config/app-config.js";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const { env } = app.get(AppConfig);
 
   const http = app.getHttpAdapter().getInstance() as Express;

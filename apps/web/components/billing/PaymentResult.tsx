@@ -1,4 +1,4 @@
-import type { SettleResult } from "@/lib/billing";
+import type { SettleResult } from "@/lib/billing-api";
 import { PRODUCTS } from "@/content/billing";
 import { LocalTime } from "@/components/cms/LocalTime";
 

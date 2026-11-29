@@ -47,11 +47,6 @@ const EnvSchema = z
     ANTHROPIC_API_KEY: optional(z.string().min(1)),
     /** The Claude model tailoring runs on. A smaller model is faster and cheaper (e.g. claude-sonnet-5-5). */
     ANTHROPIC_MODEL: optional(z.string().min(1)).transform((v) => v ?? "claude-opus-5-5"),
-    /**
-     * Paystack secret key (sk_live_... or sk_test_...). Without it, checkouts are switched off and the pricing page
-     * says so. The same key checks webhook signatures.
-     */
-    PAYSTACK_SECRET_KEY: optional(z.string().trim()),
     /** "true" turns on the one-tap demo on the sign-in page and the daily demo reset. Off unless set. */
     DEMO_ENABLED: optional(z.enum(["true", "false"])).transform((v) => v === "true"),
     /** Where privacy requests and support questions go; shown on the privacy policy. */
@@ -96,26 +91,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   }
   return {
     ...parsed.data,
-    PAYSTACK_SECRET_KEY: usablePaystackKey(parsed.data.NODE_ENV, parsed.data.PAYSTACK_SECRET_KEY),
   };
-}
-
-/**
- * The Paystack key, or undefined when it cannot be used: malformed, or a test key in production (which would take
- * "payments" that never reach the bank). Unlike other settings this switches payments off instead of stopping the
- * whole site, so a typo in one key never takes every page down. Logged loudly so it is noticed.
- */
-export function usablePaystackKey(nodeEnv: string, key: string | undefined): string | undefined {
-  if (!key) return undefined;
-  if (!/^sk_(live|test)_[A-Za-z0-9]+$/.test(key)) {
-    console.error("[env] PAYSTACK_SECRET_KEY does not look like a Paystack secret key; payments are OFF");
-    return undefined;
-  }
-  if (nodeEnv === "production" && key.startsWith("sk_test_")) {
-    console.error("[env] PAYSTACK_SECRET_KEY is a test key in production; payments are OFF. Use sk_live_.");
-    return undefined;
-  }
-  return key;
 }
 
 let cached: Env | undefined;
@@ -127,10 +103,6 @@ export function env(): Env {
 }
 
 /** Paystack checkouts are on when a secret key is set. */
-export function paymentsEnabled(): boolean {
-  return Boolean(env().PAYSTACK_SECRET_KEY);
-}
-
 export function isAdminEmail(email: string): boolean {
   return env().ADMIN_EMAILS.includes(email.trim().toLowerCase());
 }

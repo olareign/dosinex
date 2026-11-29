@@ -8,7 +8,7 @@ import { filtersFromParams, filtersToParams } from "@/content/discovery";
 import { Slug } from "@/content/schemas";
 import { recordActivity } from "@/lib/activity";
 import { signOut } from "@/lib/auth";
-import { startCheckout } from "@/lib/billing";
+import { checkout } from "@/lib/billing-api";
 import { discoverableCandidate } from "@/lib/discovery";
 import { markContacted, undoContacted } from "@/lib/hiring";
 import { submitEnquiry } from "@/lib/enquiry";
@@ -134,14 +134,8 @@ export async function undoContactedAction(slug: unknown, roleIds: unknown): Prom
 }
 
 export async function buyRecruiterPlan(_prev: BuyState, formData: FormData): Promise<BuyState> {
-  const { email, recruiter } = await getRecruitContext();
-  const result = await startCheckout({
-    email,
-    audience: "recruiter",
-    product: formData.get("product"),
-    isDemo: recruiter.isDemo,
-    returnPath: "/recruit/billing",
-  });
+  const { email } = await getRecruitContext();
+  const result = await checkout(email, formData.get("product"));
   if (!result.ok) return { error: result.message };
   redirect(result.url);
 }

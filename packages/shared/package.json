@@ -18,6 +18,10 @@
     "./service-token": {
       "types": "./dist/service-token.d.ts",
       "default": "./dist/service-token.js"
+    },
+    "./billing": {
+      "types": "./dist/billing.d.ts",
+      "default": "./dist/billing.js"
     }
   },
   "files": [
@@ -34,5 +38,8 @@
     "@types/node": "^24.0.0",
     "typescript": "^5",
     "vitest": "^5.0.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
   }
 }
