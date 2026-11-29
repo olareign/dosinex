@@ -1,3 +1,3 @@
+// Safe for the browser bundle. The migration runner reads files from disk, so it lives at "@dosinex/shared/migrate".
 export * from "./db.js";
-export * from "./migrate.js";
 export * from "./reminders.js";
