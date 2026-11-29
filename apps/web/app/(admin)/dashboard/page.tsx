@@ -29,7 +29,11 @@ export default async function OverviewPage() {
       account.slug,
       draft.projects.map((p) => p.id),
     ),
-    listMyLeads(email, 1, 3),
+    // The overview opens even when the API is slow or asleep: the enquiries card then shows none rather than failing.
+    listMyLeads(email, 1, 3).catch((err: unknown) => {
+      console.error("[leads] latest enquiries unavailable:", err instanceof Error ? err.message : err);
+      return { items: [], total: 0, page: 1, pageSize: 3, totalPages: 1 };
+    }),
     cvDownloadsCached(account.slug),
   ]);
   const month = monthChange(days);

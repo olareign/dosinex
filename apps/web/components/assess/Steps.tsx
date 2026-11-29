@@ -256,17 +256,30 @@ export function DeviceCheck({ inviteId, minutes }: { inviteId: string; minutes: 
   );
 }
 
+const RATING_WORDS = ["Not fair", "Unfair in parts", "Okay", "Fair", "Very fair"] as const;
+const STOOD_OUT = [
+  "Clear questions",
+  "Relevant to the role",
+  "Enough time",
+  "Too long",
+  "A task was unclear",
+  "Technical problem",
+] as const;
+
 /** "How fair did this feel?" right under the receipt, then on to what happens next. */
 export function RateAndContinue({ inviteId, rated }: { inviteId: string; rated: number | null }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(rated);
   const [note, setNote] = useState("");
+  const [stood, setStood] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, start] = useTransition();
   const send = () =>
     start(async () => {
       if (rating !== null && rated === null) {
-        const r = await rateAction(inviteId, rating, note);
+        // The chips travel with the note, so one tap is enough feedback (the server caps it at 500 characters).
+        const full = [stood.length ? `Stood out: ${stood.join(", ")}.` : "", note.trim()].filter(Boolean).join(" ");
+        const r = await rateAction(inviteId, rating, full.slice(0, 500));
         if (!r.ok) return setMsg({ text: r.error, error: true });
       }
       router.push(`/dashboard/assessments/${inviteId}?step=next`);
@@ -288,24 +301,40 @@ export function RateAndContinue({ inviteId, rated }: { inviteId: string; rated: 
         </div>
         <div style={{ display: "grid", gap: 6 }}>
           <div className="ax-rate" role="radiogroup" aria-label="Rate from 1, not fair, to 5, very fair">
-            {[1, 2, 3, 4, 5].map((n) => (
+            {RATING_WORDS.map((word, k) => (
               <button
-                key={n}
+                key={word}
                 type="button"
                 role="radio"
-                aria-checked={rating === n}
+                aria-checked={rating === k + 1}
+                aria-label={`${k + 1}, ${word}`}
                 disabled={rated !== null}
-                onClick={() => setRating(n)}
+                onClick={() => setRating(k + 1)}
               >
-                {n}
+                {rating === k + 1 && <Check size={14} aria-hidden="true" className="ax-rate-tick" />}
+                <b>{k + 1}</b>
+                <small>{word}</small>
               </button>
             ))}
           </div>
-          <div className="hr-row hr-fine" style={{ justifyContent: "space-between" }}>
-            <span>Not fair</span>
-            <span>Very fair</span>
-          </div>
         </div>
+        {rated === null && (
+          <div className="hr-field" style={{ gridColumn: "1 / -1" }}>
+            What stood out? <small>optional, pick any</small>
+            <div className="ax-stood" role="group" aria-label="What stood out">
+              {STOOD_OUT.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={stood.includes(c)}
+                  onClick={() => setStood((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {rated === null && (
           <label className="hr-field" style={{ gridColumn: "1 / -1" }}>
             Anything to add?

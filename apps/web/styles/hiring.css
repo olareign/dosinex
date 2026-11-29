@@ -1124,7 +1124,12 @@
   gap: 10px;
 }
 .ax-rate button {
-  height: 52px;
+  position: relative;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 6px 4px;
   border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper-raised);
@@ -1138,6 +1143,53 @@
   background: var(--blueprint);
   border-color: var(--blueprint);
   color: var(--on-blueprint);
+}
+.ax-rate button b {
+  font-size: 1.1rem;
+}
+.ax-rate button small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink-muted);
+}
+.ax-rate button[aria-checked="true"] small {
+  color: inherit;
+  opacity: 0.9;
+}
+.ax-rate-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.ax-stood {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ax-stood button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+  font: 600 0.86rem/1 var(--font-sans);
+  cursor: pointer;
+}
+.ax-stood button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-ink);
+}
+@media (max-width: 700px) {
+  /* Five cards stay in one row on a phone; the words shrink rather than wrap the row. */
+  .ax-rate {
+    gap: 6px;
+  }
+  .ax-rate button small {
+    font-size: 0.62rem;
+  }
 }
 .ax-steps {
   margin: 0;
@@ -3123,4 +3175,86 @@
   .ax-sheet {
     display: none;
   }
+}
+
+/* Invitation header (canvas: Professional · invitation): a tinted band with the facts that matter before saying yes. */
+.ax-band {
+  display: grid;
+  gap: 12px;
+  margin: -28px -28px 0;
+  padding: 24px 28px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(
+    135deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--accent-soft) 35%, var(--paper-raised))
+  );
+}
+.ax-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ax-split {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ax-split > i {
+  display: block;
+  min-width: 6px;
+}
+.ax-split-key {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+.ax-split-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ax-split-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ax-split-key b {
+  color: var(--ink);
+}
+.ax-split-0 {
+  background: var(--blueprint);
+}
+.ax-split-1 {
+  background: #0ea5e9;
+}
+.ax-split-2 {
+  background: #8b5cf6;
+}
+.ax-split-3 {
+  background: #14b8a6;
+}
+.ax-split-4 {
+  background: #f97316;
+}
+/* Facts, not states: neutral pills (the colour rule keeps green for "done"); amber only when it closes soon. */
+.ax-band .ax-pill {
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+}
+.ax-band .ax-pill--w {
+  background: color-mix(in srgb, #f59e0b 18%, var(--paper-raised));
+  color: #92400e;
+  border-color: transparent;
+}
+[data-theme="blueprint"] .ax-band .ax-pill--w {
+  color: #fbbf24;
 }

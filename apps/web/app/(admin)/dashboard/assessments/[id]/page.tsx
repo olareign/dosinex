@@ -26,6 +26,16 @@ export default async function AssessPage({ params, searchParams }: Props) {
   const kinds = new Map<string, number>();
   for (const it of items) kinds.set(KIND_LABEL[it.kind], (kinds.get(KIND_LABEL[it.kind]) ?? 0) + 1);
   const notOpen = a.opensAt && new Date(a.opensAt) > now;
+  // How the points are split, by section (or by question type when the recruiter used no sections).
+  const split = new Map<string, number>();
+  for (const it of items) {
+    const key = it.section.trim() || KIND_LABEL[it.kind];
+    split.set(key, (split.get(key) ?? 0) + it.points);
+  }
+  const totalPoints = [...split.values()].reduce((x, y) => x + y, 0);
+  const daysLeft = a.closesAt
+    ? Math.max(0, Math.ceil((new Date(a.closesAt).getTime() - now.getTime()) / 86_400_000))
+    : null;
 
   // The test itself fills the window, with no menu: it lives at /assess/[id].
   if (inv.effective === "in_progress") redirect(`/assess/${inv.id}`);
@@ -252,18 +262,29 @@ export default async function AssessPage({ params, searchParams }: Props) {
         </>
       ) : (
         <section className="hr-card hr-pad" style={{ padding: 28, gap: 18 }}>
-          <div className="hr-row">
-            <span className="hr-av" style={{ width: 44, height: 44, borderRadius: 12 }}>
-              {inv.company.slice(0, 1).toUpperCase()}
-            </span>
-            <div>
-              <b>{inv.company}</b> invited you to an assessment
-              <div className="hr-fine">
-                For the {inv.roleTitle} role · sent by {inv.sender}
+          <div className="ax-band">
+            <div className="hr-row">
+              <span className="hr-av" style={{ width: 44, height: 44, borderRadius: 12 }}>
+                {inv.company.slice(0, 1).toUpperCase()}
+              </span>
+              <div>
+                <b>{inv.company}</b> invited you to an assessment
+                <div className="hr-fine">
+                  For the {inv.roleTitle} role · sent by {inv.sender}
+                </div>
               </div>
             </div>
+            <h1 style={{ margin: 0, fontSize: "2rem", letterSpacing: "-0.02em" }}>{a.title}</h1>
+            <div className="ax-pills">
+              {daysLeft !== null && (
+                <span className={daysLeft <= 2 ? "ax-pill ax-pill--w" : "ax-pill"}>
+                  {daysLeft === 0 ? "Closes today" : `Closes in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`}
+                </span>
+              )}
+              <span className="ax-pill">Works on a phone</span>
+              <span className="ax-pill">Saves as you go</span>
+            </div>
           </div>
-          <h1 style={{ margin: 0, fontSize: "1.8rem", letterSpacing: "-0.02em" }}>{a.title}</h1>
           <div className="ax-facts">
             <div>
               <span>Time</span>
@@ -290,6 +311,23 @@ export default async function AssessPage({ params, searchParams }: Props) {
                   ))}
                 </ul>
               </div>
+              {totalPoints > 0 && (
+                <div style={{ display: "grid", gap: 8 }}>
+                  <b>How the {totalPoints} points are split</b>
+                  <div className="ax-split" aria-hidden="true">
+                    {[...split].map(([name, pts], k) => (
+                      <i key={name} className={`ax-split-${k % 5}`} style={{ flexGrow: pts }} />
+                    ))}
+                  </div>
+                  <ul className="ax-split-key">
+                    {[...split].map(([name, pts], k) => (
+                      <li key={name}>
+                        <i className={`ax-split-${k % 5}`} aria-hidden="true" /> {name} <b>{pts}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {a.inviteMessage && (
                 <div className="hr-msgbox">
                   <b>A note from {inv.sender}</b>

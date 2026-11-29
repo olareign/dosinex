@@ -284,6 +284,8 @@ async function seedHiring(now: Date): Promise<void> {
     },
     new Date(now.getTime() - 2 * DAY_MS),
   );
+  await put(trainee, "tolu", [], 2);
+  await put(trainee, "musa", ["contacted"], 1);
   await seedAssessmentLibrary(r, { backend, finance, roads, trainee }, P, now);
 }
 
