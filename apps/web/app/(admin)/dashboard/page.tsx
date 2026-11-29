@@ -8,7 +8,7 @@ import { CATEGORY_LABELS } from "@/content/schemas";
 import { getCmsContext } from "@/lib/cms-data";
 import { publicSiteUrl } from "@/lib/env";
 import { listMyLeads } from "@/lib/leads-api";
-import { getCvDownloads, getDayViews, getProjectViews } from "@/lib/site";
+import { cvDownloadsCached, dayViewsCached, projectViewsCached } from "@/lib/stats-cache";
 
 export const metadata = { title: "Overview" };
 
@@ -24,13 +24,13 @@ export default async function OverviewPage() {
   const now = new Date();
   // 84 days = twelve whole weeks for the chart, and enough for this month against last month.
   const [days, projectViews, leadPage, cvDownloads] = await Promise.all([
-    getDayViews(account.slug, 84, now),
-    getProjectViews(
+    dayViewsCached(account.slug, 84, now),
+    projectViewsCached(
       account.slug,
       draft.projects.map((p) => p.id),
     ),
     listMyLeads(email, 1, 3),
-    getCvDownloads(account.slug),
+    cvDownloadsCached(account.slug),
   ]);
   const month = monthChange(days);
   const topProjects = [...draft.projects]

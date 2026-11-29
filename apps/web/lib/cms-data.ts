@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { requireAccount } from "./session";
 import { myUnreadLeads } from "./leads-api";
-import { getDraft, getPublishedFresh, getWeekViews, SiteError } from "./site";
+import { getDraft, getPublishedFresh, SiteError } from "./site";
+import { weekViewsCached } from "./stats-cache";
 
 /**
  * Everything the dashboard renders from, loaded once per request (layout + page share it).
@@ -18,7 +19,7 @@ export const getCmsContext = cache(async () => {
       console.error("[leads] unread count unavailable:", err instanceof Error ? err.message : err);
       return 0;
     }),
-    getWeekViews(account.slug),
+    weekViewsCached(account.slug),
   ]);
   if (!draft) throw new SiteError("NOT_FOUND", `Draft missing for ${account.slug}`);
   return { email, account, draft, published, unread, weekViews };
