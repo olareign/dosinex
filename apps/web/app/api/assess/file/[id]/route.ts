@@ -22,7 +22,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
   let allowed = false;
   const recruiter = await getRecruiter(email);
-  if (recruiter && recruiter.email === ctx.recruiterEmail) allowed = true;
+  // The owner, or a recruiter the owner asked to review this assessment.
+  if (recruiter && (await hiring().access(recruiter.email, ctx.assessmentId))) allowed = true;
   else {
     const account = await getUserRecord(email);
     if (account) {
@@ -35,9 +36,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!bytes) return missing;
   return new NextResponse(bytes as BodyInit, {
     headers: {
-      "Content-Type": FILE_TYPES[meta.mime] ? meta.mime : "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${meta.name.replace(/"/g, "")}"`,
+      // SVG only ever comes from the demo seed (uploads never accept it); like everything here it is served sandboxed.
+      "Content-Type": FILE_TYPES[meta.mime] || meta.mime === "image/svg+xml" ? meta.mime : "application/octet-stream",
+      // Pictures show in the page (a design to critique); everything else downloads.
+      "Content-Disposition": `${meta.mime.startsWith("image/") && (FILE_TYPES[meta.mime] || meta.mime === "image/svg+xml") ? "inline" : "attachment"}; filename="${meta.name.replace(/"/g, "")}"`,
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       "Cache-Control": "private, no-store",
     },
   });

@@ -2,6 +2,7 @@ import "server-only";
 import { TEMPLATES, templateById } from "@/content/assessment-templates";
 import type { AnswerValue, ItemInput } from "@/content/assessments";
 import { finishAttempt } from "./hiring";
+import { seedTaskAssessments } from "./demo-tasks";
 import { hiring } from "./store";
 
 /*
@@ -112,6 +113,71 @@ export const QUESTION_TYPES_TOUR: ItemInput[] = [
     ],
     points: 10,
   },
+  {
+    section: "Tasks",
+    kind: "code",
+    prompt: "Write add(a, b) that returns the sum of two numbers. Run the tests before you move on.",
+    options: [],
+    answerKey: null,
+    guide: [],
+    points: 5,
+    config: {
+      fn: "add",
+      langs: ["javascript", "typescript", "python"],
+      starter: {},
+      tests: [
+        { name: "Small numbers", args: "[2, 3]", expected: "5", hidden: false, points: 1 },
+        { name: "Negatives", args: "[-4, 1]", expected: "-3", hidden: true, points: 1 },
+      ],
+      timeoutMs: 2000,
+    },
+  },
+  {
+    section: "Tasks",
+    kind: "frontend",
+    prompt: "Make the heading say your name and turn the button green.",
+    options: [],
+    answerKey: null,
+    guide: [{ text: "Both changes are done", points: 5 }],
+    points: 5,
+    config: { html: "<h1>Hello</h1>\n<button>Save</button>\n", css: "button { padding: 12px 20px; }\n", js: "" },
+  },
+  {
+    section: "Tasks",
+    kind: "design",
+    prompt: "Design a phone screen that shows a person their account balance and one button to add money.",
+    options: [],
+    answerKey: null,
+    guide: [{ text: "The balance is the first thing you see", points: 5 }],
+    points: 5,
+    config: { mode: "studio", device: "phone", maxFrames: 2 },
+  },
+  {
+    section: "Tasks",
+    kind: "system",
+    prompt: "Draw how a photo upload gets from the app into storage, with a worker that makes a thumbnail.",
+    options: [],
+    answerKey: null,
+    guide: [{ text: "Upload, storage and the worker are joined sensibly", points: 5 }],
+    points: 5,
+    config: {
+      parts: [],
+      rules: [
+        { kind: "has", part: "storage", min: 1 },
+        { kind: "has", part: "worker", min: 1 },
+      ],
+    },
+  },
+  {
+    section: "Tasks",
+    kind: "recording",
+    prompt: "In under a minute, introduce yourself as you would to a new team.",
+    options: [],
+    answerKey: null,
+    guide: [{ text: "Clear and friendly", points: 5 }],
+    points: 5,
+    config: { media: "video", maxSeconds: 60, retakes: 2 },
+  },
 ];
 
 /** A plausible answer for a question: right by default, wrong when `wrong` is set, none for an upload. */
@@ -132,6 +198,11 @@ function answerFor(it: ItemInput, wrong: boolean): AnswerValue | null {
     case "gap":
       return { text: wrong ? "Lagos" : key && "accept" in key ? key.accept[0]! : "" };
     case "file":
+    case "code":
+    case "frontend":
+    case "design":
+    case "system":
+    case "recording":
       return null;
     default:
       return {
@@ -203,8 +274,10 @@ export async function seedAssessmentLibrary(r: string, roles: Roles, P: (key: st
   };
 
   // One assessment from every curated template (the general "Role check" stays a draft below).
+  // The task templates (coding, design, system design, recordings) get their own story in demo-tasks.ts.
+  const TASK_TEMPLATES = new Set(["software-developer", "frontend-developer", "product-designer", "customer-support"]);
   for (const t of TEMPLATES) {
-    if (t.id === "general") continue;
+    if (t.id === "general" || TASK_TEMPLATES.has(t.id)) continue;
     const role = roleFor[t.id] ?? roles.trainee;
     const { id, ids } = await create(role, t.title, t.timeLimitMin, t.items, 3);
     if (t.id === "accountant") {
@@ -237,4 +310,6 @@ export async function seedAssessmentLibrary(r: string, roles: Roles, P: (key: st
   // A draft to build and schedule from.
   const general = templateById("general")!;
   await create(roles.backend, general.title, general.timeLimitMin, general.items, 1);
+
+  await seedTaskAssessments(r, roles, P, now);
 }

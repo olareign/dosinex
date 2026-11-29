@@ -38,7 +38,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
 
   const ctx = await hiring().itemContext(fields.data.itemId);
-  if (!ctx || (ctx.kind !== "file" && ctx.kind !== "review"))
+  if (!ctx || (ctx.kind !== "file" && ctx.kind !== "review" && ctx.kind !== "design"))
     return NextResponse.json({ error: "That question does not take files." }, { status: 404 });
   const bytes = new Uint8Array(await file.arrayBuffer());
   const id = randomUUID();

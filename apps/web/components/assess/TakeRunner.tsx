@@ -17,6 +17,15 @@ import {
   type Item,
 } from "@/content/assessments";
 import { numberList } from "@/content/question-map";
+import { TASK_KINDS } from "@/content/assessments";
+import { CodeTask } from "@/components/tasks/CodeTask";
+import { DesignStudio } from "@/components/tasks/DesignStudio";
+import { FrontendTask } from "@/components/tasks/FrontendTask";
+import { PinBoard } from "@/components/tasks/PinBoard";
+import { Recorder } from "@/components/tasks/Recorder";
+import { StrictChecks } from "@/components/tasks/StrictChecks";
+import { SystemDesigner } from "@/components/tasks/SystemDesigner";
+import type { PublicTask } from "@/components/tasks/public-config";
 
 /*
  * The test itself. The server holds the deadline; this screen only counts down to it. Answers save a moment after
@@ -40,6 +49,9 @@ type Props = {
   serverNow: string;
   onePerScreen: boolean;
   foulSoFar: number;
+  /** Settings the browser may see for task questions (no hidden tests, no marking). */
+  tasks: Record<string, PublicTask>;
+  strict: { camera: boolean; screen: boolean };
 };
 
 type Battery = { level: number; charging: boolean } | null;
@@ -323,6 +335,86 @@ export function TakeRunner(p: Props) {
     </>
   );
 
+  const blocked = (k: number) => () => void record("paste", `question ${k + 1}`);
+  /** The task kinds (Phase B and C): each has its own editor. */
+  const renderTask = (item: PublicItem) => {
+    const t = p.tasks[item.id];
+    const v = answers[item.id];
+    const k = p.items.findIndex((x) => x.id === item.id);
+    if (!t) return null;
+    switch (t.kind) {
+      case "code":
+        return (
+          <CodeTask
+            inviteId={p.inviteId}
+            itemId={item.id}
+            task={t}
+            value={v && "code" in v ? v : null}
+            onChange={(a) => setAnswer(item.id, a)}
+            onPasteBlocked={blocked(k)}
+          />
+        );
+      case "frontend":
+        return (
+          <FrontendTask
+            task={t}
+            value={v && "files" in v ? v : null}
+            onChange={(a) => setAnswer(item.id, a)}
+            onPasteBlocked={blocked(k)}
+          />
+        );
+      case "design":
+        if (t.mode === "critique") {
+          const pins = v && "pins" in v ? v.pins : [];
+          return t.image ? (
+            <PinBoard
+              label="The screen to critique. Tap a spot to pin a note."
+              pins={pins}
+              onAdd={(x, y, note) => setAnswer(item.id, { pins: [...pins, { x, y, note }].slice(0, 30) })}
+              onEdit={(i, note) => setAnswer(item.id, { pins: pins.map((q, j) => (j === i ? { ...q, note } : q)) })}
+              onRemove={(i) => setAnswer(item.id, { pins: pins.filter((_, j) => j !== i) })}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- a private file served by our own checked route */}
+              <img src={`/api/assess/file/${t.image.id}`} alt={t.image.name} draggable={false} />
+            </PinBoard>
+          ) : (
+            <p className="tk-err">
+              The screen for this question is missing. Tell the recruiter in a note after you submit.
+            </p>
+          );
+        }
+        return (
+          <DesignStudio
+            config={t}
+            value={v && "scene" in v ? v.scene : null}
+            onChange={(scene) => setAnswer(item.id, { scene })}
+          />
+        );
+      case "system":
+        return (
+          <SystemDesigner
+            parts={t.parts}
+            rules={t.rules}
+            value={v && "map" in v ? v.map : null}
+            onChange={(map) => setAnswer(item.id, { map })}
+          />
+        );
+      case "recording":
+        return (
+          <Recorder
+            inviteId={p.inviteId}
+            itemId={item.id}
+            task={t}
+            value={v && "mediaId" in v ? v : null}
+            onChange={(a) => {
+              // Saved at once: a recording is not something to lose to a dropped tab.
+              setAnswer(item.id, a);
+            }}
+          />
+        );
+    }
+  };
+
   /* The handlers below run on events, never during render; the rule cannot see that through a helper. */
   /* eslint-disable react-hooks/refs */
   /** One question with its answer control. In "all on one page" mode every question is drawn, one under another. */
@@ -442,6 +534,7 @@ export function TakeRunner(p: Props) {
           <span className="ax-note">Paste is turned off for this assessment · {wordCount(textOf(item.id))} words</span>
         </>
       )}
+      {renderTask(item)}
       {item.kind === "file" && (
         <FileUpload
           itemId={item.id}
@@ -472,7 +565,7 @@ export function TakeRunner(p: Props) {
       document.getElementById(`qs-${p.items[k].id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  return (
+  const exam = (
     <div className="ax">
       <header className="ax-bar">
         <b>{p.title}</b>
@@ -522,7 +615,7 @@ export function TakeRunner(p: Props) {
           <LayoutGrid size={15} aria-hidden="true" /> {answered}/{p.items.length}
         </button>
       </div>
-      <div className="ax-exam">
+      <div className={`ax-exam${p.onePerScreen && TASK_KINDS.includes(item.kind) ? " ax-exam--wide" : ""}`}>
         <nav className="ax-nav" aria-label="Questions">
           <QuestionMap questions={mapQuestions} at={at} onPick={pick} />
         </nav>
@@ -677,22 +770,28 @@ export function TakeRunner(p: Props) {
           <>
             <h2 id="foul-h">
               <AlertTriangle size={20} aria-hidden="true" style={{ verticalAlign: "-3px" }} />{" "}
-              {foul.kind === "paste"
-                ? "Paste is not allowed"
-                : foul.kind === "fullscreen_exit"
-                  ? "You left full screen"
-                  : foul.kind === "large_input"
-                    ? "A large block of text appeared"
-                    : "You left the assessment"}
+              {foul.kind === "camera_off"
+                ? "Your camera stopped"
+                : foul.kind === "screen_off"
+                  ? "You stopped sharing your screen"
+                  : foul.kind === "paste"
+                    ? "Paste is not allowed"
+                    : foul.kind === "fullscreen_exit"
+                      ? "You left full screen"
+                      : foul.kind === "large_input"
+                        ? "A large block of text appeared"
+                        : "You left the assessment"}
             </h2>
             <p style={{ margin: 0 }}>
-              {foul.kind === "blur"
-                ? "Your screen switched to another tab, window or app while the test was running. This is not allowed, and it has been recorded."
-                : foul.kind === "paste"
-                  ? "Pasting into answers is turned off. Nothing was pasted, and the attempt has been recorded."
-                  : foul.kind === "fullscreen_exit"
-                    ? "The test must stay in full screen. Leaving it has been recorded."
-                    : "Over 200 characters arrived at once. This has been recorded in case it was pasted another way."}{" "}
+              {foul.kind === "camera_off" || foul.kind === "screen_off"
+                ? "The recruiter asked for this check during the whole assessment. It has been recorded; turn it back on to continue."
+                : foul.kind === "blur"
+                  ? "Your screen switched to another tab, window or app while the test was running. This is not allowed, and it has been recorded."
+                  : foul.kind === "paste"
+                    ? "Pasting into answers is turned off. Nothing was pasted, and the attempt has been recorded."
+                    : foul.kind === "fullscreen_exit"
+                      ? "The test must stay in full screen. Leaving it has been recorded."
+                      : "Over 200 characters arrived at once. This has been recorded in case it was pasted another way."}{" "}
               {p.company} will see it.
             </p>
             <dl>
@@ -783,5 +882,11 @@ export function TakeRunner(p: Props) {
         }}
       />
     </div>
+  );
+  if (!p.strict.camera && !p.strict.screen) return exam;
+  return (
+    <StrictChecks inviteId={p.inviteId} need={p.strict} onStopped={(k) => void record(k)}>
+      {exam}
+    </StrictChecks>
   );
 }

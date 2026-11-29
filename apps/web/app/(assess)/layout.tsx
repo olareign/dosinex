@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@/styles/hiring.css";
+import "@/styles/tasks.css";
 
 export const metadata: Metadata = {
   title: { default: "Assessment", template: "%s · Dosinex" },

@@ -4,6 +4,7 @@ import { FOUL_KINDS, type AnswerValue } from "@/content/assessments";
 import { deadlineOf, myInvite, progressOf } from "@/lib/hiring";
 import { requireAccount } from "@/lib/session";
 import { hiring } from "@/lib/store";
+import { publicTasks } from "@/lib/public-task";
 
 export const metadata = { title: "Assessment" };
 
@@ -49,6 +50,8 @@ export default async function TakePage({ params }: { params: Promise<{ id: strin
       serverNow={now.toISOString()}
       onePerScreen={a.onePerScreen}
       foulSoFar={events.filter((e) => FOUL_KINDS.includes(e.kind)).length}
+      tasks={await publicTasks(items)}
+      strict={{ camera: Boolean(a.strict.camera), screen: Boolean(a.strict.screen) }}
     />
   );
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { MarkForm } from "@/components/hiring/MarkForm";
 import { MoveMenu } from "@/components/hiring/RoleControls";
+import { TaskAnswer } from "@/components/tasks/TaskAnswer";
 import {
   countingMarks,
   EVENT_TEXT,
@@ -10,6 +11,7 @@ import {
   isAutoKind,
   KIND_LABEL,
   latestSuggestion,
+  TASK_KINDS,
   STAGE_LABEL,
   type AnswerValue,
   type Item,
@@ -17,6 +19,7 @@ import {
 import { reviewData } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring } from "@/lib/store";
+import { mediaUrl, reviewTask } from "@/lib/review-task";
 
 export const metadata = { title: "Mark answers" };
 
@@ -68,9 +71,33 @@ export default async function ReviewPage({ params }: { params: Promise<{ inviteI
   const { email, recruiter } = await getRecruitContext();
   const data = /^[0-9a-f-]{36}$/.test(inviteId) ? await reviewData(recruiter, inviteId) : null;
   if (!data) notFound();
-  const { invite: inv, assessment: a, items, answers, marks, events, person, files, score } = data;
-  const counting = countingMarks(marks);
-  const [members, siblings] = await Promise.all([hiring().members(email, a.roleId), hiring().invites(email, a.id)]);
+  const {
+    invite: inv,
+    assessment: a,
+    items,
+    answers,
+    marks,
+    events,
+    person,
+    files,
+    score,
+    pins,
+    media,
+    reviewers,
+    differ,
+  } = data;
+  const owner = data.as === "owner";
+  const counting = countingMarks(marks, a.recruiterEmail);
+  const [members, siblings] = await Promise.all([
+    owner ? hiring().members(email, a.roleId) : Promise.resolve([]),
+    hiring().invitesOf(a.id),
+  ]);
+  const names = new Map<string, string>([
+    [a.recruiterEmail, owner ? "You" : "The owner"],
+    ...reviewers.map((r) => [r.email, r.email === email ? "You" : r.name] as [string, string]),
+  ]);
+  const reviewerOf = (by?: string) => names.get(by || a.recruiterEmail) ?? by ?? "";
+  const snapshots = media.filter((m) => m.kind !== "recording");
   const member = members.find((m) => m.slug === inv.slug);
   const done = siblings.filter((s) => s.status === "submitted");
   const at = done.findIndex((s) => s.id === inv.id);
@@ -148,16 +175,37 @@ export default async function ReviewPage({ params }: { params: Promise<{ inviteI
                         <b>
                           Q{n} · {it.prompt.length > 90 ? `${it.prompt.slice(0, 90)}…` : it.prompt}
                         </b>
-                        {m ? (
+                        {differ.has(it.id) ? (
+                          <span className="hr-st hr-st--needs">Needs you · differ by {differ.get(it.id)}</span>
+                        ) : m ? (
                           <span className="hr-st hr-st--submitted">
-                            {m.points} of {it.points} · {m.source === "auto" ? "marked automatically" : "your mark"}
+                            {m.points} of {it.points} ·{" "}
+                            {m.source === "auto"
+                              ? "marked automatically"
+                              : m.comment?.startsWith("Average of")
+                                ? m.comment.toLowerCase()
+                                : `mark by ${reviewerOf(m.by).toLowerCase() === "you" ? "you" : reviewerOf(m.by)}`}
                           </span>
                         ) : (
-                          <span className="hr-st hr-st--offer">Waiting for your mark</span>
+                          <span className="hr-st hr-st--offer">Waiting for a mark</span>
                         )}
                       </div>
                       <span className="hr-fine">{KIND_LABEL[it.kind]}</span>
-                      {it.kind === "single" || it.kind === "multi" ? (
+                      {TASK_KINDS.includes(it.kind) ? (
+                        (() => {
+                          const task = reviewTask(it, {
+                            marks,
+                            pins,
+                            media,
+                            attachments: files.get(it.id) ?? [],
+                            answerMediaId: v && "mediaId" in v ? v.mediaId : null,
+                            names,
+                          });
+                          return task ? (
+                            <TaskAnswer inviteId={inv.id} itemId={it.id} task={task} value={v} canPin />
+                          ) : null;
+                        })()
+                      ) : it.kind === "single" || it.kind === "multi" ? (
                         <Choice it={it} v={v} />
                       ) : it.kind === "file" ? (
                         (files.get(it.id) ?? []).length ? (
@@ -211,14 +259,48 @@ export default async function ReviewPage({ params }: { params: Promise<{ inviteI
                           <span className="hr-fine">A suggestion only. Your mark is the one that counts.</span>
                         </div>
                       )}
+                      {(() => {
+                        const by = marks.filter((x) => x.itemId === it.id && x.source === "recruiter");
+                        const latest = new Map<string, (typeof by)[number]>();
+                        for (const x of by) latest.set(x.by || a.recruiterEmail, x);
+                        return latest.size > 1 ? (
+                          <div className="hr-guide" aria-label="Marks by reviewer">
+                            {[...latest.entries()].map(([who, x]) => (
+                              <div key={who}>
+                                <span>
+                                  {reviewerOf(who)}
+                                  {x.comment ? ` · ${x.comment}` : ""}
+                                </span>
+                                <span className="hr-muted">
+                                  {x.points} of {it.points}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null;
+                      })()}
                       {(!isAutoKind(it.kind) || m?.source === "recruiter") && (
                         <MarkForm
                           inviteId={inv.id}
                           itemId={it.id}
                           max={it.points}
-                          current={m?.source === "recruiter" || (m && it.kind === "short") ? m.points : null}
+                          current={(() => {
+                            const mine = [...marks]
+                              .filter(
+                                (x) =>
+                                  x.itemId === it.id &&
+                                  x.source === "recruiter" &&
+                                  (owner ? !x.by || x.by === email : x.by === email),
+                              )
+                              .pop();
+                            return mine
+                              ? mine.points
+                              : m && (it.kind === "short" || it.kind === "code")
+                                ? m.points
+                                : null;
+                          })()}
                           suggested={s?.points ?? null}
-                          canSuggest={it.kind !== "file"}
+                          canSuggest={it.kind !== "file" && it.kind !== "design"}
                         />
                       )}
                     </div>
@@ -252,6 +334,39 @@ export default async function ReviewPage({ params }: { params: Promise<{ inviteI
               </div>
             )}
           </section>
+          {(a.strict.camera || a.strict.screen) && (
+            <section className="hr-card hr-pad">
+              <b>Strict checks</b>
+              <span className="hr-fine">
+                {snapshots.length} {snapshots.length === 1 ? "still" : "stills"}, one every two minutes. Kept for 90
+                days. Notes are hints for you, never a decision.
+              </span>
+              {snapshots.length === 0 && <span className="hr-fine">No stills were received.</span>}
+              <div className="hr-snaps">
+                {snapshots.map((m) => {
+                  const url = mediaUrl(m.id);
+                  return (
+                    <figure key={m.id}>
+                      {url ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a short-lived private link to the API
+                        <img src={url} alt={`${m.kind === "camera" ? "Camera" : "Screen"} still`} loading="lazy" />
+                      ) : (
+                        <span className="hr-fine">Unavailable</span>
+                      )}
+                      <figcaption>
+                        <LocalTime iso={m.createdAt} format="time" /> · {m.kind === "camera" ? "Camera" : "Screen"}
+                        {m.flags.map((f) => (
+                          <span key={f} className="hr-st hr-st--offer">
+                            {f}
+                          </span>
+                        ))}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           <section className="hr-card hr-pad">
             <b>Score so far</b>
             <div className="hr-kv">
@@ -276,6 +391,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ inviteI
               <i style={{ width: `${score.max ? (score.confirmed / score.max) * 100 : 0}%` }} />
             </div>
             <span className="hr-fine">Final once every answer is confirmed.</span>
+            {reviewers.length > 0 && (
+              <span className="hr-fine">
+                Marked with: {reviewers.map((r) => (r.email === email ? "you" : r.name)).join(", ")}
+                {owner ? "" : `. ${names.get(a.recruiterEmail)} has the final say.`}
+              </span>
+            )}
           </section>
           {member && (
             <section className="hr-card hr-pad">

@@ -132,3 +132,20 @@ Owner agreed to the five recommendations.
 | Submit check | Names the unanswered and flagged question numbers | Fewer accidental blank answers |
 | Builder | From 6 questions, each folds to one line; outline grouped by section, numbers only on narrow screens | Same problem on the recruiter side |
 | Demo | Backend engineering check has 12 questions in two sections | The demo must show every feature |
+
+## Assessments Phase B and C (29 Nov 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Where code runs | On the API only (`apps/api/src/runner`): JavaScript/TypeScript in QuickJS (WebAssembly, no host access, 32 MB, per-test deadline, fresh engine per test); Python in Pyodide inside a child process started with an empty environment, killed on timeout | Owner: all server logic on the backend; a sandbox that cannot reach secrets |
+| Hidden tests | Never sent to the browser; run only on submit and on "Run tests again" | Fair marking |
+| Code mark | Item points shared by test weight; runner down = left for a person, submit never fails | Side effects never fail the user's action |
+| Recordings and stills | Browser uploads straight to the API with a 5-minute HMAC ticket (`packages/shared/src/tickets.ts`, its own audience); playback by 15-minute ticket | Vercel caps request/response bodies at ~4.5 MB |
+| Strict checks | Camera and/or whole-screen share, one still every 2 minutes, no sound, deleted after 90 days (hourly BullMQ purge); stopping is recorded, never an automatic fail | Privacy by default; the recruiter decides |
+| Transcripts | Browser SpeechRecognition while recording; Whisper on Groq replaces it when `GROQ_API_KEY` is set on the API | Free by default, better with a key |
+| Snapshot notes | Claude (`claude-haiku-5-5`) notes "No one in view / More than one person / A phone is visible" only when `ANTHROPIC_API_KEY` is set on the API | Hints, not decisions |
+| Several reviewers | `assessment_reviewers`; each reviewer's newest mark kept; owner's mark wins, else the average; red "Needs you · differ by N" when marks differ by ≥ 20% of the points and the owner has not marked since | Canvas C3 |
+| Badges | "Skill checked" when an assessment names a skill, is fully marked and reaches the pass mark (60% when none); hidden until the person shows it | Consent first |
+| Practice tests | Only computer-marked questions; private; never a badge | Honest signal |
+| Deviation | Assessment storage still lives in the web app's stores (as before); only running code, media and transcription moved to the API in this phase. Moving the rest of assessments to the API stays on the backend-migration plan | Scope |
+| Demo | Developer check under strict checks with two reviewers who differ; product design (prototype, critique pins, voice answer); a front-end check shared by a second demo recruiter; a passed check with a hidden badge; one practice attempt | Demo shows every feature |

@@ -3,7 +3,8 @@ import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { AddQuestion, Assistant, ItemEditor, SettingsForm } from "@/components/hiring/Builder";
 import { FileUpload } from "@/components/hiring/FileUpload";
-import { KIND_LABEL } from "@/content/assessments";
+import { ReviewersPanel, StrictForm } from "@/components/hiring/AssessmentExtras";
+import { configOf, KIND_LABEL, type Item } from "@/content/assessments";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring } from "@/lib/store";
 
@@ -22,11 +23,14 @@ export default async function BuilderPage({ params, searchParams }: Props) {
     hiring().items(a.id),
     hiring().locked(a.id),
   ]);
+  const takesFiles = (i: Item) =>
+    i.kind === "file" ||
+    i.kind === "review" ||
+    (i.kind === "design" && configOf("design", i.config).mode === "critique");
+  const reviewers = await hiring().reviewers(a.id);
   const attachments = new Map(
     await Promise.all(
-      items
-        .filter((i) => i.kind === "file" || i.kind === "review")
-        .map(async (i) => [i.id, await hiring().filesForItem(i.id, null)] as const),
+      items.filter(takesFiles).map(async (i) => [i.id, await hiring().filesForItem(i.id, null)] as const),
     ),
   );
   const total = items.reduce((s, i) => s + i.points, 0);
@@ -110,15 +114,19 @@ export default async function BuilderPage({ params, searchParams }: Props) {
                 fold={fold}
                 startOpen={k === 0}
               />
-              {(it.kind === "file" || it.kind === "review") && (
+              {takesFiles(it) && (
                 <div className="hr-card hr-pad">
                   <span className="hr-field">
-                    Files for question {k + 1}{" "}
-                    <small>{KIND_LABEL[it.kind]}: what the candidate opens to do the task</small>
+                    {it.kind === "design" ? `Screen to critique for question ${k + 1}` : `Files for question ${k + 1}`}{" "}
+                    <small>
+                      {it.kind === "design"
+                        ? "a PNG or JPEG; they pin each problem they find on it"
+                        : `${KIND_LABEL[it.kind]}: what the candidate opens to do the task`}
+                    </small>
                   </span>
                   <FileUpload
                     itemId={it.id}
-                    label="Attach a file"
+                    label={it.kind === "design" ? "Attach the screen" : "Attach a file"}
                     files={attachments.get(it.id) ?? []}
                     disabled={locked}
                   />
@@ -132,6 +140,12 @@ export default async function BuilderPage({ params, searchParams }: Props) {
           {!locked && <Assistant assessmentId={a.id} brief={role?.brief ?? ""} />}
           <section className="hr-card">
             <SettingsForm id={a.id} a={a} locked={locked} />
+          </section>
+          <section className="hr-card">
+            <StrictForm id={a.id} strict={a.strict} badgeSkill={a.badgeSkill} locked={locked} />
+          </section>
+          <section className="hr-card">
+            <ReviewersPanel id={a.id} reviewers={reviewers} />
           </section>
         </aside>
       </div>

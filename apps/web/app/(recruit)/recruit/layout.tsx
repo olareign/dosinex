@@ -11,6 +11,7 @@ import { recruiterSignOut } from "./actions";
 import "@/styles/cms.css";
 import "@/styles/recruit.css";
 import "@/styles/hiring.css";
+import "@/styles/tasks.css";
 import "@/styles/shell.css";
 
 export const metadata: Metadata = {

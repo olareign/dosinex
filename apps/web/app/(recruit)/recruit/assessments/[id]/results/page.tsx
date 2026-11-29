@@ -181,18 +181,24 @@ export default async function ResultsPage({ params, searchParams }: Props) {
                     )}
                   </td>
                   <td className="hr-hide-sm hr-muted">
-                    {r.score
-                      ? r.score.waiting
-                        ? `${r.score.waiting} ${r.score.waiting === 1 ? "answer" : "answers"}`
-                        : "Done"
-                      : "—"}
+                    {r.differ ? (
+                      <span className="hr-st hr-st--needs">Needs you · reviewers differ on {r.differ}</span>
+                    ) : r.score ? (
+                      r.score.waiting ? (
+                        `${r.score.waiting} ${r.score.waiting === 1 ? "answer" : "answers"}`
+                      ) : (
+                        "Done"
+                      )
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td style={{ textAlign: "right" }}>
                     {r.status === "submitted" ? (
                       <Link href={`/recruit/review/${r.invite.id}`} className="sp-btn sp-btn--ghost">
                         {r.score?.waiting ? "Mark" : "Review"}
                       </Link>
-                    ) : r.status === "declined" ? null : (
+                    ) : r.status === "declined" || data.as !== "owner" ? null : (
                       <ExtraTime
                         inviteId={r.invite.id}
                         name={r.person?.name ?? r.invite.slug}

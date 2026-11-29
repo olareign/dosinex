@@ -6,6 +6,8 @@ import {
   AnswerValue,
   attemptDeadline,
   autoMark,
+  configOf,
+  disagreements,
   effectiveStatus,
   EVENT_TEXT,
   FOUL_KINDS,
@@ -30,6 +32,10 @@ import { sendEmail } from "./email";
 import { publicSiteUrl } from "./env";
 import { hiring, leads, recruiters, users } from "./store";
 import type { AssessmentRecord, InviteRecord } from "./store/hiring";
+import { codeMark, visibleTests, type CodeAnswer, type RunResult } from "@/content/code-task";
+import { sceneText } from "@/content/design-scene";
+import { mapText } from "@/content/system-design";
+import { runCode } from "./assess-api";
 
 /*
  * Roles, pipelines and assessments: the rules that need more than one store, AI or email. Server Actions call these
@@ -69,8 +75,17 @@ export async function scheduleAssessment(
 ): Promise<ScheduleOutcome> {
   const a = await hiring().getAssessment(r.email, assessmentId);
   if (!a) return { ok: false, error: "That assessment was not found." };
-  if ((await hiring().items(a.id)).length === 0)
-    return { ok: false, error: "Add at least one question before sending." };
+  const items = await hiring().items(a.id);
+  if (items.length === 0) return { ok: false, error: "Add at least one question before sending." };
+  // A design critique needs the screen to critique; without it the question cannot be answered.
+  for (const [k, it] of items.entries()) {
+    if (it.kind !== "design" || configOf("design", it.config).mode !== "critique") continue;
+    if (!(await hiring().filesForItem(it.id, null)).some((f) => f.mime.startsWith("image/")))
+      return {
+        ok: false,
+        error: `Question ${k + 1} asks them to critique a screen. Attach the screen (PNG or JPEG) first.`,
+      };
+  }
   if (new Date(args.closesAt) <= now) return { ok: false, error: "Choose a closing time in the future." };
   const members = new Set((await hiring().members(r.email, a.roleId)).map((m) => m.slug));
   const people = await peopleFor(r.isDemo);
@@ -138,11 +153,130 @@ export async function finishAttempt(inviteId: string, auto: boolean, now = new D
   if (!inv) return true;
   const [items, answers] = await Promise.all([hiring().items(inv.assessmentId), hiring().answers(inviteId)]);
   for (const it of items) {
+    if (it.kind === "code") {
+      await gradeCode(inv, it, answers.get(it.id) ?? null, now);
+      continue;
+    }
     const pts = autoMark(it, answers.get(it.id) ?? null);
     if (pts !== null) await hiring().addMark(inviteId, it.id, { points: pts, source: "auto" }, now);
   }
   await hiring().logEvent(inviteId, auto ? "auto_submitted" : "submitted", "", now);
+  await maybeAwardBadge(inviteId, now);
   return true;
+}
+
+// ── Coding tasks ───────────────────────────────────────────────────────────
+
+/** The last full run of each coding answer, kept with the automatic mark so the recruiter sees why. */
+const RUN_NOTE = "Tests run when submitted";
+
+/**
+ * Runs every test (hidden ones too) on the API and records the automatic mark. An empty answer is 0 without a run.
+ * When the runner cannot be reached the question is left for the recruiter, who can run the tests again from the
+ * review page; the submit itself never fails because of it.
+ */
+async function gradeCode(
+  inv: InviteRecord,
+  it: Item,
+  answer: AnswerValue | null,
+  now: Date,
+): Promise<RunResult | null> {
+  const cfg = configOf("code", it.config);
+  const a = answer && "code" in answer ? (answer as CodeAnswer) : null;
+  if (!a || !a.code.trim()) {
+    await hiring().addMark(inv.id, it.id, { points: 0, source: "auto", comment: "No code was submitted" }, now);
+    return null;
+  }
+  const run = await runCode(inv.recruiterEmail, inv.id, {
+    lang: a.lang,
+    code: a.code,
+    fn: cfg.fn,
+    tests: cfg.tests.map((t) => ({ name: t.name, args: t.args, expected: t.expected, hidden: t.hidden })),
+    timeoutMs: cfg.timeoutMs,
+  }).catch(() => null);
+  if (!run || (run.error && run.results.length === 0 && /not answering|many times/.test(run.error))) return null;
+  const pts = codeMark(it.points, cfg.tests, run.results);
+  const passed = run.results.filter((r) => r.pass).length;
+  await hiring().addMark(
+    inv.id,
+    it.id,
+    {
+      points: pts,
+      source: "auto",
+      comment: `${RUN_NOTE}: ${passed} of ${cfg.tests.length} passed${run.error ? ` (${run.error.slice(0, 120)})` : ""}`,
+      quote: JSON.stringify(
+        run.results.map((r) => ({ n: r.name, p: r.pass, e: r.error.slice(0, 200), g: r.got.slice(0, 200) })),
+      ).slice(0, 4000),
+    },
+    now,
+  );
+  return run;
+}
+
+/** The person's own "Run tests": visible tests only, on their saved code. */
+export async function runVisibleTests(slug: string, inviteId: string, itemId: string, raw: unknown, now = new Date()) {
+  const inv = await myInvite(slug, inviteId, now);
+  if (!inv || !writable(inv, now))
+    return { ok: false as const, error: "Time is up. Your saved answers were submitted." };
+  const it = (await hiring().items(inv.assessmentId)).find((i) => i.id === itemId && i.kind === "code");
+  const v = AnswerValue.safeParse(raw);
+  if (!it || !v.success || !("code" in v.data)) return { ok: false as const, error: "That code could not be run." };
+  const cfg = configOf("code", it.config);
+  if (!cfg.langs.includes(v.data.lang))
+    return { ok: false as const, error: "That language is not allowed for this task." };
+  const tests = visibleTests(cfg);
+  if (!tests.length)
+    return { ok: false as const, error: "This task has no practice tests. Your code is checked when you submit." };
+  await hiring().saveAnswer(inviteId, itemId, v.data, now);
+  const run = await runCode(inv.recruiterEmail, inviteId, {
+    lang: v.data.lang,
+    code: v.data.code,
+    fn: cfg.fn,
+    tests: tests.map((t) => ({ name: t.name, args: t.args, expected: t.expected, hidden: false })),
+    timeoutMs: cfg.timeoutMs,
+  });
+  return { ok: true as const, run, expected: Object.fromEntries(tests.map((t) => [t.name, t.expected])) };
+}
+
+/** The recruiter (or a reviewer) runs every test again on a submitted answer, e.g. after the runner was down. */
+export async function rerunCode(r: RecruiterRecord, inviteId: string, itemId: string, now = new Date()) {
+  const acc = await hiring().inviteAccess(r.email, inviteId);
+  if (!acc || acc.invite.status !== "submitted") return { ok: false as const, error: "That answer was not found." };
+  const it = (await hiring().items(acc.invite.assessmentId)).find((i) => i.id === itemId && i.kind === "code");
+  if (!it) return { ok: false as const, error: "That question was not found." };
+  const answers = await hiring().answers(inviteId);
+  const run = await gradeCode(acc.invite, it, answers.get(it.id) ?? null, now);
+  if (!run && answers.get(it.id))
+    return { ok: false as const, error: "The code runner is not answering right now. Try again in a moment." };
+  return { ok: true as const };
+}
+
+// ── Skill badges ───────────────────────────────────────────────────────────
+
+/**
+ * Gives the "Skill checked" badge when an assessment that names a skill is fully marked and the score reaches the
+ * pass mark (60% when none is set). Hidden until the person chooses to show it. Runs after every mark; awards once.
+ */
+export async function maybeAwardBadge(inviteId: string, now = new Date()): Promise<boolean> {
+  const inv = await hiring().inviteUnscoped(inviteId);
+  if (!inv || inv.status !== "submitted") return false;
+  const acc = await hiring().access(inv.recruiterEmail, inv.assessmentId);
+  const a = acc?.assessment;
+  if (!a || !a.badgeSkill) return false;
+  const [items, marks] = await Promise.all([hiring().items(a.id), hiring().marks(inviteId)]);
+  const s = score(items, marks, a.recruiterEmail);
+  if (!s.complete || s.max === 0) return false;
+  const pass = a.passMark ?? Math.ceil(s.max * 0.6);
+  if (s.confirmed < pass) return false;
+  const rc = await recruiters().get(a.recruiterEmail);
+  return hiring().awardBadge({
+    inviteId,
+    slug: inv.slug,
+    skill: a.badgeSkill,
+    company: rc?.company ?? "",
+    scorePct: Math.round((s.confirmed / s.max) * 100),
+    earnedAt: now.toISOString(),
+  });
 }
 
 /** Finishes any attempt whose time ran out, so results never show someone as "in progress" forever. */
@@ -165,13 +299,14 @@ export type ResultRow = {
 };
 
 export async function results(r: RecruiterRecord, assessmentId: string, now = new Date()) {
-  const a = await hiring().getAssessment(r.email, assessmentId);
-  if (!a) return null;
-  let invites = await hiring().invites(r.email, a.id);
+  const acc = await hiring().access(r.email, assessmentId);
+  if (!acc) return null;
+  const a = acc.assessment;
+  let invites = await hiring().invitesOf(a.id);
   await settleExpired(a, invites, now);
-  invites = await hiring().invites(r.email, a.id);
+  invites = await hiring().invitesOf(a.id);
   const [items, people] = await Promise.all([hiring().items(a.id), peopleFor(r.isDemo)]);
-  const rows: ResultRow[] = [];
+  const rows: (ResultRow & { differ: number })[] = [];
   for (const inv of invites) {
     const status = effectiveStatus(inv, a, now);
     const [marks, events] = await Promise.all([hiring().marks(inv.id), hiring().events(inv.id)]);
@@ -179,7 +314,7 @@ export async function results(r: RecruiterRecord, assessmentId: string, now = ne
       invite: inv,
       status,
       person: people.get(inv.slug) ?? null,
-      score: status === "submitted" ? score(items, marks) : null,
+      score: status === "submitted" ? score(items, marks, a.recruiterEmail) : null,
       minutes:
         inv.startedAt && (inv.submittedAt || status === "in_progress")
           ? Math.round(
@@ -188,40 +323,52 @@ export async function results(r: RecruiterRecord, assessmentId: string, now = ne
             )
           : null,
       foul: events.filter((e) => FOUL_KINDS.includes(e.kind)).length,
+      differ: disagreements(items, marks, a.recruiterEmail).size,
     });
   }
-  return { assessment: a, items, rows };
+  return { assessment: a, items, rows, as: acc.as };
 }
 
 export async function reviewData(r: RecruiterRecord, inviteId: string, now = new Date()) {
-  const inv = await hiring().invite(r.email, inviteId);
-  if (!inv) return null;
-  const a = await hiring().getAssessment(r.email, inv.assessmentId);
+  const acc = await hiring().inviteAccess(r.email, inviteId);
+  if (!acc) return null;
+  const inv = acc.invite;
+  const a = (await hiring().access(r.email, inv.assessmentId))?.assessment;
   if (!a) return null;
   if (inv.status === "in_progress" && effectiveStatus(inv, a, now) === "submitted")
     await finishAttempt(inv.id, true, now);
-  const fresh = (await hiring().invite(r.email, inviteId))!;
-  const [items, answers, marks, events, people] = await Promise.all([
+  const fresh = (await hiring().inviteUnscoped(inviteId))!;
+  const [items, answers, marks, events, people, pins, media, reviewers] = await Promise.all([
     hiring().items(a.id),
     hiring().answers(inviteId),
     hiring().marks(inviteId),
     hiring().events(inviteId),
     peopleFor(r.isDemo),
+    hiring().pins(inviteId),
+    hiring().media(inviteId),
+    hiring().reviewers(a.id),
   ]);
-  const files = new Map<string, { id: string; name: string; size: number }[]>();
+  const files = new Map<string, { id: string; name: string; size: number; mime: string }[]>();
   for (const it of items) {
     if (it.kind === "file" || it.kind === "review") files.set(it.id, await hiring().filesForItem(it.id, inviteId));
+    if (it.kind === "design" && configOf("design", it.config).mode === "critique")
+      files.set(it.id, await hiring().filesForItem(it.id, null));
   }
   return {
     invite: fresh,
     assessment: a,
+    as: acc.as,
     items,
     answers,
     marks,
     events,
     person: people.get(inv.slug) ?? null,
     files,
-    score: score(items, marks),
+    pins,
+    media,
+    reviewers,
+    differ: disagreements(items, marks, a.recruiterEmail),
+    score: score(items, marks, a.recruiterEmail),
   };
 }
 
@@ -231,6 +378,12 @@ const answerText = (it: Item, v: AnswerValue | undefined): string => {
   if ("choice" in v) return v.choice.map((i) => it.options[i] ?? "").join("; ");
   if ("truth" in v) return v.truth ? "True" : "False";
   if ("number" in v) return v.number === null ? "" : String(v.number);
+  if ("code" in v) return `Language: ${v.lang}\n\n${v.code}`;
+  if ("files" in v) return `HTML:\n${v.files.html}\n\nCSS:\n${v.files.css}\n\nJavaScript:\n${v.files.js}`;
+  if ("scene" in v) return sceneText(v.scene);
+  if ("pins" in v) return v.pins.map((p, i) => `${i + 1}. ${p.note}`).join("\n");
+  if ("map" in v) return mapText(v.map);
+  if ("mediaId" in v) return v.transcript ? `Transcript of the recording:\n${v.transcript}` : "";
   return "";
 };
 
@@ -245,6 +398,8 @@ export async function suggest(r: RecruiterRecord, inviteId: string, itemId: stri
       ok: false as const,
       error: "Open the file and mark it yourself. The assistant does not read uploaded files yet.",
     };
+  if (it.kind === "recording" && !answerText(it, data.answers.get(it.id)))
+    return { ok: false as const, error: "There is no transcript to read. Watch the recording and mark it yourself." };
   const s = await suggestMark(r.email, it, answerText(it, data.answers.get(it.id)));
   if (!s) return { ok: false as const, error: "The assistant is not available right now. You can mark it yourself." };
   await hiring().addMark(
@@ -264,14 +419,20 @@ export async function confirmMark(
   comment: string,
   now = new Date(),
 ) {
-  const inv = await hiring().invite(r.email, inviteId);
-  if (!inv || inv.status !== "submitted")
+  const acc = await hiring().inviteAccess(r.email, inviteId);
+  if (!acc || acc.invite.status !== "submitted")
     return { ok: false as const, error: "Marks can be given once the answers are submitted." };
-  const it = (await hiring().items(inv.assessmentId)).find((i) => i.id === itemId);
+  const it = (await hiring().items(acc.invite.assessmentId)).find((i) => i.id === itemId);
   if (!it) return { ok: false as const, error: "That question was not found." };
   if (!(points >= 0 && points <= it.points))
     return { ok: false as const, error: `Give a mark from 0 to ${it.points}.` };
-  await hiring().addMark(inviteId, itemId, { points, source: "recruiter", comment }, now);
+  await hiring().addMark(
+    inviteId,
+    itemId,
+    { points, source: "recruiter", comment, ...(acc.as === "reviewer" ? { by: r.email } : {}) },
+    now,
+  );
+  await maybeAwardBadge(inviteId, now);
   return { ok: true as const };
 }
 
@@ -327,6 +488,12 @@ export async function saveAnswer(slug: string, inviteId: string, itemId: string,
   const it = (await hiring().items(inv.assessmentId)).find((i) => i.id === itemId);
   const v = AnswerValue.safeParse(raw);
   if (!it || !v.success || !fits(it, v.data)) return { ok: false as const, error: "That answer could not be saved." };
+  // A recording must be one this person uploaded for this question, never someone else's.
+  if ("mediaId" in v.data && v.data.mediaId) {
+    const m = await hiring().mediaMeta(v.data.mediaId);
+    if (!m || m.inviteId !== inviteId || m.itemId !== itemId || m.kind !== "recording")
+      return { ok: false as const, error: "That recording could not be found. Record it again." };
+  }
   await hiring().saveAnswer(inviteId, itemId, v.data, now);
   return { ok: true as const };
 }
@@ -344,6 +511,18 @@ function fits(it: Item, v: AnswerValue): boolean {
       return "number" in v;
     case "file":
       return "fileId" in v;
+    case "code":
+      return "code" in v && configOf("code", it.config).langs.includes(v.lang);
+    case "frontend":
+      return "files" in v;
+    case "design":
+      return configOf("design", it.config).mode === "studio"
+        ? "scene" in v && v.scene.frames.length <= configOf("design", it.config).maxFrames
+        : "pins" in v;
+    case "system":
+      return "map" in v;
+    case "recording":
+      return "mediaId" in v;
     default:
       return "text" in v;
   }

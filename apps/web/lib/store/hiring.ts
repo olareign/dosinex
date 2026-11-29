@@ -56,7 +56,39 @@ export type AssessmentRecord = {
   closesAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Strict checks the person agrees to before starting. */
+  strict: StrictChecks;
+  /** The skill a passing result lets the person show on their page; "" for none. */
+  badgeSkill: string;
 };
+
+export type StrictChecks = { camera?: boolean; screen?: boolean };
+
+export type MediaKind = "recording" | "camera" | "screen";
+export type MediaMeta = {
+  id: string;
+  inviteId: string;
+  itemId: string | null;
+  kind: MediaKind;
+  mime: string;
+  size: number;
+  seconds: number;
+  transcript: string;
+  transcriptSource: string;
+  flags: string[];
+  createdAt: string;
+};
+export type PinRecord = { id: string; itemId: string; author: string; x: number; y: number; note: string; at: string };
+export type BadgeRecord = {
+  inviteId: string;
+  slug: string;
+  skill: string;
+  company: string;
+  scorePct: number;
+  shown: boolean;
+  earnedAt: string;
+};
+export type PracticeRecord = { id: string; templateId: string; score: number; max: number; at: string };
 
 export type InviteRecord = {
   id: string;
@@ -123,6 +155,8 @@ type AssessmentRow = {
   closes_at: unknown;
   created_at: unknown;
   updated_at: unknown;
+  strict?: unknown;
+  badge_skill?: string;
 };
 const toAssessment = (r: AssessmentRow): AssessmentRecord => ({
   id: r.id,
@@ -139,6 +173,8 @@ const toAssessment = (r: AssessmentRow): AssessmentRecord => ({
   closesAt: isoOrNull(r.closes_at),
   createdAt: iso(r.created_at),
   updatedAt: iso(r.updated_at),
+  strict: (json<StrictChecks | null>(r.strict ?? "{}") ?? {}) as StrictChecks,
+  badgeSkill: r.badge_skill ?? "",
 });
 
 type ItemRow = {
@@ -151,6 +187,7 @@ type ItemRow = {
   answer_key: unknown;
   guide: unknown;
   points: number;
+  config: unknown;
 };
 const json = <T>(v: unknown): T => (typeof v === "string" ? (JSON.parse(v) as T) : (v as T));
 const toItem = (r: ItemRow): Item => ({
@@ -163,6 +200,7 @@ const toItem = (r: ItemRow): Item => ({
   answerKey: (json<AnswerKey | null>(r.answer_key) ?? null) as AnswerKey | null,
   guide: json<GuideLine[]>(r.guide) ?? [],
   points: r.points,
+  config: json<Record<string, unknown>>(r.config) ?? {},
 });
 
 type InviteRow = {
@@ -203,7 +241,7 @@ const toInvite = (r: InviteRow): InviteRecord => ({
 const INVITE_COLS =
   "i.id, i.assessment_id, i.recruiter_email, i.slug, i.status, i.sent_at, i.responded_at, i.started_at, i.submitted_at, i.extra_minutes, i.extra_reason, i.alerted_at, i.rating, i.rating_note, i.candidate_note";
 const ASSESSMENT_COLS =
-  "a.id, a.role_id, a.recruiter_email, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen, a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at, a.updated_at";
+  "a.id, a.role_id, a.recruiter_email, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen, a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at, a.updated_at, a.strict, a.badge_skill";
 
 export type ActivityRow = {
   kind: "stage" | "mark" | "sent" | "submitted";
@@ -340,7 +378,7 @@ export interface HiringStore {
   addMark(
     inviteId: string,
     itemId: string,
-    m: { points: number; source: MarkSource; comment?: string; quote?: string; confidence?: string },
+    m: { points: number; source: MarkSource; comment?: string; quote?: string; confidence?: string; by?: string },
     now: Date,
   ): Promise<void>;
   marks(inviteId: string): Promise<Mark[]>;
@@ -355,7 +393,125 @@ export interface HiringStore {
   filesForItem(itemId: string, inviteId: string | null): Promise<FileMeta[]>;
   /** Which assessment and recruiter an item belongs to (for checking who may see its files). */
   itemContext(itemId: string): Promise<{ assessmentId: string; recruiterEmail: string; kind: Item["kind"] } | null>;
+
+  // Strict checks and the skill badge (refused once anyone has started)
+  setStrict(
+    email: string,
+    id: string,
+    strict: StrictChecks,
+    badgeSkill: string,
+    now: Date,
+  ): Promise<"ok" | "locked" | false>;
+
+  // Several reviewers
+  /** Adds another recruiter as a reviewer. Only the owner may; the reviewer must have a recruiter account. */
+  addReviewer(
+    owner: string,
+    assessmentId: string,
+    reviewer: string,
+    now: Date,
+  ): Promise<"added" | "exists" | "no-account" | "self" | false>;
+  removeReviewer(owner: string, assessmentId: string, reviewer: string): Promise<boolean>;
+  reviewers(assessmentId: string): Promise<{ email: string; name: string; addedAt: string }[]>;
+  /** Assessments other recruiters asked this person to review, newest first. */
+  sharedWith(email: string): Promise<(AssessmentRecord & { roleTitle: string; ownerName: string })[]>;
+  /** The assessment when this person owns it or reviews it; who they are to it. Anyone else gets null. */
+  access(
+    email: string,
+    assessmentId: string,
+  ): Promise<{ assessment: AssessmentRecord; as: "owner" | "reviewer" } | null>;
+  /** An invite when this person owns or reviews its assessment. */
+  inviteAccess(email: string, inviteId: string): Promise<{ invite: InviteRecord; as: "owner" | "reviewer" } | null>;
+  /** All invites of an assessment, for someone access() already let in. */
+  invitesOf(assessmentId: string): Promise<InviteRecord[]>;
+
+  // Pins on design answers (append-only)
+  addPin(
+    inviteId: string,
+    itemId: string,
+    author: string,
+    x: number,
+    y: number,
+    note: string,
+    id: string,
+    now: Date,
+  ): Promise<void>;
+  pins(inviteId: string): Promise<PinRecord[]>;
+
+  // Media (recordings and strict-check snapshots). Uploads go to the API; the web app reads metadata and seeds demos.
+  putMedia(
+    m: {
+      id: string;
+      inviteId: string;
+      itemId: string | null;
+      kind: MediaKind;
+      mime: string;
+      seconds: number;
+      bytes: Uint8Array;
+      transcript: string;
+      transcriptSource: string;
+      flags?: string[];
+    },
+    now: Date,
+  ): Promise<void>;
+  media(inviteId: string): Promise<MediaMeta[]>;
+  mediaMeta(id: string): Promise<MediaMeta | null>;
+
+  // Badges and practice
+  /** Records a "Skill checked" badge once per invite; a second call changes nothing. */
+  awardBadge(b: Omit<BadgeRecord, "shown">): Promise<boolean>;
+  badges(slug: string, onlyShown: boolean): Promise<BadgeRecord[]>;
+  showBadge(slug: string, inviteId: string, shown: boolean): Promise<boolean>;
+  addPractice(slug: string, p: PracticeRecord): Promise<void>;
+  practice(slug: string, limit: number): Promise<PracticeRecord[]>;
 }
+
+type MediaRow = {
+  id: string;
+  invite_id: string;
+  item_id: string | null;
+  kind: MediaKind;
+  mime: string;
+  size: number;
+  seconds: number;
+  transcript: string;
+  transcript_source: string;
+  flags: unknown;
+  created_at: unknown;
+};
+const MEDIA_COLS =
+  "id, invite_id, item_id, kind, mime, size, seconds, transcript, transcript_source, flags, created_at";
+const toMedia = (r: MediaRow): MediaMeta => ({
+  id: r.id,
+  inviteId: r.invite_id,
+  itemId: r.item_id,
+  kind: r.kind,
+  mime: r.mime,
+  size: r.size,
+  seconds: r.seconds,
+  transcript: r.transcript,
+  transcriptSource: r.transcript_source,
+  flags: (json<string[]>(r.flags) ?? []).filter((x) => typeof x === "string"),
+  createdAt: iso(r.created_at),
+});
+type BadgeRow = {
+  invite_id: string;
+  slug: string;
+  skill: string;
+  company: string;
+  score_pct: number;
+  shown: boolean;
+  earned_at: unknown;
+};
+const toBadge = (r: BadgeRow): BadgeRecord => ({
+  inviteId: r.invite_id,
+  slug: r.slug,
+  skill: r.skill,
+  company: r.company,
+  scorePct: r.score_pct,
+  shown: r.shown,
+  earnedAt: iso(r.earned_at),
+});
 
 const toB64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
@@ -380,7 +536,7 @@ export function hiringStore(db: () => Db): HiringStore {
         AssessmentRow & { a_id: string; a_created_at: unknown; role_title: string; company: string; sender: string }
     >(
       `select ${INVITE_COLS}, a.id as a_id, a.role_id, a.title, a.instructions, a.time_limit_min, a.pass_mark, a.one_per_screen,
-              a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at as a_created_at, a.updated_at, r.title as role_title, rc.company, rc.name as sender
+              a.invite_message, a.reminder_hours, a.opens_at, a.closes_at, a.created_at as a_created_at, a.updated_at, a.strict, a.badge_skill, r.title as role_title, rc.company, rc.name as sender
          from assessment_invites i
          join assessments a on a.id = i.assessment_id
          join roles r on r.id = a.role_id
@@ -563,7 +719,7 @@ export function hiringStore(db: () => Db): HiringStore {
     },
     async items(assessmentId) {
       const rows = await db().query<ItemRow>(
-        "select id, position, section, kind, prompt, options, answer_key, guide, points from assessment_items where assessment_id = $1 order by position, id",
+        "select id, position, section, kind, prompt, options, answer_key, guide, points, config from assessment_items where assessment_id = $1 order by position, id",
         [assessmentId],
       );
       return rows.map(toItem);
@@ -572,10 +728,11 @@ export function hiringStore(db: () => Db): HiringStore {
       if (!(await ownsAssessment(email, assessmentId))) return false;
       if (await isLocked(assessmentId)) return "locked";
       await db().query(
-        `insert into assessment_items (id, assessment_id, position, section, kind, prompt, options, answer_key, guide, points)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `insert into assessment_items (id, assessment_id, position, section, kind, prompt, options, answer_key, guide, points, config)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          on conflict (id) do update set section = excluded.section, kind = excluded.kind, prompt = excluded.prompt,
-           options = excluded.options, answer_key = excluded.answer_key, guide = excluded.guide, points = excluded.points
+           options = excluded.options, answer_key = excluded.answer_key, guide = excluded.guide, points = excluded.points,
+           config = excluded.config
          where assessment_items.assessment_id = excluded.assessment_id`,
         [
           it.id,
@@ -588,6 +745,7 @@ export function hiringStore(db: () => Db): HiringStore {
           it.answerKey ? JSON.stringify(it.answerKey) : null,
           JSON.stringify(it.guide),
           it.points,
+          JSON.stringify(it.config ?? {}),
         ],
       );
       return "ok";
@@ -837,8 +995,18 @@ export function hiringStore(db: () => Db): HiringStore {
 
     async addMark(inviteId, itemId, m, now) {
       await db().query(
-        "insert into assessment_marks (invite_id, item_id, points, source, comment, quote, confidence, at) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-        [inviteId, itemId, m.points, m.source, m.comment ?? "", m.quote ?? "", m.confidence ?? "", now.toISOString()],
+        "insert into assessment_marks (invite_id, item_id, points, source, comment, quote, confidence, at, reviewer_email) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [
+          inviteId,
+          itemId,
+          m.points,
+          m.source,
+          m.comment ?? "",
+          m.quote ?? "",
+          m.confidence ?? "",
+          now.toISOString(),
+          m.by ?? "",
+        ],
       );
     },
     async marks(inviteId) {
@@ -850,8 +1018,9 @@ export function hiringStore(db: () => Db): HiringStore {
         quote: string;
         confidence: string;
         at: unknown;
+        reviewer_email: string;
       }>(
-        "select item_id, points, source, comment, quote, confidence, at from assessment_marks where invite_id = $1 order by at, id",
+        "select item_id, points, source, comment, quote, confidence, at, reviewer_email from assessment_marks where invite_id = $1 order by at, id",
         [inviteId],
       );
       return rows.map((r) => ({
@@ -862,6 +1031,7 @@ export function hiringStore(db: () => Db): HiringStore {
         quote: r.quote,
         confidence: r.confidence,
         at: iso(r.at),
+        ...(r.reviewer_email ? { by: r.reviewer_email } : {}),
       }));
     },
 
@@ -934,6 +1104,199 @@ export function hiringStore(db: () => Db): HiringStore {
       return rows[0]
         ? { assessmentId: rows[0].assessment_id, recruiterEmail: rows[0].recruiter_email, kind: rows[0].kind }
         : null;
+    },
+    async setStrict(email, id, strict, badgeSkill, now) {
+      if (!(await ownsAssessment(email, id))) return false;
+      if (await isLocked(id)) return "locked";
+      await db().query(
+        "update assessments set strict = $3, badge_skill = $4, updated_at = $5 where id = $1 and recruiter_email = $2",
+        [
+          id,
+          email,
+          JSON.stringify({ camera: Boolean(strict.camera), screen: Boolean(strict.screen) }),
+          badgeSkill,
+          now.toISOString(),
+        ],
+      );
+      return "ok";
+    },
+
+    async addReviewer(owner, assessmentId, reviewer, now) {
+      if (!(await ownsAssessment(owner, assessmentId))) return false;
+      if (reviewer === owner) return "self";
+      const exists = await db().query<{ email: string }>("select email from recruiters where email = $1", [reviewer]);
+      if (!exists[0]) return "no-account";
+      const rows = await db().query(
+        "insert into assessment_reviewers (assessment_id, email, added_at) values ($1, $2, $3) on conflict do nothing returning email",
+        [assessmentId, reviewer, now.toISOString()],
+      );
+      return rows.length ? "added" : "exists";
+    },
+    async removeReviewer(owner, assessmentId, reviewer) {
+      if (!(await ownsAssessment(owner, assessmentId))) return false;
+      return (
+        (
+          await db().query("delete from assessment_reviewers where assessment_id = $1 and email = $2 returning email", [
+            assessmentId,
+            reviewer,
+          ])
+        ).length > 0
+      );
+    },
+    async reviewers(assessmentId) {
+      const rows = await db().query<{ email: string; name: string; added_at: unknown }>(
+        `select v.email, r.name, v.added_at from assessment_reviewers v join recruiters r on r.email = v.email
+          where v.assessment_id = $1 order by v.added_at`,
+        [assessmentId],
+      );
+      return rows.map((r) => ({ email: r.email, name: r.name, addedAt: iso(r.added_at) }));
+    },
+    async sharedWith(email) {
+      const rows = await db().query<AssessmentRow & { role_title: string; owner_name: string }>(
+        `select ${ASSESSMENT_COLS}, r.title as role_title, rc.name as owner_name
+           from assessment_reviewers v join assessments a on a.id = v.assessment_id
+           join roles r on r.id = a.role_id join recruiters rc on rc.email = a.recruiter_email
+          where v.email = $1 order by v.added_at desc`,
+        [email],
+      );
+      return rows.map((r) => ({ ...toAssessment(r), roleTitle: r.role_title, ownerName: r.owner_name }));
+    },
+    async access(email, assessmentId) {
+      const rows = await db().query<AssessmentRow & { reviewer: string | null }>(
+        `select ${ASSESSMENT_COLS}, v.email as reviewer from assessments a
+           left join assessment_reviewers v on v.assessment_id = a.id and v.email = $2
+          where a.id = $1 and (a.recruiter_email = $2 or v.email is not null)`,
+        [assessmentId, email],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      return { assessment: toAssessment(r), as: r.recruiter_email === email ? "owner" : "reviewer" };
+    },
+    async inviteAccess(email, inviteId) {
+      const rows = await db().query<InviteRow>(`select ${INVITE_COLS} from assessment_invites i where i.id = $1`, [
+        inviteId,
+      ]);
+      if (!rows[0]) return null;
+      const a = await this.access(email, rows[0].assessment_id);
+      return a ? { invite: toInvite(rows[0]), as: a.as } : null;
+    },
+    async invitesOf(assessmentId) {
+      const rows = await db().query<InviteRow>(
+        `select ${INVITE_COLS} from assessment_invites i where i.assessment_id = $1 order by i.sent_at, i.slug`,
+        [assessmentId],
+      );
+      return rows.map(toInvite);
+    },
+
+    async addPin(inviteId, itemId, author, x, y, note, id, now) {
+      await db().query(
+        "insert into assessment_pins (id, invite_id, item_id, author_email, x, y, note, at) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [id, inviteId, itemId, author, x, y, note, now.toISOString()],
+      );
+    },
+    async pins(inviteId) {
+      const rows = await db().query<{
+        id: string;
+        item_id: string;
+        author_email: string;
+        x: unknown;
+        y: unknown;
+        note: string;
+        at: unknown;
+      }>("select id, item_id, author_email, x, y, note, at from assessment_pins where invite_id = $1 order by at, id", [
+        inviteId,
+      ]);
+      return rows.map((r) => ({
+        id: r.id,
+        itemId: r.item_id,
+        author: r.author_email,
+        x: Number(r.x),
+        y: Number(r.y),
+        note: r.note,
+        at: iso(r.at),
+      }));
+    },
+
+    async putMedia(m, now) {
+      await db().query(
+        `insert into assessment_media (id, invite_id, item_id, kind, mime, size, seconds, bytes, transcript, transcript_source, flags, created_at, purge_after)
+         values ($1, $2, $3, $4, $5, $6, $7, decode($8, 'base64'), $9, $10, $11, $12, $13)`,
+        [
+          m.id,
+          m.inviteId,
+          m.itemId,
+          m.kind,
+          m.mime,
+          m.bytes.byteLength,
+          m.seconds,
+          toB64(m.bytes),
+          m.transcript,
+          m.transcriptSource,
+          JSON.stringify(m.flags ?? []),
+          now.toISOString(),
+          m.kind === "recording" ? null : new Date(now.getTime() + 90 * 86_400_000).toISOString(),
+        ],
+      );
+    },
+    async media(inviteId) {
+      const rows = await db().query<MediaRow>(
+        `select ${MEDIA_COLS} from assessment_media where invite_id = $1 order by created_at, id`,
+        [inviteId],
+      );
+      return rows.map(toMedia);
+    },
+    async mediaMeta(id) {
+      const rows = await db().query<MediaRow>(`select ${MEDIA_COLS} from assessment_media where id = $1`, [id]);
+      return rows[0] ? toMedia(rows[0]) : null;
+    },
+
+    async awardBadge(b) {
+      return (
+        (
+          await db().query(
+            `insert into candidate_badges (invite_id, slug, skill, company, score_pct, shown, earned_at)
+             values ($1, $2, $3, $4, $5, false, $6) on conflict (invite_id) do nothing returning invite_id`,
+            [b.inviteId, b.slug, b.skill, b.company, b.scorePct, b.earnedAt],
+          )
+        ).length > 0
+      );
+    },
+    async badges(slug, onlyShown) {
+      const rows = await db().query<BadgeRow>(
+        `select invite_id, slug, skill, company, score_pct, shown, earned_at from candidate_badges
+          where slug = $1 ${onlyShown ? "and shown" : ""} order by earned_at desc`,
+        [slug],
+      );
+      return rows.map(toBadge);
+    },
+    async showBadge(slug, inviteId, shown) {
+      return (
+        (
+          await db().query(
+            "update candidate_badges set shown = $3 where invite_id = $1 and slug = $2 returning invite_id",
+            [inviteId, slug, shown],
+          )
+        ).length > 0
+      );
+    },
+    async addPractice(slug, p) {
+      await db().query(
+        "insert into practice_attempts (id, slug, template_id, score, max, at) values ($1, $2, $3, $4, $5, $6)",
+        [p.id, slug, p.templateId, p.score, p.max, p.at],
+      );
+    },
+    async practice(slug, limit) {
+      const rows = await db().query<{ id: string; template_id: string; score: unknown; max: number; at: unknown }>(
+        "select id, template_id, score, max, at from practice_attempts where slug = $1 order by at desc limit $2",
+        [slug, limit],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        templateId: r.template_id,
+        score: Number(r.score),
+        max: r.max,
+        at: iso(r.at),
+      }));
     },
   };
 }

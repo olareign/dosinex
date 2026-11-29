@@ -13,6 +13,7 @@ import {
   type HiringResult,
 } from "@/app/(recruit)/recruit/hiring-actions";
 import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
+import { TaskSettings } from "./TaskSettings";
 import {
   ITEM_KINDS,
   KIND_LABEL,
@@ -22,6 +23,7 @@ import {
   type Item,
   type ItemInput,
   type ItemKind,
+  TASK_KINDS,
 } from "@/content/assessments";
 
 function Status({ state }: { state: HiringResult | null }) {
@@ -173,6 +175,7 @@ export function ItemEditor({
         ...blank,
         prompt: it.prompt,
         section: it.section,
+        config: blank.config,
         options: hasOptions(kind) && it.options.length >= 2 ? it.options : blank.options,
       });
     });
@@ -428,7 +431,10 @@ export function ItemEditor({
             </label>
           </div>
         )}
-        {!isAutoKind(it.kind) && it.kind !== "short" && (
+        {TASK_KINDS.includes(it.kind) && (
+          <TaskSettings kind={it.kind} config={it.config} onChange={(config) => set({ config })} />
+        )}
+        {!isAutoKind(it.kind) && it.kind !== "short" && it.kind !== "code" && (
           <div style={{ display: "grid", gap: 8 }}>
             <span className="hr-field">
               Scoring guide <small>what earns points; the assistant marks against this and you confirm</small>
@@ -549,7 +555,7 @@ export function AddQuestion({ assessmentId, position }: { assessmentId: string; 
         <button type="button" className="sp-btn sp-btn--primary" onClick={add} disabled={pending}>
           {pending ? "Adding…" : "+ Add question"}
         </button>
-        <span className="hr-fine">Coding and design tasks are coming next.</span>
+        <span className="hr-fine">Tasks: coding, front-end, design, system design, video or voice.</span>
       </div>
       <Status state={state} />
     </div>

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProfilePage } from "@/components/public/ProfilePage";
+import { SkillBadges } from "@/components/public/SkillBadges";
+import { hiring } from "@/lib/store";
 import { publicSiteUrl } from "@/lib/env";
 import { jsonLd, pageDescription, personJsonLd } from "@/lib/seo";
 import { isDemoSlug } from "@/content/schemas";
@@ -52,6 +54,11 @@ export default async function PublicProfile({ params }: Props) {
         type="application/ld+json"
         // Structured data for search engines: who this page is about.
         dangerouslySetInnerHTML={{ __html: jsonLd(personJsonLd(site, url)) }}
+      />
+      <SkillBadges
+        badges={await hiring()
+          .badges(slug, true)
+          .catch(() => [])}
       />
       <ProfilePage site={site} slug={slug} basePath={`/${slug}`} />
     </>

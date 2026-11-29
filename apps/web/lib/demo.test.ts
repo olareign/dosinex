@@ -107,6 +107,44 @@ describe("demo assessments", () => {
     );
     // "Role check" stays a draft: no invitations.
     expect(states.some((x) => x.title === "Role check")).toBe(false);
+    // The task checks: submitted answers to review, an open one for the demo professional.
+    expect(at("zainab", "Software developer check")).toBe("submitted");
+    expect(at("amaka", "Product design check")).toBe("submitted");
+    expect(at("chidi", "Front-end developer check")).toBe("submitted");
+    expect(at("tolu", "Customer support check")).toBe("invited");
+    expect(at("tolu", "Payments API basics")).toBe("submitted");
+  });
+
+  it("seeds strict-check stills, a recording, reviewers who differ, a shared assessment and a hidden badge", async () => {
+    await seedDemo(NOW);
+    const { hiring } = await import("./store");
+    const { disagreements } = await import("@/content/assessments");
+    const { DEMO_RECRUITER_EMAIL } = await import("@/content/demo-seed");
+    const { db } = await import("./db");
+    const inv = (
+      await db().query<{ id: string; assessment_id: string }>(
+        "select i.id, i.assessment_id from assessment_invites i join assessments a on a.id = i.assessment_id where i.slug = 'demo-zainab' and a.title = 'Software developer check'",
+      )
+    )[0]!;
+    const media = await hiring().media(inv.id);
+    expect(media.filter((m) => m.kind === "camera")).toHaveLength(6);
+    expect(media.some((m) => m.flags.includes("A phone is visible"))).toBe(true);
+    const items = await hiring().items(inv.assessment_id);
+    expect(disagreements(items, await hiring().marks(inv.id), DEMO_RECRUITER_EMAIL).size).toBe(1);
+    expect((await hiring().sharedWith(DEMO_RECRUITER_EMAIL)).map((a) => a.title)).toEqual([
+      "Front-end developer check",
+    ]);
+    const badges = await hiring().badges("demo-tolu", false);
+    expect(badges).toEqual([expect.objectContaining({ skill: "Payments APIs", shown: false, scorePct: 100 })]);
+    expect(await hiring().badges("demo-tolu", true)).toEqual([]);
+    const amaka = (
+      await db().query<{ id: string }>(
+        "select i.id from assessment_invites i join assessments a on a.id = i.assessment_id where i.slug = 'demo-amaka' and a.title = 'Product design check'",
+      )
+    )[0]!;
+    expect((await hiring().media(amaka.id)).filter((m) => m.kind === "recording")[0]?.transcript).toMatch(
+      /savings app/,
+    );
   });
 });
 

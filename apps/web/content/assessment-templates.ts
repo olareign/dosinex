@@ -1,4 +1,5 @@
 import type { ItemInput } from "./assessments";
+import { DESIGN_ITEMS, DEV_ITEMS, FRONTEND_ITEMS, SUPPORT_ITEMS } from "./task-templates";
 
 /*
  * Starting points by profession (ASM-06). Short on purpose: a recruiter edits them or asks the assistant for more.
@@ -263,6 +264,38 @@ export const TEMPLATES: readonly Template[] = [
         points: 10,
       },
     ],
+  },
+  {
+    id: "software-developer",
+    label: "Software developer",
+    match: /backend|software|developer|engineer.*(node|python|java)|node\.?js|api/i,
+    title: "Software developer check",
+    timeLimitMin: 60,
+    items: DEV_ITEMS,
+  },
+  {
+    id: "frontend-developer",
+    label: "Front-end developer",
+    match: /front.?end|react|web developer|javascript|ui developer/i,
+    title: "Front-end developer check",
+    timeLimitMin: 50,
+    items: FRONTEND_ITEMS,
+  },
+  {
+    id: "product-designer",
+    label: "Product designer",
+    match: /design|ux|ui\b|figma|product designer/i,
+    title: "Product design check",
+    timeLimitMin: 50,
+    items: DESIGN_ITEMS,
+  },
+  {
+    id: "customer-support",
+    label: "Customer support",
+    match: /support|customer|call cent|service rep|helpdesk/i,
+    title: "Customer support check",
+    timeLimitMin: 30,
+    items: SUPPORT_ITEMS,
   },
   {
     id: "general",

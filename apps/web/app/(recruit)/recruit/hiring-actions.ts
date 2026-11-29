@@ -7,9 +7,10 @@ import { z } from "zod";
 import { ItemInput, RoleInput, Stage, STAGE_LABEL, type ItemKind } from "@/content/assessments";
 import { parsePlainQuestions, templateById } from "@/content/assessment-templates";
 import { Slug } from "@/content/schemas";
+import { TASK_BLANK } from "@/content/task-blanks";
 import { recordActivity } from "@/lib/activity";
 import { draftAssessment } from "@/lib/assessment-ai";
-import { addToRole, confirmMark, markReplied, scheduleAssessment, suggest, undoReplied } from "@/lib/hiring";
+import { addToRole, confirmMark, markReplied, rerunCode, scheduleAssessment, suggest, undoReplied } from "@/lib/hiring";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring, recruiters } from "@/lib/store";
 
@@ -338,6 +339,7 @@ const BLANK: Record<ItemKind, () => ItemInput> = {
     guide: [{ text: "", points: 10 }],
     points: 10,
   }),
+  ...TASK_BLANK,
 };
 export async function blankItem(kind: ItemKind): Promise<ItemInput> {
   return BLANK[kind]();
@@ -557,4 +559,115 @@ export async function saveRecruiterProfileAction(_: HiringResult | null, form: F
   await recruiters().updateProfile(ctx.email, p.data.name, p.data.company);
   revalidatePath("/recruit", "layout");
   return { ok: true, notice: "Saved. Candidates see this name and company from now on." };
+}
+
+// ── Strict checks, the skill badge and other reviewers ─────────────────────
+
+const StrictInput = z.object({
+  camera: z.boolean(),
+  screen: z.boolean(),
+  badgeSkill: z.string().trim().max(60, "Keep the skill under 60 characters"),
+});
+
+export async function saveStrictAction(assessmentId: unknown, raw: unknown): Promise<HiringResult> {
+  const ctx = await active();
+  if (!ctx) return { ok: false, error: EXPIRED };
+  const a = Id.safeParse(assessmentId);
+  const p = StrictInput.safeParse(raw);
+  if (!a.success) return { ok: false, error: NOT_FOUND };
+  if (!p.success) return { ok: false, error: p.error.issues[0]!.message, field: fieldErrors(p.error) };
+  const out = await hiring().setStrict(
+    ctx.email,
+    a.data,
+    { camera: p.data.camera, screen: p.data.screen },
+    p.data.badgeSkill,
+    new Date(),
+  );
+  if (out === "locked")
+    return { ok: false, error: "Someone has started this assessment, so its checks can no longer change." };
+  if (!out) return { ok: false, error: NOT_FOUND };
+  revalidatePath(`/recruit/assessments/${a.data}`);
+  return { ok: true, notice: "Saved." };
+}
+
+export async function addReviewerAction(assessmentId: unknown, email: unknown): Promise<HiringResult> {
+  const ctx = await active();
+  if (!ctx) return { ok: false, error: EXPIRED };
+  const a = Id.safeParse(assessmentId);
+  const e = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter their work email, e.g. ada@company.com")
+    .max(254)
+    .safeParse(email);
+  if (!a.success) return { ok: false, error: NOT_FOUND };
+  if (!e.success) return { ok: false, error: e.error.issues[0]!.message, field: { email: e.error.issues[0]!.message } };
+  const out = await hiring().addReviewer(ctx.email, a.data, e.data, new Date());
+  if (out === false) return { ok: false, error: NOT_FOUND };
+  if (out === "self")
+    return { ok: false, error: "You already review your own assessment.", field: { email: "That is you" } };
+  if (out === "no-account")
+    return {
+      ok: false,
+      error: "There is no recruiter account with that email. Ask them to sign up as a recruiter first, then add them.",
+      field: { email: "No recruiter account with this email" },
+    };
+  revalidatePath(`/recruit/assessments/${a.data}`);
+  return {
+    ok: true,
+    notice:
+      out === "exists" ? "They already review this assessment." : "Added. They can now see the results and give marks.",
+  };
+}
+
+export async function removeReviewerAction(assessmentId: unknown, email: unknown): Promise<HiringResult> {
+  const ctx = await active();
+  if (!ctx) return { ok: false, error: EXPIRED };
+  const a = Id.safeParse(assessmentId);
+  if (!a.success || typeof email !== "string") return { ok: false, error: NOT_FOUND };
+  if (!(await hiring().removeReviewer(ctx.email, a.data, email.toLowerCase()))) return { ok: false, error: NOT_FOUND };
+  revalidatePath(`/recruit/assessments/${a.data}`);
+  return { ok: true, notice: "Removed. Their marks so far stay in the record." };
+}
+
+export async function rerunCodeAction(inviteId: unknown, itemId: unknown): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  const i = Id.safeParse(inviteId);
+  const it = Id.safeParse(itemId);
+  if (!i.success || !it.success) return { ok: false, error: NOT_FOUND };
+  const out = await rerunCode(ctx.recruiter, i.data, it.data);
+  if (!out.ok) return out;
+  revalidatePath(`/recruit/review/${i.data}`);
+  return { ok: true };
+}
+
+const PinInput = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  note: z.string().trim().min(1, "Write a note for this pin").max(500, "Keep it under 500 characters"),
+});
+
+/** A reviewer's comment pinned on a design answer. Owner and reviewers only; append-only. */
+export async function addPinAction(
+  inviteId: unknown,
+  itemId: unknown,
+  x: unknown,
+  y: unknown,
+  note: unknown,
+): Promise<HiringResult> {
+  const ctx = await getRecruitContext();
+  const i = Id.safeParse(inviteId);
+  const it = Id.safeParse(itemId);
+  const p = PinInput.safeParse({ x, y, note });
+  if (!i.success || !it.success) return { ok: false, error: NOT_FOUND };
+  if (!p.success) return { ok: false, error: p.error.issues[0]!.message };
+  const acc = await hiring().inviteAccess(ctx.email, i.data);
+  const item = acc
+    ? (await hiring().items(acc.invite.assessmentId)).find((x) => x.id === it.data && x.kind === "design")
+    : null;
+  if (!acc || !item || acc.invite.status !== "submitted") return { ok: false, error: NOT_FOUND };
+  await hiring().addPin(i.data, it.data, ctx.email, p.data.x, p.data.y, p.data.note, randomUUID(), new Date());
+  revalidatePath(`/recruit/review/${i.data}`);
+  return { ok: true };
 }

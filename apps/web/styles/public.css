@@ -730,3 +730,39 @@
 .sp-titleblock .sp-label {
   overflow-wrap: anywhere;
 }
+
+/* "Skill checked" badges (assessments, canvas C4) */
+.pub-skills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  background: var(--paper-raised, #fff);
+  border-bottom: 1px solid var(--hairline, #e2e8f0);
+  font-size: 0.86rem;
+}
+.pub-skills-lb {
+  font-weight: 600;
+  color: var(--ink-muted, #475569);
+}
+.pub-skills ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pub-skills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #15803d 12%, transparent);
+  color: #15803d;
+}
+.pub-skills li span {
+  color: var(--ink-muted, #475569);
+}

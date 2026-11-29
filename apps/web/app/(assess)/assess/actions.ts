@@ -3,7 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { EventKind } from "@/content/assessments";
-import { logEvent, saveAnswer, startAttempt, submitAttempt, type EventOutcome } from "@/lib/hiring";
+import { mediaTicket } from "@/lib/assess-api";
+import {
+  logEvent,
+  myInvite,
+  runVisibleTests,
+  saveAnswer,
+  startAttempt,
+  submitAttempt,
+  writable,
+  type EventOutcome,
+} from "@/lib/hiring";
 import { requireAccount } from "@/lib/session";
 import { hiring } from "@/lib/store";
 
@@ -97,4 +107,51 @@ export async function candidateNoteAction(inviteId: unknown, note: unknown): Pro
   if (!n.success) return { ok: false, error: n.error.issues[0]!.message };
   if (!(await hiring().noteFromCandidate(s, i.data, n.data))) return { ok: false, error: NOT_FOUND };
   return { ok: true, notice: "Your note was added. The recruiter sees it beside the record." };
+}
+
+/** "Run tests" on a coding question: the visible tests only, on the API's runner. */
+export async function runTestsAction(inviteId: unknown, itemId: unknown, value: unknown) {
+  const s = await slug();
+  const i = Id.safeParse(inviteId);
+  const it = Id.safeParse(itemId);
+  if (!i.success || !it.success) return { ok: false as const, error: NOT_FOUND };
+  return runVisibleTests(s, i.data, it.data, value);
+}
+
+const Scope = z.union([z.literal("camera"), z.literal("screen"), z.string().regex(/^recording:[0-9a-f-]{36}$/)]);
+
+/**
+ * A five-minute ticket for this browser to send one recording or snapshot straight to the API. Given only for an
+ * attempt in progress that is the person's own, and only for what the assessment asks for.
+ */
+export async function mediaTicketAction(
+  inviteId: unknown,
+  scope: unknown,
+): Promise<{ ok: true; url: string; token: string } | { ok: false; error: string }> {
+  const s = await slug();
+  const i = Id.safeParse(inviteId);
+  const sc = Scope.safeParse(scope);
+  if (!i.success || !sc.success) return { ok: false, error: NOT_FOUND };
+  const inv = await myInvite(s, i.data);
+  if (!inv || !writable(inv, new Date())) return { ok: false, error: "Time is up for this assessment." };
+  if (sc.data.startsWith("recording:")) {
+    const item = (await hiring().items(inv.assessmentId)).find((x) => x.id === sc.data.slice(10));
+    if (item?.kind !== "recording") return { ok: false, error: NOT_FOUND };
+  } else if (!inv.assessment.strict[sc.data as "camera" | "screen"]) return { ok: false, error: NOT_FOUND };
+  const t = mediaTicket("media-put", inv.id, sc.data);
+  if (!t) return { ok: false, error: "Recording is not available right now. Try again in a moment." };
+  return { ok: true, ...t };
+}
+
+/** A playback link for the person's own recording, while they review it before submitting. */
+export async function myMediaUrlAction(inviteId: unknown, mediaId: unknown): Promise<string | null> {
+  const s = await slug();
+  const i = Id.safeParse(inviteId);
+  const m = Id.safeParse(mediaId);
+  if (!i.success || !m.success) return null;
+  const inv = await myInvite(s, i.data);
+  const meta = inv ? await hiring().mediaMeta(m.data) : null;
+  if (!meta || meta.inviteId !== i.data || meta.kind !== "recording") return null;
+  const t = mediaTicket("media-get", meta.id, "");
+  return t ? `${t.url}?t=${encodeURIComponent(t.token)}` : null;
 }

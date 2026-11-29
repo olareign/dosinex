@@ -154,3 +154,19 @@ Built on 28 Nov 2026 (were gaps): the reminder email (ASM-07, `lib/hiring.ts` `s
 screen (ASM-16, `components/hiring/ExtraTime.tsx`), the recruiter's message with the invitation, and "Preview as
 candidate". **Reminder timing limit:** Vercel's free plan runs jobs once a day, so a reminder can go out up to a day
 earlier than the hour chosen. An hourly job on a paid plan removes that.
+
+## Phase B and C (built 29 Nov 2026)
+
+New question kinds, each with settings in `assessment_items.config` (validated by `content/assessments.ts`):
+
+- **Coding task** (`code`): function name, languages (JavaScript, TypeScript, Python), starter code, tests (arguments as a JSON list, expected value as JSON, hidden or visible, weight), time per test. "Run tests" runs visible tests on the API; all tests run on submit.
+- **Front-end task** (`frontend`): HTML, CSS and JavaScript tabs with a sealed preview frame (`sandbox="allow-scripts"`, a content policy that blocks every request out). Marked with the guide.
+- **Design task** (`design`): `studio` (screens, shapes, layers, properties, links between screens, Play for a clickable prototype; stored as a JSON scene) or `critique` (the recruiter attaches a PNG/JPEG; the person drops numbered pins with notes). Reviewers pin comments on studio answers.
+- **System design** (`system`): parts palette with one shape per part, arrows, 2D and tilted 3D view, "Run a flow", live checks (has a part, no direct arrow, can reach).
+- **Video or voice answer** (`recording`): length, takes; live browser transcript, optional Whisper.
+
+Assessment settings: **strict checks** (camera, whole screen) and a **Skill checked** badge name. Several **reviewers** per assessment. **Practice tests** on the professional's Assessments page.
+
+### What is verified
+
+Unit and integration tests: the runner against real code (endless loops, missing functions, no access to `process`/`fetch`/`require`, Python with no environment and no `js` module), media upload rules against a real Postgres (types, sizes, takes, attempt state, strict settings, 90-day purge), reviewer access (a stranger gets not-found), grading, recordings that must belong to the attempt, badges. Not verified: Whisper and Claude snapshot notes against live accounts (off until their keys are set), and camera/screen capture on real phones. Manual live check before relying on them: record one answer and take one strict-check attempt in production and open both on the review page.

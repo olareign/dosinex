@@ -4,6 +4,7 @@ import { NewAssessmentBar } from "@/components/hiring/NewAssessmentBar";
 import { TEMPLATES } from "@/content/assessment-templates";
 import { FilterBar } from "@/components/recruit/FilterBar";
 import { assessmentHub, type HubStatus } from "@/lib/hiring";
+import { hiring } from "@/lib/store";
 import { paginate } from "@/lib/featured-query";
 import { getRecruitContext } from "@/lib/recruit-context";
 
@@ -23,7 +24,7 @@ export default async function AssessmentsHub({ searchParams }: Props) {
   const sp = await searchParams;
   const { recruiter, access } = await getRecruitContext();
   const now = new Date();
-  const hub = await assessmentHub(recruiter, now);
+  const [hub, shared] = await Promise.all([assessmentHub(recruiter, now), hiring().sharedWith(recruiter.email)]);
   const toMark = hub.rows.reduce((n, r) => n + r.waiting, 0);
   const q = (sp.s ?? "").trim().toLowerCase();
   const filtered = hub.rows
@@ -65,6 +66,27 @@ export default async function AssessmentsHub({ searchParams }: Props) {
         disabled={!access.active}
         initialStart={TEMPLATES.some((t) => t.id === sp.template) ? sp.template : "draft"}
       />
+
+      {shared.length > 0 && (
+        <section className="hr-card hr-pad" aria-label="Shared with you">
+          <b>Shared with you to mark</b>
+          <ul className="hr-list" style={{ display: "grid", gap: 6 }}>
+            {shared.map((a) => (
+              <li key={a.id} className="hr-row" style={{ justifyContent: "space-between" }}>
+                <span style={{ minWidth: 0 }}>
+                  <b>{a.title}</b>{" "}
+                  <span className="hr-fine">
+                    · {a.roleTitle} · from {a.ownerName}
+                  </span>
+                </span>
+                <Link href={`/recruit/assessments/${a.id}/results`} className="sp-btn sp-btn--ghost">
+                  Results
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="hr-kpis hr-kpis--4" aria-label="At a glance">
         <div className={`hr-card hr-kpi${toMark ? " hr-kpi--bad" : ""}`}>

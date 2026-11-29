@@ -9,6 +9,7 @@ import { requireAccount } from "@/lib/session";
 import { hiring } from "@/lib/store";
 // The test screens' styles (ax-*) live with the hiring styles; the dashboard layout does not load them.
 import "@/styles/hiring.css";
+import "@/styles/tasks.css";
 
 export const metadata = { title: "Assessment" };
 
