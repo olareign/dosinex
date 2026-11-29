@@ -22,11 +22,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
       title="Choose a new password"
       lead={valid && token ? "You will be signed out everywhere and sign in again with it." : undefined}
     >
-      {valid && token ? (
-        <ResetForm token={token} />
-      ) : (
-        <ExpiredLink />
-      )}
+      {valid && token ? <ResetForm token={token} /> : <ExpiredLink />}
     </AuthPanel>
   );
 }

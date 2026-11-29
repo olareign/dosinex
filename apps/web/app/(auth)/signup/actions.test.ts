@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   register: vi.fn(),
   signIn: vi.fn(),
   allowed: true,
+  human: "off" as "ok" | "off" | "failed" | "unavailable",
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next-auth", () => ({ AuthError: class AuthError extends Error {} }));
@@ -15,6 +16,10 @@ vi.mock("@/lib/recruiters", async (importOriginal) => ({
 }));
 vi.mock("@/lib/env", () => ({ isAdminEmail: () => false }));
 vi.mock("@/lib/ratelimit", () => ({ allowSignup: async () => state.allowed, clientIp: () => "203.0.113.9" }));
+vi.mock("@/lib/turnstile", async (importOriginal) => ({
+  turnstileMessage: (await importOriginal<typeof import("@/lib/turnstile")>()).turnstileMessage,
+  verifyTurnstile: async () => state.human,
+}));
 
 const { signUp } = await import("./actions");
 
@@ -38,6 +43,7 @@ beforeEach(() => {
   // The real signIn ends in a redirect, which Next throws; the action lets that through.
   state.signIn.mockReset().mockRejectedValue(new Error("NEXT_REDIRECT"));
   state.allowed = true;
+  state.human = "off";
 });
 
 describe("signUp: agreeing to the terms", () => {
@@ -117,7 +123,10 @@ describe("signUpRecruiter", () => {
   it("creates the account and signs in to the recruiter area", async () => {
     const { signUpRecruiter } = await import("./actions");
     await expect(signUpRecruiter({}, recruiterForm())).rejects.toThrow("NEXT_REDIRECT");
-    expect(state.register.mock.calls[0]![0]).toMatchObject({ email: "chi@example.com", input: { name: "Chi Eze", company: "Brightpath" } });
+    expect(state.register.mock.calls[0]![0]).toMatchObject({
+      email: "chi@example.com",
+      input: { name: "Chi Eze", company: "Brightpath" },
+    });
     expect(state.signIn.mock.calls[0]![1]).toMatchObject({ redirectTo: "/recruit" });
   });
 
@@ -125,5 +134,20 @@ describe("signUpRecruiter", () => {
     const { signUpRecruiter } = await import("./actions");
     state.register.mockResolvedValue({ ok: false, reason: "EMAIL_TAKEN" });
     expect((await signUpRecruiter({}, recruiterForm())).fieldErrors?.email).toMatch(/already has an account/);
+  });
+});
+
+describe("bot check", () => {
+  it("refuses a sign-up that fails the human check, before any account is created", async () => {
+    state.human = "failed";
+    const out = await signUp({}, form());
+    expect(out.formError).toMatch(/human/i);
+    expect(state.register).not.toHaveBeenCalled();
+  });
+
+  it("refuses with a try-again message when Cloudflare cannot answer", async () => {
+    state.human = "unavailable";
+    expect((await signUp({}, form())).formError).toMatch(/try again/i);
+    expect(state.register).not.toHaveBeenCalled();
   });
 });

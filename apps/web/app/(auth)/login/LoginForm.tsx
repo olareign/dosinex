@@ -5,6 +5,8 @@ import { useActionState } from "react";
 import { Field } from "@/components/sp/Field";
 import { PasswordInput } from "@/components/sp/PasswordInput";
 import { SubmitButton } from "@/components/sp/SubmitButton";
+import { Turnstile } from "@/components/sp/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { signInWithPassword, type PasswordLoginState } from "./actions";
 
 /** Username-or-email and password: the everyday way in. */
@@ -44,6 +46,7 @@ export function LoginForm() {
         Forgot your password?
       </Link>
       <div>
+        <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </div>
     </form>

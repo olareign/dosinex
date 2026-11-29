@@ -8,6 +8,7 @@ import { registerAccount } from "@/lib/accounts";
 import { signIn } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/env";
 import { allowSignup, clientIp } from "@/lib/ratelimit";
+import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 import { registerRecruiter, RecruiterInput } from "@/lib/recruiters";
 
 export type SignupField = "name" | "email" | "slug" | "headline" | "password" | "agree";
@@ -62,7 +63,10 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
   }
   const data = parsed.data;
 
-  if (!(await allowSignup(clientIp(await headers())))) {
+  const ip = clientIp(await headers());
+  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip));
+  if (human) return { values, formError: human };
+  if (!(await allowSignup(ip))) {
     return { values, formError: "Too many sign-ups from this network. Try again in an hour." };
   }
 
@@ -119,7 +123,10 @@ export async function signUpRecruiter(_prev: RecruiterSignupState, formData: For
     for (const issue of parsed.error.issues) fieldErrors[issue.path[0] as RecruiterSignupField] ??= issue.message;
     return { values, fieldErrors };
   }
-  if (!(await allowSignup(clientIp(await headers())))) {
+  const ip = clientIp(await headers());
+  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip));
+  if (human) return { values, formError: human };
+  if (!(await allowSignup(ip))) {
     return { values, formError: "Too many sign-ups from this network. Try again in an hour." };
   }
   const { email, password, name, company } = parsed.data;

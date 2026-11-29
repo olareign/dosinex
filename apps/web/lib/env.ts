@@ -29,6 +29,8 @@ const EnvSchema = z
     NEXT_PUBLIC_SITE_URL: optional(z.url()),
     /** Postgres (Neon): accounts, sign-in details, enquiries, pages, stats history. Vercel's Neon integration sets it. */
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "Must start with postgres:// or postgresql://"),
+    /** Cloudflare Turnstile (bot check on sign-in and sign-up). Without the secret the check is off. */
+    TURNSTILE_SECRET_KEY: optional(z.string().min(10)),
     /** Shared secret for the daily job at /api/cron/stats; Vercel sends it as a bearer token. At least 32 characters. */
     CRON_SECRET: optional(z.string().min(32, "CRON_SECRET must be at least 32 characters")),
     /** AI tailoring of a CV to a job. Groq writes for everyone; Claude (Anthropic) writes for Pro accounts. */
