@@ -121,3 +121,14 @@ Owner agreed to the five recommendations.
 | Region | Render Virginia, next to Neon us-east-1 | Latency |
 | Redis | No Key Value created: the free one is taken (another product, Ohio). Jobs stay off until a Virginia Starter Key Value exists | Paid choice is the owner's |
 | First deploy | `SKIP_MIGRATIONS=true`; 0008–0010 applied by hand after a Neon backup | Owner approves production schema changes |
+
+## Sidebar and long assessments (29 Nov 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Recruiter sidebar | Same dark indigo palette as the professional sidebar (stays dark in both themes); flex column so the tablet toggle no longer leaves gaps | Owner: recruiter sidebar "looks off", wants the coloured one |
+| Question map | Filter (All · To do · Flagged), groups by section or blocks of ten with their own progress; same map as a bottom sheet on phones | Owner: 10+ questions got messy; phones had no way to jump |
+| Flags | Kept on the device (localStorage), read after mount | A refresh should not lose a note to self; never sent to the recruiter |
+| Submit check | Names the unanswered and flagged question numbers | Fewer accidental blank answers |
+| Builder | From 6 questions, each folds to one line; outline grouped by section, numbers only on narrow screens | Same problem on the recruiter side |
+| Demo | Backend engineering check has 12 questions in two sections | The demo must show every feature |

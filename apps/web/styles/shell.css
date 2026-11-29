@@ -119,23 +119,43 @@
 
 /* ── Recruiter workspace shell ─────────────────────────────────────────── */
 .rs {
+  /* The same coloured menu as the professional dashboard (styles/cms.css): it stays dark in both themes. */
+  --side-bg: #0f1033;
+  --side-bg-2: #0a0b24;
+  --side-ink: #c5c9ee;
+  --side-muted: #8087b8;
+  --side-line: rgba(255, 255, 255, 0.09);
+  --side-hover: rgba(255, 255, 255, 0.07);
+  --side-active: rgba(129, 140, 248, 0.2);
+  --side-accent: #a5b4fc;
+  --side-paint:
+    radial-gradient(280px 240px at 0 0, rgba(99, 102, 241, 0.4), transparent 70%),
+    radial-gradient(260px 280px at 100% 100%, rgba(139, 92, 246, 0.24), transparent 70%),
+    linear-gradient(180deg, var(--side-bg), var(--side-bg-2));
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100dvh;
 }
+[data-theme="blueprint"] .rs {
+  --side-bg: #0b0d26;
+  --side-bg-2: #070815;
+}
+/* A column: toggle (tablet only), brand, the menu taking the free height, then Settings and Log out at the bottom. */
 .rs-side {
   position: sticky;
   top: 0;
   align-self: start;
   height: 100dvh;
   overflow-y: auto;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   padding: 18px 14px;
-  background: var(--paper-raised);
-  border-right: 1px solid var(--hairline);
+  color: var(--side-ink);
+  background: var(--side-paint);
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 .rs-brand {
   display: inline-flex;
@@ -147,19 +167,22 @@
 .rs-tag {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: rgba(165, 180, 252, 0.16);
+  color: var(--side-accent);
   font: 700 0.7rem/1.4 var(--font-sans);
 }
 .rs-nav {
+  flex: 1;
   display: grid;
   gap: 2px;
   align-content: start;
 }
 .rs-label {
-  margin: 14px 10px 4px;
-  font: 600 0.72rem/1 var(--font-sans);
-  color: var(--ink-muted);
+  margin: 16px 10px 6px;
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--side-muted);
 }
 .rs-label:first-child {
   margin-top: 0;
@@ -171,35 +194,65 @@
   gap: 11px;
   min-height: 40px;
   padding: 0 10px;
+  position: relative;
   border-radius: 10px;
-  color: var(--ink-muted);
+  color: var(--side-ink);
   font: 500 0.92rem/1 var(--font-sans);
   text-decoration: none;
   cursor: pointer;
   list-style: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.rs-nav svg,
+.rs-bottom svg {
+  flex: none;
+  color: var(--side-muted);
+  transition: color 0.15s;
 }
 .rs-group > summary::-webkit-details-marker {
   display: none;
 }
 .rs-nav a:hover,
 .rs-group > summary:hover {
-  background: var(--paper-sunken);
-  color: var(--ink);
+  background: var(--side-hover);
+  color: #fff;
 }
 .rs-nav a[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--side-active);
+  color: #fff;
   font-weight: 600;
 }
+.rs-nav > a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--side-accent);
+  box-shadow: 0 0 12px var(--side-accent);
+}
+.rs-nav a:hover svg,
+.rs-group > summary:hover svg,
+.rs-nav a[aria-current="page"] svg,
+.rs-bottom a:hover svg,
+.rs-bottom a[aria-current="page"] svg {
+  color: var(--side-accent);
+}
 .rs-nav a:focus-visible,
-.rs-group > summary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+.rs-group > summary:focus-visible,
+.rs-bottom a:focus-visible,
+.rs-out:focus-visible {
+  outline: 2px solid var(--side-accent);
+  outline-offset: -2px;
 }
 .rs-n {
   margin-left: auto;
   font: 600 0.75rem/1 var(--font-sans);
-  color: var(--ink-muted);
+  color: var(--side-muted);
 }
 .rs-chev {
   margin-left: 6px;
@@ -213,7 +266,7 @@
   gap: 2px;
   margin: 2px 0 6px 20px;
   padding-left: 10px;
-  border-left: 1px solid var(--hairline);
+  border-left: 1px solid var(--side-line);
 }
 .rs-sub a {
   min-height: 34px;
@@ -226,7 +279,7 @@
   white-space: nowrap;
 }
 .rs-add {
-  color: var(--blueprint) !important;
+  color: var(--side-accent) !important;
   font-weight: 600 !important;
 }
 .rs-body {
@@ -436,6 +489,9 @@
     overflow: visible;
     padding: 18px 10px;
   }
+  .rs-nav > a[aria-current="page"]::before {
+    left: -10px;
+  }
   .rs-brand {
     padding: 2px 0 2px 12px;
     overflow: hidden;
@@ -482,10 +538,10 @@
     min-width: 220px;
     margin: 0;
     padding: 8px;
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--side-line);
     border-radius: 14px;
-    background: var(--paper-raised);
-    box-shadow: var(--shadow-lift);
+    background: var(--side-paint);
+    box-shadow: 0 24px 50px -18px rgba(5, 6, 20, 0.7);
   }
 }
 
@@ -498,7 +554,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #b42318;
+  background: #ef4444;
   color: #fff;
   font: 700 0.72rem/1 var(--font-sans);
 }
@@ -509,7 +565,7 @@
   display: grid;
   gap: 2px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--side-line);
 }
 .rs-bottom a,
 .rs-out {
@@ -522,25 +578,27 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  color: var(--ink-muted);
+  color: var(--side-ink);
   font: 500 0.92rem/1 var(--font-sans);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .rs-bottom a:hover,
 .rs-out:hover {
-  background: var(--paper-sunken);
-  color: var(--ink);
+  background: var(--side-hover);
+  color: #fff;
 }
 .rs-bottom a[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--side-active);
+  color: #fff;
   font-weight: 600;
 }
-.rs-out {
-  color: #b42318;
-}
-[data-theme="blueprint"] .rs-out {
+/* Log out reads red on the dark menu: light enough for contrast (#fda29b on #0f1033 is above 7:1). */
+.rs-out,
+.rs-out svg {
   color: #fda29b;
 }
 @media (min-width: 700px) and (max-width: 1099px) {
@@ -613,9 +671,14 @@
     z-index: 60;
     width: 268px;
     min-width: 268px;
-    background: var(--paper-raised);
     padding: 18px 14px;
-    box-shadow: 24px 0 60px -24px rgba(15, 23, 42, 0.45);
+    box-shadow: 24px 0 60px -24px rgba(0, 0, 0, 0.6);
+  }
+  .rs-side .rail-toggle {
+    flex: none;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #e6e8ff;
   }
   .rs-side.open .rail-toggle {
     width: 100%;
@@ -654,7 +717,7 @@
     margin: 2px 0 6px 20px;
     padding: 0 0 0 10px;
     border: 0;
-    border-left: 1px solid var(--hairline);
+    border-left: 1px solid var(--side-line);
     border-radius: 0;
     box-shadow: none;
     background: none;

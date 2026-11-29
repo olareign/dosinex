@@ -420,6 +420,66 @@
   gap: 12px;
   scroll-margin-top: 80px;
 }
+/* A folded question: one line with its number, text and type; the whole line opens it. */
+.hr-item--folded {
+  padding: 0;
+}
+.hr-fold {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s;
+}
+.hr-fold:hover {
+  background: var(--paper-sunken);
+}
+.hr-fold:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.hr-fold-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hr-fold-text b {
+  font-weight: 600;
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hr-fold-text small {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+.hr-fold > svg {
+  color: var(--ink-muted);
+}
+.hr-ol-sec {
+  margin: 8px 8px 2px;
+  font: 600 0.72rem/1.2 var(--font-sans);
+  color: var(--ink-muted);
+}
+.hr-ol-sec:first-child {
+  margin-top: 2px;
+}
+.hr-ol-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hr-item-h {
   display: flex;
   align-items: center;
@@ -641,8 +701,27 @@
   .hr-builder {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Narrow screens: the outline becomes a row of question numbers, so it never pushes the questions far down. */
   .hr-outline {
     position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hr-outline a {
+    display: grid;
+    padding: 0;
+  }
+  .hr-outline .hr-qn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+  }
+  .hr-outline .hr-ol-text,
+  .hr-outline i,
+  .hr-ol-sec {
+    display: none;
   }
   .hr-grid2 {
     grid-template-columns: minmax(0, 1fr);
@@ -724,7 +803,7 @@
 }
 .ax-exam {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 300px;
+  grid-template-columns: 250px minmax(0, 1fr) 300px;
   min-height: 0;
 }
 .ax-nav {
@@ -734,43 +813,6 @@
   display: grid;
   gap: 12px;
   align-content: start;
-}
-.ax-nums {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.ax-nums button {
-  position: relative;
-  height: 38px;
-  border-radius: 9px;
-  border: 1px solid var(--hairline);
-  background: var(--paper-raised);
-  font: inherit;
-  font-weight: 600;
-  font-size: 0.86rem;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-.ax-nums button.d {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border-color: transparent;
-}
-.ax-nums button[aria-current="step"] {
-  background: var(--blueprint);
-  color: var(--on-blueprint);
-  border-color: transparent;
-}
-.ax-nums button.f::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f59e0b;
 }
 .ax-q {
   padding: 28px 32px;
@@ -2789,5 +2831,281 @@
   }
   .pf-acts {
     width: 100%;
+  }
+}
+
+/* ── Question map (components/assess/QuestionMap.tsx) ─────────────────────
+ * Groups of ten (or the recruiter's sections) with their own progress, and a filter for what is left, so 40
+ * questions stay as easy to scan as 8. The same map sits beside the question and opens as a sheet on a phone. */
+.qm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-content: start;
+}
+.qm-filter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--paper-sunken);
+}
+.qm-filter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-muted);
+  font: 600 0.74rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    box-shadow 0.18s;
+}
+.qm-filter button i {
+  font-style: normal;
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--paper-raised);
+}
+.qm-filter button[aria-pressed="true"] {
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+.qm-filter button[aria-pressed="true"] i {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.qm-group {
+  display: grid;
+  gap: 7px;
+}
+.qm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+.qm-head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qm-head span {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.qm-meter {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--paper-sunken);
+  overflow: hidden;
+}
+.qm-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--blueprint);
+  transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.qm-nums {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.qm-nums button {
+  position: relative;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+  font: 600 0.8rem/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    border-color 0.18s;
+}
+.qm-nums button:hover {
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.qm-nums button.d {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.qm-nums button[aria-current="step"] {
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+  border-color: transparent;
+}
+/* Flagged reads amber: due soon, the person meant to come back (the colour rule). */
+.qm-nums button.f::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px var(--paper-raised);
+}
+.qm-nums button:focus-visible,
+.qm-filter button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.qm-empty {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--paper-sunken);
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+}
+.qm-key {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+}
+.qm-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.qm-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--hairline);
+}
+.qm-sw.d {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.qm-sw.f {
+  border-radius: 50%;
+  background: #f59e0b;
+  border-color: transparent;
+}
+.qm-sw.c {
+  background: var(--blueprint);
+  border-color: transparent;
+}
+/* The nav column scrolls on its own so a long map never pushes the page. */
+.ax-nav {
+  position: sticky;
+  top: 0;
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+
+/* Overall progress: a thin bar under the test's top bar. */
+.ax-progress {
+  height: 3px;
+  background: var(--paper-sunken);
+}
+.ax-progress i {
+  display: block;
+  height: 100%;
+  background: var(--blueprint);
+  transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Phone: "Questions 7/24" opens the map as a bottom sheet. */
+.ax-mapbtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 600 0.82rem/1 var(--font-sans);
+  cursor: pointer;
+}
+.ax-sheet {
+  width: min(520px, 100vw);
+  max-width: 100vw;
+  max-height: 82dvh;
+  margin: auto auto 0;
+  padding: 0 16px 20px;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--paper-raised);
+  color: var(--ink);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.ax-sheet::backdrop {
+  background: rgba(5, 6, 20, 0.5);
+}
+.ax-sheet-h {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0 12px;
+  background: var(--paper-raised);
+}
+.ax-sheet-h h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.ax-sheet-x {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper-sunken);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ax-sheet .qm-nums button {
+  height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ax-sheet[open] {
+    animation: ax-sheet-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes ax-sheet-in {
+    from {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+}
+@media (min-width: 1001px) {
+  .ax-sheet {
+    display: none;
   }
 }
