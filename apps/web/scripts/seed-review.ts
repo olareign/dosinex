@@ -40,7 +40,8 @@ async function main(): Promise<void> {
       return "";
     }
   })();
-  if (!/(\.local\.test|^localhost|^127\.0\.0\.1)$/.test(host)) fail(`refusing to seed a non-local database (${host || "no DATABASE_URL"})`);
+  if (!/(\.local\.test|^localhost|^127\.0\.0\.1)$/.test(host))
+    fail(`refusing to seed a non-local database (${host || "no DATABASE_URL"})`);
 
   const db = neonDb(url);
   const redis = new Redis({ url: process.env.UPSTASH_REDIS_REST_URL!, token: process.env.UPSTASH_REDIS_REST_TOKEN! });
@@ -65,7 +66,13 @@ async function main(): Promise<void> {
     if (await users.get(email)) continue;
     await users.create({
       email,
-      record: UserRecord.parse({ id: crypto.randomUUID(), slug, role: "engineer", name: person.site.profile.name, createdAt: now.toISOString() }),
+      record: UserRecord.parse({
+        id: crypto.randomUUID(),
+        slug,
+        role: "engineer",
+        name: person.site.profile.name,
+        createdAt: now.toISOString(),
+      }),
     });
     const site = Site.parse({
       ...person.site,
@@ -102,7 +109,11 @@ async function main(): Promise<void> {
     await recruiters.save(recruiterEmail, "tolu-review", "Strong payments background.", now);
     await recruiters.save(recruiterEmail, "ngozi-review", "", now);
     for (const [name, company, message] of [
-      ["Bisi Oladipo", "Northstar Hiring (review)", "Hi Tolu, we're hiring a backend lead for a payments team in Lagos. Open to a call?"],
+      [
+        "Bisi Oladipo",
+        "Northstar Hiring (review)",
+        "Hi Tolu, we're hiring a backend lead for a payments team in Lagos. Open to a call?",
+      ],
       ["Femi A.", undefined, "Saw your Collections API project. Do you take contract work?"],
     ] as const) {
       await leads.add("tolu-review", {
@@ -118,7 +129,9 @@ async function main(): Promise<void> {
   }
 
   if (lines.length) {
-    appendFileSync(FILE, `# seed:review ${now.toISOString()} (local review database only)\n${lines.join("\n")}\n`, { mode: 0o600 });
+    appendFileSync(FILE, `# seed:review ${now.toISOString()} (local review database only)\n${lines.join("\n")}\n`, {
+      mode: 0o600,
+    });
   }
   console.log(`seed:review: ${lines.length} account(s) created. Sign-in details are in ${FILE}.`);
 }

@@ -16,7 +16,7 @@
 
 ## Tables
 
-`db/migrations/NNNN_*.sql`, applied in order and never edited afterwards (forward-only; plain DDL only, see
+`packages/shared/migrations/NNNN_*.sql` (shared with the API), applied in order and never edited afterwards (forward-only; plain DDL only, see
 `lib/db/migrate.ts`). To change the schema add the next numbered file, then `pnpm db:migrate` (it prints the database
 host first and is safe to repeat). Run it **before** deploying code that needs the change.
 

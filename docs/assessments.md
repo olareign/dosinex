@@ -122,7 +122,7 @@ counts until confirmed; allowance reached; demo isolation (no email, demo only s
 |---|---|
 | Rules (marking, deadlines, expiry, allowance, events) | `content/assessments.ts`, tests in `content/assessments.test.ts` |
 | Templates and plain import | `content/assessment-templates.ts` |
-| Data | `db/migrations/0008_roles_assessments.sql`, `lib/store/hiring.ts`, tests in `lib/store/hiring.test.ts` |
+| Data | `packages/shared/migrations/0008_roles_assessments.sql`, `lib/store/hiring.ts`, tests in `lib/store/hiring.test.ts` |
 | Rules that need several stores, AI or email | `lib/hiring.ts`, `lib/assessment-ai.ts` |
 | Recruiter screens | `app/(recruit)/recruit/roles`, `assessments`, `review`; actions in `hiring-actions.ts` |
 | Professional screens | `app/(admin)/dashboard/assessments`, `app/(assess)/assess/[id]`; actions in `app/(assess)/assess/actions.ts` |

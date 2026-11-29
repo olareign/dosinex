@@ -2,18 +2,21 @@
   "name": "dosinex",
   "private": true,
   "scripts": {
-    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "dev:web": "pnpm --filter @dosinex/web dev",
-    "build": "pnpm --recursive build",
-    "lint": "pnpm --recursive lint",
-    "typecheck": "pnpm --recursive typecheck",
-    "test": "pnpm --recursive test",
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@dosinex/web",
+    "dev:api": "turbo run dev --filter=@dosinex/api",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @dosinex/api db:migrate",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "prettier": "^3.9.9",
-    "next": "catalog:"
+    "next": "catalog:",
+    "turbo": "^2.5.0"
   },
   "packageManager": "pnpm@10.33.0"
 }
