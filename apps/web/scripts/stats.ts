@@ -46,7 +46,10 @@ async function main(): Promise<void> {
     // Reading the page list does not need the index, so the no-op index writer is never called.
     const result = await reindexSites(
       redis,
-      siteStore(() => db, async () => {}),
+      siteStore(
+        () => db,
+        async () => {},
+      ),
     );
     console.log(`stats: page index now covers all ${result.total} pages (${result.added} added)`);
     return;

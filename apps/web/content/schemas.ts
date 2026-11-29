@@ -1,3 +1,4 @@
+import { isDemoSlug } from "@dosinex/shared";
 import { z } from "zod";
 import { CV_TEMPLATE_IDS, DEFAULT_CV_TEMPLATE } from "./cv-templates";
 import { DEFAULT_PAGE_TEMPLATE, PAGE_TEMPLATE_IDS } from "./page-templates";
@@ -125,8 +126,7 @@ export const RESERVED_SLUGS = new Set([
  * Page addresses starting with this belong to the demo (see lib/demo.ts). Nobody can claim one through onboarding, so
  * a demo page can always be told apart from a real one by its address alone.
  */
-export const DEMO_SLUG_PREFIX = "demo-";
-export const isDemoSlug = (slug: string): boolean => slug.startsWith(DEMO_SLUG_PREFIX);
+export { DEMO_SLUG_PREFIX, isDemoSlug } from "@dosinex/shared";
 
 export const Slug = z
   .string()

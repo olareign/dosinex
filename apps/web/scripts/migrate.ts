@@ -1,15 +1,14 @@
 /**
- * Applies database migrations (db/migrations/*.sql) to the Postgres in DATABASE_URL. Safe to run again: applied
+ * Applies database migrations (packages/shared/migrations/*.sql) to the Postgres in DATABASE_URL. Safe to run again: applied
  * migrations are recorded and skipped.
  *
  *   pnpm db:migrate
  *
  * Reads DATABASE_URL from the environment or .env.local. Prints which database it is talking to (host only).
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { existsSync } from "node:fs";
 import { neonDb } from "../lib/db/neon";
-import { migrate } from "../lib/db/migrate";
+import { MIGRATIONS_DIR, migrate, readMigrations } from "../lib/db/migrate";
 
 function fail(message: string): never {
   console.error(`migrate: ${message}`);
@@ -20,13 +19,9 @@ async function main(): Promise<void> {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) fail("DATABASE_URL is not set");
-  const dir = path.join(process.cwd(), "db", "migrations");
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .map((name) => ({ name, sql: readFileSync(path.join(dir, name), "utf8") }));
+  const files = readMigrations();
 
-  console.log(`migrate: database ${new URL(url).host}`);
+  console.log(`migrate: database ${new URL(url).host}, files from ${MIGRATIONS_DIR}`);
   const applied = await migrate(neonDb(url), files);
   console.log(applied.length ? `migrate: applied ${applied.join(", ")}` : "migrate: already up to date");
 }

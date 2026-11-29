@@ -25,6 +25,7 @@ import type { RecruiterRecord } from "./store/recruiters";
 import { suggestMark } from "./assessment-ai";
 import { discoverableCandidate, discoverableCandidates } from "./discovery";
 import { formatWhen } from "./dates";
+import { reminderEmail } from "@dosinex/shared";
 import { sendEmail } from "./email";
 import { publicSiteUrl } from "./env";
 import { hiring, leads, recruiters, users } from "./store";
@@ -640,14 +641,8 @@ export async function sendReminders(now = new Date()): Promise<number> {
     const owner = await users().getBySlug(d.slug);
     if (!owner) continue;
     const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
-    const closes = formatWhen(d.closesAt);
     try {
-      await sendEmail({
-        to: owner.email,
-        subject: `Reminder: ${d.title} closes soon`,
-        text: `${d.recruiterName} at ${d.company} is waiting for you to take ${d.title}. It closes ${closes}.\n\nOpen it here:\n${link}\n\nYou choose whether to take it.`,
-        html: `<p>${escape(d.recruiterName)} at ${escape(d.company)} is waiting for you to take <b>${escape(d.title)}</b>. It closes ${escape(closes)}.</p><p><a href="${link}">Open it on Dosinex</a>. You choose whether to take it.</p>`,
-      });
+      await sendEmail({ to: owner.email, ...reminderEmail(d, link) });
       sent += 1;
     } catch (err) {
       console.error("[hiring] reminder email failed:", err instanceof Error ? err.message : err);

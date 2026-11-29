@@ -13,13 +13,17 @@
     "seed": "tsx scripts/seed.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:stats": "tsx scripts/stats.ts",
-    "seed:review": "tsx scripts/seed-review.ts"
+    "seed:review": "tsx scripts/seed-review.ts",
+    "prebuild": "pnpm --filter @dosinex/shared build",
+    "pretest": "pnpm --filter @dosinex/shared build",
+    "pretypecheck": "pnpm --filter @dosinex/shared build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@dosinex/shared": "workspace:*",
     "@hookform/resolvers": "^5.9.1",
     "@neondatabase/serverless": "^1.2.0",
     "@react-pdf/renderer": "^4.9.0",

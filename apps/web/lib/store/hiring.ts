@@ -11,6 +11,7 @@ import type {
   Stage,
   StoredStatus,
 } from "../../content/assessments";
+import { claimReminders } from "@dosinex/shared";
 import { iso, type Db } from "../db/types";
 
 /*
@@ -665,33 +666,7 @@ export function hiringStore(db: () => Db): HiringStore {
       if (sent < fresh.length) return { ok: false, reason: "ALLOWANCE", left: Math.max(0, left - sent) };
       return { ok: true, sent };
     },
-    async claimReminders(now) {
-      const rows = await db().query<{
-        id: string;
-        slug: string;
-        title: string;
-        closes_at: unknown;
-        name: string;
-        company: string;
-      }>(
-        `update assessment_invites i set reminded_at = $1
-           from assessments a, recruiters rc
-          where a.id = i.assessment_id and rc.email = a.recruiter_email
-            and i.reminded_at is null and i.status in ('invited', 'accepted')
-            and a.reminder_hours > 0 and a.closes_at is not null
-            and a.closes_at > $1 and a.closes_at - make_interval(hours => a.reminder_hours) <= $1
-         returning i.id, i.slug, a.title, a.closes_at, rc.name, rc.company`,
-        [now.toISOString()],
-      );
-      return rows.map((r) => ({
-        inviteId: r.id,
-        slug: r.slug,
-        title: r.title,
-        closesAt: iso(r.closes_at),
-        recruiterName: r.name,
-        company: r.company,
-      }));
-    },
+    claimReminders: (now) => claimReminders(db(), now),
     async activity(email, limit) {
       const rows = await db().query<{
         kind: ActivityRow["kind"];
