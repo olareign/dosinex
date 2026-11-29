@@ -9,6 +9,9 @@ import { BillingModule } from "./billing/billing.module.js";
 import { LeadsModule } from "./leads/leads.module.js";
 import { RedisModule } from "./redis/redis.module.js";
 import { RemindersModule } from "./reminders/reminders.module.js";
+import { MediaModule } from "./media/media.module.js";
+import { MediaPurgeModule } from "./media/media-purge.module.js";
+import { RunnerModule } from "./runner/runner.module.js";
 
 /** Queues and their workers, only when Redis is configured and jobs are switched on. */
 function jobModules(): DynamicModule[] {
@@ -17,6 +20,7 @@ function jobModules(): DynamicModule[] {
   return [
     BullModule.forRoot({ connection: { url: env.REDIS_URL, maxRetriesPerRequest: null } }),
     { module: RemindersModule },
+    { module: MediaPurgeModule },
   ];
 }
 
@@ -30,6 +34,8 @@ function jobModules(): DynamicModule[] {
     HealthModule,
     LeadsModule,
     BillingModule,
+    RunnerModule,
+    MediaModule,
     ...jobModules(),
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -22,6 +22,14 @@
     "./billing": {
       "types": "./dist/billing.d.ts",
       "default": "./dist/billing.js"
+    },
+    "./code-run": {
+      "types": "./dist/code-run.d.ts",
+      "default": "./dist/code-run.js"
+    },
+    "./tickets": {
+      "types": "./dist/tickets.d.ts",
+      "default": "./dist/tickets.js"
     }
   },
   "files": [

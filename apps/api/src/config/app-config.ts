@@ -37,6 +37,10 @@ export const envSchema = z
     EMAIL_TYPE: z.enum(["off", "console", "resend"]).default("off"),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM: z.string().optional(),
+    // Optional: Whisper on Groq turns recorded answers into text. Without it the browser's live transcript is used.
+    GROQ_API_KEY: z.string().trim().optional(),
+    // Optional: Claude adds notes to camera snapshots ("More than one person in view"). Off without it.
+    ANTHROPIC_API_KEY: z.string().trim().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_TYPE === "resend" && (!env.RESEND_API_KEY || !env.RESEND_FROM))
