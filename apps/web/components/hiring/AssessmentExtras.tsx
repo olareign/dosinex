@@ -102,9 +102,9 @@ export function ReviewersPanel({ id, reviewers }: { id: string; reviewers: { ema
         When they differ a lot, the answer shows as needing you.
       </span>
       {reviewers.length > 0 && (
-        <ul className="hr-list" style={{ display: "grid", gap: 6 }}>
+        <ul className="hr-rows">
           {reviewers.map((r) => (
-            <li key={r.email} className="hr-row" style={{ justifyContent: "space-between" }}>
+            <li key={r.email}>
               <span style={{ minWidth: 0 }}>
                 <b>{r.name}</b> <span className="hr-fine">{r.email}</span>
               </span>

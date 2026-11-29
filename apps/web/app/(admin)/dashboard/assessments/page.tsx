@@ -99,9 +99,9 @@ export default async function AssessmentsPage() {
           <span className="hr-fine">
             You passed these hiring teams&apos; assessments. Each stays hidden until you show it on your page.
           </span>
-          <ul className="hr-list" style={{ display: "grid", gap: 8 }}>
+          <ul className="hr-rows">
             {badges.map((b) => (
-              <li key={b.inviteId} className="hr-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+              <li key={b.inviteId}>
                 <span>
                   <b>{b.skill}</b>{" "}
                   <span className="hr-fine">

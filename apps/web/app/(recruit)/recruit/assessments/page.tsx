@@ -70,9 +70,9 @@ export default async function AssessmentsHub({ searchParams }: Props) {
       {shared.length > 0 && (
         <section className="hr-card hr-pad" aria-label="Shared with you">
           <b>Shared with you to mark</b>
-          <ul className="hr-list" style={{ display: "grid", gap: 6 }}>
+          <ul className="hr-rows">
             {shared.map((a) => (
-              <li key={a.id} className="hr-row" style={{ justifyContent: "space-between" }}>
+              <li key={a.id}>
                 <span style={{ minWidth: 0 }}>
                   <b>{a.title}</b>{" "}
                   <span className="hr-fine">

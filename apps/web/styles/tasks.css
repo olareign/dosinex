@@ -1184,3 +1184,28 @@
 .hr-practice-card .hr-st {
   justify-self: start;
 }
+
+/* Simple name-and-action rows (shared assessments, reviewers, badges): name grows, action stays on the right. */
+.hr-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.hr-rows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+.hr-rows > li:first-child {
+  border-top: 0;
+}
+.hr-rows > li > span:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
