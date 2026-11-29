@@ -6,12 +6,17 @@ that CV to a job with AI, and an inbox for enquiries. Live at <https://dosinex.c
 - The original brief: [`docs/prd.md`](docs/prd.md) (written for civil engineers, before the product opened to every profession)
 - The original look of the public pages: [`docs/design-system.md`](docs/design-system.md)
 
-A pnpm workspace with one app, `apps/web`: Next.js (App Router) + Upstash Redis, serving the public pages, the CMS and
-sign-in. It owns the whole user flow (sign-in, onboarding, profile creation) and calls no other service.
+A pnpm + Turborepo workspace laid out like d-scims:
 
-The NestJS backend lives in its own repo, [`olareign/dosinex-api`](https://github.com/olareign/dosinex-api). It is
-**not connected to this app and not deployed**, which keeps hosting costs at zero while the product is market tested.
-Wiring the two together is a later step.
+| Folder            | What                                                                                       | Hosted on |
+| ----------------- | ------------------------------------------------------------------------------------------ | --------- |
+| `apps/web`        | Next.js (App Router): public pages, CMS, sign-in, recruiter workspace, server actions      | Vercel    |
+| `apps/api`        | NestJS: health, the hourly reminder job (BullMQ), and the domain modules as they move over | Render    |
+| `packages/shared` | `@dosinex/shared`: the database shape, the migration files and runner, shared rules        | (library) |
+
+Postgres is Neon (one database, shared), Redis is Upstash for the web (rate limits, counters) and a Render Key Value for
+the API's queues. Modules move from the web app to the API one at a time; see `docs/decisions.md` and
+[`docs/deploy-api.md`](docs/deploy-api.md). The old `olareign/dosinex-api` repo is superseded by `apps/api`.
 
 MVP1, the single Next.js app before the monorepo, is kept as the `mvp1` tag and branch.
 
@@ -25,19 +30,19 @@ pnpm dev                                       # http://localhost:3000
 
 ### Web environment (`apps/web/.env.local`)
 
-| Variable                                             | Needed for                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Everything. Upstash console → database → REST API.                                              |
-| `AUTH_SECRET`                                        | Sessions. Generate with `npx auth secret` (≥ 32 chars).                                         |
-| `AUTH_RESEND_KEY`, `RESEND_FROM`                     | Magic-link email. Optional in development: without a key the link is printed to the dev server. |
-| `NEXT_PUBLIC_SITE_URL`                               | Absolute links (e.g. `http://localhost:3000`).                                                  |
-| `ADMIN_EMAILS`                                       | Comma-separated emails that get the `admin` role at onboarding.                                 |
-| `BLOB_READ_WRITE_TOKEN`                              | Image uploads, and the copies of project website pictures (see Project previews).               |
-| `GROQ_API_KEY`                                       | Optional. Switches on Tailor to a job for everyone (standard AI, Groq's free plan).             |
-| `GROQ_MODEL`                                         | Optional. Default `openai/gpt-oss-120b`; must support strict structured output.                  |
-| `GROQ_DAILY_LIMIT`                                   | Optional. Standard runs per day across all accounts. Default 40 (Groq free: ~200K tokens a day). |
-| `ANTHROPIC_API_KEY`                                  | Optional. Claude writes Tailor to a job for Pro accounts. Without it they use the standard AI.   |
-| `ANTHROPIC_MODEL`                                    | Optional. Default `claude-opus-5-5`; `claude-sonnet-5-5` is faster and cheaper.                  |
+| Variable                                             | Needed for                                                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Everything. Upstash console → database → REST API.                                                      |
+| `AUTH_SECRET`                                        | Sessions. Generate with `npx auth secret` (≥ 32 chars).                                                 |
+| `AUTH_RESEND_KEY`, `RESEND_FROM`                     | Magic-link email. Optional in development: without a key the link is printed to the dev server.         |
+| `NEXT_PUBLIC_SITE_URL`                               | Absolute links (e.g. `http://localhost:3000`).                                                          |
+| `ADMIN_EMAILS`                                       | Comma-separated emails that get the `admin` role at onboarding.                                         |
+| `BLOB_READ_WRITE_TOKEN`                              | Image uploads, and the copies of project website pictures (see Project previews).                       |
+| `GROQ_API_KEY`                                       | Optional. Switches on Tailor to a job for everyone (standard AI, Groq's free plan).                     |
+| `GROQ_MODEL`                                         | Optional. Default `openai/gpt-oss-120b`; must support strict structured output.                         |
+| `GROQ_DAILY_LIMIT`                                   | Optional. Standard runs per day across all accounts. Default 40 (Groq free: ~200K tokens a day).        |
+| `ANTHROPIC_API_KEY`                                  | Optional. Claude writes Tailor to a job for Pro accounts. Without it they use the standard AI.          |
+| `ANTHROPIC_MODEL`                                    | Optional. Default `claude-opus-5-5`; `claude-sonnet-5-5` is faster and cheaper.                         |
 | `SCREENSHOT_URL_TEMPLATE`                            | Optional. Screenshot service for project previews; `{url}` is replaced by the link. Default: Microlink. |
 
 The web app validates these on first use (`apps/web/lib/env.ts`) and fails with a list of what's missing.
@@ -73,7 +78,7 @@ Set these in Vercel → Project → Settings → Environment Variables for **Pro
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash database (REST)                                                                   |
 | `AUTH_SECRET`                                        | `npx auth secret`                                                                         |
 | `AUTH_RESEND_KEY`                                    | **Required in production**: the app refuses to serve without it                           |
-| `RESEND_FROM`                                        | e.g. `Dosinex <no-reply@your-verified-domain>` (the domain must be verified in Resend) |
+| `RESEND_FROM`                                        | e.g. `Dosinex <no-reply@your-verified-domain>` (the domain must be verified in Resend)    |
 | `NEXT_PUBLIC_SITE_URL`                               | the production URL, `https://dosinex.com` (links, sitemap, canonical and OG, email links) |
 | `ADMIN_EMAILS`                                       | who can open `/admin`                                                                     |
 | `BLOB_READ_WRITE_TOKEN`                              | added automatically when you connect a Vercel Blob store                                  |
@@ -98,10 +103,10 @@ phone preview of their saved draft, before choosing); visitors never choose. The
 site document, so it reaches the public page on **Publish** like everything else. Pages saved before the setting existed
 get the default (Spotlight).
 
-| Design    | Look                                                                                         | Suits                                       |
-| --------- | -------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Spotlight | Dark full-bleed opening, photo with floating chips, competency ticker, large picture tiles   | Freelancers, creators, builders             |
-| Editorial | Warm paper, serif headings, arched portrait, projects as an index, career as a story         | Job seekers, teachers, nurses, researchers  |
+| Design    | Look                                                                                          | Suits                                        |
+| --------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Spotlight | Dark full-bleed opening, photo with floating chips, competency ticker, large picture tiles    | Freelancers, creators, builders              |
+| Editorial | Warm paper, serif headings, arched portrait, projects as an index, career as a story          | Job seekers, teachers, nurses, researchers   |
 | Bento     | Colour-tinted card grid; who, where, now, WhatsApp and CV are all visible in the first screen | Anyone sharing the link from a phone or chat |
 
 All three render the same content and behave the same: WhatsApp, enquiry form, CV download, view counting, theme toggle

@@ -1,0 +1,42 @@
+# Render blueprint for the Dosinex API (free plan). Postgres is Neon; the web app stays on Vercel.
+# Apply: Render dashboard > New > Blueprint, pointing at this repository. See docs/deploy-api.md.
+#
+# Redis: the account's one free Key Value is used by another product in another region, so none is created here.
+# Add a Starter Key Value (noeviction) in Virginia and set REDIS_URL + JOBS_ENABLED=true to start the jobs.
+#
+# Free plan: the service sleeps after 15 minutes without traffic, so the hourly reminder job only runs while it is
+# awake. The web app's daily Vercel cron still sends reminders, and both claim each person first, so nobody gets two.
+services:
+  - type: web
+    name: dosinex-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: virginia # next to the Neon database (aws-us-east-1)
+    healthCheckPath: /health
+    autoDeploy: false # promote by hand after the checklist is signed off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SKIP_MIGRATIONS # true until production migrations are approved and a backup is taken
+        value: "true"
+      - key: JOBS_ENABLED # true once REDIS_URL points at a Key Value in the same region
+        value: "false"
+      - key: EMAIL_TYPE # resend in production, off until the sender domain is verified
+        value: "off"
+      - key: REDIS_URL # internal URL of a Key Value in the same region (see docs/deploy-api.md)
+        sync: false
+      # Set these in the dashboard (never commit them):
+      - key: DATABASE_URL # Neon pooled connection string (sslmode=require)
+        sync: false
+      - key: MIGRATION_DATABASE_URL # Neon direct (non-pooled) connection string
+        sync: false
+      - key: WEB_ORIGIN # https://dosinex.com
+        sync: false
+      - key: PUBLIC_WEB_URL # https://dosinex.com, used in email links
+        sync: false
+      - key: RESEND_API_KEY # only when EMAIL_TYPE=resend
+        sync: false
+      - key: RESEND_FROM # for example: Dosinex <no-reply@dosinex.com>
+        sync: false

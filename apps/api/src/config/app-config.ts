@@ -1,0 +1,66 @@
+import { Global, Injectable, Module } from "@nestjs/common";
+import { z } from "zod";
+
+const flag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((v) => v === "true");
+
+/**
+ * Every setting the API reads, checked once at start-up. A missing credential stops the server with a message naming
+ * it, and the console mail used in development is refused in production.
+ */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().default(3007),
+    // The web app's address: allowed by CORS, and used to build links in emails.
+    WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+    PUBLIC_WEB_URL: z.string().url().default("http://localhost:3000"),
+    // Neon: the pooled string for the server, the direct one for migrations (the advisory lock needs a real session).
+    DATABASE_URL: z.string().min(1, "DATABASE_URL is required (the Neon pooled connection string)"),
+    MIGRATION_DATABASE_URL: z.string().optional(),
+    // Redis for BullMQ (Render Key Value). Without it the API serves health only and runs no jobs.
+    REDIS_URL: z.string().optional(),
+    JOBS_ENABLED: flag,
+    EMAIL_TYPE: z.enum(["off", "console", "resend"]).default("off"),
+    RESEND_API_KEY: z.string().optional(),
+    RESEND_FROM: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.EMAIL_TYPE === "resend" && (!env.RESEND_API_KEY || !env.RESEND_FROM))
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: "EMAIL_TYPE=resend needs RESEND_API_KEY and RESEND_FROM",
+      });
+    if (env.NODE_ENV === "production" && env.EMAIL_TYPE === "console")
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_TYPE"],
+        message: "Console email is for development; use resend or off in production",
+      });
+    if (env.JOBS_ENABLED && !env.REDIS_URL)
+      ctx.addIssue({ code: "custom", path: ["REDIS_URL"], message: "JOBS_ENABLED=true needs REDIS_URL" });
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Parses the environment, or throws one error listing every problem (never the values themselves). */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `${i.path.join(".") || "env"}: ${i.message}`).join("; ");
+    throw new Error(`Invalid configuration: ${problems}`);
+  }
+  return parsed.data;
+}
+
+@Injectable()
+export class AppConfig {
+  readonly env: Env = loadEnv();
+}
+
+@Global()
+@Module({ providers: [AppConfig], exports: [AppConfig] })
+export class AppConfigModule {}
