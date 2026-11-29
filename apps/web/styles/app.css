@@ -291,3 +291,52 @@ button:focus-visible {
     min-height: 44px;
   }
 }
+
+/* ── Motion (approved on the canvas: "fluidity across all") ──────────────────────────────────────────────────────
+ * State changes ease instead of jumping: colour, border, shadow and opacity on everything people press or pick.
+ * Nothing moves for people who ask for reduced motion. No hover transforms, so nothing is ever clipped by a parent. */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  summary,
+  input,
+  select,
+  textarea,
+  [role="tab"],
+  .sp-btn,
+  .hm-btn,
+  .mk-btn,
+  .hr-card,
+  .hr-chip,
+  .cms-card {
+    transition:
+      background-color 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+      color 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-color 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 0.22s ease,
+      filter 0.22s ease;
+  }
+  .sp-btn:hover:not(:disabled),
+  .hm-btn:hover,
+  .mk-btn:hover {
+    filter: brightness(1.06);
+  }
+  .sp-btn:active:not(:disabled),
+  .hm-btn:active,
+  .mk-btn:active {
+    filter: brightness(0.94);
+    transition-duration: 0.08s;
+  }
+  /* A page's main content fades in once when it opens. */
+  .rc-main > *,
+  .cms-content {
+    animation: app-enter 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes app-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

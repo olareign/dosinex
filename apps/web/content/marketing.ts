@@ -16,12 +16,12 @@ export const CTA = {
   hireDemo: { label: "Try the hiring demo", href: "/login#explore" },
 } as const;
 
+/** The approved header (canvas: Home · light): by audience, then pricing and who we are. */
 export const NAV = [
   { href: "/product", label: "For professionals" },
   { href: "/hiring", label: "For hiring teams" },
-  { href: "/use-cases", label: "Use cases" },
-  { href: "/featured", label: "Featured" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/about", label: "About" },
 ] as const;
 
 export const AUDIENCE = [
@@ -207,6 +207,8 @@ export const FOOTER_COLUMNS = [
   {
     title: "Help and account",
     links: [
+      { label: "About Dosinex", href: "/about" },
+      { label: "Use cases", href: "/use-cases" },
       { label: "Questions", href: "/product#questions" },
       { label: "Sign in", href: "/login" },
       { label: "Reset password", href: "/forgot-password" },
