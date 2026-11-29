@@ -828,6 +828,11 @@
   .au-aside {
     display: grid;
   }
+  /* The photo panel shows the logo on wide screens; one logo per page, so the form's own steps aside (kept in
+     place so "Back to site" stays on the right). */
+  .au-top-logo {
+    visibility: hidden;
+  }
 }
 .au-photo {
   object-fit: cover;
