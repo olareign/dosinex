@@ -29,7 +29,7 @@ export function AuthPanel({
       <Aside side={side} />
       <main className="au-main">
         <div className="au-top">
-          <Link href="/" aria-label="Dosinex home">
+          <Link href="/" aria-label="Dosinex home" className="au-top-logo">
             <Logo height={24} />
           </Link>
           <span className="au-top-end">
