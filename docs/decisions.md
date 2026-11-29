@@ -108,3 +108,16 @@ Owner agreed to the five recommendations.
 3. In Paystack: webhook URL `https://dosinex.com/api/paystack/webhook`.
 4. Push the branch to `main` (Vercel deploys).
 5. Do one real ₦1,500 purchase and confirm the pass appears; refund it from the Paystack dashboard if wanted.
+
+## Monorepo and API (29 Nov 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Layout | d-scims layout: pnpm + Turborepo, `apps/web`, `apps/api` (NestJS), `packages/shared` | Owner asked for the d-scims structure |
+| Migration | Strangler: modules move from the web app to the API one at a time; the web keeps working at every step | A one-shot rewrite of ~40k lines would break the live site |
+| Schema | Migration files moved to `packages/shared/migrations`; one runner, one `schema_migrations` table for both apps | One schema, no drift |
+| First API module | Health and the hourly assessment reminder job (BullMQ) | Smallest slice that proves db, Redis, jobs and deploy |
+| Web ↔ API | Not connected yet; the next slices move endpoints with an internal auth plan | Deviation: no screen uses the API yet, recorded until slice 2 |
+| Region | Render Virginia, next to Neon us-east-1 | Latency |
+| Redis | No Key Value created: the free one is taken (another product, Ohio). Jobs stay off until a Virginia Starter Key Value exists | Paid choice is the owner's |
+| First deploy | `SKIP_MIGRATIONS=true`; 0008–0010 applied by hand after a Neon backup | Owner approves production schema changes |
