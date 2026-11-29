@@ -33,6 +33,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@dosinex/shared": "workspace:*",
     "@hookform/resolvers": "^5.9.1",
+    "@lezer/highlight": "1.2.5",
     "@neondatabase/serverless": "^1.2.0",
     "@react-pdf/renderer": "^4.9.0",
     "@upstash/ratelimit": "^2.2.0",

@@ -210,8 +210,9 @@ export function SystemDesigner({
 
   const runFlow = () => {
     if (timer.current) clearTimeout(timer.current);
-    const start =
-      (sel?.type === "node" && sel.id) || map.nodes.find((x) => x.part === "client")?.id || map.nodes[0]?.id;
+    // From the selected part when it calls something; otherwise from the app, so a fresh "add" never starts a dead end.
+    const picked = sel?.type === "node" && map.edges.some((e) => e.from === sel.id) ? sel.id : undefined;
+    const start = picked || map.nodes.find((x) => x.part === "client")?.id || map.nodes[0]?.id;
     if (!start) return;
     const waves = flowWaves(map, start);
     const state = { nodes: new Set<string>(), edges: new Set<string>(), done: false, start };

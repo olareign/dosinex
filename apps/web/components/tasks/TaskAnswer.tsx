@@ -105,7 +105,10 @@ export function TaskAnswer({
           {task.tests.map((t) => {
             const r = byName.get(t.name);
             return (
-              <div key={t.name} className={`tk-test ${r?.p ? "tk-test--ok" : "tk-test--bad"}`}>
+              <div
+                key={t.name}
+                className={`tk-test ${r?.p ? "tk-test--ok" : "tk-test--bad"}${t.args.length + t.expected.length > 40 ? " tk-test--call" : ""}`}
+              >
                 <b>{r ? (r.p ? "Passed" : "Failed") : "—"}</b>
                 <span>
                   {t.name}

@@ -5,7 +5,8 @@ import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
-import { indentUnit } from "@codemirror/language";
+import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { tags as t } from "@lezer/highlight";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
@@ -46,6 +47,20 @@ const theme = EditorView.theme({
   },
 });
 
+/** Syntax colours from theme tokens, so code stays readable in light and dark. */
+const colours = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.modifier, t.definitionKeyword], color: "var(--code-kw)" },
+  { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-str)" },
+  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--code-num)" },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--code-dim)", fontStyle: "italic" },
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.variableName)],
+    color: "var(--code-fn)",
+  },
+  { tag: [t.typeName, t.className, t.tagName], color: "var(--code-type)" },
+  { tag: [t.propertyName, t.attributeName], color: "var(--code-prop)" },
+]);
+
 export function CodeEditor({
   value,
   lang,
@@ -82,6 +97,7 @@ export function CodeEditor({
         doc: value,
         extensions: [
           basicSetup,
+          syntaxHighlighting(colours),
           keymap.of([indentWithTab]),
           indentUnit.of(lang === "python" ? "    " : "  "),
           language.current.of(langExt(lang)),

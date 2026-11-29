@@ -8,6 +8,12 @@
   --code-dim: #8b90b0;
   --code-line: #eceffa;
   --code-select: #c7d2fe;
+  --code-kw: #7c3aed;
+  --code-str: #047857;
+  --code-num: #b45309;
+  --code-fn: #1d4ed8;
+  --code-type: #be185d;
+  --code-prop: #0e7490;
   --term-bg: #0f172a;
   --term-ink: #e2e8f0;
   --ok: #15803d;
@@ -23,6 +29,12 @@
   --code-dim: #5d6390;
   --code-line: #171b36;
   --code-select: #2f3580;
+  --code-kw: #c4b5fd;
+  --code-str: #86efac;
+  --code-num: #fcd34d;
+  --code-fn: #93c5fd;
+  --code-type: #f9a8d4;
+  --code-prop: #67e8f9;
   --term-bg: #070914;
   --term-ink: #d6daf5;
   --ok: #6ee7a0;
@@ -173,7 +185,7 @@
 }
 .tk-test {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, max-content);
   gap: 4px 10px;
   align-items: baseline;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -1208,4 +1220,14 @@
 .hr-rows > li > span:first-child {
   flex: 1 1 220px;
   min-width: 0;
+}
+
+/* Long arguments wrap on their own line instead of running over the test name. */
+.tk-test > .tk-dim {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.tk-test--call > .tk-dim {
+  grid-column: 2 / -1;
+  text-align: left;
 }
