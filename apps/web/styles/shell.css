@@ -866,3 +866,22 @@
     margin-top: 8px;
   }
 }
+/* Tablet rail: tighter spacing so the whole recruiter rail, footer included, fits a 760px-high screen with room to
+   spare. Every button keeps its 44px tap height. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .rs-side:not(.open) {
+    gap: 6px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .rs-side:not(.open) .rs-nav {
+    gap: 0;
+  }
+  .rs-side:not(.open) .rs-bottom {
+    padding-top: 6px;
+  }
+}
+/* No gap between the demo bar and the recruiter shell: the menu starts right under the bar. */
+.rc:has(> .rs) {
+  gap: 0;
+}
