@@ -141,8 +141,70 @@ async function seedHiring(now: Date): Promise<void> {
   await put(finance, "musa", [], 1);
   await put(roads, "chidi", ["contacted"], 2);
 
-  // An assessment for the backend role: a few marked automatically, one written answer waiting for the recruiter.
+  // An assessment for the backend role, long enough (12 questions in two sections) to show the question map. Amaka
+  // took it: the multiple-choice part is marked automatically; one written answer waits for the recruiter.
   const t = templateById("general")!;
+  const choice = (prompt: string, options: string[], right: number) => ({
+    section: "Knowledge",
+    kind: "single" as const,
+    prompt,
+    options,
+    answerKey: { options: [right] },
+    guide: [],
+    points: 2,
+  });
+  const truth = (prompt: string, right: boolean) => ({
+    section: "Knowledge",
+    kind: "truefalse" as const,
+    prompt,
+    options: [],
+    answerKey: { truth: right },
+    guide: [],
+    points: 2,
+  });
+  const items = [
+    choice(
+      "Two payment callbacks for the same transfer arrive at the same time. What stops the balance being credited twice?",
+      [
+        "A longer timeout",
+        "An idempotency key checked inside one transaction",
+        "Retrying until it works",
+        "Logging both",
+      ],
+      1,
+    ),
+    truth("Storing money as a floating-point number is safe for naira amounts.", false),
+    choice(
+      "Which index helps most for `where tenant_id = $1 order by created_at desc limit 20`?",
+      ["(created_at)", "(tenant_id, created_at desc)", "(tenant_id) and (created_at) separately", "No index"],
+      1,
+    ),
+    truth("A webhook should be verified over the exact raw bytes of the request body.", true),
+    choice(
+      "A provider call times out. What should the payment be marked as?",
+      ["Failed", "Unconfirmed, then checked with the provider", "Successful", "Deleted"],
+      1,
+    ),
+    choice(
+      "Where should a job that sends an email after a sale run?",
+      ["Inside the sale transaction", "After commit, claimed so a retry cannot send twice", "In the browser", "Never"],
+      1,
+    ),
+    truth("Every query in a multi-tenant app should filter by the tenant.", true),
+    choice(
+      "Two people try to buy the last unit at once. What prevents a double sale?",
+      ["Locking the stock row in the transaction", "A loading spinner", "Caching the count", "Retrying later"],
+      0,
+    ),
+    truth("A database migration that has already run in production can be edited safely.", false),
+    choice(
+      "What should an API return for another tenant's record id?",
+      ["403 Forbidden", "404 Not found", "200 with empty data", "500"],
+      1,
+    ),
+    ...t.items.slice(0, 2).map((it) => ({ ...it, section: "Written" })),
+  ];
+  const total = items.reduce((sum, it) => sum + it.points, 0);
   const aid = crypto.randomUUID();
   await hiring().createAssessment(
     r,
@@ -152,38 +214,11 @@ async function seedHiring(now: Date): Promise<void> {
       title: "Backend engineering check",
       instructions: "Answer in your own words. You may not use AI tools.",
       timeLimitMin: 30,
-      passMark: 15,
+      passMark: Math.round(total * 0.6),
       onePerScreen: true,
     },
     new Date(now.getTime() - 4 * DAY_MS),
   );
-  const items = [
-    {
-      section: "Knowledge",
-      kind: "single" as const,
-      prompt:
-        "Two payment callbacks for the same transfer arrive at the same time. What stops the balance being credited twice?",
-      options: [
-        "A longer timeout",
-        "An idempotency key checked inside one transaction",
-        "Retrying until it works",
-        "Logging both",
-      ],
-      answerKey: { options: [1] },
-      guide: [],
-      points: 5,
-    },
-    {
-      section: "Knowledge",
-      kind: "truefalse" as const,
-      prompt: "Storing money as a floating-point number is safe for naira amounts.",
-      options: [],
-      answerKey: { truth: false },
-      guide: [],
-      points: 5,
-    },
-    ...t.items.slice(0, 1).map((it) => ({ ...it, section: "Written" })),
-  ];
   const ids = items.map(() => crypto.randomUUID());
   for (const [k, it] of items.entries()) await hiring().putItem(r, aid, { ...it, id: ids[k]!, position: k });
   const invites = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
@@ -198,17 +233,34 @@ async function seedHiring(now: Date): Promise<void> {
     limit: 1000,
     now: new Date(now.getTime() - 2 * DAY_MS),
   });
-  // Amaka took it yesterday: answered, left the tab once, waiting for a mark on the written answer.
+  // Amaka took it yesterday: every choice answered (two wrong), one written answer, left the tab once.
   const started = new Date(now.getTime() - DAY_MS);
   await hiring().respond(P("amaka"), invites[0]!, true, started);
   await hiring().start(P("amaka"), invites[0]!, started);
   await hiring().logEvent(invites[0]!, "started", "", started);
-  await hiring().saveAnswer(invites[0]!, ids[0]!, { choice: [1] }, new Date(started.getTime() + 3 * 60_000));
-  await hiring().saveAnswer(invites[0]!, ids[1]!, { truth: false }, new Date(started.getTime() + 5 * 60_000));
+  const picks: Record<number, { choice: number[] } | { truth: boolean }> = {
+    0: { choice: [1] },
+    1: { truth: false },
+    2: { choice: [0] },
+    3: { truth: true },
+    4: { choice: [1] },
+    5: { choice: [1] },
+    6: { truth: true },
+    7: { choice: [0] },
+    8: { truth: true },
+    9: { choice: [1] },
+  };
+  for (const [k, value] of Object.entries(picks))
+    await hiring().saveAnswer(
+      invites[0]!,
+      ids[Number(k)]!,
+      value,
+      new Date(started.getTime() + (Number(k) + 1) * 60_000),
+    );
   await hiring().logEvent(invites[0]!, "blur", "12 seconds", new Date(started.getTime() + 9 * 60_000));
   await hiring().saveAnswer(
     invites[0]!,
-    ids[2]!,
+    ids[10]!,
     {
       text: "I built the customer onboarding flow for a lending app: I designed the API, wrote the PostgreSQL schema and cut sign-up time from four days to one. Approval rates went up because fewer people dropped off halfway.",
     },

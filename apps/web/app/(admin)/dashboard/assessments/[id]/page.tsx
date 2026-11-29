@@ -7,6 +7,8 @@ import { EVENT_TEXT, FOUL_KINDS, KIND_LABEL } from "@/content/assessments";
 import { myInvite, progressOf } from "@/lib/hiring";
 import { requireAccount } from "@/lib/session";
 import { hiring } from "@/lib/store";
+// The test screens' styles (ax-*) live with the hiring styles; the dashboard layout does not load them.
+import "@/styles/hiring.css";
 
 export const metadata = { title: "Assessment" };
 

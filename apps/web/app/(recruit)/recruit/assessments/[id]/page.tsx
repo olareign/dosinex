@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { AddQuestion, Assistant, ItemEditor, SettingsForm } from "@/components/hiring/Builder";
 import { FileUpload } from "@/components/hiring/FileUpload";
@@ -29,6 +30,8 @@ export default async function BuilderPage({ params, searchParams }: Props) {
     ),
   );
   const total = items.reduce((s, i) => s + i.points, 0);
+  // From six questions on, each folds to one line until opened, so a long assessment stays easy to scan.
+  const fold = items.length > 5;
 
   return (
     <main className="rc-page hr">
@@ -75,13 +78,20 @@ export default async function BuilderPage({ params, searchParams }: Props) {
       )}
       <div className="hr-builder">
         <nav className="hr-card hr-outline" aria-label="Questions">
-          {items.map((it, k) => (
-            <a key={it.id} href={`#q-${it.id}`}>
-              <span className="hr-qn">{k + 1}</span>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.prompt}</span>
-              <i>{it.points}</i>
-            </a>
-          ))}
+          {items.map((it, k) => {
+            const section = it.section.trim();
+            const newSection = section && section !== (items[k - 1]?.section.trim() ?? "");
+            return (
+              <Fragment key={it.id}>
+                {newSection && <span className="hr-ol-sec">{section}</span>}
+                <a href={`#q-${it.id}`} title={`Question ${k + 1}: ${it.prompt}`}>
+                  <span className="hr-qn">{k + 1}</span>
+                  <span className="hr-ol-text">{it.prompt}</span>
+                  <i>{it.points}</i>
+                </a>
+              </Fragment>
+            );
+          })}
           {items.length === 0 && (
             <span className="hr-fine" style={{ padding: 8 }}>
               No questions yet.
@@ -91,7 +101,15 @@ export default async function BuilderPage({ params, searchParams }: Props) {
         <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
           {items.map((it, k) => (
             <div key={`${it.id}-${it.kind}-${it.position}`} style={{ display: "grid", gap: 8 }}>
-              <ItemEditor assessmentId={a.id} item={it} n={k + 1} total={items.length} locked={locked} />
+              <ItemEditor
+                assessmentId={a.id}
+                item={it}
+                n={k + 1}
+                total={items.length}
+                locked={locked}
+                fold={fold}
+                startOpen={k === 0}
+              />
               {(it.kind === "file" || it.kind === "review") && (
                 <div className="hr-card hr-pad">
                   <span className="hr-field">

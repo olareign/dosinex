@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, BatteryMedium, Check, Maximize, ShieldCheck, Wifi } from "lucide-react";
+import { AlertTriangle, BatteryMedium, Check, LayoutGrid, Maximize, ShieldCheck, Wifi, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logEventAction, saveAnswerAction, submitAction } from "@/app/(assess)/assess/actions";
 import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
+import { QuestionMap } from "@/components/assess/QuestionMap";
 import { FileUpload } from "@/components/hiring/FileUpload";
 import {
   ALERT_AT,
@@ -15,6 +16,7 @@ import {
   type EventKind,
   type Item,
 } from "@/content/assessments";
+import { numberList } from "@/content/question-map";
 
 /*
  * The test itself. The server holds the deadline; this screen only counts down to it. Answers save a moment after
@@ -45,6 +47,7 @@ type Net = { online: boolean; weak: boolean; label: string };
 type Foul = { kind: EventKind; at: Date; question: number; count: number; seconds?: number } | null;
 
 const QUEUE = (id: string) => `dosinex:assess:${id}`;
+const FLAGS = (id: string) => `dosinex:assess-flags:${id}`;
 const fmt = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -66,7 +69,29 @@ export function TakeRunner(p: Props) {
   const router = useRouter();
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>(p.saved);
+  // Flags are a note to self, kept on this device so a refresh or a dropped connection does not lose them. They are
+  // read after the first paint, so the server and the browser draw the same thing at first.
   const [flags, setFlags] = useState<Set<string>>(new Set());
+  const flagsLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(FLAGS(p.inviteId));
+      const ids: unknown = raw ? JSON.parse(raw) : [];
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of device storage after mount
+      if (Array.isArray(ids)) setFlags(new Set(ids.filter((x): x is string => typeof x === "string")));
+    } catch {
+      // Unreadable storage: start with no flags.
+    }
+    flagsLoaded.current = true;
+  }, [p.inviteId]);
+  useEffect(() => {
+    if (!flagsLoaded.current) return;
+    try {
+      window.localStorage.setItem(FLAGS(p.inviteId), JSON.stringify([...flags]));
+    } catch {
+      // Private mode or storage full: flags still work for this visit.
+    }
+  }, [flags, p.inviteId]);
   const [save, setSave] = useState<"saved" | "saving" | "queued" | "error">("saved");
   const [left, setLeft] = useState(() => new Date(p.deadline).getTime() - new Date(p.serverNow).getTime());
   const [net, setNet] = useState<Net>({ online: true, weak: false, label: "Good" });
@@ -77,6 +102,7 @@ export function TakeRunner(p: Props) {
   const [asking, setAsking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const blurAt = useRef<Date | null>(null);
   const atRef = useRef(at);
@@ -430,6 +456,22 @@ export function TakeRunner(p: Props) {
 
   /* eslint-enable react-hooks/refs */
 
+  const mapQuestions = p.items.map((it) => ({
+    id: it.id,
+    section: it.section ?? "",
+    answered: isAnswered(answers[it.id]),
+    flagged: flags.has(it.id),
+  }));
+  const unanswered = mapQuestions.flatMap((q, k) => (q.answered ? [] : [k]));
+  const flaggedAt = mapQuestions.flatMap((q, k) => (q.flagged ? [k] : []));
+  /** Goes to a question from the map: one-per-screen shows it, all-on-one-page scrolls to it. */
+  const pick = (k: number) => {
+    setAt(k);
+    sheet.current?.close();
+    if (!p.onePerScreen)
+      document.getElementById(`qs-${p.items[k].id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="ax">
       <header className="ax-bar">
@@ -458,34 +500,31 @@ export function TakeRunner(p: Props) {
           Submit
         </button>
       </header>
+      <div
+        className="ax-progress"
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuemin={0}
+        aria-valuemax={p.items.length}
+        aria-valuenow={answered}
+      >
+        <i style={{ width: `${p.items.length ? (answered / p.items.length) * 100 : 0}%` }} />
+      </div>
       <div className="ax-mstat" role="status">
         {status}
+        <button
+          type="button"
+          className="ax-mapbtn"
+          onClick={() => sheet.current?.showModal()}
+          aria-haspopup="dialog"
+          aria-label={`Questions, ${answered} of ${p.items.length} answered`}
+        >
+          <LayoutGrid size={15} aria-hidden="true" /> {answered}/{p.items.length}
+        </button>
       </div>
       <div className="ax-exam">
         <nav className="ax-nav" aria-label="Questions">
-          <b style={{ fontSize: "0.82rem" }}>Questions</b>
-          <div className="ax-nums">
-            {p.items.map((it, k) => (
-              <button
-                key={it.id}
-                type="button"
-                className={`${isAnswered(answers[it.id]) ? "d" : ""} ${flags.has(it.id) ? "f" : ""}`}
-                aria-current={k === at ? "step" : undefined}
-                aria-label={`Question ${k + 1}${isAnswered(answers[it.id]) ? ", answered" : ""}${flags.has(it.id) ? ", flagged" : ""}`}
-                onClick={() => {
-                  setAt(k);
-                  if (!p.onePerScreen)
-                    document.getElementById(`qs-${it.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                {k + 1}
-              </button>
-            ))}
-          </div>
-          <span className="hr-fine">■ Answered · ● Flagged</span>
-          <span className="hr-fine">
-            {answered} of {p.items.length} answered
-          </span>
+          <QuestionMap questions={mapQuestions} at={at} onPick={pick} />
         </nav>
 
         <main className="ax-q">
@@ -702,10 +741,39 @@ export function TakeRunner(p: Props) {
         )}
       </dialog>
 
+      <dialog
+        ref={sheet}
+        className="ax-sheet"
+        aria-labelledby="sheet-h"
+        onClick={(e) => e.target === e.currentTarget && sheet.current?.close()}
+      >
+        <div className="ax-sheet-h">
+          <h2 id="sheet-h">Questions</h2>
+          <span className="hr-fine">
+            {answered} of {p.items.length} answered
+          </span>
+          <button type="button" className="ax-sheet-x" onClick={() => sheet.current?.close()} aria-label="Close">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <QuestionMap questions={mapQuestions} at={at} onPick={pick} />
+      </dialog>
+
       <ConfirmDialog
         open={asking}
         title="Submit your answers?"
-        body={`${answered} of ${p.items.length} answered.${answered < p.items.length ? " Unanswered questions get no points." : ""} You cannot change answers after submitting.`}
+        body={[
+          `${answered} of ${p.items.length} answered.`,
+          unanswered.length
+            ? `Not answered: ${unanswered.length === 1 ? "question" : "questions"} ${numberList(unanswered)}. They get no points.`
+            : "",
+          flaggedAt.length
+            ? `You flagged ${flaggedAt.length === 1 ? "question" : "questions"} ${numberList(flaggedAt)} to check.`
+            : "",
+          "You cannot change answers after submitting.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         confirmLabel="Submit"
         pending={submitting}
         onCancel={() => setAsking(false)}

@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Sparkles, Trash2 } from "lucide-react";
-import { useActionState, useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Sparkles, Trash2 } from "lucide-react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import {
   blankItem,
   deleteItemAction,
@@ -122,20 +122,38 @@ export function SettingsForm({
 
 const keyOptions = (k: AnswerKey | null) => (k && "options" in k ? k.options : []);
 
-/** One question, editable in place. Saves the whole question; the server checks it is complete. */
+/**
+ * One question, editable in place. Saves the whole question; the server checks it is complete. In a long assessment
+ * (`fold`) it shows as one line until opened, so twenty questions read as a list, not a wall of forms; edits stay
+ * while it is folded. Picking it in the outline (the #q-… link) opens it.
+ */
 export function ItemEditor({
   assessmentId,
   item,
   n,
   total,
   locked,
+  fold = false,
+  startOpen = true,
 }: {
   assessmentId: string;
   item: Item;
   n: number;
   total: number;
   locked: boolean;
+  fold?: boolean;
+  startOpen?: boolean;
 }) {
+  const [open, setOpen] = useState(!fold || startOpen);
+  useEffect(() => {
+    if (!fold) return;
+    const check = () => {
+      if (window.location.hash === `#q-${item.id}`) setOpen(true);
+    };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, [fold, item.id]);
   const [it, setIt] = useState<ItemInput>(item);
   const [state, setState] = useState<HiringResult | null>(null);
   const [asking, setAsking] = useState(false);
@@ -166,6 +184,24 @@ export function ItemEditor({
       },
     });
 
+  if (fold && !open)
+    return (
+      <article className="hr-card hr-item hr-item--folded" id={`q-${item.id}`} aria-label={`Question ${n}`}>
+        <button type="button" className="hr-fold" onClick={() => setOpen(true)} aria-expanded={false}>
+          <span className="hr-qn">{n}</span>
+          <span className="hr-fold-text">
+            <b>{it.prompt || "No question text yet"}</b>
+            <small>
+              {KIND_LABEL[it.kind]} · {it.points} {it.points === 1 ? "point" : "points"}
+              {it.section ? ` · ${it.section}` : ""}
+            </small>
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+          <span className="sp-visually-hidden">Open question {n}</span>
+        </button>
+      </article>
+    );
+
   return (
     <article className="hr-card hr-item" id={`q-${item.id}`} aria-label={`Question ${n}`}>
       <div className="hr-item-h">
@@ -173,6 +209,18 @@ export function ItemEditor({
           Question {n} <span className="hr-muted">· {KIND_LABEL[it.kind]}</span>
         </b>
         <span className="hr-row">
+          {fold && (
+            <button
+              type="button"
+              className="hr-mini"
+              onClick={() => setOpen(false)}
+              aria-expanded={true}
+              aria-label={`Fold question ${n}`}
+              title="Fold"
+            >
+              <ChevronUp size={14} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className="hr-mini"
