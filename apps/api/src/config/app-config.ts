@@ -21,7 +21,10 @@ export const envSchema = z
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required (the Neon pooled connection string)"),
     MIGRATION_DATABASE_URL: z.string().optional(),
     // Redis for BullMQ (Render Key Value). Without it the API serves health only and runs no jobs.
-    REDIS_URL: z.string().optional(),
+    REDIS_URL: z
+      .string()
+      .regex(/^rediss?:\/\/[^\s]+$/, "REDIS_URL must be a redis:// or rediss:// address only (not a redis-cli command)")
+      .optional(),
     JOBS_ENABLED: flag,
     // Shared with the web server only: it signs a short-lived token naming the signed-in person for each request.
     INTERNAL_API_SECRET: z

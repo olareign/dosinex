@@ -23,6 +23,18 @@ describe("configuration", () => {
   it("refuses console mail in production", () => {
     expect(() => loadEnv({ ...base, NODE_ENV: "production", EMAIL_TYPE: "console" })).toThrow(/Console email/);
   });
+  it("refuses a Redis setting that is not just an address, without echoing it", () => {
+    const bad = "redis-cli -u redis://default:secret-pass@host:6379";
+    expect(() => loadEnv({ ...base, REDIS_URL: bad })).toThrow(/REDIS_URL must be a redis:\/\/ or rediss:\/\/ address/);
+    try {
+      loadEnv({ ...base, REDIS_URL: bad });
+    } catch (err) {
+      expect(String(err)).not.toContain("secret-pass");
+    }
+    expect(loadEnv({ ...base, REDIS_URL: "rediss://default:p@host:6380" }).REDIS_URL).toBe(
+      "rediss://default:p@host:6380",
+    );
+  });
   it("refuses jobs without Redis", () => {
     expect(() => loadEnv({ ...base, JOBS_ENABLED: "true" })).toThrow(/REDIS_URL/);
   });
