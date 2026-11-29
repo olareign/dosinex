@@ -885,3 +885,33 @@
 .rc:has(> .rs) {
   gap: 0;
 }
+
+/* Desktop menus scroll up and down only. Long role names shrink with an ellipsis instead of widening the menu, and
+   the list keeps room on its left for the current-page marker so scrolling never clips it. */
+@media (min-width: 1100px) {
+  .cms-sidebar > .cms-nav,
+  .rs-side > .rs-nav {
+    overflow-x: hidden;
+  }
+  .rs-side > .rs-nav {
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+}
+.rs-sub,
+.cms-nav-sub {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rs-sub a,
+.cms-nav-sub a {
+  min-width: 0;
+}
+.rs-sub a .rs-clip {
+  flex: 1 1 auto;
+}
+.cms-nav-sub a .cms-nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
