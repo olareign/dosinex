@@ -79,7 +79,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       badge: openInvites || undefined,
       badgeLabel: "to do",
     },
-    { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Account" },
     { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Account" },
   ];
   const labels = Object.fromEntries([

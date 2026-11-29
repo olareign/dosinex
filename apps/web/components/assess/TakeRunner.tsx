@@ -273,19 +273,56 @@ export function TakeRunner(p: Props) {
   }, []);
 
   // ── The timer; at zero the answers are submitted ──
-  const finish = useCallback(async () => {
-    setSubmitting(true);
-    await flush();
-    const r = await submitAction(p.inviteId).catch(() => null);
-    if (r && !r.ok) setSubmitting(false);
-    try {
-      localStorage.removeItem(QUEUE(p.inviteId));
-    } catch {
-      /* nothing to clear */
-    }
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-    router.refresh();
-  }, [flush, p.inviteId, router]);
+  // ── Ending: by the person (Submit) or by the clock. Says what is happening at every step, and always ends on the
+  // receipt: the server locks the attempt at the deadline whatever happens here.
+  type Ending = { by: "you" | "time"; state: "saving" | "done" | "error"; error?: string };
+  const [ending, setEnding] = useState<Ending | null>(null);
+  const endingRef = useRef(false);
+  const receipt = `/dashboard/assessments/${p.inviteId}`;
+  const finish = useCallback(
+    async (by: "you" | "time") => {
+      if (endingRef.current) return;
+      endingRef.current = true;
+      setSubmitting(true);
+      setEnding({ by, state: "saving" });
+      await flush().catch(() => undefined);
+      // A dropped connection gets three tries, a little further apart each time.
+      let r: Awaited<ReturnType<typeof submitAction>> | null = null;
+      for (let i = 0; i < 3 && !r; i++) {
+        r = await submitAction(p.inviteId).catch(() => null);
+        if (!r) await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+      }
+      try {
+        localStorage.removeItem(QUEUE(p.inviteId));
+      } catch {
+        /* nothing to clear */
+      }
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (r?.ok) {
+        setEnding({ by, state: "done" });
+        router.replace(receipt);
+        // If the move to the receipt stalls (a slow network), go there the plain way: a full load cannot get stuck the
+        // way a client transition can, which is the point of this fallback.
+        setTimeout(() => {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          if (window.location.pathname.startsWith("/assess/")) window.location.assign(receipt);
+        }, 5000);
+        return;
+      }
+      setSubmitting(false);
+      endingRef.current = by === "time";
+      setEnding({
+        by,
+        state: "error",
+        error:
+          r?.error ??
+          (by === "time"
+            ? "We could not reach Dosinex. Nothing is lost: every answer that saved counts, and the assessment was submitted when the time ran out."
+            : "We could not reach Dosinex, so your answers are not submitted yet. They are saved; try again when you are back online."),
+      });
+    },
+    [flush, p.inviteId, receipt, router],
+  );
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -293,7 +330,7 @@ export function TakeRunner(p: Props) {
       setLeft(ms);
       if (ms <= 0) {
         clearInterval(t);
-        void finish();
+        void finish("time");
       }
     }, 1000);
     return () => clearInterval(t);
@@ -858,6 +895,54 @@ export function TakeRunner(p: Props) {
         <QuestionMap questions={mapQuestions} at={at} onPick={pick} />
       </dialog>
 
+      {ending && (
+        <div className="ax-end" role="alertdialog" aria-modal="true" aria-labelledby="ax-end-h" aria-live="assertive">
+          <div className="ax-end-card">
+            {ending.state === "saving" && <span className="ax-end-spin" aria-hidden="true" />}
+            <h2 id="ax-end-h">
+              {ending.state === "error"
+                ? ending.by === "time"
+                  ? "Time is up"
+                  : "Not submitted yet"
+                : ending.by === "time"
+                  ? "Time is up"
+                  : ending.state === "done"
+                    ? "Submitted"
+                    : "Submitting your answers"}
+            </h2>
+            <p>
+              {ending.state === "saving"
+                ? ending.by === "time"
+                  ? "Your answers are being submitted for you. Please keep this page open for a moment."
+                  : "Sending your answers. Please keep this page open for a moment."
+                : ending.state === "done"
+                  ? `Your answers are with ${p.company}. Taking you to your receipt…`
+                  : ending.error}
+            </p>
+            {ending.state === "done" && (
+              <a href={receipt} className="sp-btn sp-btn--primary">
+                See my receipt
+              </a>
+            )}
+            {ending.state === "error" &&
+              (ending.by === "time" ? (
+                <a href={receipt} className="sp-btn sp-btn--primary">
+                  Go to my receipt
+                </a>
+              ) : (
+                <div className="ax-end-actions">
+                  <button type="button" className="sp-btn sp-btn--ghost" onClick={() => setEnding(null)}>
+                    Back to the questions
+                  </button>
+                  <button type="button" className="sp-btn sp-btn--primary" onClick={() => void finish("you")}>
+                    Try again
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       <ConfirmDialog
         open={asking}
         title="Submit your answers?"
@@ -878,7 +963,7 @@ export function TakeRunner(p: Props) {
         onCancel={() => setAsking(false)}
         onConfirm={() => {
           setAsking(false);
-          void finish();
+          void finish("you");
         }}
       />
     </div>

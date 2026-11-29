@@ -1,3 +1,4 @@
+import { DEMO_SLUG_LIKE } from "../../content/demo-filter";
 import { Lead } from "../../content/schemas";
 import { iso, type Db } from "../db/types";
 
@@ -116,6 +117,8 @@ export function leadStore(db: () => Db): LeadStore {
       const where: string[] = [];
       const params: unknown[] = [];
       const arg = (value: unknown) => `$${params.push(value)}`;
+      // The admin console never lists enquiries on demo pages.
+      where.push(`slug not like ${arg(DEMO_SLUG_LIKE)}`);
       if (slug) where.push(`slug = ${arg(slug)}`);
       if (unreadOnly) where.push("not read");
       if (q?.trim()) {
@@ -150,13 +153,15 @@ export function leadStore(db: () => Db): LeadStore {
     },
     async totals() {
       const rows = await db().query<{ total: number; unread: number }>(
-        "select count(*)::int as total, count(*) filter (where not read)::int as unread from leads",
+        "select count(*)::int as total, count(*) filter (where not read)::int as unread from leads where slug not like $1",
+        [DEMO_SLUG_LIKE],
       );
       return { total: Number(rows[0]?.total ?? 0), unread: Number(rows[0]?.unread ?? 0) };
     },
     async countsBySlug() {
       const rows = await db().query<{ slug: string; total: number; unread: number }>(
-        "select slug, count(*)::int as total, count(*) filter (where not read)::int as unread from leads group by slug",
+        "select slug, count(*)::int as total, count(*) filter (where not read)::int as unread from leads where slug not like $1 group by slug",
+        [DEMO_SLUG_LIKE],
       );
       return new Map(rows.map((r) => [r.slug, { total: Number(r.total), unread: Number(r.unread) }]));
     },

@@ -518,29 +518,3 @@
     font-weight: 600;
   }
 }
-
-.rc-skel {
-  border-radius: 18px;
-  background: var(--paper-sunken);
-  animation: rc-pulse 1.4s ease-in-out infinite;
-}
-.rc-skel--title {
-  width: 40%;
-  height: 30px;
-}
-.rc-skel--box {
-  height: 96px;
-}
-.rc-skel--card {
-  height: 150px;
-}
-@keyframes rc-pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rc-skel {
-    animation: none;
-  }
-}

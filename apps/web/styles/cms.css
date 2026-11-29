@@ -3847,3 +3847,29 @@ textarea.tl-big {
     box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.6);
   }
 }
+
+/* Settings and Log out at the foot of the professional menu (same look as the recruiter's). */
+.cms-sidebar > .cms-bottom {
+  margin: auto 14px 14px;
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  /* The icon rail keeps the two buttons as icons, like the recruiter rail. */
+  .cms-sidebar > nav ~ .cms-bottom {
+    display: grid;
+    margin: auto 10px 12px;
+  }
+  .cms-sidebar:not(.rail-open) .cms-bottom a,
+  .cms-sidebar:not(.rail-open) .cms-bottom .rs-out {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+  }
+  .cms-sidebar:not(.rail-open) .cms-bottom .cms-nav-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

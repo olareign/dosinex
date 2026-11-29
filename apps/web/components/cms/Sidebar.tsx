@@ -1,5 +1,6 @@
 "use client";
 
+import { signOutAction } from "@/app/(admin)/dashboard/actions";
 import {
   ClipboardCheck,
   Award,
@@ -14,6 +15,7 @@ import {
   Lock,
   MessageSquareQuote,
   Palette,
+  LogOut,
   Settings,
   Sparkles,
   Target,
@@ -173,6 +175,21 @@ export function Sidebar({
           })}
         </nav>
         {chart}
+        {/* Same footer as the recruiter's menu: Settings and Log out, always at the bottom. */}
+        <div className="rs-bottom cms-bottom">
+          <Link
+            href="/dashboard/settings"
+            title="Settings"
+            aria-current={isActive("/dashboard/settings") ? "page" : undefined}
+          >
+            <Settings size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="cms-nav-text">Settings</span>
+          </Link>
+          <form action={signOutAction}>
+            <button type="submit" title="Log out" className="rs-out">
+              <LogOut size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="cms-nav-text">Log out</span>
+            </button>
+          </form>
+        </div>
       </aside>
       <RailBackdrop open={rail.open} onClose={() => rail.setOpen(false)} />
       <button

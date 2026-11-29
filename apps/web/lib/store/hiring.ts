@@ -457,6 +457,12 @@ export interface HiringStore {
   media(inviteId: string): Promise<MediaMeta[]>;
   mediaMeta(id: string): Promise<MediaMeta | null>;
 
+  // Batched reads for overviews (the hub, Home, notices): a few queries instead of a few per person.
+  assessmentsOf(email: string): Promise<AssessmentRecord[]>;
+  itemsOfMany(assessmentIds: string[]): Promise<Map<string, Item[]>>;
+  invitesOfMany(assessmentIds: string[]): Promise<InviteRecord[]>;
+  marksOfMany(inviteIds: string[]): Promise<Map<string, Mark[]>>;
+
   // Badges and practice
   /** Records a "Skill checked" badge once per invite; a second call changes nothing. */
   awardBadge(b: Omit<BadgeRecord, "shown">): Promise<boolean>;
@@ -1250,6 +1256,61 @@ export function hiringStore(db: () => Db): HiringStore {
       return rows[0] ? toMedia(rows[0]) : null;
     },
 
+    async assessmentsOf(email) {
+      const rows = await db().query<AssessmentRow>(
+        `select ${ASSESSMENT_COLS} from assessments a where a.recruiter_email = $1 order by a.created_at desc`,
+        [email],
+      );
+      return rows.map(toAssessment);
+    },
+    async itemsOfMany(ids) {
+      const out = new Map<string, Item[]>(ids.map((id) => [id, []]));
+      if (!ids.length) return out;
+      const rows = await db().query<ItemRow & { assessment_id: string }>(
+        "select id, assessment_id, position, section, kind, prompt, options, answer_key, guide, points, config from assessment_items where assessment_id = any($1::uuid[]) order by position, id",
+        [ids],
+      );
+      for (const r of rows) out.get(r.assessment_id)?.push(toItem(r));
+      return out;
+    },
+    async invitesOfMany(ids) {
+      if (!ids.length) return [];
+      const rows = await db().query<InviteRow>(
+        `select ${INVITE_COLS} from assessment_invites i where i.assessment_id = any($1::uuid[]) order by i.sent_at, i.slug`,
+        [ids],
+      );
+      return rows.map(toInvite);
+    },
+    async marksOfMany(ids) {
+      const out = new Map<string, Mark[]>(ids.map((id) => [id, []]));
+      if (!ids.length) return out;
+      const rows = await db().query<{
+        invite_id: string;
+        item_id: string;
+        points: unknown;
+        source: MarkSource;
+        comment: string;
+        quote: string;
+        confidence: string;
+        at: unknown;
+        reviewer_email: string;
+      }>(
+        "select invite_id, item_id, points, source, comment, '' as quote, confidence, at, reviewer_email from assessment_marks where invite_id = any($1::uuid[]) order by at, id",
+        [ids],
+      );
+      for (const r of rows)
+        out.get(r.invite_id)?.push({
+          itemId: r.item_id,
+          points: Number(r.points),
+          source: r.source,
+          comment: r.comment,
+          quote: r.quote,
+          confidence: r.confidence,
+          at: iso(r.at),
+          ...(r.reviewer_email ? { by: r.reviewer_email } : {}),
+        });
+      return out;
+    },
     async awardBadge(b) {
       return (
         (

@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { cache } from "react";
 import {
   ALERT_AT,
   allowanceWindow,
@@ -43,11 +45,30 @@ import { runCode } from "./assess-api";
  * page address and only touches rows that belong to it.
  */
 
+// ── Shared within one request ──────────────────────────────────────────────
+
+/*
+ * The recruiter's layout (badges, notices) and the page under it ask for the same overview figures. Within one
+ * request each is worked out once and shared (React `cache` scopes the store to the request; outside a request,
+ * e.g. in tests, every call simply runs).
+ */
+const requestMemo = cache(() => new Map<string, Promise<unknown>>());
+function memo<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const m = requestMemo();
+  const hit = m.get(key) as Promise<T> | undefined;
+  if (hit) return hit;
+  const p = run();
+  m.set(key, p);
+  // A failure is not kept: the next ask tries again.
+  p.catch(() => m.delete(key));
+  return p;
+}
+
 // ── People ─────────────────────────────────────────────────────────────────
 
 /** Everyone the recruiter may see, by page address. Someone who stops being findable drops out of this map. */
-export async function peopleFor(demo: boolean): Promise<Map<string, Candidate>> {
-  return new Map((await discoverableCandidates(demo)).map((c) => [c.slug, c]));
+export function peopleFor(demo: boolean): Promise<Map<string, Candidate>> {
+  return memo(`people:${demo}`, async () => new Map((await discoverableCandidates(demo)).map((c) => [c.slug, c])));
 }
 
 export async function addToRole(
@@ -152,17 +173,39 @@ export async function finishAttempt(inviteId: string, auto: boolean, now = new D
   const inv = await hiring().inviteUnscoped(inviteId);
   if (!inv) return true;
   const [items, answers] = await Promise.all([hiring().items(inv.assessmentId), hiring().answers(inviteId)]);
+  const code: Item[] = [];
   for (const it of items) {
     if (it.kind === "code") {
-      await gradeCode(inv, it, answers.get(it.id) ?? null, now);
+      code.push(it);
       continue;
     }
     const pts = autoMark(it, answers.get(it.id) ?? null);
     if (pts !== null) await hiring().addMark(inviteId, it.id, { points: pts, source: "auto" }, now);
   }
   await hiring().logEvent(inviteId, auto ? "auto_submitted" : "submitted", "", now);
-  await maybeAwardBadge(inviteId, now);
+  // Running code can take a while (Python starts slowly); it never holds up the submit. The answers are locked
+  // already, and the marks arrive a moment later.
+  const grade = async () => {
+    for (const it of code) await gradeCode(inv, it, answers.get(it.id) ?? null, now);
+    await maybeAwardBadge(inviteId, now);
+  };
+  if (code.length) await later(grade);
+  else await maybeAwardBadge(inviteId, now);
   return true;
+}
+
+/**
+ * Runs `job` after the response has been sent when there is a request (Next's `after`), so the person is never kept
+ * waiting; outside a request (tests, scripts) it simply runs now. A failure is logged, never thrown at the person.
+ */
+async function later(job: () => Promise<void>): Promise<void> {
+  const safe = () =>
+    job().catch((err) => console.error("[hiring] background step failed:", err instanceof Error ? err.message : err));
+  try {
+    after(safe);
+  } catch {
+    await safe();
+  }
 }
 
 // ── Coding tasks ───────────────────────────────────────────────────────────
@@ -306,11 +349,15 @@ export async function results(r: RecruiterRecord, assessmentId: string, now = ne
   await settleExpired(a, invites, now);
   invites = await hiring().invitesOf(a.id);
   const [items, people] = await Promise.all([hiring().items(a.id), peopleFor(r.isDemo)]);
-  const rows: (ResultRow & { differ: number })[] = [];
-  for (const inv of invites) {
+  const [marksBy, eventsBy] = await Promise.all([
+    hiring().marksOfMany(invites.map((i) => i.id)),
+    Promise.all(invites.map((i) => hiring().events(i.id))),
+  ]);
+  const rows: (ResultRow & { differ: number })[] = invites.map((inv, k) => {
     const status = effectiveStatus(inv, a, now);
-    const [marks, events] = await Promise.all([hiring().marks(inv.id), hiring().events(inv.id)]);
-    rows.push({
+    const marks = marksBy.get(inv.id) ?? [];
+    const events = eventsBy[k]!;
+    return {
       invite: inv,
       status,
       person: people.get(inv.slug) ?? null,
@@ -324,8 +371,8 @@ export async function results(r: RecruiterRecord, assessmentId: string, now = ne
           : null,
       foul: events.filter((e) => FOUL_KINDS.includes(e.kind)).length,
       differ: disagreements(items, marks, a.recruiterEmail).size,
-    });
-  }
+    };
+  });
   return { assessment: a, items, rows, as: acc.as };
 }
 
@@ -596,8 +643,16 @@ export const FOLLOW_UP_DAYS = 5;
  * What needs the recruiter today, built from their own records: replies to answer, follow-ups after five quiet days,
  * written answers waiting for a mark, and people who stopped being findable. Oldest first.
  */
-export async function homeFor(r: RecruiterRecord, now = new Date()) {
-  const [roles, people] = await Promise.all([hiring().listRoles(r.email), peopleFor(r.isDemo)]);
+export function homeFor(r: RecruiterRecord, now = new Date()) {
+  return memo(`home:${r.email}`, () => buildHome(r, now));
+}
+
+async function buildHome(r: RecruiterRecord, now: Date) {
+  const [roles, people, scored] = await Promise.all([
+    hiring().listRoles(r.email),
+    peopleFor(r.isDemo),
+    scoresFor(r, now),
+  ]);
   const open = roles.filter((x) => !x.closedAt);
   const todo: (TodoItem & { at: string })[] = [];
   const memberLists = await Promise.all(
@@ -654,9 +709,8 @@ export async function homeFor(r: RecruiterRecord, now = new Date()) {
     sent: number;
   }[] = [];
   for (const role of open) {
-    for (const a of (await hiring().listAssessments(r.email, role.id)).filter((x) => x.closesAt).slice(0, 3)) {
-      const res = await results(r, a.id, now);
-      if (!res) continue;
+    for (const a of scored.assessments.filter((x) => x.roleId === role.id && x.closesAt).slice(0, 3)) {
+      const res = { rows: scored.by.get(a.id) ?? [] };
       const waiting = res.rows.filter((x) => x.score && x.score.waiting > 0).length;
       toMark += waiting;
       assessmentRows.push({
@@ -835,8 +889,54 @@ export async function sendReminders(now = new Date()): Promise<number> {
 export type HubStatus = "draft" | "open" | "closing" | "closed";
 
 /** Every assessment across the recruiter's open roles, with where it stands and what is waiting for a mark. */
-export async function assessmentHub(r: RecruiterRecord, now = new Date()) {
-  const roles = (await hiring().listRoles(r.email)).filter((x) => !x.closedAt);
+type Scored = { invite: InviteRecord; status: InviteStatus; score: Score | null };
+
+/**
+ * Every sent assessment of this recruiter with each person's status and score, in five queries whatever the
+ * number of assessments or people. Attempts whose time ran out are finished first, as everywhere else.
+ */
+function scoresFor(
+  r: RecruiterRecord,
+  now: Date,
+): Promise<{ assessments: AssessmentRecord[]; by: Map<string, Scored[]> }> {
+  return memo(`scores:${r.email}`, async () => {
+    const assessments = await hiring().assessmentsOf(r.email);
+    const sent = assessments.filter((a) => a.closesAt);
+    const ids = sent.map((a) => a.id);
+    const byId = new Map(sent.map((a) => [a.id, a]));
+    let invites = await hiring().invitesOfMany(ids);
+    const expired = invites.filter(
+      (i) => i.status === "in_progress" && effectiveStatus(i, byId.get(i.assessmentId)!, now) === "submitted",
+    );
+    if (expired.length) {
+      for (const i of expired) await finishAttempt(i.id, true, now);
+      invites = await hiring().invitesOfMany(ids);
+    }
+    const [items, marks] = await Promise.all([
+      hiring().itemsOfMany(ids),
+      hiring().marksOfMany(invites.map((i) => i.id)),
+    ]);
+    const by = new Map<string, Scored[]>(ids.map((id) => [id, []]));
+    for (const inv of invites) {
+      const a = byId.get(inv.assessmentId)!;
+      const status = effectiveStatus(inv, a, now);
+      by.get(a.id)!.push({
+        invite: inv,
+        status,
+        score: status === "submitted" ? score(items.get(a.id) ?? [], marks.get(inv.id) ?? [], a.recruiterEmail) : null,
+      });
+    }
+    return { assessments, by };
+  });
+}
+
+export function assessmentHub(r: RecruiterRecord, now = new Date()) {
+  return memo(`hub:${r.email}`, () => buildHub(r, now));
+}
+
+async function buildHub(r: RecruiterRecord, now: Date) {
+  const [allRoles, scored] = await Promise.all([hiring().listRoles(r.email), scoresFor(r, now)]);
+  const roles = allRoles.filter((x) => !x.closedAt);
   const rows: {
     id: string;
     title: string;
@@ -850,8 +950,8 @@ export async function assessmentHub(r: RecruiterRecord, now = new Date()) {
     waiting: number;
   }[] = [];
   for (const role of roles) {
-    for (const a of await hiring().listAssessments(r.email, role.id)) {
-      const res = a.closesAt ? await results(r, a.id, now) : null;
+    for (const a of scored.assessments.filter((x) => x.roleId === role.id)) {
+      const res = a.closesAt ? { rows: scored.by.get(a.id) ?? [] } : null;
       const closes = a.closesAt ? new Date(a.closesAt).getTime() : null;
       const status: HubStatus =
         closes === null
@@ -906,7 +1006,11 @@ const STAGE_WORDS: Record<Stage, string> = {
  * Everything that happened on the recruiter's account, newest first, built from append-only records (stage history,
  * marks, invitations, submissions and sent messages). Only their own records; nothing is editable.
  */
-export async function auditFor(r: RecruiterRecord, limit = 500): Promise<AuditEntry[]> {
+export function auditFor(r: RecruiterRecord, limit = 500): Promise<AuditEntry[]> {
+  return memo(`audit:${r.email}:${limit}`, () => buildAudit(r, limit));
+}
+
+async function buildAudit(r: RecruiterRecord, limit: number): Promise<AuditEntry[]> {
   const [rows, sent, people] = await Promise.all([
     hiring().activity(r.email, limit),
     leads().bySender(r.email, limit),
@@ -983,7 +1087,11 @@ export type Notice = {
  * What changed for the recruiter, newest first: what needs them (from Home's to-do), assessments closing soon,
  * submissions and replies. Built from records; only the read mark is stored.
  */
-export async function noticesFor(r: RecruiterRecord, now = new Date()) {
+export function noticesFor(r: RecruiterRecord, now = new Date()) {
+  return memo(`notices:${r.email}`, () => buildNotices(r, now));
+}
+
+async function buildNotices(r: RecruiterRecord, now: Date) {
   const [h, hub, audit, seen] = await Promise.all([
     homeFor(r, now),
     assessmentHub(r, now),

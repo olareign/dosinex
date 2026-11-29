@@ -409,3 +409,33 @@ describe("system status and the page index", () => {
     expect((await listActivity()).events[0]?.detail).toMatch(/Rebuilt the page index/);
   });
 });
+
+describe("demo data never reaches the admin console", () => {
+  it("leaves demo accounts, pages, enquiries and activity out of every list and total", async () => {
+    await onboardAndPublish(5);
+    vi.doMock("@/lib/env", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("@/lib/env")>()),
+      env: () => ({ DEMO_ENABLED: true }),
+    }));
+    const { seedDemo } = await import("./demo");
+    await seedDemo(new Date("2026-11-27T10:00:00.000Z"));
+    const { recordActivity } = await import("./activity");
+    await recordActivity({ type: "login", slug: "demo-tolu", email: "professional@demo.dosinex.invalid" });
+
+    expect((await listAccounts()).map((a) => a.slug)).toEqual([SLUG]);
+    expect((await listSignups()).map((a) => a.slug)).toEqual([SLUG]);
+    expect((await listSites()).map((s) => s.slug)).toEqual([SLUG]);
+    expect((await listContent({ collection: "projects" })).every((r) => !r.slug.startsWith("demo-"))).toBe(true);
+    const o = await getOverview();
+    expect(o.totals.users).toBe(1);
+    expect(o.totals.pages).toBe(1);
+    expect(o.leads.total).toBe(0);
+    expect(await getAccountDetail("demo-tolu")).toBeNull();
+    expect((await leadsStore().search({ page: 0, pageSize: 50 })).rows.every((r) => !r.slug.startsWith("demo-"))).toBe(
+      true,
+    );
+    expect((await listActivity()).events.every((e) => !e.slug?.startsWith("demo-"))).toBe(true);
+    const sys = await getSystemStatus();
+    expect(sys.tables.users).toBe(1);
+  });
+});

@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { publishState, type PublishState } from "@/content/cms";
 import { collections, Site, UserRecord, type CollectionName, type UserPlan } from "@/content/schemas";
 import { recordActivity } from "./activity";
+import { isDemoData } from "@/content/demo-filter";
 import { getCredentials } from "./credentials";
 import { env } from "./env";
 import { tailorQuota } from "./ratelimit";
@@ -37,9 +38,17 @@ export type SiteSummary = {
   unread: number;
 };
 
+/** Every real account: demo accounts are never part of the admin console. */
+async function realAccounts() {
+  return (await users().list()).filter(
+    ({ email, record }) => !isDemoData({ email, slug: record.slug, isDemo: record.isDemo }),
+  );
+}
+const realDocs = async () => (await sites().listDocs()).filter((d) => !isDemoData({ slug: d.slug }));
+
 /** Every app account, newest first. */
 export async function listSignups(): Promise<Signup[]> {
-  return (await users().list()).map(({ email, record }) => ({ ...record, email }));
+  return (await realAccounts()).map(({ email, record }) => ({ ...record, email }));
 }
 
 const parseSite = (doc: unknown): Site | null => {
@@ -67,7 +76,7 @@ export type AccountRow = {
 
 /** Every account joined to its page and enquiry counts, in three queries. Accounts without a page get no row of their own. */
 export async function listAccounts(): Promise<AccountRow[]> {
-  const [accounts, docs, counts] = await Promise.all([users().list(), sites().listDocs(), leadStore().countsBySlug()]);
+  const [accounts, docs, counts] = await Promise.all([realAccounts(), realDocs(), leadStore().countsBySlug()]);
   const pages = new Map(docs.map((d) => [d.slug, d]));
   return accounts
     .flatMap(({ email, record }): AccountRow[] => {
@@ -104,7 +113,7 @@ export async function listAccounts(): Promise<AccountRow[]> {
 
 /** The first-publish metric view of the same data, oldest page address first (PRD §11). */
 export async function listSites(): Promise<SiteSummary[]> {
-  const [rows, docs] = await Promise.all([listAccounts(), sites().listDocs()]);
+  const [rows, docs] = await Promise.all([listAccounts(), realDocs()]);
   const owners = new Map(rows.map((r) => [r.slug, r]));
   const summaries: SiteSummary[] = [];
   for (const d of docs) {
@@ -240,7 +249,8 @@ export type AccountDetail = {
 
 export async function getAccountDetail(slug: string, now: Date = new Date()): Promise<AccountDetail | null> {
   const account = await users().getBySlug(slug);
-  if (!account) return null;
+  // A demo account is not part of the admin console, even by its address.
+  if (!account || isDemoData({ slug, email: account.email, isDemo: account.record.isDemo })) return null;
   const [draftDoc, published, creds, views, downloads, counts, versions, groq, claude] = await Promise.all([
     getDraft(slug),
     getPublishedFresh(slug),
@@ -333,7 +343,7 @@ export type ContentQuery = { collection: CollectionName; q?: string; slug?: stri
 
 /** Every item of one collection across every page, from the drafts (what the owner has), marking what is live. */
 export async function listContent(query: ContentQuery): Promise<ContentRow[]> {
-  const [docs, accounts] = await Promise.all([sites().listDocs(), users().list()]);
+  const [docs, accounts] = await Promise.all([realDocs(), realAccounts()]);
   const owners = new Map(accounts.map((a) => [a.record.slug, a.email]));
   const q = query.q?.trim().toLowerCase();
   const rows: ContentRow[] = [];
@@ -533,7 +543,7 @@ export async function getSystemStatus(): Promise<SystemStatus> {
     adminStoreOf().tableCounts(),
   ]);
   return {
-    redis: { dbsize, groups, indexed: Number(indexed), pages: pages.length },
+    redis: { dbsize, groups, indexed: Number(indexed), pages: pages.filter((slug) => !isDemoData({ slug })).length },
     tables,
     integrations: [
       {

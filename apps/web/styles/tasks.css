@@ -894,9 +894,9 @@
   background: rgba(255, 255, 255, 0.08);
 }
 .rc-mic[data-on="true"] {
-  animation: rc-pulse 1.2s ease-in-out infinite;
+  animation: rc-mic-pulse 1.2s ease-in-out infinite;
 }
-@keyframes rc-pulse {
+@keyframes rc-mic-pulse {
   50% {
     box-shadow: 0 0 0 14px rgba(239, 68, 68, 0.18);
   }

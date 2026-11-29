@@ -3260,3 +3260,59 @@
 [data-theme="blueprint"] .ax-band .ax-pill--w {
   color: #fbbf24;
 }
+
+/* The end of an attempt: submitting, submitted, or time up. Covers the questions so nothing more can be typed. */
+.ax-end {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(4px);
+}
+.ax-end-card {
+  width: min(440px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--hairline);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-lift);
+  text-align: center;
+}
+.ax-end-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ax-end-card p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+.ax-end-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.ax-end-spin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--blueprint);
+  animation: ax-end-spin 0.8s linear infinite;
+}
+@keyframes ax-end-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ax-end-spin {
+    animation-duration: 2.4s;
+  }
+}

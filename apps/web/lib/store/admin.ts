@@ -1,4 +1,5 @@
 import "server-only";
+import { DEMO_EMAIL_LIKE, DEMO_SLUG_LIKE } from "../../content/demo-filter";
 import type { Db } from "../db/types";
 
 /*
@@ -39,17 +40,22 @@ const TABLES = [
   "stats_cv",
 ] as const;
 
+/** Tables whose rows belong to an email rather than a page address. */
+const BY_EMAIL = new Set<string>(["credentials", "session_epochs"]);
+
 export function adminStore(db: () => Db): AdminStore {
   return {
     async totals() {
       const rows = await db().query<Record<keyof PlatformTotals, number>>(
+        // Organic use only: demo accounts and pages are left out of every total.
         `select
-           (select count(*) from users)::int as "users",
-           (select count(*) from users where plan = 'pro')::int as "proUsers",
-           (select count(*) from sites)::int as "pages",
-           (select count(*) from sites where published is not null)::int as "publishedPages",
-           (select count(*) from sites where draft #>> '{settings,status}' = 'suspended')::int as "suspendedPages",
-           (select count(*) from tailored_cvs)::int as "savedVersions"`,
+           (select count(*) from users where not is_demo and slug not like $1)::int as "users",
+           (select count(*) from users where plan = 'pro' and not is_demo and slug not like $1)::int as "proUsers",
+           (select count(*) from sites where slug not like $1)::int as "pages",
+           (select count(*) from sites where published is not null and slug not like $1)::int as "publishedPages",
+           (select count(*) from sites where draft #>> '{settings,status}' = 'suspended' and slug not like $1)::int as "suspendedPages",
+           (select count(*) from tailored_cvs where slug not like $1)::int as "savedVersions"`,
+        [DEMO_SLUG_LIKE],
       );
       const r = rows[0];
       return {
@@ -63,8 +69,14 @@ export function adminStore(db: () => Db): AdminStore {
     },
     async tableCounts() {
       const counts: Record<string, number> = {};
+      // Real rows only: demo rows (by page address or demo email) are not counted. Table names come from the fixed
+      // list above, never from input.
       for (const table of TABLES) {
-        const rows = await db().query<{ n: number }>(`select count(*)::int as n from ${table}`);
+        const byEmail = BY_EMAIL.has(table);
+        const rows = await db().query<{ n: number }>(
+          `select count(*)::int as n from ${table} where ${byEmail ? "email" : "slug"} not like $1`,
+          [byEmail ? DEMO_EMAIL_LIKE : DEMO_SLUG_LIKE],
+        );
         counts[table] = Number(rows[0]?.n ?? 0);
       }
       return counts;

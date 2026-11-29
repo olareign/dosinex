@@ -13,6 +13,7 @@ import { keys } from "./redis-keys";
  */
 
 import { ACTIVITY_TYPES, type ActivityType } from "./activity-types";
+import { isDemoData } from "@/content/demo-filter";
 
 export { ACTIVITY_TYPES, type ActivityType };
 
@@ -41,6 +42,8 @@ export async function recordActivity(input: NewActivity): Promise<void> {
   try {
     const parsed = ActivityEvent.safeParse({ ...input, at: (input.at ?? new Date()).toISOString() });
     if (!parsed.success) return;
+    // Demo use is never written to the platform log: the admin console shows real customers only.
+    if (isDemoData(parsed.data) || (parsed.data.actor && isDemoData({ email: parsed.data.actor }))) return;
     const event = JSON.stringify(parsed.data);
     const client = redis();
     const pipeline = client.pipeline();
@@ -86,7 +89,8 @@ export async function listActivity(query: ActivityQuery = {}): Promise<{ events:
   // One extra event tells whether another page exists. With a filter, read wider so a page is not left nearly empty.
   const span = query.type ? Math.min(limit * 5, 1000) : limit;
   const raw = await redis().lrange<unknown>(key, offset, offset + span);
-  const events = raw.flatMap((r) => toEvent(r) ?? []);
+  // Demo events written before demo use stopped being logged are skipped too.
+  const events = raw.flatMap((r) => toEvent(r) ?? []).filter((e) => !isDemoData(e));
   const matching = query.type ? events.filter((e) => e.type === query.type) : events;
   return { events: matching.slice(0, limit), more: query.type ? raw.length > span : raw.length > limit };
 }
