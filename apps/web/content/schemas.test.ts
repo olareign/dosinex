@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
+  Certification,
+  ProjectImage,
   CATEGORY_LABELS,
   CvLayoutsInput,
   createEmptySite,
@@ -226,5 +228,27 @@ describe("settings.cvTemplate", () => {
       expect(Site.safeParse({ ...empty(), settings: { cvTemplate } }).success).toBe(true);
     }
     expect(Site.safeParse({ ...empty(), settings: { cvTemplate: "fancy" } }).success).toBe(false);
+  });
+});
+
+describe("uploaded file links", () => {
+  // These render as <a href> and <img src> on public pages, so only web links are stored.
+  const bad = ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "mailto:x@example.com"];
+  it("refuses a photo that is not a web link", () => {
+    for (const url of bad) expect(ProjectImage.safeParse({ url }).success).toBe(false);
+    expect(ProjectImage.safeParse({ url: "https://res.cloudinary.com/demo/image/upload/a.jpg" }).success).toBe(true);
+  });
+  it("refuses a certificate scan that is not a web link", () => {
+    const cert = (fileUrl: string) =>
+      Certification.safeParse({
+        id: "c1",
+        title: "COREN registration",
+        shortTitle: "COREN",
+        issuer: "COREN",
+        year: 2020,
+        fileUrl,
+      });
+    for (const url of bad) expect(cert(url).success).toBe(false);
+    expect(cert("https://res.cloudinary.com/demo/image/upload/c.pdf").success).toBe(true);
   });
 });

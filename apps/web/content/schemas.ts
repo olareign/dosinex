@@ -152,15 +152,15 @@ export const Experience = z
   .superRefine(endNotBeforeStart);
 export type Experience = z.infer<typeof Experience>;
 
+/** An http(s) link; `z.url()` alone also accepts schemes like `javascript:` and `mailto:`. */
+export const WebUrl = z.url().refine((u) => /^https?:\/\//i.test(u), "Use a link that starts with http:// or https://");
+
 export const ProjectImage = z.object({
-  url: z.url().describe("Photo"),
+  url: WebUrl.describe("Photo"),
   caption: Text(200).optional().describe("Caption"),
   isCover: z.boolean().default(false).describe("Cover photo"),
 });
 export type ProjectImage = z.infer<typeof ProjectImage>;
-
-/** An http(s) link; `z.url()` alone also accepts schemes like `javascript:` and `mailto:`. */
-export const WebUrl = z.url().refine((u) => /^https?:\/\//i.test(u), "Use a link that starts with http:// or https://");
 
 /** What we read from a project's website: its own title, description and a picture, so the card needs no upload. */
 export const ProjectPreview = z.object({
@@ -208,7 +208,7 @@ export const Certification = z.object({
   shortTitle: RequiredText(7).describe("Stamp text (max 7 characters)"),
   issuer: RequiredText(160).describe("Issuer"),
   year: Year.describe("Year"),
-  fileUrl: z.url().optional().describe("Certificate scan"),
+  fileUrl: WebUrl.optional().describe("Certificate scan"),
 });
 export type Certification = z.infer<typeof Certification>;
 
@@ -272,7 +272,7 @@ export const Profile = z.object({
   location: Text(120).default("").describe("Base location"),
   availability: Text(80).optional().describe("Availability"),
   yearsExperience: z.number().int().min(0).max(70).default(0).describe("Years of experience"),
-  avatar: z.url().optional().describe("Photo"),
+  avatar: WebUrl.optional().describe("Photo"),
   // E.164 digits without "+". Empty until the engineer sets it.
   whatsapp: z
     .string()

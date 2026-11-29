@@ -1,3 +1,4 @@
+import "server-only";
 import { PRODUCTS, ProductId } from "../../content/billing";
 import { iso, type Db } from "../db/types";
 

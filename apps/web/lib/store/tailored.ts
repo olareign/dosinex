@@ -1,3 +1,4 @@
+import "server-only";
 import { MAX_TAILORED, TailorOverlay } from "../../content/tailor";
 import { iso, isUniqueViolation, type Db } from "../db/types";
 

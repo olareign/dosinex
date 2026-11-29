@@ -1,3 +1,4 @@
+import "server-only";
 import type { Db } from "./db/types";
 
 export type Health = { ok: boolean; postgres: "up" | "down" };
