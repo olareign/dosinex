@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { RailBackdrop, RailToggle, useRail } from "@/components/shell/Rail";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef } from "react";
 import { Logo } from "@/components/brand/Logo";
@@ -85,9 +86,22 @@ export function Sidebar({
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
+  const rail = useRail();
   return (
     <>
-      <aside id="cms-drawer" className="cms-sidebar" aria-label="Dashboard" data-open={drawer.open}>
+      <aside
+        id="cms-drawer"
+        className={`cms-sidebar${rail.open ? " rail-open" : ""}`}
+        aria-label="Dashboard"
+        data-open={drawer.open}
+        onPointerDown={rail.onPointerDown}
+      >
+        <RailToggle
+          open={rail.open}
+          onToggle={() => rail.setOpen((o) => !o)}
+          toggleRef={rail.toggleRef}
+          controls="cms-drawer"
+        />
         <div className="cms-side-head">
           <Link href={locked ? "/dashboard/setup" : "/dashboard"} className="cms-brand">
             <Logo height={26} onDark />
@@ -160,6 +174,7 @@ export function Sidebar({
         </nav>
         {chart}
       </aside>
+      <RailBackdrop open={rail.open} onClose={() => rail.setOpen(false)} />
       <button
         type="button"
         className="cms-scrim"

@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Logo } from "@/components/brand/Logo";
+import { RailBackdrop, RailToggle, useRail } from "@/components/shell/Rail";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -57,80 +58,96 @@ export function RecruitSide({
     path.startsWith("/recruit/review") ||
     path.startsWith("/recruit/templates");
   const cur = (v: boolean) => (v ? ("page" as const) : undefined);
+  const rail = useRail();
   return (
-    <aside className="rs-side" aria-label="Recruit menu">
-      <Link href="/recruit" className="rs-brand" aria-label="Dosinex recruit home">
-        <Logo height={24} />
-        <span className="rs-tag">Recruit</span>
-      </Link>
-      <nav className="rs-nav" aria-label="Recruit">
-        <p className="rs-label">Hiring</p>
-        <Link title="Home" href="/recruit" aria-current={cur(on("/recruit", true))}>
-          <Home size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Home</span>
+    <>
+      <aside
+        className={`rs-side${rail.open ? " open" : ""}`}
+        aria-label="Recruit menu"
+        onPointerDown={rail.onPointerDown}
+        id="rs-menu"
+      >
+        <RailToggle
+          open={rail.open}
+          onToggle={() => rail.setOpen((o) => !o)}
+          toggleRef={rail.toggleRef}
+          controls="rs-menu"
+        />
+        <Link href="/recruit" className="rs-brand" aria-label="Dosinex recruit home">
+          <Logo height={24} />
+          <span className="rs-tag">Recruit</span>
         </Link>
-        <Link
-          title="Find talent"
-          href="/recruit/find"
-          aria-current={cur(on("/recruit/find") || on("/recruit/candidates"))}
-        >
-          <Search size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Find talent</span>
-        </Link>
-        <details className="rs-group" open={inRoles}>
-          <summary title="Roles">
-            <Briefcase size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Roles</span>
-            <span className="rs-n">{roles.length}</span>
-            <ChevronDown size={14} aria-hidden="true" className="rs-chev" />
-          </summary>
-          <div className="rs-sub">
-            {roles.map((r) => (
-              <Link key={r.id} href={`/recruit/roles/${r.id}`} aria-current={cur(path.includes(r.id))}>
-                <span className="rs-clip">{r.title}</span>
-                <span className="rs-n">{r.people}</span>
+        <nav className="rs-nav" aria-label="Recruit">
+          <p className="rs-label">Hiring</p>
+          <Link title="Home" href="/recruit" aria-current={cur(on("/recruit", true))}>
+            <Home size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Home</span>
+          </Link>
+          <Link
+            title="Find talent"
+            href="/recruit/find"
+            aria-current={cur(on("/recruit/find") || on("/recruit/candidates"))}
+          >
+            <Search size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Find talent</span>
+          </Link>
+          <details className="rs-group" open={inRoles}>
+            <summary title="Roles">
+              <Briefcase size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Roles</span>
+              <span className="rs-n">{roles.length}</span>
+              <ChevronDown size={14} aria-hidden="true" className="rs-chev" />
+            </summary>
+            <div className="rs-sub">
+              {roles.map((r) => (
+                <Link key={r.id} href={`/recruit/roles/${r.id}`} aria-current={cur(path.includes(r.id))}>
+                  <span className="rs-clip">{r.title}</span>
+                  <span className="rs-n">{r.people}</span>
+                </Link>
+              ))}
+              <Link href="/recruit/roles" aria-current={cur(on("/recruit/roles", true))} className="rs-add">
+                + New role
               </Link>
-            ))}
-            <Link href="/recruit/roles" aria-current={cur(on("/recruit/roles", true))} className="rs-add">
-              + New role
-            </Link>
-          </div>
-        </details>
-        <Link title="Assessments" href="/recruit/assessments" aria-current={cur(inAssess)}>
-          <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Assessments</span>
-          <Due n={counts.toMark} label="answers to mark" />
-        </Link>
-        <Link title="Messages" href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
-          <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Messages</span>
-          <Due n={counts.followUps} label="follow-ups due" />
-        </Link>
-        <p className="rs-label">Workspace</p>
-        <Link title="Notifications" href="/recruit/notifications" aria-current={cur(on("/recruit/notifications"))}>
-          <Bell size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Notifications</span>
-          <Due n={counts.notices} label="unread" />
-        </Link>
-        <Link title="Team and accounts" href="/recruit/team" aria-current={cur(on("/recruit/team"))}>
-          <Users size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Team and accounts</span>
-        </Link>
-        <Link title="Audit trail" href="/recruit/audit" aria-current={cur(on("/recruit/audit"))}>
-          <FileClock size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Audit trail</span>
-        </Link>
-        <Link title="Plan and billing" href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
-          <CreditCard size={18} strokeWidth={1.75} aria-hidden="true" />{" "}
-          <span className="rs-text">Plan and billing</span>
-        </Link>
-        <Link href="/product#questions" title="Help">
-          <HelpCircle size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Help</span>
-        </Link>
-      </nav>
-      <div className="rs-bottom">
-        <Link title="Settings" href="/recruit/settings" aria-current={cur(on("/recruit/settings"))}>
-          <Settings size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Settings</span>
-        </Link>
-        <form action={signOut}>
-          <button type="submit" title="Log out" className="rs-out">
-            <LogOut size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Log out</span>
-          </button>
-        </form>
-      </div>
-    </aside>
+            </div>
+          </details>
+          <Link title="Assessments" href="/recruit/assessments" aria-current={cur(inAssess)}>
+            <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" />{" "}
+            <span className="rs-text">Assessments</span>
+            <Due n={counts.toMark} label="answers to mark" />
+          </Link>
+          <Link title="Messages" href="/recruit/messages" aria-current={cur(on("/recruit/messages"))}>
+            <Mail size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Messages</span>
+            <Due n={counts.followUps} label="follow-ups due" />
+          </Link>
+          <p className="rs-label">Workspace</p>
+          <Link title="Notifications" href="/recruit/notifications" aria-current={cur(on("/recruit/notifications"))}>
+            <Bell size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Notifications</span>
+            <Due n={counts.notices} label="unread" />
+          </Link>
+          <Link title="Team and accounts" href="/recruit/team" aria-current={cur(on("/recruit/team"))}>
+            <Users size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Team and accounts</span>
+          </Link>
+          <Link title="Audit trail" href="/recruit/audit" aria-current={cur(on("/recruit/audit"))}>
+            <FileClock size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Audit trail</span>
+          </Link>
+          <Link title="Plan and billing" href="/recruit/billing" aria-current={cur(on("/recruit/billing"))}>
+            <CreditCard size={18} strokeWidth={1.75} aria-hidden="true" />{" "}
+            <span className="rs-text">Plan and billing</span>
+          </Link>
+          <Link href="/product#questions" title="Help">
+            <HelpCircle size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Help</span>
+          </Link>
+        </nav>
+        <div className="rs-bottom">
+          <Link title="Settings" href="/recruit/settings" aria-current={cur(on("/recruit/settings"))}>
+            <Settings size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Settings</span>
+          </Link>
+          <form action={signOut}>
+            <button type="submit" title="Log out" className="rs-out">
+              <LogOut size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="rs-text">Log out</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+      <RailBackdrop open={rail.open} onClose={() => rail.setOpen(false)} />
+    </>
   );
 }
 

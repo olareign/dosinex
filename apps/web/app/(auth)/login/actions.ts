@@ -2,7 +2,10 @@
 
 import { AuthError, CredentialsSignin } from "next-auth";
 import { z } from "zod";
+import { headers } from "next/headers";
 import { signIn } from "@/lib/auth";
+import { clientIp } from "@/lib/ratelimit";
+import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 
 export type PasswordLoginState = { error?: string; identifier?: string };
 
@@ -15,6 +18,11 @@ export async function signInWithPassword(_prev: PasswordLoginState, formData: Fo
   const identifier = String(formData.get("identifier") ?? "").trim();
   const parsed = PasswordInput.safeParse({ identifier, password: String(formData.get("password") ?? "") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, identifier };
+  // The bot check runs before the password is looked at, so scripted guessing never reaches it.
+  const human = turnstileMessage(
+    await verifyTurnstile(formData.get("cf-turnstile-response"), clientIp(await headers())),
+  );
+  if (human) return { error: human, identifier };
 
   try {
     await signIn("credentials", { ...parsed.data, redirectTo: "/dashboard" });
