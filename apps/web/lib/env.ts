@@ -29,6 +29,10 @@ const EnvSchema = z
     NEXT_PUBLIC_SITE_URL: optional(z.url()),
     /** Postgres (Neon): accounts, sign-in details, enquiries, pages, stats history. Vercel's Neon integration sets it. */
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "Must start with postgres:// or postgresql://"),
+    /** The Dosinex API (apps/api), which owns the database and the server rules this app is moving to it. */
+    API_URL: optional(z.url()),
+    /** Shared with the API only: signs a short-lived token naming the signed-in person on each request. */
+    INTERNAL_API_SECRET: optional(z.string().min(32, "INTERNAL_API_SECRET must be at least 32 characters")),
     /** Cloudflare Turnstile (bot check on sign-in and sign-up). Without the secret the check is off. */
     TURNSTILE_SECRET_KEY: optional(z.string().min(10)),
     /** Shared secret for the daily job at /api/cron/stats; Vercel sends it as a bearer token. At least 32 characters. */
@@ -64,6 +68,14 @@ const EnvSchema = z
     // so local runs work without a Resend account. Production must be able to send mail.
     if (env.NODE_ENV === "production" && !env.AUTH_RESEND_KEY) {
       ctx.addIssue({ code: "custom", path: ["AUTH_RESEND_KEY"], message: "Required in production" });
+    }
+    // Enquiries (and, module by module, the rest) are served by the API, so production cannot run without it.
+    if (env.NODE_ENV === "production" && (!env.API_URL || !env.INTERNAL_API_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["API_URL"],
+        message: "API_URL and INTERNAL_API_SECRET are required in production",
+      });
     }
   });
 

@@ -51,9 +51,26 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...base, ADMIN_EMAILS: " A@x.com, b@y.com ,," }).ADMIN_EMAILS).toEqual(["a@x.com", "b@y.com"]);
   });
 
+  it("requires the API address and its shared secret in production only", () => {
+    const prod = { ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x" };
+    expect(() => parseEnv(prod)).toThrow(/API_URL and INTERNAL_API_SECRET are required in production/);
+    expect(() => parseEnv({ ...prod, API_URL: "https://api.dosinex.test" })).toThrow(/INTERNAL_API_SECRET/);
+    expect(() =>
+      parseEnv({ ...prod, API_URL: "https://api.dosinex.test", INTERNAL_API_SECRET: "x".repeat(40) }),
+    ).not.toThrow();
+    expect(() => parseEnv({ ...base, NODE_ENV: "development" })).not.toThrow();
+  });
   it("requires a Resend key in production only", () => {
     expect(() => parseEnv({ ...base, NODE_ENV: "production" })).toThrow(/AUTH_RESEND_KEY: Required in production/);
-    expect(() => parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x" })).not.toThrow();
+    expect(() =>
+      parseEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_RESEND_KEY: "re_x",
+        API_URL: "https://api.dosinex.test",
+        INTERNAL_API_SECRET: "x".repeat(40),
+      }),
+    ).not.toThrow();
   });
 
   it("lists every missing required variable", () => {
@@ -123,13 +140,25 @@ describe("usablePaystackKey", () => {
 describe("parseEnv: Paystack key", () => {
   it("trims a pasted key and never fails the whole config over it", () => {
     expect(
-      parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: " sk_live_abc\n" })
-        .PAYSTACK_SECRET_KEY,
+      parseEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_RESEND_KEY: "re_x",
+        API_URL: "https://api.dosinex.test",
+        INTERNAL_API_SECRET: "x".repeat(40),
+        PAYSTACK_SECRET_KEY: " sk_live_abc\n",
+      }).PAYSTACK_SECRET_KEY,
     ).toBe("sk_live_abc");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(
-      parseEnv({ ...base, NODE_ENV: "production", AUTH_RESEND_KEY: "re_x", PAYSTACK_SECRET_KEY: "sk_test_abc" })
-        .PAYSTACK_SECRET_KEY,
+      parseEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_RESEND_KEY: "re_x",
+        API_URL: "https://api.dosinex.test",
+        INTERNAL_API_SECRET: "x".repeat(40),
+        PAYSTACK_SECRET_KEY: "sk_test_abc",
+      }).PAYSTACK_SECRET_KEY,
     ).toBeUndefined();
     spy.mockRestore();
   });

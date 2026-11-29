@@ -18,7 +18,6 @@ import { keys, redis } from "./redis";
 import { leads, sites } from "./store";
 
 const VIEW_TTL_SECONDS = 90 * 24 * 60 * 60;
-export const LEADS_PAGE_SIZE = 20;
 
 export type SiteErrorCode = "NOT_FOUND" | "INVALID" | "SUSPENDED";
 
@@ -216,34 +215,6 @@ export async function addLead(slug: string, input: LeadInput, now: Date = new Da
   // Who wrote to whom, never what they said.
   await recordActivity({ type: "lead", slug: s, detail: "Received an enquiry", at: now });
   return lead;
-}
-
-/** Page is zero-based. */
-export async function listLeads(slug: string, page: number, pageSize: number = LEADS_PAGE_SIZE): Promise<Lead[]> {
-  const safePage = Number.isInteger(page) && page >= 0 ? page : 0;
-  return leads().list(assertSlug(slug), safePage, pageSize);
-}
-
-export function countLeads(slug: string): Promise<number> {
-  return leads().count(assertSlug(slug));
-}
-
-export function getUnreadCount(slug: string): Promise<number> {
-  return leads().unread(assertSlug(slug));
-}
-
-const LeadId = z.string().uuid();
-
-/** Marks one lead read. Returns false if the lead doesn't exist (e.g. trimmed or a forged id). */
-export async function markLeadRead(slug: string, id: string): Promise<boolean> {
-  const s = assertSlug(slug);
-  if (!LeadId.safeParse(id).success) return false;
-  return leads().markRead(s, id);
-}
-
-/** Marks every stored lead read. */
-export async function markAllLeadsRead(slug: string): Promise<void> {
-  await leads().markAllRead(assertSlug(slug));
 }
 
 // ── View counters (dashboard) ───────────────────────────────────────────────

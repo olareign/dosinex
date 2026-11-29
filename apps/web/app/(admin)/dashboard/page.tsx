@@ -7,7 +7,8 @@ import { ago, changeLabel, monthChange, profileStrength, weeklyViews } from "@/c
 import { CATEGORY_LABELS } from "@/content/schemas";
 import { getCmsContext } from "@/lib/cms-data";
 import { publicSiteUrl } from "@/lib/env";
-import { countLeads, getCvDownloads, getDayViews, getProjectViews, listLeads } from "@/lib/site";
+import { listMyLeads } from "@/lib/leads-api";
+import { getCvDownloads, getDayViews, getProjectViews } from "@/lib/site";
 
 export const metadata = { title: "Overview" };
 
@@ -19,17 +20,16 @@ const STATE_LABEL = {
 } as const;
 
 export default async function OverviewPage() {
-  const { account, draft, published, unread } = await getCmsContext();
+  const { email, account, draft, published, unread } = await getCmsContext();
   const now = new Date();
   // 84 days = twelve whole weeks for the chart, and enough for this month against last month.
-  const [days, projectViews, leadTotal, latest, cvDownloads] = await Promise.all([
+  const [days, projectViews, leadPage, cvDownloads] = await Promise.all([
     getDayViews(account.slug, 84, now),
     getProjectViews(
       account.slug,
       draft.projects.map((p) => p.id),
     ),
-    countLeads(account.slug),
-    listLeads(account.slug, 0, 3),
+    listMyLeads(email, 1, 3),
     getCvDownloads(account.slug),
   ]);
   const month = monthChange(days);
@@ -88,12 +88,12 @@ export default async function OverviewPage() {
             change: month.change,
             spark: days.slice(-30).map((d) => d.views),
           },
-          enquiries: { total: leadTotal, unread },
+          enquiries: { total: leadPage.total, unread },
           cv: { downloads: cvDownloads, layout: CV_TEMPLATES[publicCvTemplate(draft.settings)].label },
           projects: { total: draft.projects.length, withPhotos },
           weeks: weeklyViews(days),
           topProjects,
-          latestLeads: latest.map((l) => ({
+          latestLeads: leadPage.items.map((l) => ({
             id: l.id,
             name: l.name,
             message: l.message,

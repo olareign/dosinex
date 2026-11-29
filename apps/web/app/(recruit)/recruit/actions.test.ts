@@ -40,8 +40,8 @@ vi.mock("@/lib/env", async (importOriginal) => ({
 }));
 
 const { saveCandidate, removeCandidate, sendMessageAction, draftMessageAction } = await import("./actions");
-const { recruiters, sites, users } = await import("@/lib/store");
-const { publish, listLeads } = await import("@/lib/site");
+const { leads, recruiters, sites, users } = await import("@/lib/store");
+const { publish } = await import("@/lib/site");
 
 const NOW = new Date();
 const DAY = 24 * 60 * 60 * 1000;
@@ -155,7 +155,7 @@ describe("recruiter actions", () => {
     fd.set("slug", "ada");
     fd.set("message", "Hello Ada, we have a backend role. Open to a chat?");
     expect(await sendMessageAction({}, fd)).toEqual({ sent: true, moved: [] });
-    const [lead] = await listLeads("ada", 0);
+    const [lead] = await leads().list("ada", 0, 20);
     expect(lead).toMatchObject({ name: "Chi Eze", email: state.email, company: "Brightpath" });
     expect(state.sent).toHaveLength(1);
   });
@@ -171,7 +171,7 @@ describe("recruiter actions", () => {
       error: expect.stringMatching(/limit/),
       message: expect.stringContaining("Hello Ada"),
     });
-    expect(await listLeads("ada", 0)).toEqual([]);
+    expect(await leads().list("ada", 0, 20)).toEqual([]);
   });
 });
 

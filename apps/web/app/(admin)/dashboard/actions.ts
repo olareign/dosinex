@@ -29,7 +29,9 @@ import {
   undoApply,
   updateTailored,
 } from "@/lib/tailor/service";
-import { getDraft, markAllLeadsRead, markLeadRead, publish, SiteError } from "@/lib/site";
+import { ApiError } from "@/lib/api";
+import { markAllMyLeadsRead, markMyLeadRead } from "@/lib/leads-api";
+import { getDraft, publish, SiteError } from "@/lib/site";
 
 export type ActionResult =
   | {
@@ -47,6 +49,11 @@ export type ActionResult =
 const ItemId = z.union([z.literal("new"), z.string().min(1).max(64)]);
 
 function failure(err: unknown): ActionResult {
+  // The API did not answer (asleep, deploying or down): say so in words the person can act on.
+  if (err instanceof ApiError)
+    return err.status === 404
+      ? { ok: false, formError: "This item no longer exists. Reload the page.", fieldErrors: {} }
+      : { ok: false, formError: "We couldn't reach the server just now. Try again in a minute.", fieldErrors: {} };
   if (!(err instanceof SiteError)) throw err;
   if (err.code === "INVALID") {
     const { "": pathless, ...fieldErrors } = issuesToFieldErrors(err.issues);
@@ -66,11 +73,12 @@ async function run(
   fn: (
     slug: string,
     account: UserRecord,
+    email: string,
   ) => Promise<string | void | { id?: string; notice?: string; values?: Record<string, unknown> }>,
 ): Promise<ActionResult> {
-  const { account } = await requireAccount();
+  const { account, email } = await requireAccount();
   try {
-    const out = await fn(account.slug, account);
+    const out = await fn(account.slug, account, email);
     const { id, notice, values } =
       typeof out === "object" && out !== null ? out : { id: out ?? undefined, notice: undefined, values: undefined };
     revalidatePath("/dashboard", "layout");
@@ -234,13 +242,13 @@ export async function publishAction(): Promise<ActionResult> {
 export async function markLeadReadAction(id: unknown): Promise<ActionResult> {
   const leadId = z.string().uuid().safeParse(id);
   if (!leadId.success) return badRequest("Unknown enquiry.");
-  return run(async (slug) => {
-    if (!(await markLeadRead(slug, leadId.data))) throw new SiteError("NOT_FOUND", "Lead not found");
+  return run(async (_slug, _account, email) => {
+    if (!(await markMyLeadRead(email, leadId.data))) throw new SiteError("NOT_FOUND", "Lead not found");
   });
 }
 
 export async function markAllLeadsReadAction(): Promise<ActionResult> {
-  return run((slug) => markAllLeadsRead(slug));
+  return run((_slug, _account, email) => markAllMyLeadsRead(email));
 }
 
 export async function signOutAction(): Promise<void> {

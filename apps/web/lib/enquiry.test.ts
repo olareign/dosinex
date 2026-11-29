@@ -13,7 +13,7 @@ vi.mock("@/lib/redis", async (importOriginal) => {
 vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: () => Promise<T>) => fn, revalidateTag: vi.fn() }));
 
 const { submitEnquiry } = await import("./enquiry");
-const { listLeads, getUnreadCount } = await import("./site");
+const { leads } = await import("./store");
 
 const seed = JSON.parse(readFileSync("seed/idris.json", "utf8")) as { site: object };
 const site: Site = PublishableSite.parse({ ...seed.site, updatedAt: "2026-09-28T00:00:00.000Z" });
@@ -43,8 +43,8 @@ describe("submitEnquiry", () => {
   it("stores the lead and emails the engineer with reply-to set to the visitor", async () => {
     const send = vi.fn<(email: Email) => Promise<void>>(async () => {});
     expect(await submitEnquiry(SLUG, valid, deps({ send }))).toEqual({ ok: true, emailed: true });
-    expect(await listLeads(SLUG, 0)).toEqual([expect.objectContaining({ name: "Ada Client", read: false })]);
-    expect(await getUnreadCount(SLUG)).toBe(1);
+    expect(await leads().list(SLUG, 0, 20)).toEqual([expect.objectContaining({ name: "Ada Client", read: false })]);
+    expect(await leads().unread(SLUG)).toBe(1);
     const email = send.mock.calls[0]?.[0];
     expect(email).toMatchObject({ to: "Ridrisolawale@gmail.com", replyTo: "ada@example.com" });
     expect(email?.html).toContain("&lt;b&gt;now&lt;/b&gt;"); // visitor text is escaped
@@ -55,7 +55,7 @@ describe("submitEnquiry", () => {
     const d = deps({ send: vi.fn(async () => Promise.reject(new Error("Resend responded 500"))) });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await submitEnquiry(SLUG, valid, d)).toEqual({ ok: true, emailed: false });
-    expect(await listLeads(SLUG, 0)).toHaveLength(1);
+    expect(await leads().list(SLUG, 0, 20)).toHaveLength(1);
     expect(spy.mock.calls.flat().join(" ")).not.toContain("ada@example.com"); // no PII in logs
     spy.mockRestore();
   });

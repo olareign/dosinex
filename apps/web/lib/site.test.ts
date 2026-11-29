@@ -22,11 +22,7 @@ const {
   getDraft,
   getProjectViews,
   getPublished,
-  getUnreadCount,
   getWeekViews,
-  listLeads,
-  markAllLeadsRead,
-  markLeadRead,
   publish,
   recordCvDownload,
   recordView,
@@ -34,6 +30,7 @@ const {
   SiteError,
   updateCollection,
 } = await import("./site");
+const { leads } = await import("./store");
 
 const SLUG = "idris-rasaq";
 const t0 = new Date("2026-09-28T10:00:00.000Z");
@@ -202,23 +199,22 @@ describe("leads", () => {
   it("stores newest first and counts unread", async () => {
     await addLead(SLUG, lead(1), t0);
     await addLead(SLUG, lead(2), t1);
-    const leads = await listLeads(SLUG, 0);
-    expect(leads.map((l) => l.name)).toEqual(["Client 2", "Client 1"]);
-    expect(leads[0]?.read).toBe(false);
-    expect(await getUnreadCount(SLUG)).toBe(2);
+    const got = await leads().list(SLUG, 0, 20);
+    expect(got.map((l) => l.name)).toEqual(["Client 2", "Client 1"]);
+    expect(got[0]?.read).toBe(false);
+    expect(await leads().unread(SLUG)).toBe(2);
   });
 
   it("keeps only the latest 500", async () => {
     for (let i = 0; i < 502; i++) await addLead(SLUG, lead(i), at(i));
     expect(await leadRows()).toBe(500);
-    expect((await listLeads(SLUG, 0, 1))[0]?.name).toBe("Client 501");
+    expect((await leads().list(SLUG, 0, 1))[0]?.name).toBe("Client 501");
   });
 
   it("paginates", async () => {
     for (let i = 0; i < 5; i++) await addLead(SLUG, lead(i), at(i));
-    expect((await listLeads(SLUG, 1, 2)).map((l) => l.name)).toEqual(["Client 2", "Client 1"]);
-    expect(await listLeads(SLUG, 9, 2)).toEqual([]);
-    expect((await listLeads(SLUG, -1, 2)).length).toBe(2); // bad page falls back to 0
+    expect((await leads().list(SLUG, 1, 2)).map((l) => l.name)).toEqual(["Client 2", "Client 1"]);
+    expect(await leads().list(SLUG, 9, 2)).toEqual([]);
   });
 
   it("rejects invalid enquiries", async () => {
@@ -234,20 +230,20 @@ describe("lead read state", () => {
   it("marks one lead read, once, and keeps the counter in step", async () => {
     const a = await addLead(SLUG, lead(1), t0);
     await addLead(SLUG, lead(2), t0);
-    expect(await markLeadRead(SLUG, a.id)).toBe(true);
-    expect(await markLeadRead(SLUG, a.id)).toBe(true); // idempotent
-    expect(await getUnreadCount(SLUG)).toBe(1);
-    const leads = await listLeads(SLUG, 0);
-    expect(leads.find((l) => l.id === a.id)?.read).toBe(true);
-    expect(leads.filter((l) => !l.read)).toHaveLength(1);
+    expect(await leads().markRead(SLUG, a.id)).toBe(true);
+    expect(await leads().markRead(SLUG, a.id)).toBe(true); // idempotent
+    expect(await leads().unread(SLUG)).toBe(1);
+    const got = await leads().list(SLUG, 0, 20);
+    expect(got.find((l) => l.id === a.id)?.read).toBe(true);
+    expect(got.filter((l) => !l.read)).toHaveLength(1);
   });
 
   it("marks the right lead even after new leads shift the list", async () => {
     const a = await addLead(SLUG, lead(1), t0);
     await addLead(SLUG, lead(2), t1); // a is now at index 1
-    await markLeadRead(SLUG, a.id);
-    const leads = await listLeads(SLUG, 0);
-    expect(leads.map((l) => [l.name, l.read])).toEqual([
+    await leads().markRead(SLUG, a.id);
+    const got = await leads().list(SLUG, 0, 20);
+    expect(got.map((l) => [l.name, l.read])).toEqual([
       ["Client 2", false],
       ["Client 1", true],
     ]);
@@ -255,19 +251,19 @@ describe("lead read state", () => {
 
   it("ignores forged or unknown ids without touching the counter", async () => {
     await addLead(SLUG, lead(1), t0);
-    expect(await markLeadRead(SLUG, crypto.randomUUID())).toBe(false);
-    expect(await markLeadRead(SLUG, "not-a-uuid")).toBe(false);
-    expect(await getUnreadCount(SLUG)).toBe(1);
+    expect(await leads().markRead(SLUG, crypto.randomUUID())).toBe(false);
+    expect(await leads().markRead(SLUG, "not-a-uuid")).toBe(false);
+    expect(await leads().unread(SLUG)).toBe(1);
   });
 
   it("marks all read and zeroes the counter", async () => {
     await addLead(SLUG, lead(1), t0);
     await addLead(SLUG, lead(2), t0);
-    await markAllLeadsRead(SLUG);
-    expect(await getUnreadCount(SLUG)).toBe(0);
-    expect((await listLeads(SLUG, 0)).every((l) => l.read)).toBe(true);
+    await leads().markAllRead(SLUG);
+    expect(await leads().unread(SLUG)).toBe(0);
+    expect((await leads().list(SLUG, 0, 20)).every((l) => l.read)).toBe(true);
     await addLead(SLUG, lead(3), t0);
-    expect(await getUnreadCount(SLUG)).toBe(1);
+    expect(await leads().unread(SLUG)).toBe(1);
   });
 });
 

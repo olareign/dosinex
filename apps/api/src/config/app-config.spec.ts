@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "./app-config.js";
 
-const base = { DATABASE_URL: "postgres://u:p@localhost:5432/db" };
+const base = { DATABASE_URL: "postgres://u:p@localhost:5432/db", INTERNAL_API_SECRET: "x".repeat(40) };
 
 describe("configuration", () => {
   it("starts with only a database", () => {
@@ -12,6 +12,10 @@ describe("configuration", () => {
   });
   it("refuses to start without a database, naming the setting", () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
+  });
+  it("refuses to start without the shared secret, or with a short one", () => {
+    expect(() => loadEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/INTERNAL_API_SECRET/);
+    expect(() => loadEnv({ ...base, INTERNAL_API_SECRET: "short" })).toThrow(/INTERNAL_API_SECRET/);
   });
   it("refuses resend mail without its key and sender", () => {
     expect(() => loadEnv({ ...base, EMAIL_TYPE: "resend" })).toThrow(/RESEND_API_KEY/);

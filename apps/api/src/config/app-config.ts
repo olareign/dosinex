@@ -23,6 +23,10 @@ export const envSchema = z
     // Redis for BullMQ (Render Key Value). Without it the API serves health only and runs no jobs.
     REDIS_URL: z.string().optional(),
     JOBS_ENABLED: flag,
+    // Shared with the web server only: it signs a short-lived token naming the signed-in person for each request.
+    INTERNAL_API_SECRET: z
+      .string()
+      .min(32, "INTERNAL_API_SECRET must be at least 32 characters (openssl rand -hex 32)"),
     EMAIL_TYPE: z.enum(["off", "console", "resend"]).default("off"),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM: z.string().optional(),

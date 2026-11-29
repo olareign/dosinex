@@ -3,18 +3,17 @@ import { LocalTime } from "@/components/cms/LocalTime";
 import { MarkAllReadButton, MarkReadButton } from "@/components/cms/LeadActions";
 import { Button } from "@/components/sp/Button";
 import { getCmsContext } from "@/lib/cms-data";
-import { countLeads, LEADS_PAGE_SIZE, listLeads } from "@/lib/site";
+import { listMyLeads } from "@/lib/leads-api";
 
 export const metadata = { title: "Leads" };
 
 type Props = { searchParams: Promise<{ page?: string }> };
 
 export default async function LeadsPage({ searchParams }: Props) {
-  const { account, unread } = await getCmsContext();
+  const { email, unread } = await getCmsContext();
   const requested = Number((await searchParams).page ?? "1");
   const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
-  const [leads, total] = await Promise.all([listLeads(account.slug, page - 1), countLeads(account.slug)]);
-  const pages = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE));
+  const { items: leads, total, totalPages: pages } = await listMyLeads(email, page);
 
   return (
     <main className="cms-content">
