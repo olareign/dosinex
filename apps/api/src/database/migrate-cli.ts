@@ -1,5 +1,5 @@
 // Run before the server starts (see the Dockerfile): node dist/database/migrate-cli.js
-import { MIGRATIONS_DIR, migrate, readMigrations } from "@dosinex/shared";
+import { MIGRATIONS_DIR, migrate, readMigrations } from "@dosinex/shared/migrate";
 import pg from "pg";
 import { pgDb, poolConfig } from "./pg-db.js";
 
