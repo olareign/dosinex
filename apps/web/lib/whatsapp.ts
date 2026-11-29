@@ -1,3 +1,4 @@
+import "server-only";
 /** WhatsApp click-to-chat link (PRD §3.4). No API: wa.me with a pre-filled, encoded message. */
 export function whatsappLink(number: string, message: string, context?: string): string {
   const digits = number.replace(/\D/g, "");
