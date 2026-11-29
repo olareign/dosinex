@@ -29,7 +29,7 @@ const MAX_WEBHOOK_BYTES = 64 * 1024;
 function service(db: Db, config: AppConfig): BillingService {
   const { env } = config;
   return new BillingService(db, {
-    secret: usablePaystackKey(env.NODE_ENV, env.PAYSTACK_SECRET_KEY),
+    secret: usablePaystackKey(env.NODE_ENV, env.PAYSTACK_SECRET_KEY, env.PAYSTACK_ALLOW_TEST_KEY),
     webUrl: env.PUBLIC_WEB_URL,
   });
 }
@@ -42,7 +42,9 @@ export class MyBillingController {
   private readonly paymentsOn: boolean;
   constructor(@Inject(DB) db: Db, @Inject(AppConfig) config: AppConfig) {
     this.billing = service(db, config);
-    this.paymentsOn = Boolean(usablePaystackKey(config.env.NODE_ENV, config.env.PAYSTACK_SECRET_KEY));
+    this.paymentsOn = Boolean(
+      usablePaystackKey(config.env.NODE_ENV, config.env.PAYSTACK_SECRET_KEY, config.env.PAYSTACK_ALLOW_TEST_KEY),
+    );
   }
 
   @Post("checkout")
@@ -77,7 +79,11 @@ export class PaystackWebhookController {
   private readonly secret: string | undefined;
   constructor(@Inject(DB) db: Db, @Inject(AppConfig) config: AppConfig) {
     this.billing = service(db, config);
-    this.secret = usablePaystackKey(config.env.NODE_ENV, config.env.PAYSTACK_SECRET_KEY);
+    this.secret = usablePaystackKey(
+      config.env.NODE_ENV,
+      config.env.PAYSTACK_SECRET_KEY,
+      config.env.PAYSTACK_ALLOW_TEST_KEY,
+    );
   }
 
   @Post("paystack-webhook")

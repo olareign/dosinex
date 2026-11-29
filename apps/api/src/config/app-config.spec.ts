@@ -60,6 +60,11 @@ describe("Paystack key", () => {
     expect(usablePaystackKey("production", "pk_live_abc123")).toBeUndefined();
     expect(usablePaystackKey("production", "sk_live_abc 123")).toBeUndefined();
     expect(usablePaystackKey("production", undefined)).toBeUndefined();
+    // Only an explicit opt-in lets a test key run in production (owner review before going live).
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(usablePaystackKey("production", "sk_test_abc123", true)).toBe("sk_test_abc123");
+    expect(usablePaystackKey("production", "pk_test_abc123", true)).toBeUndefined();
+    warn.mockRestore();
     spy.mockRestore();
   });
 });
