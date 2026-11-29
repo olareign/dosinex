@@ -176,19 +176,34 @@ export function DeviceCheck({ inviteId, minutes }: { inviteId: string; minutes: 
     };
   }, [minutes]);
 
-  const go = () =>
+  // Load the test screen in the background while the checks run, so pressing Start opens it at once.
+  useEffect(() => {
+    router.prefetch(`/assess/${inviteId}`);
+  }, [router, inviteId]);
+
+  const go = () => {
+    setMsg("");
+    // Full screen must be asked for inside the tap itself, but never waited on: some browsers (and embedded browser
+    // panes) never settle the request, which left the button on "Starting…" for good. The test screen asks again and
+    // records a refusal, so starting does not depend on it.
+    document.documentElement.requestFullscreen?.()?.catch(() => undefined);
     start(async () => {
-      setMsg("");
-      // Full screen must be asked for inside the tap itself.
-      await document.documentElement.requestFullscreen?.().catch(() => undefined);
       const r = await startAction(inviteId);
       if (!r.ok) {
         setMsg(r.error);
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
         return;
       }
-      router.push(`/assess/${inviteId}`);
+      const target = `/assess/${inviteId}`;
+      router.push(target);
+      // The test has started on the server. If the move to the test screen has not happened in a few seconds (a slow
+      // network or a stalled transition), go there directly rather than leave the button on "Starting…".
+      window.setTimeout(() => {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the fallback when the client router stalls
+        if (window.location.pathname !== target) window.location.assign(target);
+      }, 8000);
     });
+  };
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
