@@ -1,6 +1,7 @@
 "use client";
 
 import { signOutAction } from "@/app/(admin)/dashboard/actions";
+import { RailFlyouts } from "@/components/ui/RailFlyouts";
 import {
   ClipboardCheck,
   Award,
@@ -104,6 +105,7 @@ export function Sidebar({
           toggleRef={rail.toggleRef}
           controls="cms-drawer"
         />
+        <RailFlyouts rail="#cms-drawer" groups=".cms-nav-group" expanded={rail.open} />
         <div className="cms-side-head">
           <Link href={locked ? "/dashboard/setup" : "/dashboard"} className="cms-brand">
             <Logo height={26} onDark />
@@ -136,6 +138,9 @@ export function Sidebar({
                       <ChevronDown className="cms-nav-chev" size={14} aria-hidden="true" />
                     </summary>
                     <div className="cms-nav-sub">
+                      <p className="rail-card-h" aria-hidden="true">
+                        {item.label}
+                      </p>
                       {item.children.map((c) => (
                         <Link key={c.href} href={c.href} aria-current={isActive(c.href) ? "page" : undefined}>
                           <span className="cms-nav-text">{c.label}</span>

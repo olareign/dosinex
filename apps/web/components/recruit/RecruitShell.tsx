@@ -1,5 +1,6 @@
 "use client";
 
+import { RailFlyouts } from "@/components/ui/RailFlyouts";
 import {
   Bell,
   Briefcase,
@@ -73,6 +74,7 @@ export function RecruitSide({
           toggleRef={rail.toggleRef}
           controls="rs-menu"
         />
+        <RailFlyouts rail="#rs-menu" groups=".rs-group" expanded={rail.open} />
         <Link href="/recruit" className="rs-brand" aria-label="Dosinex recruit home">
           <Logo height={24} onDark />
           <span className="rs-tag">Recruit</span>
@@ -96,6 +98,9 @@ export function RecruitSide({
               <ChevronDown size={14} aria-hidden="true" className="rs-chev" />
             </summary>
             <div className="rs-sub">
+              <p className="rail-card-h" aria-hidden="true">
+                Roles
+              </p>
               {roles.map((r) => (
                 <Link key={r.id} href={`/recruit/roles/${r.id}`} aria-current={cur(path.includes(r.id))}>
                   <span className="rs-clip">{r.title}</span>

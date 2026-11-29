@@ -436,3 +436,10 @@ button:focus-visible {
     opacity: 0.6;
   }
 }
+
+/* The demo bar stays on screen; menus and sticky headers start below it (--demo-bar-h is 0 outside the demo). */
+.demo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 70;
+}

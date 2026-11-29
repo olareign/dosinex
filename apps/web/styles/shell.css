@@ -781,3 +781,88 @@
     padding: 0 0 0 12px;
   }
 }
+
+/* Tablet rail: the menu sits above the page (its group cards too), below the dimmed backdrop of the opened rail.
+   A sticky element is its own layer, so without this every positioned thing on the page painted over the cards. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .rs-side,
+  .cms-sidebar {
+    z-index: 50;
+  }
+  .rs-side.open,
+  .cms-sidebar.rail-open {
+    z-index: 60;
+  }
+  /* The group card: aligned to its button, even spacing and room to tap. */
+  .rs-side:not(.open) .rs-group[open] > .rs-sub,
+  .cms-sidebar:not(.rail-open) .cms-nav-group[open] > .cms-nav-sub {
+    top: -6px;
+    min-width: 240px;
+    max-height: min(70vh, 480px);
+    overflow-y: auto;
+    padding: 8px;
+    gap: 2px;
+  }
+  .rs-side:not(.open) .rs-group[open] > .rs-sub a,
+  .cms-sidebar:not(.rail-open) .cms-nav-group[open] > .cms-nav-sub a {
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
+  }
+}
+/* The group card's title: only on the tablet card, where the group's own name is hidden in the rail. */
+.rail-card-h {
+  display: none;
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .rs-side:not(.open) .rs-sub > .rail-card-h,
+  .cms-sidebar:not(.rail-open) .cms-nav-sub > .rail-card-h {
+    display: block;
+    margin: 0 0 4px;
+    padding: 6px 12px 8px;
+    border-bottom: 1px solid var(--side-line);
+    color: var(--side-muted);
+    font: 600 0.72rem/1.2 var(--font-sans);
+    letter-spacing: 0.04em;
+  }
+}
+
+/* Both menus fill the space under the demo bar, if there is one, so their footer is always on screen. */
+@media (min-width: 700px) {
+  .rs-side,
+  .cms-sidebar {
+    top: var(--demo-bar-h, 0px);
+    height: calc(100dvh - var(--demo-bar-h, 0px));
+  }
+  .rs-top {
+    top: var(--demo-bar-h, 0px);
+  }
+}
+.cms-topbar,
+.rs-top {
+  top: var(--demo-bar-h, 0px);
+}
+/* Desktop: the links scroll inside the menu when it is short, so Settings and Log out stay pinned at the foot. */
+@media (min-width: 1100px) {
+  .cms-sidebar,
+  .rs-side {
+    overflow: hidden;
+  }
+  .cms-sidebar > .cms-nav,
+  .rs-side > .rs-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+  .cms-sidebar > .cms-side-head,
+  .cms-sidebar > .cms-bottom,
+  .rs-side > .rs-bottom,
+  .rs-side > .rs-brand {
+    flex: none;
+  }
+  .cms-sidebar > .cms-bottom {
+    margin-top: 8px;
+  }
+}
