@@ -10,6 +10,7 @@ import { DEMO_SLUG_PREFIX, Site, UserRecord } from "@/content/schemas";
 import { db } from "./db";
 import { env } from "./env";
 import { addLead, publish } from "./site";
+import { seedAssessmentLibrary } from "./demo-assessments";
 import { finishAttempt } from "./hiring";
 import { hiring, recruiters, sites, users } from "./store";
 import { templateById } from "@/content/assessment-templates";
@@ -270,6 +271,20 @@ async function seedHiring(now: Date): Promise<void> {
   await hiring().rate(P("amaka"), invites[0]!, 4, "");
   // Zainab declined; Tolu (the demo professional) has an open invitation to try.
   await hiring().respond(P("zainab"), invites[1]!, false, new Date(now.getTime() - DAY_MS));
+
+  // Every curated template and every question type, with people at each stage (lib/demo-assessments.ts).
+  const trainee = crypto.randomUUID();
+  await hiring().createRole(
+    r,
+    trainee,
+    {
+      title: "Graduate trainee programme",
+      place: "Lagos",
+      brief: "Graduates for nursing, teaching, sales and admin tracks",
+    },
+    new Date(now.getTime() - 2 * DAY_MS),
+  );
+  await seedAssessmentLibrary(r, { backend, finance, roads, trainee }, P, now);
 }
 
 /** Deletes every demo row and nothing else. Live rows cannot match: their addresses cannot start with `demo-`. */

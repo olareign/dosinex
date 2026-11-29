@@ -104,9 +104,24 @@
 }
 .hr-grid2 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
   gap: 18px;
   align-items: start;
+}
+/* A side panel never grows past its column: its own grid shrinks, and its fields fill the width. */
+.hr-grid2 > aside {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.hr-grid2 > aside .hr-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hr-field > .sp-input,
+.hr-field > select,
+.hr-field > textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .hr-field {
   display: grid;
@@ -131,7 +146,7 @@
 }
 .hr-two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
 }

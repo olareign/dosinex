@@ -77,6 +77,39 @@ describe("demo seed", () => {
   });
 });
 
+describe("demo assessments", () => {
+  it("has every curated template and the question-types tour, with people at each stage", async () => {
+    await seedDemo(NOW);
+    const { TEMPLATES } = await import("@/content/assessment-templates");
+    const { ItemInput } = await import("@/content/assessments");
+    const { QUESTION_TYPES_TOUR } = await import("./demo-assessments");
+    const { db } = await import("./db");
+    const titles = (await db().query<{ title: string }>("select title from assessments")).map((r) => r.title);
+    for (const t of TEMPLATES) expect(titles).toContain(t.title);
+    expect(titles).toContain("Question types tour");
+    // The tour covers every type the builder offers, and each question passes the builder's own rules.
+    const { ITEM_KINDS } = await import("@/content/assessments");
+    expect(new Set(QUESTION_TYPES_TOUR.map((i) => i.kind))).toEqual(new Set(ITEM_KINDS));
+    for (const it of QUESTION_TYPES_TOUR) expect(ItemInput.safeParse(it).success).toBe(true);
+    const states = await db().query<{ slug: string; title: string; status: string }>(
+      "select i.slug, a.title, i.status from assessment_invites i join assessments a on a.id = i.assessment_id",
+    );
+    const at = (slug: string, title: string) =>
+      states.find((x) => x.slug === `demo-${slug}` && x.title === title)?.status;
+    expect(at("ngozi", "Accounting and reporting check")).toBe("submitted");
+    expect(at("musa", "Accounting and reporting check")).toBe("declined");
+    expect(at("chidi", "Site engineering check")).toBe("in_progress");
+    expect(at("zainab", "Question types tour")).toBe("accepted");
+    // The demo professional can take every one of them.
+    const tolu = states.filter((x) => x.slug === "demo-tolu" && x.status === "invited").map((x) => x.title);
+    expect(tolu).toEqual(
+      expect.arrayContaining(["Question types tour", "Clinical judgement check", "Teaching practice check"]),
+    );
+    // "Role check" stays a draft: no invitations.
+    expect(states.some((x) => x.title === "Role check")).toBe(false);
+  });
+});
+
 describe("demo isolation", () => {
   it("a demo recruiter never finds live people, and a live recruiter never finds demo people", async () => {
     await seedDemo(NOW);
