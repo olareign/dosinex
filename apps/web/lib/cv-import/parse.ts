@@ -76,6 +76,16 @@ const SECTIONS: Record<string, readonly string[]> = {
     "courses",
     "training and certifications",
   ],
+  contact: [
+    "contact",
+    "contacts",
+    "contact details",
+    "contact information",
+    "personal details",
+    "personal information",
+    "personal data",
+    "get in touch",
+  ],
   other: [
     "projects",
     "selected projects",
@@ -101,6 +111,19 @@ const SECTIONS: Record<string, readonly string[]> = {
 };
 type SectionKey = keyof typeof SECTIONS;
 
+/** "B A C K E N D   E N G I N E E R" → "BACKEND ENGINEER": letters spaced out for style, not separate words. */
+export function unspace(line: string): string {
+  const tokens = line.trim().split(/ +/);
+  const single = tokens.filter((t) => /^\p{L}$/u.test(t)).length;
+  if (tokens.length < 4 || single / tokens.length < 0.8) return line;
+  return line
+    .trim()
+    .split(/ {2,}|\s*[·|•]\s*/)
+    .map((word) => word.replace(/ /g, ""))
+    .filter(Boolean)
+    .join(" ");
+}
+
 const normHeading = (line: string) =>
   line
     .toLowerCase()
@@ -110,8 +133,9 @@ const normHeading = (line: string) =>
     .replace(/ &/g, " and");
 
 function headingOf(line: string): SectionKey | null {
-  if (line.length > 45) return null;
-  const n = normHeading(line);
+  if (line.length > 60) return null;
+  const n = normHeading(unspace(line));
+  if (n.length > 45) return null;
   for (const [key, names] of Object.entries(SECTIONS)) if (names.includes(n)) return key;
   return null;
 }
@@ -189,19 +213,81 @@ const looksLikeContact = (s: string) =>
   /https?:\/\/|www\.|linkedin\.|github\./i.test(s);
 
 function titleCase(s: string): string {
-  return s === s.toUpperCase() ? s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : s;
+  return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, c) => a + c.toUpperCase()) : s;
+}
+
+const TITLES =
+  /^(?:engr|eng|dr|mr|mrs|ms|miss|arc|archt|pharm|prof|barr|rev|hon|chief|alh|alhaji|mallam|sir|qs|surv|tpl|esv)\.?\s+/i;
+/** Letters after a name that are honours or memberships, not part of it: ", MNSE", ", FCA, ACA", ", PhD". */
+const POST_NOMINALS = /,\s*(?:[A-Z][A-Za-z.]{1,7}\.?)(?:\s*,\s*[A-Z][A-Za-z.]{1,7}\.?)*\s*$/;
+
+/**
+ * A person's name as people write it at the top of a CV, made plain: titles and post-nominals removed, and the
+ * "SURNAME, First" order turned round. Returns "" when the line cannot be a name.
+ */
+export function cleanName(raw: string): string {
+  let s = unspace(raw).replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 2; i++) s = s.replace(TITLES, "");
+  if (POST_NOMINALS.test(s) && s.split(",")[0]!.trim().split(" ").length >= 2) s = s.replace(POST_NOMINALS, "");
+  // "OKONKWO, Emeka J." or "Okonkwo, Emeka": one word before the comma, the given names after it.
+  const comma = /^([\p{L}'’-]+),\s*(\p{L}[\p{L}.'’ -]*)$/u.exec(s);
+  if (comma) s = `${comma[2]!.trim()} ${comma[1]}`;
+  // Capitals per word: "Emeka J. OKONKWO" → "Emeka J. Okonkwo" (single letters and initials stay as they are).
+  s = s
+    .split(" ")
+    .map((w) => (w.length > 2 && w === w.toUpperCase() ? titleCase(w) : w))
+    .join(" ");
+  const words = s.split(" ");
+  if (s.length > 60 || /\d|@|[|•,:/]/.test(s) || words.length < 2 || words.length > 5) return "";
+  if (!words.every((w) => /^\p{Lu}[\p{L}.'’-]*$/u.test(w))) return "";
+  if (headingOf(s) || ROLE_WORDS.test(s)) return "";
+  return s;
 }
 
 function looksLikeName(s: string): boolean {
-  if (s.length > 60 || /\d|@|[|•]/.test(s)) return false;
-  const words = s.trim().split(/\s+/);
-  return words.length >= 2 && words.length <= 5 && words.every((w) => /^\p{Lu}[\p{L}.'’-]*$/u.test(w)) && !headingOf(s);
+  return cleanName(s) !== "";
 }
 
-function parseHeader(lines: string[]): Pick<ImportedCv, "name" | "headline" | "email" | "phone" | "location"> {
-  const block = lines.slice(0, 8);
-  const nameIndex = block.findIndex(looksLikeName);
-  const name = nameIndex >= 0 ? titleCase(block[nameIndex]!) : "";
+/** A line that might be where someone lives: "Lagos, Nigeria", "Port Harcourt, Rivers State". Never a job title. */
+const PLACE = /^\p{Lu}[\p{L} .'’-]+(?:,\s*\p{Lu}[\p{L} .'’-]+)+$/u;
+
+function parseHeader(
+  lines: string[],
+  sizes?: readonly number[],
+): Pick<ImportedCv, "name" | "headline" | "email" | "phone" | "location"> {
+  const block = lines.slice(0, 10);
+  const candidate = (l: string) => !looksLikeContact(l) && !headingOf(l) && l.length <= 60 && !/\d{3}/.test(l);
+
+  // The name: the biggest text near the top when sizes are known, else the first line that reads as a name. A name
+  // set in two big lines ("TOLULOPE" / "BANKOLE") is joined back together.
+  let nameIndex = -1;
+  let nameEnd = -1;
+  let name = "";
+  if (sizes && sizes.length >= block.length) {
+    const top = Math.max(...block.map((l, i) => (candidate(l) ? sizes[i]! : 0)));
+    for (let i = 0; i < block.length && !name; i++) {
+      if (!candidate(block[i]!) || Math.abs(sizes[i]! - top) > 0.5) continue;
+      const next = block[i + 1];
+      const joined =
+        next !== undefined && Math.abs(sizes[i + 1]! - sizes[i]!) <= 0.5 && candidate(next)
+          ? cleanName(`${block[i]} ${next}`)
+          : "";
+      if (joined) {
+        name = joined;
+        nameIndex = i;
+        nameEnd = i + 1;
+      } else if (cleanName(block[i]!)) {
+        name = cleanName(block[i]!);
+        nameIndex = nameEnd = i;
+      }
+    }
+  }
+  if (!name) {
+    nameIndex = block.findIndex(looksLikeName);
+    nameEnd = nameIndex;
+    name = nameIndex >= 0 ? cleanName(block[nameIndex]!) : "";
+  }
+
   const email = EMAIL.exec(block.join(" "))?.[0] ?? "";
   let phone = "";
   for (const l of block) {
@@ -211,21 +297,41 @@ function parseHeader(lines: string[]): Pick<ImportedCv, "name" | "headline" | "e
       break;
     }
   }
-  const headline =
+  const headlineIndex =
     nameIndex >= 0
-      ? (block.slice(nameIndex + 1).find((l) => !looksLikeContact(l) && l.length <= 90 && !headingOf(l)) ?? "")
+      ? block.findIndex(
+          (l, i) =>
+            i > nameEnd &&
+            !looksLikeContact(l) &&
+            l.length <= 90 &&
+            !headingOf(l) &&
+            (!PLACE.test(l.trim()) || ROLE_WORDS.test(l)),
+        )
+      : -1;
+  const headline =
+    headlineIndex >= 0
+      ? titleCase(unspace(block[headlineIndex]!).replace(POST_NOMINALS, "").replace(/\s+/g, " ").trim())
       : "";
 
+  // Where they live: a "Place, Region" token that is not the name, not the headline and not a job title.
   let location = "";
-  for (const l of block) {
-    for (const token of l.split(/\s*[|•·]\s*|\s{2,}/)) {
+  const nameWords = new Set(name.toLowerCase().split(" "));
+  for (const [i, l] of block.entries()) {
+    if (i >= nameIndex && i <= nameEnd) continue;
+    if (i === headlineIndex) continue;
+    for (const raw of l.split(/\s*[|•·]\s*|\s{2,}/)) {
+      const token = raw.trim();
+      const words = token
+        .toLowerCase()
+        .split(/[\s,]+/)
+        .filter(Boolean);
       if (
         !looksLikeContact(token) &&
-        /^\p{Lu}[\p{L} .'’-]+(?:,\s*\p{Lu}[\p{L} .'’-]+)+$/u.test(token.trim()) &&
-        token.trim() !== name &&
-        token.trim() !== headline
+        PLACE.test(token) &&
+        !ROLE_WORDS.test(token) &&
+        !words.every((w) => nameWords.has(w))
       ) {
-        location = token.trim();
+        location = token;
         break;
       }
     }
@@ -283,6 +389,19 @@ function parseExperience(lines: string[]): ImportedExperience[] {
       (n === 0 || i - 1 > (anchors[n - 1] ?? -1))
     ) {
       // "Role" on one line, then "Company, City   2019 – 2021" below it.
+      start = i - 1;
+    } else if (
+      i > 0 &&
+      roleScore(rest) === 1 &&
+      splitHeader(rest).length === 1 &&
+      !isBullet(lines[i - 1]!) &&
+      lines[i - 1]!.length <= 70 &&
+      !/[.!?]$/.test(lines[i - 1]!.trim()) &&
+      roleScore(lines[i - 1]!) === 0 &&
+      !startsEntry(lines[i - 1]!) &&
+      (n === 0 || i - 1 > (anchors[n - 1] ?? -1))
+    ) {
+      // "Company, City" on one line, then "Role   2018 – Date" below it.
       start = i - 1;
     }
     headerStart.set(i, start);
@@ -378,6 +497,9 @@ function parseEducation(lines: string[]): ImportedEducation[] {
 // ── Certifications ──────────────────────────────────────────────────────────
 
 /** "Title, Issuer" only when the left side is clearly a title: "Health, Safety and Environment Management" stays whole. */
+const ISSUER_WORDS =
+  /\b(institute|institution|council|board|association|society|university|college|academy|authority|commission|chartered|federation|microsoft|google|amazon|aws|cisco|oracle|pmi|coursera|udemy)\b/i;
+
 function splitTitleIssuer(text: string): [string, string] {
   const strong = splitStrong(text);
   if (strong.length > 1) return [strong[0]!, strong.slice(1).join(", ")];
@@ -386,6 +508,8 @@ function splitTitleIssuer(text: string): [string, string] {
     const left = text.slice(0, comma).trim();
     const right = text.slice(comma + 1).trim();
     if (left.split(/\s+/).length >= 2 && right.split(/\s+/).length <= 6) return [left, right];
+    // "ACA, Institute of Chartered Accountants of Nigeria": a short title, then the body that awarded it.
+    if (left.split(/\s+/).length <= 3 && ISSUER_WORDS.test(right)) return [left, right];
   }
   // A closing "(Issuer)" is the issuer, but a short all-capitals tag such as "(HSEP)" belongs to the title.
   const bracket = /^(.*\S)\s*\(([^)]{2,60})\)$/.exec(text);
@@ -427,28 +551,69 @@ export function stampFor(title: string): string {
 
 // ── Whole CV ────────────────────────────────────────────────────────────────
 
-export function parseCv(allLines: readonly string[], now: Date = new Date()): ImportedCv {
-  const lines = allLines.map((l) => l.replace(/\s+$/g, "")).filter((l) => l.trim().length > 0);
+export function parseCv(allLines: readonly string[], now: Date = new Date(), allSizes?: readonly number[]): ImportedCv {
+  const kept = allLines
+    .map((l, i) => ({ l: l.replace(/\s+$/g, ""), size: allSizes?.[i] ?? 0 }))
+    .filter((x) => x.l.trim());
+  const lines = kept.map((x) => x.l);
+  const sizes = allSizes ? kept.map((x) => x.size) : undefined;
   const sections = new Map<SectionKey, string[]>();
   let current: SectionKey | "header" = "header";
   const header: string[] = [];
-  for (const line of lines) {
+  const headerSizes: number[] = [];
+  for (const [i, line] of lines.entries()) {
     const key = headingOf(line);
     if (key) {
       current = key;
       if (!sections.has(key)) sections.set(key, []);
       continue;
     }
-    if (current === "header") header.push(line);
-    else sections.get(current)!.push(line);
+    if (current === "header") {
+      header.push(line);
+      headerSizes.push(sizes?.[i] ?? 0);
+    } else sections.get(current)!.push(line);
   }
 
   const experiences = parseExperience(sections.get("experience") ?? []);
   const starts = experiences.map((e) => Number(e.startYear)).filter((y) => y >= 1950);
   const years = starts.length ? Math.min(70, Math.max(0, now.getFullYear() - Math.min(...starts))) : 0;
 
+  const head = parseHeader(
+    header.length ? header : lines.slice(0, 10),
+    sizes && header.length ? headerSizes : sizes?.slice(0, 10),
+  );
+  // Designed CVs keep contact details in a sidebar, read after the main column: look there, then anywhere.
+  const contact = sections.get("contact") ?? [];
+  const everywhere = lines.join("  ");
+  head.email ||= EMAIL.exec(contact.join(" "))?.[0] ?? EMAIL.exec(everywhere)?.[0] ?? "";
+  if (!head.phone) {
+    for (const l of [...contact, ...lines]) {
+      const m = PHONE.exec(l.replace(EMAIL, " "));
+      if (m && m[1]!.replace(/\D/g, "").length >= 8 && !RANGE.test(m[1]!)) {
+        head.phone = m[1]!.trim();
+        break;
+      }
+    }
+  }
+  if (!head.location) {
+    const nameWords = new Set(head.name.toLowerCase().split(" "));
+    head.location =
+      contact
+        .flatMap((l) => l.split(/\s*[|•·]\s*|\s{2,}/))
+        .map((t) => t.trim())
+        .find(
+          (t) =>
+            PLACE.test(t) &&
+            !looksLikeContact(t) &&
+            !ROLE_WORDS.test(t) &&
+            !t
+              .toLowerCase()
+              .split(/[\s,]+/)
+              .every((w) => nameWords.has(w)),
+        ) ?? "";
+  }
   return {
-    ...parseHeader(header),
+    ...head,
     summary: clip((sections.get("summary") ?? []).map(stripBullet).join(" "), 1200),
     yearsExperience: years > 0 ? String(years) : "",
     experiences,

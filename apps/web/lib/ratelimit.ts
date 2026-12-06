@@ -99,6 +99,27 @@ export async function allowCvImport(accountKey: string): Promise<boolean> {
   }
 }
 
+let cvPictureByAccount: Ratelimit | undefined;
+
+/**
+ * Reading a CV that is only pictures goes to Claude, a paid call: 3 per account per day. Unlike the other limiters this
+ * fails closed, because an outage must not turn into unlimited paid calls; the person can still start from scratch.
+ */
+export async function allowCvPictureRead(accountKey: string): Promise<boolean> {
+  cvPictureByAccount ??= new Ratelimit({
+    redis: redis(),
+    limiter: Ratelimit.slidingWindow(3, "1 d"),
+    prefix: "ratelimit:cv-picture:account",
+    analytics: false,
+  });
+  try {
+    return (await cvPictureByAccount.limit(accountKey.trim().toLowerCase())).success;
+  } catch (err) {
+    console.error("[cv-import] picture limiter unavailable:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
 let signupByIp: Ratelimit | undefined;
 
 /** Sign-ups: 10 per IP per hour, enough for a shared office network but not for filling the directory with junk. */

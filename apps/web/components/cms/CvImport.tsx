@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { applyCvImportAction } from "@/app/(admin)/dashboard/actions";
 import { Button } from "@/components/sp/Button";
 import { Field } from "@/components/sp/Field";
+import type { ImportSource } from "@/lib/cv-import/guard";
 import type { ImportedCv } from "@/lib/cv-import/parse";
 
 type Phase = "pick" | "reading" | "review";
@@ -36,6 +37,9 @@ export function CvImport({
   const [education, setEducation] = useState<Row<ImportedCv["education"][number]>[]>([]);
   const [certifications, setCertifications] = useState<Row<ImportedCv["certifications"][number]>[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Boxes the reader is not sure about (the AI and the rules disagreed, or a value failed a check), and how it was read.
+  const [checks, setChecks] = useState<Set<string>>(new Set());
+  const [source, setSource] = useState<ImportSource>("rules");
   const [dragging, setDragging] = useState(false);
   const [saving, startSave] = useTransition();
   const input = useRef<HTMLInputElement>(null);
@@ -57,12 +61,19 @@ export function CvImport({
       const body = new FormData();
       body.set("cv", file);
       const res = await fetch("/api/cv-import", { method: "POST", body });
-      const json = (await res.json().catch(() => null)) as { cv?: ImportedCv; error?: string } | null;
+      const json = (await res.json().catch(() => null)) as {
+        cv?: ImportedCv;
+        checks?: string[];
+        source?: ImportSource;
+        error?: string;
+      } | null;
       if (!res.ok || !json?.cv) {
         setPhase("pick");
         return setError(json?.error ?? "We could not read that file. Try again.");
       }
       setCv(json.cv);
+      setChecks(new Set(json.checks ?? []));
+      setSource(json.source ?? "rules");
       setExperiences(json.cv.experiences.map((e) => ({ ...e, include: true })));
       setEducation(json.cv.education.map((e) => ({ ...e, include: true })));
       setCertifications(json.cv.certifications.map((c) => ({ ...c, include: true })));
@@ -132,7 +143,7 @@ export function CvImport({
         >
           <FileUp size={28} strokeWidth={1.5} aria-hidden="true" />
           <b>{phase === "reading" ? "Reading your CV…" : "Choose your CV, or drop it here"}</b>
-          <span>PDF with selectable text, up to 4 MB</span>
+          <span>PDF up to 4 MB, from Word, Google Docs, Canva or any CV maker</span>
         </button>
         <input
           ref={input}
@@ -142,6 +153,11 @@ export function CvImport({
           aria-label="Upload your CV as a PDF"
           onChange={(e) => void read(e.target.files?.[0])}
         />
+        <p className="cvi-note">
+          An AI service helps sort your CV into the boxes. Your email, phone number and links are taken out before it
+          reads the text; a CV that is only a picture (a flattened design or a scan) is read whole. The file is not
+          kept, and nothing is saved until you check it and add it.
+        </p>
         {error && (
           <p className="sp-field-error" role="alert">
             {error}
@@ -152,9 +168,15 @@ export function CvImport({
   }
 
   const field = (list: string, i: number, key: string) => errors[`${list}.${i}.${key}`];
+  const CHECK = "Check this: we were not sure what goes here.";
   const profileBox = (label: string, key: keyof ImportedCv, opts: { wide?: boolean; area?: boolean } = {}) => (
-    <div className={opts.wide ? "cvi-wide" : undefined}>
-      <Field id={`cvi-${key}`} label={label} error={errors[`profile.${key}`]}>
+    <div className={[opts.wide ? "cvi-wide" : "", checks.has(key) ? "cvi-check" : ""].join(" ").trim() || undefined}>
+      <Field
+        id={`cvi-${key}`}
+        label={label}
+        error={errors[`profile.${key}`]}
+        hint={checks.has(key) && !errors[`profile.${key}`] ? CHECK : undefined}
+      >
         {opts.area ? (
           <textarea
             id={`cvi-${key}`}
@@ -193,9 +215,12 @@ export function CvImport({
   return (
     <div className="cvi cvi-review">
       <p className="cvi-lead">
-        {found > 0
-          ? "Here is what we found. Fix anything that is wrong, untick what you do not want, then add it to your page. Nothing is saved until you do."
-          : "We could not find roles, education or certificates in that CV, but we found some details below. You can add the rest yourself in the next steps."}
+        {source === "image"
+          ? "Your CV is a picture, so AI read it page by page. Read every box against your CV before you add it."
+          : found > 0
+            ? "Here is what we found. Fix anything that is wrong, untick what you do not want, then add it to your page. Nothing is saved until you do."
+            : "We could not find roles, education or certificates in that CV, but we found some details below. You can add the rest yourself in the next steps."}
+        {checks.size > 0 && source !== "image" && " Boxes marked Check this need a second look."}
       </p>
       {error && (
         <p className="sp-alert" role="alert">
@@ -219,7 +244,13 @@ export function CvImport({
         <fieldset className="cvi-group">
           <legend>Experience ({experiences.length})</legend>
           {experiences.map((e, i) => (
-            <div key={i} className={e.include ? "cvi-row" : "cvi-row is-off"}>
+            <div
+              key={i}
+              className={["cvi-row", e.include ? "" : "is-off", checks.has(`experiences.${i}`) ? "cvi-check" : ""]
+                .join(" ")
+                .trim()}
+            >
+              {checks.has(`experiences.${i}`) && <span className="cvi-flag">Check this entry</span>}
               <label className="cvi-include">
                 <input
                   type="checkbox"
@@ -251,7 +282,13 @@ export function CvImport({
         <fieldset className="cvi-group">
           <legend>Education ({education.length})</legend>
           {education.map((e, i) => (
-            <div key={i} className={e.include ? "cvi-row" : "cvi-row is-off"}>
+            <div
+              key={i}
+              className={["cvi-row", e.include ? "" : "is-off", checks.has(`education.${i}`) ? "cvi-check" : ""]
+                .join(" ")
+                .trim()}
+            >
+              {checks.has(`education.${i}`) && <span className="cvi-flag">Check this entry</span>}
               <label className="cvi-include">
                 <input
                   type="checkbox"
@@ -283,7 +320,13 @@ export function CvImport({
         <fieldset className="cvi-group">
           <legend>Certifications ({certifications.length})</legend>
           {certifications.map((c, i) => (
-            <div key={i} className={c.include ? "cvi-row" : "cvi-row is-off"}>
+            <div
+              key={i}
+              className={["cvi-row", c.include ? "" : "is-off", checks.has(`certifications.${i}`) ? "cvi-check" : ""]
+                .join(" ")
+                .trim()}
+            >
+              {checks.has(`certifications.${i}`) && <span className="cvi-flag">Check this entry</span>}
               <label className="cvi-include">
                 <input
                   type="checkbox"

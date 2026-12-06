@@ -123,6 +123,7 @@ export const PRIVACY: readonly PrivacySection[] = [
           "Cloudinary: stores the pictures and documents you upload.",
           "Resend: sends our emails, such as password resets and enquiry alerts.",
           "Groq (standard AI) and Anthropic (Claude, for accounts on a paid plan): only when you use Tailor to a job. One of them receives the job description you give us, and the parts of your page a CV is built from (your headline, summary, skills, experience, projects, certifications and education). We do not send your contact details, private details, references or photos.",
+          "Groq and Anthropic, when you start your page from a CV: Groq receives the text of the CV you upload, with email addresses, phone numbers and links taken out first, and sorts it into the boxes you then review. If the CV is only a picture (a flattened design or a scan), Anthropic (Claude) reads the whole file, contact details included, because nothing can be taken out of a picture. Neither keeps the file for us, we do not store it, and nothing is added to your page until you check it and choose to add it.",
           "A website screenshot service (Microlink by default): when you add a project website link, we fetch that site's public title, description and picture, and may ask this service for a screenshot. It receives the link you entered.",
         ],
       },

@@ -164,7 +164,7 @@ export const FAQS = [
   { q: "Can I use my own domain?", a: "Not yet." },
   {
     q: "How does the AI use my information?",
-    a: "Only when you tailor your CV. The job description and the parts of your page a CV is built from (your headline, summary, skills, experience, projects, certifications and education) are sent to an AI provider to write the result. Your contact details, private details, referees and photos are never sent, and your page only changes if you choose to use a version on it.",
+    a: "In two places. When you tailor your CV, the job description and the parts of your page a CV is built from (your headline, summary, skills, experience, projects, certifications and education) are sent to an AI provider to write the result; your contact details, private details, referees and photos are never sent. When you start from your CV, its text is sent with your email, phone number and links taken out first, so the AI can sort it into boxes you review; a CV that is only a picture is read whole. The file is not kept, and your page only changes when you choose.",
   },
   {
     q: "Who sees my phone number?",

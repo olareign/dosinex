@@ -4,15 +4,29 @@ import { cvModel } from "@/content/cv";
 import { PublishableSite } from "@/content/schemas";
 import { CV_LAYOUTS } from "@/lib/cv-layouts";
 import { renderCv } from "@/lib/cv-pdf";
+import { pictureOnlyCv, surnameFirstCv } from "@/test/cv-fixtures";
 
 const state = vi.hoisted(() => ({
   email: "ada@example.com" as string | null,
   slug: "ada-obi" as string | null,
   allowed: true,
+  pictureAllowed: true,
+  canReadPictures: true,
+  textAnswer: null as unknown,
+  pdfAnswer: null as unknown,
 }));
 vi.mock("@/lib/auth", () => ({ auth: async () => (state.email ? { user: { email: state.email } } : null) }));
 vi.mock("@/lib/accounts", () => ({ getUserRecord: async () => (state.slug ? { slug: state.slug } : null) }));
-vi.mock("@/lib/ratelimit", () => ({ allowCvImport: async () => state.allowed }));
+vi.mock("@/lib/ratelimit", () => ({
+  allowCvImport: async () => state.allowed,
+  allowCvPictureRead: async () => state.pictureAllowed,
+}));
+// The AI engines are stood in for: these tests are about what the route does with an answer, or without one.
+vi.mock("@/lib/cv-import/ai", () => ({
+  aiReadText: async () => state.textAnswer,
+  aiReadPdf: async () => state.pdfAnswer,
+  canReadPictures: () => state.canReadPictures,
+}));
 
 const { POST } = await import("./route");
 
@@ -27,6 +41,10 @@ beforeEach(() => {
   state.email = "ada@example.com";
   state.slug = "ada-obi";
   state.allowed = true;
+  state.pictureAllowed = true;
+  state.canReadPictures = true;
+  state.textAnswer = null;
+  state.pdfAnswer = null;
 });
 
 describe("POST /api/cv-import", () => {
@@ -64,4 +82,72 @@ describe("POST /api/cv-import", () => {
     expect((await post(pdfFile(new Uint8Array(4 * 1024 * 1024 + 1)))).status).toBe(413);
     expect((await post(pdfFile(new Uint8Array()))).status).toBe(400);
   });
+
+  it("keeps what the AI read only where the CV backs it up, and marks the boxes to check", async () => {
+    state.textAnswer = {
+      name: "Emeka J. Okonkwo",
+      headline: "Chief Bridge Designer",
+      location: "Okonkwo, Emeka J.",
+      summary: "",
+      experiences: [
+        {
+          role: "Senior Structural Engineer",
+          company: "Rivers State Ministry of Works",
+          startYear: "2018",
+          endYear: "",
+          notes: "Designed 14 bridges and culverts.",
+        },
+      ],
+      education: [],
+      certifications: [],
+    };
+    const res = await post(pdfFile(await surnameFirstCv()));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.source).toBe("ai");
+    expect(body.cv.name).toBe("Emeka J. Okonkwo");
+    expect(body.cv.headline).toBe("Structural Engineer"); // the invented title is dropped for what the CV says
+    expect(body.cv.location).toBe("Port Harcourt, Rivers State"); // never the name
+    expect(body.cv.email).toBe("emeka.okonkwo@example.com");
+    expect(body.cv.experiences[0].company).toBe("Rivers State Ministry of Works");
+    expect(body.checks).toEqual(expect.arrayContaining(["headline", "location"]));
+  }, 30_000);
+
+  it("reads a CV that is only a picture with AI, and every detail asks for a look", async () => {
+    state.pdfAnswer = {
+      name: "Chidi Okafor",
+      headline: "Civil Engineer",
+      location: "Abuja, Nigeria",
+      summary: "",
+      email: "chidi.okafor@example.com",
+      phone: "+234 809 111 2233",
+      experiences: [
+        { role: "Site Engineer", company: "Awka Civil Works", startYear: "2017", endYear: "2021", notes: "" },
+      ],
+      education: [],
+      certifications: [],
+    };
+    const res = await post(pdfFile(await pictureOnlyCv()));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.source).toBe("image");
+    expect(body.cv).toMatchObject({ name: "Chidi Okafor", email: "chidi.okafor@example.com" });
+    expect(body.checks).toEqual(expect.arrayContaining(["name", "location"]));
+  }, 30_000);
+
+  it("explains when a picture CV cannot be read: switched off, today's reads used, or the read failed", async () => {
+    const picture = await pictureOnlyCv();
+    state.canReadPictures = false;
+    const off = await post(pdfFile(picture));
+    expect(off.status).toBe(422);
+    expect((await off.json()).error).toContain("scan or a picture");
+    state.canReadPictures = true;
+    state.pictureAllowed = false;
+    const used = await post(pdfFile(picture));
+    expect(used.status).toBe(429);
+    expect((await used.json()).error).toContain("today's picture reads");
+    state.pictureAllowed = true;
+    state.pdfAnswer = null;
+    expect((await post(pdfFile(picture))).status).toBe(422);
+  }, 30_000);
 });

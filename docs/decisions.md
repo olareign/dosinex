@@ -149,3 +149,15 @@ Owner agreed to the five recommendations.
 | Practice tests | Only computer-marked questions; private; never a badge | Honest signal |
 | Deviation | Assessment storage still lives in the web app's stores (as before); only running code, media and transcription moved to the API in this phase. Moving the rest of assessments to the API stays on the backend-migration plan | Scope |
 | Demo | Developer check under strict checks with two reviewers who differ; product design (prototype, critique pins, voice answer); a front-end check shared by a second demo recruiter; a passed check with a hidden badge; one practice attempt | Demo shows every feature |
+
+## Start from your CV: reading real CV layouts (6 Dec 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Problem | Users reported fields landing in the wrong boxes (a name in the location box); designed CVs (Canva, Photoshop) read badly or not at all | Owner, from user feedback |
+| Layout | Each page is split into columns at a clear empty band and read column by column, the one with the biggest text first; letter-spaced words are joined; a name set in two big lines is joined | Two-column designs mixed the sidebar into the story |
+| Rules | Name cleaned (titles, post-nominals, "SURNAME, First"); the location rule can never take the name or headline line; employer on the line above a role; contact details found in a sidebar | Each reproduced failure is a test (lib/cv-import/layouts.test.ts) |
+| AI for text CVs | Groq sorts the text into fields after email, phone and links are taken out; shares Groq's daily allowance; rules alone when it is unavailable | Owner chose Groq + Claude |
+| AI for picture-only CVs | Claude reads the PDF pages directly (the whole file, contact details included); 3 a day per account, failing closed | Owner chose Groq + Claude; paid call |
+| Guardrails | Every AI value must be found in the CV's text or it is dropped; impossible values fall back to the rules (the name as location or headline, years that are not years, reversed years); boxes where AI and rules disagree are marked "Check this" | The AI sorts, never invents; the person reviews every box |
+| Privacy | The upload screen says what is sent; privacy policy and FAQ updated | Owner chose "strip contacts and tell them" |
