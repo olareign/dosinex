@@ -326,7 +326,7 @@
 @media (max-width: 699px) {
   .rs {
     display: block;
-    padding-bottom: 72px;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
   .rs-side {
     display: none;
@@ -346,6 +346,7 @@
     z-index: 9;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--paper-raised);
     border-top: 1px solid var(--hairline);
   }
@@ -354,7 +355,7 @@
     display: grid;
     justify-items: center;
     gap: 2px;
-    min-height: 56px;
+    min-height: 60px;
     padding: 8px 2px;
     color: var(--ink-muted);
     font: 600 0.7rem/1.2 var(--font-sans);
@@ -374,9 +375,23 @@
   }
 }
 
+@media (max-width: 380px) {
+  .rs-top {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .rs-tabs a {
+    font-size: 0.64rem;
+  }
+  .rs .rc-main {
+    padding-inline: 10px;
+  }
+}
+
 /* Recruiter top bar: search, alerts and the main action, as drawn on the canvas. */
 .rs-gs {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   max-width: 460px;
   display: flex;
   align-items: center;
@@ -395,6 +410,7 @@
 .rs-gs input {
   flex: 1;
   min-width: 0;
+  width: 100%;
   border: 0;
   background: none;
   color: var(--ink);
