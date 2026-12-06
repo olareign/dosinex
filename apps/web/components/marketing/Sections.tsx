@@ -111,7 +111,7 @@ export function AboutBento({ host }: { host: string }) {
       <div className="mk-bento">
         <article className="mk-bt mk-bt--link">
           <span className="mk-bt-label">One link</span>
-          <h3>Your whole story on one address</h3>
+          <h3>Your page at one address</h3>
           <div className="mk-bt-visual" aria-hidden="true">
             <div className="mk-urlbar">
               <i />
@@ -149,7 +149,7 @@ export function AboutBento({ host }: { host: string }) {
         <article className="mk-bt mk-bt--free">
           <span className="mk-bt-label">Your page</span>
           <b className="mk-bt-big">Free</b>
-          <p>For good. Publish and update whenever you like.</p>
+          <p>It stays there. Publish and update whenever you like.</p>
           <ul className="mk-bt-checks">
             <li>No card needed</li>
             <li>Change it any time</li>
@@ -177,7 +177,7 @@ export function FeatureCards() {
         eyebrow="What you get"
         id="features-title"
         title="Everything people need to hire or contact you"
-        lead="Four tools, one dashboard. Nothing to design or host."
+        lead="Your page, your CV, your enquiries and the switch that lets hiring teams find you all sit in one dashboard. There is nothing to design or host."
       />
       <div className="mk-center-cta">
         <MarketingButton href="/signup">Create your page</MarketingButton>
@@ -260,7 +260,7 @@ export function CtaBand() {
       <section className="mk-cta" aria-labelledby="cta-title">
         <Deco kinds={["lines", "arcs"]} tone="white" />
         <div className="mk-cta-inner">
-          <h2 id="cta-title">Put your work in front of the people who matter</h2>
+          <h2 id="cta-title">Show your work to clients and hiring teams</h2>
           <p>Create your page in a few minutes, free, and decide who can find you. Or start hiring from real work.</p>
           <div className="mk-cta-actions">
             <MarketingButton href={CTA.page.href} onDark>

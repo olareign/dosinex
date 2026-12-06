@@ -787,6 +787,9 @@
 .ax-bar b {
   font-size: 0.98rem;
 }
+.ax-bar-spacer {
+  flex: 1;
+}
 .ax-saved {
   display: flex;
   align-items: center;
@@ -1281,6 +1284,41 @@
   }
   .ax-q h1 {
     font-size: 1.1rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .ax-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 8px 12px;
+  }
+  .ax-bar > b {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ax-bar-spacer {
+    display: none;
+  }
+  .ax-saved {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ax-timer {
+    justify-self: end;
+    padding: 5px 9px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .ax-foot .sp-btn {
+    min-height: 44px;
   }
 }
 

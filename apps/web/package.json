@@ -42,6 +42,7 @@
     "lucide-react": "^1.48.0",
     "next": "catalog:",
     "next-auth": "5.0.0-beta.32",
+    "pg": "^8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-hook-form": "^7.89.0",
@@ -51,6 +52,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.12",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

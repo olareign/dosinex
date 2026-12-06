@@ -227,8 +227,8 @@ export function HiringResults() {
           </span>
           <h2 className="hm-h2">Every match explains itself</h2>
           <p className="hm-lead">
-            People are ordered by how much of your request their page shows. No hidden ranking, no score to trust: just
-            the evidence, and the gaps.
+            People are ordered by how much of your request their page shows, and each match lists the evidence and the
+            gaps.
           </p>
           <div style={{ display: "grid", gap: "18px", marginTop: "8px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "44px 1fr", gap: "14px" }}>

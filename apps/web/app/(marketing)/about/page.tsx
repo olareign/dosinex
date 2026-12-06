@@ -42,7 +42,7 @@ export default function AboutPage() {
         lead="Dosinex gives anyone with work to show a page for it, a CV tailored to every job, and a fair way for hiring teams to find them."
       />
       <Section>
-        <SectionHead eyebrow="What it is for" title="Three things, done well" />
+        <SectionHead eyebrow="What it is for" title="What Dosinex does" />
         <ul className="mk-cards mk-cards--3">
           {POINTS.map((p) => (
             <li key={p.title} className="mk-card mk-lift">

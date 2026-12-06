@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SetupGate } from "@/components/cms/SetupGate";
 import { DemoBar } from "@/components/demo/DemoBar";
+import { MobileDock } from "@/components/cms/MobileDock";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
 import { Sidebar, type NavItem } from "@/components/cms/Sidebar";
 import { TopBar } from "@/components/cms/TopBar";
@@ -98,7 +99,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <UnsavedChangesProvider>
       <NavDrawerProvider>
         {account.isDemo && <DemoBar kind="professional" />}
-        <div className="cms">
+        <div className="cms cms--mobile-nav">
           <Sidebar items={items} locked={locked} chart={locked ? undefined : <ViewsChart days={weekViews} />} />
           <div className="cms-main">
             <TopBar
@@ -115,6 +116,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
             />
             <SetupGate locked={locked}>{children}</SetupGate>
           </div>
+          <MobileDock locked={locked} unread={unread} />
         </div>
       </NavDrawerProvider>
     </UnsavedChangesProvider>

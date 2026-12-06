@@ -3848,6 +3848,161 @@ textarea.tl-big {
   }
 }
 
+/* Phone navigation: four frequent destinations stay within thumb reach; the full section tree opens from More. */
+.cms-dock {
+  display: none;
+}
+@media (max-width: 699px) {
+  .cms--mobile-nav {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .cms--mobile-nav .cms-menu-btn {
+    display: none;
+  }
+  .cms-dock {
+    position: fixed;
+    z-index: 20;
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: auto;
+    max-width: 560px;
+    min-height: 68px;
+    margin-inline: auto;
+    padding: 5px;
+    border: 1px solid var(--hairline);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--paper-raised) 90%, transparent);
+    box-shadow: 0 12px 32px -20px color-mix(in srgb, var(--ink) 55%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+  }
+  .cms-dock[data-locked="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cms-dock > a,
+  .cms-dock > button {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 56px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 15px;
+    background: transparent;
+    color: var(--ink-muted);
+    font: 600 10.5px/1.1 var(--font-sans);
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cms-dock > a[aria-current="page"] {
+    background: color-mix(in srgb, var(--blueprint) 10%, transparent);
+    color: var(--blueprint);
+  }
+  .cms-dock > a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 50%;
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transform: translateX(-50%);
+  }
+  .cms-dock > a:focus-visible,
+  .cms-dock > button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  .cms-dock-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 25px;
+    flex: none;
+  }
+  .cms-dock-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cms-dock-badge {
+    position: absolute;
+    top: -3px;
+    right: -8px;
+    display: grid;
+    min-width: 16px;
+    height: 16px;
+    place-items: center;
+    padding-inline: 3px;
+    border: 2px solid var(--paper-raised);
+    border-radius: 999px;
+    background: var(--hivis);
+    color: var(--on-hivis);
+    font: 700 9px/1 var(--font-sans);
+  }
+  .cms--mobile-nav .cms-actions {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .cms--mobile-nav .cms-topbar {
+    gap: 6px 10px;
+    padding-inline: max(12px, env(safe-area-inset-left, 0px));
+  }
+  .cms--mobile-nav .cms-content,
+  .cms--mobile-nav .cms-editor {
+    padding-inline: clamp(12px, 4vw, 16px);
+  }
+  .cms--mobile-nav .cms-title {
+    font-size: clamp(24px, 7vw, 30px);
+    line-height: 1.12;
+  }
+  .cms--mobile-nav .cms-main,
+  .cms--mobile-nav .cms-main > *,
+  .cms--mobile-nav .cms-content > * {
+    min-width: 0;
+  }
+  .cms--mobile-nav .cms-table-wrap {
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cms--mobile-nav :is(input, select, textarea) {
+    font-size: max(16px, 1em);
+  }
+}
+@media (max-width: 380px) {
+  .cms-dock > a,
+  .cms-dock > button {
+    font-size: 9.5px;
+  }
+  .cms--mobile-nav .cms-topbar {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 500px) and (max-width: 699px) {
+  .cms--mobile-nav {
+    padding-bottom: 0;
+  }
+  .cms--mobile-nav .cms-menu-btn {
+    display: grid;
+  }
+  .cms--mobile-nav .cms-actions {
+    bottom: 16px;
+  }
+  .cms-dock {
+    display: none;
+  }
+}
+
 /* Settings and Log out at the foot of the professional menu (same look as the recruiter's). */
 .cms-sidebar > .cms-bottom {
   margin: auto 14px 14px;

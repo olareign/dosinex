@@ -32,6 +32,7 @@ export function NavDrawerProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(pathname);
+  const trigger = useRef<HTMLElement | null>(null);
   // Set when the person closes the menu themselves, so focus goes back to its button once the page is no longer inert.
   const returnFocus = useRef(false);
 
@@ -41,7 +42,10 @@ export function NavDrawerProvider({ children }: { children: ReactNode }) {
     setOpen(false);
   }
 
-  const show = useCallback(() => setOpen(true), []);
+  const show = useCallback(() => {
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(true);
+  }, []);
   const hide = useCallback(() => {
     returnFocus.current = true;
     setOpen(false);
@@ -65,7 +69,8 @@ export function NavDrawerProvider({ children }: { children: ReactNode }) {
       document.body.style.overflow = previousOverflow;
       if (returnFocus.current) {
         returnFocus.current = false;
-        document.getElementById(MENU_BUTTON_ID)?.focus();
+        (trigger.current ?? document.getElementById(MENU_BUTTON_ID))?.focus();
+        trigger.current = null;
       }
       document.removeEventListener("keydown", onKey);
       wide.removeEventListener("change", onResize);

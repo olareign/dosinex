@@ -405,7 +405,7 @@ export function HomeExamples() {
         <div className="hm-center">
           <span className="hm-eyebrow">
             <i />
-            One page, any profession
+            Any profession
           </span>
           <h2 className="hm-h2" style={{ maxWidth: "760px" }}>
             What your page can look like
@@ -699,10 +699,10 @@ export function HomeTwoSides() {
         <div className="hm-center">
           <span className="hm-eyebrow">
             <i />
-            Two sides, one place
+            Both sides
           </span>
           <h2 className="hm-h2" style={{ maxWidth: "760px" }}>
-            Professionals show their work. Hiring teams find it.
+            Professionals publish their work, and hiring teams search it
           </h2>
           <p className="hm-lead">
             The page you build is the same page a recruiter reads, with the evidence beside every match.
@@ -1192,7 +1192,7 @@ export function HomeBento() {
           >
             <b style={{ fontSize: "13.5px", color: "var(--brand)" }}>One link</b>
             <h3 style={{ margin: "0", fontSize: "26px", fontWeight: "600", letterSpacing: "-.02em" }}>
-              Your whole story on one address
+              Your page at one address
             </h3>
             <div
               style={{
@@ -1243,7 +1243,7 @@ export function HomeBento() {
           >
             <b style={{ fontSize: "13.5px", opacity: ".8" }}>Your page</b>
             <b style={{ fontSize: "56px", letterSpacing: "-.04em", lineHeight: "1" }}>Free</b>
-            <p style={{ margin: "0", opacity: ".85" }}>For good. Publish and update whenever you like.</p>
+            <p style={{ margin: "0", opacity: ".85" }}>It stays there. Publish and update whenever you like.</p>
           </article>
           <article
             className="hm-card"
@@ -1665,7 +1665,7 @@ export function HomePricing() {
             <i />
             Pricing
           </span>
-          <h2 className="hm-h2">Free to start. Pay only when it earns its keep.</h2>
+          <h2 className="hm-h2">Free pages, paid plans for tailoring and hiring</h2>
           <p className="hm-lead">Prices in naira through Paystack: card, bank transfer or USSD.</p>
         </div>
         <div

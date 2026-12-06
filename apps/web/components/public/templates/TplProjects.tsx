@@ -3,7 +3,7 @@ import { ProjectShowcase, type ShowcaseVariant } from "./ProjectShowcase";
 import { toShowcaseData, type PageContext } from "../view-model";
 
 const HEADINGS: Record<ShowcaseVariant, { kicker: (n: number) => string; title: string }> = {
-  spotlight: { kicker: (n) => `${String(n).padStart(2, "0")} — Work`, title: "Selected work" },
+  spotlight: { kicker: (n) => (n === 1 ? "1 project" : `${n} projects`), title: "Selected work" },
   editorial: { kicker: (n) => (n === 1 ? "One project" : `${n} projects`), title: "Work I’m proud of" },
   bento: { kicker: (n) => (n === 1 ? "1 project" : `${n} projects`), title: "My work" },
 };

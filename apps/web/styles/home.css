@@ -239,10 +239,17 @@
 
 @media (max-width: 700px) {
   .hm .hm-hero-h1 {
-    font-size: 46px !important;
+    max-width: 13ch !important;
+    font-size: clamp(34px, 10.4vw, 48px) !important;
+    line-height: 1.04 !important;
+    letter-spacing: -0.04em !important;
+  }
+  .hm > section:first-child {
+    padding-top: clamp(38px, 8vh, 60px) !important;
   }
   .hm .hm-stage {
     height: auto !important;
+    margin-top: 32px !important;
     padding-bottom: 0;
   }
   .hm .hm-stage-card {
@@ -272,7 +279,7 @@
     font-size: 16px;
   }
   .hm .hm-sec {
-    padding: 72px 0;
+    padding: clamp(48px, 9vw, 64px) 0;
   }
   .hm .hm-btn {
     width: 100%;
@@ -515,9 +522,42 @@
     max-width: 100%;
   }
   .hm .hx-tabs {
-    border-radius: 16px;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    width: calc(100vw - 32px);
+    max-width: none;
+    margin-inline: calc(50% - 50vw + 16px);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    border-radius: 14px;
+  }
+  .hm .hx-tabs::-webkit-scrollbar {
+    display: none;
   }
   .hm .hx-tabs button {
-    flex: 1 1 calc(50% - 4px);
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding-inline: 14px;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+  .hm .hx-card {
+    border-radius: 22px;
+  }
+  .hm .hm-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hm .hm-table-scroll table {
+    min-width: 560px;
+  }
+  .hm .hm-table-scroll:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }

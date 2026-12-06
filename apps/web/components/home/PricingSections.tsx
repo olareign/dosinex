@@ -20,7 +20,7 @@ export function PricingHead() {
             textWrap: "balance",
           }}
         >
-          Free to start. Pay only when it earns its keep.
+          Free pages, paid plans for tailoring and hiring
         </h1>
         <p style={{ margin: "0", maxWidth: "620px", color: "var(--muted)", fontSize: "19px" }}>
           Your page stays free. Professionals buy a pass when they are applying; hiring teams pay monthly after a free
@@ -319,55 +319,57 @@ export function PricingCompare() {
           Free and Pro, side by side
         </h2>
         <div className="hm-card" style={{ overflow: "hidden", padding: "0" }}>
-          <table>
-            <thead>
-              <tr style={{ background: "var(--sunken)" }}>
-                <th scope="col">What you get</th>
-                <th scope="col" className="hm-c">
-                  Free
-                </th>
-                <th scope="col" className="hm-c">
-                  Pro pass
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Published page with projects, photos and certificates</td>
-                <td className="hm-c">Yes</td>
-                <td className="hm-c">Yes</td>
-              </tr>
-              <tr>
-                <td>CV download in four layouts</td>
-                <td className="hm-c">Yes</td>
-                <td className="hm-c">Yes</td>
-              </tr>
-              <tr>
-                <td>Enquiries by email and WhatsApp</td>
-                <td className="hm-c">Yes</td>
-                <td className="hm-c">Yes</td>
-              </tr>
-              <tr>
-                <td>Found by hiring teams (your choice)</td>
-                <td className="hm-c">Yes</td>
-                <td className="hm-c">Yes</td>
-              </tr>
-              <tr>
-                <td>AI tailorings a day</td>
-                <td className="hm-c">5</td>
-                <td className="hm-c">
-                  <b>15</b>
-                </td>
-              </tr>
-              <tr>
-                <td>Tailored CVs you can keep</td>
-                <td className="hm-c">3</td>
-                <td className="hm-c">
-                  <b>10</b>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="hm-table-scroll" role="region" aria-label="Free and Pro plan comparison" tabIndex={0}>
+            <table>
+              <thead>
+                <tr style={{ background: "var(--sunken)" }}>
+                  <th scope="col">What you get</th>
+                  <th scope="col" className="hm-c">
+                    Free
+                  </th>
+                  <th scope="col" className="hm-c">
+                    Pro pass
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Published page with projects, photos and certificates</td>
+                  <td className="hm-c">Yes</td>
+                  <td className="hm-c">Yes</td>
+                </tr>
+                <tr>
+                  <td>CV download in four layouts</td>
+                  <td className="hm-c">Yes</td>
+                  <td className="hm-c">Yes</td>
+                </tr>
+                <tr>
+                  <td>Enquiries by email and WhatsApp</td>
+                  <td className="hm-c">Yes</td>
+                  <td className="hm-c">Yes</td>
+                </tr>
+                <tr>
+                  <td>Found by hiring teams (your choice)</td>
+                  <td className="hm-c">Yes</td>
+                  <td className="hm-c">Yes</td>
+                </tr>
+                <tr>
+                  <td>AI tailorings a day</td>
+                  <td className="hm-c">5</td>
+                  <td className="hm-c">
+                    <b>15</b>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Tailored CVs you can keep</td>
+                  <td className="hm-c">3</td>
+                  <td className="hm-c">
+                    <b>10</b>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>

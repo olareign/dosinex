@@ -124,7 +124,7 @@ export default function ProductPage() {
           <span className="mk-eyebrow">
             <i aria-hidden="true" /> For professionals
           </span>
-          <h1>Your work, in one place people can trust</h1>
+          <h1>Your projects, CV and certificates on one page</h1>
           <p>
             A page for your projects, roles and certificates; a CV tailored to each job; and a way for clients and
             hiring teams to reach you. Free for any profession.
@@ -164,7 +164,7 @@ export default function ProductPage() {
         <SectionHead
           eyebrow="Explore"
           id="explore-title"
-          title="Seven parts that work together"
+          title="What is in your dashboard"
           lead="Pick one to see it up close."
         />
         <FeatureExplorer tabs={tabs} />

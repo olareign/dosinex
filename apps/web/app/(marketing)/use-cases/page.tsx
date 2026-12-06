@@ -13,7 +13,7 @@ export default function UseCasesPage() {
     <>
       <PageHead
         eyebrow="Use cases"
-        title="One page, whatever your work"
+        title="Pages by profession"
         lead="Here is what different people put on their page, and why it helps them get found."
       />
       <Section>

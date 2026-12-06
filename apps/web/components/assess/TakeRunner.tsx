@@ -607,7 +607,7 @@ export function TakeRunner(p: Props) {
       <header className="ax-bar">
         <b>{p.title}</b>
         <span className="hr-muted ax-hide-sm">· {p.company}</span>
-        <span style={{ flex: 1 }} />
+        <span className="ax-bar-spacer" />
         <span className={`ax-saved${save === "saved" ? "" : " ax-saved--warn"}`} role="status">
           <Check size={14} aria-hidden="true" />
           {save === "saved"

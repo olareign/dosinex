@@ -1756,6 +1756,7 @@
     min-height: 0;
   }
 }
+
 @media (max-width: 760px) {
   .mk-dash {
     padding: 8px;
@@ -2867,5 +2868,27 @@
   .mk-dots button:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 3px;
+  }
+}
+
+/* Smaller gutters and calmer section rhythm on phones; tablet and desktop spacing stays untouched. */
+@media (max-width: 520px) {
+  .mk {
+    --mk-gutter: max(16px, env(safe-area-inset-left, 0px));
+  }
+  .mk-section {
+    padding-block: clamp(48px, 11vw, 64px);
+  }
+  .mk-pagehead {
+    padding-block: 52px 40px;
+  }
+  .mk-pagehead h1 {
+    font-size: clamp(34px, 9vw, 40px);
+  }
+  .mk-pagehead p {
+    font-size: 16px;
+  }
+  .mk-header-inner {
+    gap: 8px;
   }
 }
