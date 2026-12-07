@@ -279,10 +279,45 @@ button:focus-visible {
 .demo-bar button:disabled {
   opacity: 0.6;
 }
+.demo-bar-toggle {
+  display: none;
+}
+/* Phones: one slim line ("Demo · You're exploring as a professional." and Options); the buttons open beneath it. */
 @media (max-width: 699px) {
+  .demo-bar {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 6px 8px 6px 14px;
+    font-size: 13.5px;
+  }
+  .demo-bar p {
+    flex: 1;
+    min-width: 0;
+  }
+  .demo-bar-long {
+    display: none;
+  }
+  .demo-bar .demo-bar-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    border-color: transparent;
+  }
+  .demo-bar-toggle svg {
+    transition: transform 0.2s;
+  }
+  .demo-bar[data-open="true"] .demo-bar-toggle svg {
+    transform: rotate(180deg);
+  }
   .demo-bar-actions {
+    display: none;
     grid-template-columns: 1fr 1fr;
     width: 100%;
+    padding: 4px 0 6px;
+  }
+  .demo-bar[data-open="true"] .demo-bar-actions {
+    display: grid;
   }
   .demo-bar-actions button:last-child {
     grid-column: 1 / -1;

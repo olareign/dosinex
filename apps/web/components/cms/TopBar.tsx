@@ -25,7 +25,11 @@ function crumbs(pathname: string, labels: Record<string, string>): { href: strin
   const parts = pathname.split("/").filter(Boolean).slice(1); // drop "dashboard"
   const out = [{ href: "/dashboard", label: "Dashboard" }];
   if (parts[0]) out.push({ href: `/dashboard/${parts[0]}`, label: labels[parts[0]] ?? parts[0] });
-  if (parts[1]) out.push({ href: pathname, label: parts[1] === "new" ? "New" : "Edit" });
+  // Deep pages are editors ("Edit"), except where the page only shows something, like an assessment invite.
+  const DETAIL: Record<string, string> = { assessments: "Invite" };
+  if (parts[1]) {
+    out.push({ href: pathname, label: parts[1] === "new" ? "New" : (DETAIL[parts[0]!] ?? "Edit") });
+  }
   return out;
 }
 

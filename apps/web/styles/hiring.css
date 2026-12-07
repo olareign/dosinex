@@ -3218,6 +3218,10 @@
 }
 
 /* Invitation header (canvas: Professional · invitation): a tinted band with the facts that matter before saying yes. */
+.ax-invite {
+  padding: 28px;
+  gap: 18px;
+}
 .ax-band {
   display: grid;
   gap: 12px;
@@ -3352,5 +3356,143 @@
 @media (prefers-reduced-motion: reduce) {
   .ax-end-spin {
     animation-duration: 2.4s;
+  }
+}
+
+/* ── At-a-glance numbers on phones (<700px): one ledger, a row each ────────────────────────────────────────────
+ * As on the professional overview: the four numbers share one surface. Each row has the label, a note under it and
+ * the number on the right; the status colour is the bar on the row's left edge (red now, amber soon, green good). */
+@media (max-width: 699px) {
+  .hr-kpis.hr-kpis--4 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: 18px;
+    background: var(--paper-raised);
+    box-shadow: var(--shadow-soft);
+  }
+  .hr-kpis--4 > .hr-kpi {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label value"
+      "note value";
+    column-gap: 16px;
+    align-items: center;
+    min-height: 68px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .hr-kpis--4 > .hr-kpi + .hr-kpi {
+    border-top: 1px solid var(--hairline);
+  }
+  .hr-kpis--4 > .hr-kpi > span {
+    grid-area: label;
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .hr-kpis--4 > .hr-kpi > b {
+    grid-area: value;
+    font-size: 1.6rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hr-kpis--4 > .hr-kpi > small {
+    grid-area: note;
+  }
+  .hr-kpis--4 > .hr-kpi--bad {
+    box-shadow: inset 4px 0 0 #b42318;
+  }
+  .hr-kpis--4 > .hr-kpi--att {
+    box-shadow: inset 4px 0 0 #f59e0b;
+  }
+  .hr-kpis--4 > .hr-kpi--good {
+    box-shadow: inset 4px 0 0 var(--cured);
+  }
+  /* a button alone on its row stretches */
+  .hr-head > .sp-btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  /* Find: Sort and Show share one row as an even pair; no keyboard hint on a touch screen */
+  .ft-ctl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .ft-ctl label {
+    min-width: 0;
+    min-height: 44px;
+  }
+  .ft-ctl select {
+    flex: 1;
+    min-width: 0;
+  }
+  .ft-keys {
+    display: none;
+  }
+
+  /* Assessment invite: less frame, so the words get the width */
+  .ax-invite {
+    padding: 20px;
+  }
+  .ax-invite .ax-band {
+    margin: -20px -20px 0;
+    padding: 20px;
+  }
+  .ax-invite h1 {
+    font-size: 1.6rem !important;
+  }
+  /* time, questions and closing date: one list, label left, value right */
+  .ax-facts {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+  }
+  .ax-facts div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    border-radius: 0;
+    background: none;
+  }
+  .ax-facts div + div {
+    border-top: 1px solid var(--hairline);
+  }
+  .ax-facts span {
+    font-size: 0.95rem;
+  }
+  .ax-choice {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .ax-choice .sp-btn {
+    min-height: 48px;
+  }
+
+  /* Taking an assessment: Next, Previous and Flag stay pinned to the bottom of the screen while the question scrolls */
+  .ax-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 -14px -18px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--hairline);
+    background: color-mix(in srgb, var(--paper-raised) 92%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .ax-foot .sp-btn {
+    min-height: 48px;
+    justify-content: center;
   }
 }

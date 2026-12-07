@@ -25,6 +25,25 @@
   --cta-2: #312e81;
   --shadow-lift: 0 10px 30px -12px rgba(15, 23, 42, 0.25);
   --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
+  /* sidebar (dashboard, recruiter and admin menus): white, with a faint indigo glow top left */
+  --side-bg: #ffffff;
+  --side-bg-2: #f5f5ff;
+  --side-ink: #334155;
+  --side-muted: #64748b;
+  --side-strong: #0f172a;
+  --side-line: #e6e8f5;
+  --side-line-strong: #d5d9ee;
+  --side-hover: #eef0fd;
+  --side-active: #e0e7ff;
+  --side-accent: #4338ca;
+  --side-glow-1: rgba(99, 102, 241, 0.14);
+  --side-glow-2: rgba(139, 92, 246, 0.09);
+  --side-soft: #f1f2fb;
+  --side-soft-2: #eceefc;
+  --side-soft-3: #e0e4fb;
+  --side-scroll: rgba(15, 23, 42, 0.16);
+  --side-shadow: rgba(15, 23, 42, 0.22);
+  --side-edge: #e6e8f5;
 }
 
 [data-theme="blueprint"] {
@@ -51,6 +70,25 @@
   --cta-2: #312e81;
   --shadow-lift: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* sidebar: dark indigo */
+  --side-bg: #0b0d26;
+  --side-bg-2: #070815;
+  --side-ink: #c5c9ee;
+  --side-muted: #8087b8;
+  --side-strong: #ffffff;
+  --side-line: rgba(255, 255, 255, 0.09);
+  --side-line-strong: rgba(255, 255, 255, 0.14);
+  --side-hover: rgba(255, 255, 255, 0.07);
+  --side-active: rgba(129, 140, 248, 0.2);
+  --side-accent: #a5b4fc;
+  --side-glow-1: rgba(99, 102, 241, 0.4);
+  --side-glow-2: rgba(139, 92, 246, 0.24);
+  --side-soft: rgba(255, 255, 255, 0.05);
+  --side-soft-2: rgba(255, 255, 255, 0.08);
+  --side-soft-3: rgba(255, 255, 255, 0.14);
+  --side-scroll: rgba(255, 255, 255, 0.16);
+  --side-shadow: rgba(0, 0, 0, 0.6);
+  --side-edge: transparent;
 }
 
 :root {

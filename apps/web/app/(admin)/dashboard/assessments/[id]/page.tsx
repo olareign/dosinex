@@ -262,7 +262,7 @@ export default async function AssessPage({ params, searchParams }: Props) {
           )}
         </>
       ) : (
-        <section className="hr-card hr-pad" style={{ padding: 28, gap: 18 }}>
+        <section className="hr-card hr-pad ax-invite">
           <div className="ax-band">
             <div className="hr-row">
               <span className="hr-av" style={{ width: 44, height: 44, borderRadius: 12 }}>

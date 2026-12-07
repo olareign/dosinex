@@ -27,7 +27,7 @@ export function InviteChoice({ inviteId, company }: { inviteId: string; company:
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         <span>I understand what is recorded and I will do this on my own.</span>
       </label>
-      <div className="hr-two">
+      <div className="hr-two ax-choice">
         <button type="button" className="sp-btn sp-btn--ghost" onClick={() => setAsking(true)} disabled={pending}>
           Decline
         </button>
@@ -252,7 +252,7 @@ export function DeviceCheck({ inviteId, minutes }: { inviteId: string; minutes: 
       )}
       <div className="hr-row" style={{ justifyContent: "space-between" }}>
         <span className="hr-fine">We read your battery and connection only on this page and during the test.</span>
-        <span className="hr-row">
+        <span className="hr-row ax-choice">
           <Link href="/dashboard/assessments" className="sp-btn sp-btn--ghost">
             Not now
           </Link>

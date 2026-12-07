@@ -108,7 +108,7 @@ export function Sidebar({
         <RailFlyouts rail="#cms-drawer" groups=".cms-nav-group" expanded={rail.open} />
         <div className="cms-side-head">
           <Link href={locked ? "/dashboard/setup" : "/dashboard"} className="cms-brand">
-            <Logo height={26} onDark />
+            <Logo height={26} />
           </Link>
           <button
             ref={closeRef}

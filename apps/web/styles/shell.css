@@ -119,29 +119,17 @@
 
 /* ── Recruiter workspace shell ─────────────────────────────────────────── */
 .rs {
-  /* The same coloured menu as the professional dashboard (styles/cms.css): it stays dark in both themes. */
-  --side-bg: #0f1033;
-  --side-bg-2: #0a0b24;
-  --side-ink: #c5c9ee;
-  --side-muted: #8087b8;
-  --side-line: rgba(255, 255, 255, 0.09);
-  --side-hover: rgba(255, 255, 255, 0.07);
-  --side-active: rgba(129, 140, 248, 0.2);
-  --side-accent: #a5b4fc;
   --side-paint:
-    radial-gradient(280px 240px at 0 0, rgba(99, 102, 241, 0.4), transparent 70%),
-    radial-gradient(260px 280px at 100% 100%, rgba(139, 92, 246, 0.24), transparent 70%),
+    radial-gradient(280px 240px at 0 0, var(--side-glow-1), transparent 70%),
+    radial-gradient(260px 280px at 100% 100%, var(--side-glow-2), transparent 70%),
     linear-gradient(180deg, var(--side-bg), var(--side-bg-2));
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100dvh;
 }
-[data-theme="blueprint"] .rs {
-  --side-bg: #0b0d26;
-  --side-bg-2: #070815;
-}
 /* A column: toggle (tablet only), brand, the menu taking the free height, then Settings and Log out at the bottom. */
 .rs-side {
+  box-shadow: inset -1px 0 0 var(--side-edge);
   position: sticky;
   top: 0;
   align-self: start;
@@ -155,7 +143,7 @@
   background: var(--side-paint);
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--side-scroll) transparent;
 }
 .rs-brand {
   display: inline-flex;
@@ -167,7 +155,7 @@
 .rs-tag {
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(165, 180, 252, 0.16);
+  background: var(--side-active);
   color: var(--side-accent);
   font: 700 0.7rem/1.4 var(--font-sans);
 }
@@ -217,11 +205,11 @@
 .rs-nav a:hover,
 .rs-group > summary:hover {
   background: var(--side-hover);
-  color: #fff;
+  color: var(--side-strong);
 }
 .rs-nav a[aria-current="page"] {
   background: var(--side-active);
-  color: #fff;
+  color: var(--side-strong);
   font-weight: 600;
 }
 .rs-nav > a[aria-current="page"]::before {
@@ -605,11 +593,11 @@
 .rs-bottom a:hover,
 .rs-out:hover {
   background: var(--side-hover);
-  color: #fff;
+  color: var(--side-strong);
 }
 .rs-bottom a[aria-current="page"] {
   background: var(--side-active);
-  color: #fff;
+  color: var(--side-strong);
   font-weight: 600;
 }
 /* Log out reads red on the dark menu: light enough for contrast (#fda29b on #0f1033 is above 7:1). */
@@ -688,12 +676,12 @@
     width: 268px;
     min-width: 268px;
     padding: 18px 14px;
-    box-shadow: 24px 0 60px -24px rgba(0, 0, 0, 0.6);
+    box-shadow: 24px 0 60px -24px var(--side-shadow);
   }
   .rs-side .rail-toggle {
     flex: none;
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.14);
+    background: var(--side-soft);
+    border-color: var(--side-line-strong);
     color: #e6e8ff;
   }
   .rs-side.open .rail-toggle {
@@ -749,12 +737,12 @@
     min-width: 268px;
     height: 100dvh;
     overflow-y: auto;
-    box-shadow: 24px 0 60px -24px rgba(0, 0, 0, 0.6);
+    box-shadow: 24px 0 60px -24px var(--side-shadow);
   }
   .cms-sidebar .rail-toggle {
     margin-top: 10px;
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.14);
+    background: var(--side-soft);
+    border-color: var(--side-line-strong);
     color: #e6e8ff;
   }
   .cms-sidebar.rail-open .rail-toggle {
@@ -870,7 +858,7 @@
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    scrollbar-color: var(--side-scroll) transparent;
   }
   .cms-sidebar > .cms-side-head,
   .cms-sidebar > .cms-bottom,
