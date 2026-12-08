@@ -17,6 +17,8 @@ export type CvProject = {
   years: string;
   scope: string;
   featured: boolean;
+  /** The project's website, when one was added. */
+  url?: string;
 };
 
 export type CvModel = {
@@ -29,7 +31,7 @@ export type CvModel = {
   competencies: string[];
   experience: { company: string; role: string; years: string; notes: string[] }[];
   projects: CvProject[];
-  certifications: { title: string; issuer: string; year: number }[];
+  certifications: { title: string; issuer: string; year: number; fileUrl?: string }[];
   education: { qualification: string; institution: string; years: string }[];
   research?: { title: string; year: number; summary: string };
   /** Null → "References available on request". */
@@ -84,6 +86,11 @@ export function cvYears(start: number, end?: number, ongoing = true): string {
   return start === end ? String(start) : `${start} – ${end}`;
 }
 
+/** A web address as it reads on paper: no scheme, "www." or trailing slash. */
+export function displayUrl(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+}
+
 /** One bullet per line the person wrote; a single paragraph stays one entry. */
 export function noteLines(notes: string | undefined): string[] {
   return (notes ?? "")
@@ -122,7 +129,12 @@ function buildCvModel(site: Site, pageUrl: string): CvModel {
       notes: noteLines(e.notes),
     })),
     projects: site.projects.map((p) => cvProject(site, p)),
-    certifications: site.certifications.map((c) => ({ title: c.title, issuer: c.issuer, year: c.year })),
+    certifications: site.certifications.map((c) => ({
+      title: c.title,
+      issuer: c.issuer,
+      year: c.year,
+      ...(c.fileUrl ? { fileUrl: new URL(c.fileUrl).href } : {}),
+    })),
     education: site.education.map((e) => ({
       qualification: e.qualification,
       institution: e.institution,
@@ -144,6 +156,7 @@ function cvProject(site: Site, p: Project): CvProject {
     years: cvYears(p.startYear, p.endYear, p.status === "ongoing"),
     scope: p.scope,
     featured: p.featured,
+    ...(p.websiteUrl ? { url: new URL(p.websiteUrl).href } : {}),
   };
 }
 

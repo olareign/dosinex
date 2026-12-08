@@ -2,8 +2,8 @@ import "server-only";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { Children, Fragment, type ReactNode } from "react";
-import { Document, Font, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { leadProjects, type CvModel, type CvProject } from "@/content/cv";
+import { Document, Font, Link, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { displayUrl, leadProjects, type CvModel, type CvProject } from "@/content/cv";
 import { DEFAULT_CV_TEMPLATE, type CvTemplateId } from "@/content/cv-templates";
 import { CV_LAYOUTS, type CvLayout, type CvSection } from "./cv-layouts";
 
@@ -90,6 +90,7 @@ export function cvStyles(l: CvLayout) {
     italic: { fontFamily: l.font, fontStyle: "italic" },
     dates: { color: MUTED },
     sub: { color: MUTED },
+    link: { color: MUTED, textDecoration: "underline" },
     bullet: { flexDirection: "row", marginTop: 1.5 },
     bulletMark: { width: 10 },
     bulletText: { flex: 1 },
@@ -150,6 +151,12 @@ function ProjectLine({ p, s }: { p: CvProject; s: Styles }) {
       <Text>
         <Text style={s.bold}>{p.title}</Text>
         {rest !== "" && ` | ${rest}`}
+        {p.url && " | "}
+        {p.url && (
+          <Link src={p.url} style={s.link}>
+            {displayUrl(p.url)}
+          </Link>
+        )}
       </Text>
     </View>
   );
@@ -165,6 +172,11 @@ function ProjectEntry({ p, s }: { p: CvProject; s: Styles }) {
       </View>
       {meta !== "" && <Text style={s.sub}>{meta}</Text>}
       {p.scope !== "" && <Text style={s.scope}>{p.scope}</Text>}
+      {p.url && (
+        <Link src={p.url} style={s.link}>
+          {displayUrl(p.url)}
+        </Link>
+      )}
     </View>
   );
 }
@@ -260,6 +272,11 @@ const SECTIONS: Record<CvSection, Draw> = {
               <Text style={s.dates}>{String(c.year)}</Text>
             </View>
             <Text style={s.sub}>{c.issuer}</Text>
+            {c.fileUrl && (
+              <Link src={c.fileUrl} style={s.link}>
+                View certificate
+              </Link>
+            )}
           </View>
         ))}
       </Section>

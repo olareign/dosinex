@@ -158,3 +158,27 @@ describe("page edges", () => {
     }
   }, 120_000);
 });
+
+describe("links in the PDF", () => {
+  it.each(CV_TEMPLATE_IDS)("%s: project websites and certificate files are clickable", async (template) => {
+    const { site, slug } = load("abdulrasaq");
+    const linked: Site = {
+      ...site,
+      projects: site.projects.map((p, i) => ({ ...p, websiteUrl: `https://example.com/p${i}` })),
+      certifications: [
+        {
+          id: "c1",
+          title: "Safety",
+          shortTitle: "SAFE",
+          issuer: "Board",
+          year: 2024,
+          fileUrl: "https://example.com/c.pdf",
+        },
+      ],
+    };
+    const { pdf } = await readCv(linked, slug, template);
+    const raw = pdf.toString("latin1");
+    expect(raw).toContain("(https://example.com/p0)");
+    expect(raw).toContain("(https://example.com/c.pdf)");
+  });
+});
