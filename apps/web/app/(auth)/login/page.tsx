@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo";
 import { AuthPanel } from "@/components/AuthPanel";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { DemoButtons } from "@/components/site/DemoButtons";
 import { LoginForm } from "./LoginForm";
 
@@ -35,6 +36,7 @@ export default async function LoginPage({ searchParams }: Props) {
         </p>
       )}
       <LoginForm />
+      <InstallApp />
       <p className="au-alt">
         New to Dosinex? <Link href="/signup">Create your page</Link> or{" "}
         <Link href="/signup?as=recruiter">start hiring</Link>

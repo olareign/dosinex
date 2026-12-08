@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { PwaRoot } from "@/components/pwa/PwaRoot";
 import { publicSiteUrl } from "@/lib/env";
 import { ROOT_THEME_SCRIPT } from "@/lib/theme";
 import { bricolage, figtree, inter } from "./fonts";
@@ -16,6 +17,13 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafafd" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0e1d" },
+  ],
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // data-theme is set by the head script before first paint (viewer choice or OS setting);
@@ -24,7 +32,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: ROOT_THEME_SCRIPT }} />
       </head>
-      <body className="sp-root">{children}</body>
+      <body className="sp-root">
+        {children}
+        <PwaRoot />
+      </body>
     </html>
   );
 }

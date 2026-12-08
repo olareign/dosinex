@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { DemoBar } from "@/components/demo/DemoBar";
 import { RecruitSide, RecruitTabs, RecruitTop } from "@/components/recruit/RecruitShell";
 import { LocalTime } from "@/components/cms/LocalTime";
@@ -56,6 +57,7 @@ export default async function RecruitLayout({ children }: { children: ReactNode 
               <Link href="/recruit/billing">Choose a plan</Link> to search and message again.
             </p>
           )}
+          <InstallApp />
           <div className="rc-main">{children}</div>
         </div>
         <RecruitTabs />

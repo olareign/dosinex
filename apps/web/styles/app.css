@@ -510,3 +510,55 @@ h2 {
 .ob-steps i:first-of-type {
   background: var(--blueprint);
 }
+
+/* Installed app: the install card and the offline notice. */
+.pwa-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--paper-raised);
+  text-align: left;
+}
+.pwa-text {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+}
+.pwa-text span {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.pwa-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.pwa-actions .sp-btn {
+  min-height: 44px;
+}
+@media (max-width: 699px) {
+  .pwa-actions {
+    flex: 1 0 100%;
+  }
+  .pwa-actions .sp-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+.pwa-offline {
+  position: fixed;
+  z-index: 100;
+  top: env(safe-area-inset-top, 0);
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.875rem;
+  text-align: center;
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SetupGate } from "@/components/cms/SetupGate";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { DemoBar } from "@/components/demo/DemoBar";
 import { MobileDock } from "@/components/cms/MobileDock";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
@@ -114,6 +115,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
                 live: Boolean(published),
               }}
             />
+            <InstallApp />
             <SetupGate locked={locked}>{children}</SetupGate>
           </div>
           <MobileDock locked={locked} unread={unread} />
