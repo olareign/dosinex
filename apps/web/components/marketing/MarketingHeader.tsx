@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { MobileMenu } from "@/components/MobileMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { CTA, NAV } from "@/content/marketing";
+import { NAV } from "@/content/marketing";
 import { HeaderActions } from "./HeaderActions";
 import { MarketingNav } from "./MarketingNav";
+import { MenuActions } from "./MenuActions";
 
 export function MarketingHeader() {
   return (
@@ -17,20 +18,7 @@ export function MarketingHeader() {
         <div className="mk-header-actions">
           <ThemeToggle />
           <HeaderActions />
-          <MobileMenu
-            className="mk-menu"
-            links={NAV}
-            footer={
-              <>
-                <Link href={CTA.start.href} className="mk-btn mk-btn--primary">
-                  {CTA.start.label}
-                </Link>
-                <Link href="/login" className="mk-btn mk-btn--ghost">
-                  Sign in
-                </Link>
-              </>
-            }
-          />
+          <MobileMenu className="mk-menu" links={NAV} footer={<MenuActions />} />
         </div>
       </div>
     </header>

@@ -258,6 +258,10 @@
   }
 }
 
+.mk-header-dash {
+  min-height: 44px;
+}
+
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 .mk-btn {
   position: relative;

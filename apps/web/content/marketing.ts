@@ -20,6 +20,7 @@ export const CTA = {
 export const NAV = [
   { href: "/product", label: "For professionals" },
   { href: "/hiring", label: "For hiring teams" },
+  { href: "/featured", label: "Featured" },
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
 ] as const;
