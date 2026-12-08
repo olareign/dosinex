@@ -478,3 +478,35 @@ button:focus-visible {
   top: 0;
   z-index: 70;
 }
+
+/* Headings take the display face; visitors' pages keep the type their design was drawn with. */
+h1,
+h2 {
+  font-family: var(--font-display);
+}
+.pub-type {
+  --font-display: var(--font-inter, "Inter"), system-ui, sans-serif;
+  --font-sans: var(--font-inter, "Inter"), system-ui, sans-serif;
+  --font-mono: var(--font-inter, "Inter"), system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Onboarding progress: three bars, the first one filled. */
+.ob-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.ob-steps span {
+  grid-column: 1 / -1;
+}
+.ob-steps i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hairline);
+}
+.ob-steps i:first-of-type {
+  background: var(--blueprint);
+}

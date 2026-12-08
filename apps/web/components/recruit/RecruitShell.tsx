@@ -76,7 +76,7 @@ export function RecruitSide({
         />
         <RailFlyouts rail="#rs-menu" groups=".rs-group" expanded={rail.open} />
         <Link href="/recruit" className="rs-brand" aria-label="Dosinex recruit home">
-          <Logo height={24} />
+          <Logo height={24} withMark />
           <span className="rs-tag">Recruit</span>
         </Link>
         <nav className="rs-nav" aria-label="Recruit">

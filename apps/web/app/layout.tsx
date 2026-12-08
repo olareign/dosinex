@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { publicSiteUrl } from "@/lib/env";
 import { ROOT_THEME_SCRIPT } from "@/lib/theme";
-import { inter } from "./fonts";
+import { bricolage, figtree, inter } from "./fonts";
 import "@/styles/tokens.css";
 import "@/styles/sp.css";
 import "@/styles/app.css";
@@ -20,7 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // data-theme is set by the head script before first paint (viewer choice or OS setting);
     // without JS the :root tokens give the light "sheet" theme.
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${figtree.variable} ${bricolage.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ROOT_THEME_SCRIPT }} />
       </head>

@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderKanban, Inbox, LayoutDashboard, LayoutGrid, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { FileText, House, Inbox, LayoutGrid, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavDrawer } from "./NavDrawer";
@@ -8,9 +8,9 @@ import { useNavDrawer } from "./NavDrawer";
 type Item = { href: string; label: string; icon: LucideIcon };
 
 const MAIN_ITEMS: Item[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/profile", label: "Profile", icon: UserRound },
-  { href: "/dashboard/projects", label: "Projects", icon: FolderKanban },
+  { href: "/dashboard", label: "Home", icon: House },
+  { href: "/dashboard/profile", label: "Page", icon: UserRound },
+  { href: "/dashboard/cv", label: "CV", icon: FileText },
   { href: "/dashboard/leads", label: "Leads", icon: Inbox },
 ];
 

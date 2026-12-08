@@ -143,7 +143,7 @@ export function CvImport({
         >
           <FileUp size={28} strokeWidth={1.5} aria-hidden="true" />
           <b>{phase === "reading" ? "Reading your CV…" : "Choose your CV, or drop it here"}</b>
-          <span>PDF up to 4 MB, from Word, Google Docs, Canva or any CV maker</span>
+          <span>PDF up to 4 MB, from Word, Canva, LinkedIn&apos;s Save to PDF or any CV maker</span>
         </button>
         <input
           ref={input}

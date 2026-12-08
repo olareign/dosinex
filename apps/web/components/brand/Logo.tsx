@@ -9,7 +9,16 @@ const RATIO = 720 / 157;
  * of them (see `.brand-logo-*` in sp.css). `onDark` is for surfaces that are always dark, like the marketing footer,
  * where only the light-lettered file is needed.
  */
-export function Logo({ height = 28, onDark = false }: { height?: number; onDark?: boolean }) {
+export function Logo({
+  height = 28,
+  onDark = false,
+  withMark = false,
+}: {
+  height?: number;
+  onDark?: boolean;
+  /** Also renders the D mark on its own, which a collapsed side menu shows in place of the full logo. */
+  withMark?: boolean;
+}) {
   const width = Math.round(height * RATIO);
   if (onDark) {
     return (
@@ -18,6 +27,7 @@ export function Logo({ height = 28, onDark = false }: { height?: number; onDark?
   }
   return (
     <>
+      {withMark && <Image src="/brand/dosinex-mark.svg" alt="Dosinex" width={30} height={30} className="brand-mark" />}
       <Image
         src="/brand/dosinex-logo.png"
         alt="Dosinex"

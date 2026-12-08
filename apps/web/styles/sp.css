@@ -599,7 +599,8 @@ textarea.sp-input {
   display: block;
   width: auto;
 }
-.brand-logo-ondark {
+.brand-logo-ondark,
+.brand-mark {
   display: none;
 }
 [data-theme="blueprint"] .brand-logo-onlight {

@@ -26,6 +26,12 @@ export function OnboardingForm({ siteHost }: { siteHost: string }) {
 
   return (
     <form action={action} noValidate>
+      <div className="ob-steps">
+        <span>Step 1 of 3: your address. Next you add your CV, then publish.</span>
+        <i aria-hidden="true" />
+        <i aria-hidden="true" />
+        <i aria-hidden="true" />
+      </div>
       {state.formError && (
         <p className="sp-alert" role="alert">
           {state.formError}

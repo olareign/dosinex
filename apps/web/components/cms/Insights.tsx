@@ -6,6 +6,7 @@ import type { Cover } from "@/content/covers";
 import { initials } from "@/content/derive";
 import type { StrengthItem, WeekViews } from "@/content/insights";
 import { CopyLink } from "./CopyLink";
+import { CvQuickCard } from "./CvQuickCard";
 import { seriesPoints, smoothPath } from "./chart-path";
 
 const number = new Intl.NumberFormat("en");
@@ -302,6 +303,7 @@ export function Insights({ data }: { data: InsightsData }) {
   const maxProject = Math.max(1, ...data.topProjects.map((p) => p.views));
   return (
     <div className="ov">
+      <CvQuickCard data={data} />
       <section className="ov-hero">
         <div className="ov-hero-main">
           <span className={`ov-state ov-state--${data.state.tone}`}>

@@ -33,7 +33,7 @@ export function AdminSidebar({ email }: { email: string }) {
       <aside id="cms-drawer" className="cms-sidebar" aria-label="Admin" data-open={drawer.open}>
         <div className="cms-side-head">
           <Link href="/admin" className="cms-brand">
-            <Logo height={26} />
+            <Logo height={26} withMark />
           </Link>
           <button
             ref={closeRef}

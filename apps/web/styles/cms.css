@@ -933,8 +933,21 @@
   .cms-topbar-actions {
     display: contents;
   }
-  .cms-topbar-theme {
+  /* The account menu ends the first row, so its list opens inwards; the theme switch ends the status row. */
+  .cms-topbar .um {
+    order: 3;
+  }
+  .cms-topbar .um-chev {
     display: none;
+  }
+  .cms-topbar .um-tag {
+    min-height: 44px;
+    padding: 3px;
+  }
+  .cms-topbar .cms-topbar-theme {
+    order: 5;
+    width: 44px;
+    height: 44px;
   }
   .cms-topbar .cms-preview {
     order: 2;
@@ -958,7 +971,8 @@
   }
   .cms-topbar-meta {
     order: 4;
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - 54px);
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -3782,12 +3796,12 @@ textarea.tl-big {
   }
   .cms-brand {
     padding: 0 0 0 24px;
-    overflow: hidden;
   }
-  .cms-brand img {
-    max-width: 30px;
-    object-fit: cover;
-    object-position: left center;
+  .cms-sidebar:not(.rail-open) .cms-brand img.brand-logo {
+    display: none;
+  }
+  .cms-sidebar:not(.rail-open) .cms-brand img.brand-mark {
+    display: block;
   }
   .cms-nav-label,
   .cms-count,
@@ -4161,5 +4175,375 @@ textarea.tl-big {
     border-radius: 0;
     background: none;
     box-shadow: none;
+  }
+}
+
+/* ── CV one tap away: the phone home card, the "needs you" rows and the CV section list ───────────────────────── */
+.qk {
+  display: none;
+}
+.qk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.qk-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 16px;
+  gap: 14px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+  color: var(--ink);
+  text-decoration: none;
+}
+.qk-row span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+.qk-row b {
+  font-size: 16px;
+}
+.qk-row small {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.qk-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.qk-dot--done {
+  background: #16a34a;
+}
+.qk-dot--todo {
+  background: #d97706;
+}
+.qk-dot--bad {
+  position: relative;
+  background: #dc2626;
+}
+.cvs {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+}
+.cvs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cvs-head .sp-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.cvs-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.cvs-progress b {
+  color: var(--ink);
+}
+.cvs-progress > i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hairline);
+}
+.cvs-progress > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--blueprint);
+}
+@media (max-width: 699px) {
+  .qk {
+    display: grid;
+    gap: 24px;
+  }
+  /* The card above replaces the desktop welcome panel on a phone. */
+  .ov-hero {
+    display: none;
+  }
+  .qk-hello {
+    margin: 0;
+    font: 750 28px/1.15 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  .qk-h {
+    margin: 0 0 6px;
+    font: 700 18px/1.3 var(--font-display);
+  }
+  .qk-card {
+    display: grid;
+    gap: 16px;
+    padding: 18px;
+    border-radius: 18px;
+    color: #fff;
+    background: linear-gradient(135deg, #3b30d9, #7c4ff0, #a855f7);
+    background-size: 200% 200%;
+  }
+  .qk-top {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+  }
+  .qk-top h2 {
+    margin: 0 0 4px;
+    font: 700 19px/1.2 var(--font-display);
+  }
+  .qk-top p {
+    margin: 0;
+    font-size: 14px;
+    opacity: 0.88;
+  }
+  .qk-doc {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    height: 84px;
+    padding: 10px 8px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    background: #fff;
+  }
+  .qk-doc i {
+    height: 3px;
+    border-radius: 2px;
+    background: #cbd5e1;
+    transform-origin: left;
+  }
+  .qk-doc i:first-child {
+    width: 60%;
+    height: 5px;
+    background: #3b30d9;
+  }
+  .qk-doc i:nth-child(4) {
+    width: 75%;
+  }
+  .qk-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .qk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 48px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 12px;
+    background: transparent;
+    color: #fff;
+    font: 600 16px/1.2 var(--font-sans);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .qk-btn--solid {
+    border-color: #fff;
+    background: #fff;
+    color: #3b30d9;
+  }
+  .qk-live {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    color: var(--ink-muted);
+  }
+  .qk-live a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    font-weight: 700;
+  }
+}
+
+/* Motion for the phone screens: rows rise in turn, the card drifts, the active tab springs. */
+@media (prefers-reduced-motion: no-preference) {
+  .qk > *,
+  .qk-list > li {
+    animation: qk-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .qk > :nth-child(2),
+  .qk-list > :nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  .qk > :nth-child(3),
+  .qk-list > :nth-child(3) {
+    animation-delay: 0.12s;
+  }
+  .qk > :nth-child(4),
+  .qk-list > :nth-child(4) {
+    animation-delay: 0.18s;
+  }
+  .qk-list > :nth-child(5) {
+    animation-delay: 0.24s;
+  }
+  .qk-list > :nth-child(6) {
+    animation-delay: 0.3s;
+  }
+  .qk-row svg {
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .qk-row:hover svg,
+  .qk-row:active svg {
+    transform: translateX(3px);
+  }
+  .qk-card {
+    animation:
+      qk-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both,
+      qk-drift 9s ease-in-out infinite alternate !important;
+  }
+  .qk-doc i {
+    animation: qk-draw 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+  }
+  .qk-btn:active,
+  .cms-dock > :active .cms-dock-icon {
+    transform: scale(0.94);
+  }
+  .qk-dot--bad::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 2px solid #dc2626;
+    border-radius: 50%;
+    animation: qk-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .cvs-progress > i > i {
+    animation: qk-fill 1s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+  }
+  .cms-dock-icon {
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .cms-dock > a[aria-current="page"] .cms-dock-icon {
+    animation: qk-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes qk-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes qk-drift {
+    to {
+      background-position: 100% 100%;
+    }
+  }
+  @keyframes qk-draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes qk-ping {
+    to {
+      opacity: 0;
+      transform: scale(1.9);
+    }
+  }
+  @keyframes qk-fill {
+    from {
+      width: 0;
+    }
+  }
+  @keyframes qk-pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+}
+
+/* ── Setup guide on phones: progress bars, one choice per card, buttons within thumb reach ───────────────────── */
+@media (max-width: 699px) {
+  .sw {
+    gap: var(--space-4);
+  }
+  .sw-steps {
+    gap: 6px;
+  }
+  /* Each step is a bar with a full-height tap area; only the current one is named. */
+  .sw-steps button {
+    min-height: 44px;
+    padding: 8px 0 0;
+    justify-content: flex-start;
+  }
+  .sw-steps .sw-dot,
+  .sw-steps li:not(.is-current) .sw-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sw ol.sw-steps {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sw-steps li {
+    min-width: 0;
+  }
+  .sw-steps .is-current .sw-label {
+    white-space: nowrap;
+  }
+  .sw-steps li:last-child.is-current button {
+    align-items: flex-end;
+  }
+  .sw-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .sw-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sw-card {
+    padding: var(--space-4);
+    background: var(--paper-raised);
+  }
+  .sw-card > .sp-btn {
+    justify-self: stretch;
+    min-height: 48px;
+  }
+  .sw-nav {
+    position: sticky;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 4;
+    padding: 10px 0;
+    background: var(--paper);
+  }
+  .sw-nav .sp-btn {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sw-panel {
+    animation: sw-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .sw-card {
+    transition:
+      border-color 0.25s,
+      transform 0.2s;
+  }
+  .sw-card:active {
+    transform: scale(0.99);
+  }
+  @keyframes sw-in {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
   }
 }

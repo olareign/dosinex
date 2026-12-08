@@ -498,12 +498,12 @@
   }
   .rs-brand {
     padding: 2px 0 2px 12px;
-    overflow: hidden;
   }
-  .rs-brand img {
-    max-width: 30px;
-    object-fit: cover;
-    object-position: left center;
+  .rs-side:not(.open) .rs-brand img.brand-logo {
+    display: none;
+  }
+  .rs-side:not(.open) .rs-brand img.brand-mark {
+    display: block;
   }
   .rs-tag,
   .rs-label,
@@ -712,9 +712,6 @@
     overflow: visible;
     clip-path: none;
   }
-  .rs-side.open .rs-brand img {
-    max-width: none;
-  }
   .rs-side.open .rs-group[open] > .rs-sub {
     position: static;
     min-width: 0;
@@ -772,9 +769,6 @@
     height: auto;
     overflow: visible;
     clip-path: none;
-  }
-  .cms-sidebar.rail-open .cms-brand img {
-    max-width: none;
   }
   .cms-sidebar.rail-open .cms-nav-group[open] > .cms-nav-sub {
     position: static;
