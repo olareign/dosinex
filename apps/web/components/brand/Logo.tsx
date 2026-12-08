@@ -1,7 +1,7 @@
 import Image from "next/image";
 
-// Both files are 720x153; the display size follows from the height asked for.
-const RATIO = 720 / 153;
+// Both files are 720x157; the display size follows from the height asked for.
+const RATIO = 720 / 157;
 
 /**
  * The Dosinex wordmark. The dark-lettered file reads on light surfaces and the light-lettered one on dark ones. On

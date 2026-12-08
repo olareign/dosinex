@@ -39,7 +39,13 @@ export default function HomePage() {
             "@context": "https://schema.org",
             "@graph": [
               { "@type": "WebSite", name: "Dosinex", url: origin, description: DESCRIPTION },
-              { "@type": "Organization", name: "Dosinex", url: origin },
+              {
+                "@type": "Organization",
+                name: "Dosinex",
+                url: origin,
+                logo: `${origin}/brand/dosinex-mark.png`,
+                email: "support@dosinex.com",
+              },
             ],
           }),
         }}
