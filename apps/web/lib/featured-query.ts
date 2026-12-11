@@ -32,13 +32,36 @@ export function parseFeaturedQuery(params: Params): FeaturedQuery {
   };
 }
 
-/** The country (or the whole place when there is no comma): "Lagos, Nigeria" → "Nigeria". */
+/** Nigeria's 36 states and the capital, lower case, for places typed without the country. */
+const NIGERIAN_STATES = new Set(
+  "abia|adamawa|akwa ibom|anambra|bauchi|bayelsa|benue|borno|cross river|delta|ebonyi|edo|ekiti|enugu|gombe|imo|jigawa|kaduna|kano|katsina|kebbi|kogi|kwara|lagos|nasarawa|niger|ogun|ondo|osun|oyo|plateau|rivers|sokoto|taraba|yobe|zamfara|fct|abuja|federal capital territory".split(
+    "|",
+  ),
+);
+
+/** Ways people type Nigeria, typos included. */
+const NIGERIA_SPELLINGS = new Set(["nigeria", "nigeira", "nigera", "nigerai", "nigria", "naija", "ng"]);
+
+/**
+ * The country (or the whole place when there is no comma): "Lagos, Nigeria" → "Nigeria". A Nigerian state typed as
+ * the last part ("Ilorin, Kwara State") and common misspellings ("Nigeira") count as Nigeria, so the filter lists
+ * one country, not a state or a typo.
+ */
 export function placeOf(location: string): string {
   const parts = location
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  return parts[parts.length - 1] ?? "";
+  const last = parts[parts.length - 1] ?? "";
+  const key = last.toLowerCase().replace(/\s+/g, " ");
+  const state = key.replace(/\s+state$/, "");
+  if (NIGERIA_SPELLINGS.has(key)) return "Nigeria";
+  // A single word could be a city that shares a state's name (Lagos), but a state after a comma, or with "state", is
+  // only ever a Nigerian place.
+  // "Niger" alone is also a country, so Niger State counts only when it says "state".
+  const saysState = key !== state;
+  if (NIGERIAN_STATES.has(state) && (saysState || (parts.length > 1 && state !== "niger"))) return "Nigeria";
+  return last;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();

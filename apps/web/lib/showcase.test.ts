@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptySite, type Site } from "@/content/schemas";
 import { FakeRedis } from "@/test/fake-redis";
-import { seedPage, storedPublished } from "@/test/pages";
+import { seedPage } from "@/test/pages";
 
 const state = vi.hoisted(() => ({ redis: undefined as unknown }));
 vi.mock("@/lib/redis", async (importOriginal) => {
@@ -10,7 +10,7 @@ vi.mock("@/lib/redis", async (importOriginal) => {
 });
 vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: () => Promise<T>) => fn, revalidateTag: vi.fn() }));
 
-const { getFeaturedUsers, leadProject, rankFeatured } = await import("./showcase");
+const { getFeaturedUsers, isFeaturedReady, leadProject, rankFeatured } = await import("./showcase");
 
 const now = new Date("2026-10-22T12:00:00.000Z");
 let fake: FakeRedis;
@@ -23,6 +23,8 @@ async function addSite(
     showInShowcase?: boolean;
     status?: "published" | "suspended";
     projects?: Site["projects"];
+    /** The person's photo; null for a page without one. */
+    avatar?: string | null;
   } = {},
 ) {
   const base = createEmptySite({
@@ -34,7 +36,12 @@ async function addSite(
   });
   const site: Site = {
     ...base,
-    projects: over.projects ?? [],
+    profile: {
+      ...base.profile,
+      avatar:
+        over.avatar === null ? undefined : (over.avatar ?? `https://abc.public.blob.vercel-storage.com/${slug}.jpg`),
+    },
+    projects: over.projects ?? threeProjects(),
     publishedAt: over.publishedAt ?? "2026-10-01T00:00:00.000Z",
     settings: { ...base.settings, status: over.status ?? "published", showInShowcase: over.showInShowcase ?? true },
   };
@@ -65,6 +72,10 @@ const project = (
   images: [],
   featured: false,
 });
+
+function threeProjects(): Site["projects"] {
+  return [project("p1", "Clinic", "healthcare"), project("p2", "Road", "road"), project("p3", "School")];
+}
 
 beforeEach(() => {
   fake = new FakeRedis();
@@ -104,6 +115,18 @@ describe("leadProject", () => {
   });
 });
 
+describe("isFeaturedReady", () => {
+  const site = (avatar: string | undefined, projects: number) =>
+    ({ profile: { avatar }, projects: threeProjects().concat(threeProjects()).slice(0, projects) }) as unknown as Site;
+
+  it("needs the person's photo and at least three projects", () => {
+    expect(isFeaturedReady(site("https://x.test/a.jpg", 3))).toBe(true);
+    expect(isFeaturedReady(site("https://x.test/a.jpg", 5))).toBe(true);
+    expect(isFeaturedReady(site("https://x.test/a.jpg", 2))).toBe(false);
+    expect(isFeaturedReady(site(undefined, 6))).toBe(false);
+  });
+});
+
 describe("getFeaturedUsers", () => {
   it("ranks published pages by views in the last 30 days", async () => {
     await addSite("low-views", "Low Views");
@@ -132,32 +155,28 @@ describe("getFeaturedUsers", () => {
     expect((await getFeaturedUsers(12, now)).map((u) => u.slug)).toEqual(["shown"]);
   });
 
-  it("leads with the most opened project, and shows an empty frame (never a stock photo) when it has no picture", async () => {
-    await addSite("ada-obi", "Ada Obi", {
-      projects: [project("p1", "Clinic", "healthcare"), project("p2", "Road", "road")],
-    });
+  it("leads with the most opened project", async () => {
+    await addSite("ada-obi", "Ada Obi");
     fake.strings.set("views:ada-obi:p:p2", "9");
     const [u] = await getFeaturedUsers(12, now);
-    expect(u).toMatchObject({ coverTitle: "Road", projectViews: 9, projects: 2 });
-    expect(u?.cover).toEqual({ kind: "empty", alt: "Road: no photo yet" });
+    expect(u).toMatchObject({ coverTitle: "Road", projectViews: 9, projects: 3 });
   });
 
-  it("shows the person's own photo when they uploaded one, over any project picture", async () => {
-    await addSite("ada-obi", "Ada Obi", { projects: [project("p1", "Clinic", "healthcare")] });
-    const stored = (await storedPublished("ada-obi")) as Site;
-    stored.profile.avatar = "https://abc.public.blob.vercel-storage.com/ada.jpg";
-    await seedPage("ada-obi", { draft: stored, published: stored });
+  it("shows the person's own photo on the card", async () => {
+    await addSite("ada-obi", "Ada Obi", { avatar: "https://abc.public.blob.vercel-storage.com/ada.jpg" });
     const [u] = await getFeaturedUsers(12, now);
     expect(u).toMatchObject({
       isPerson: true,
       cover: { kind: "upload", url: "https://abc.public.blob.vercel-storage.com/ada.jpg" },
     });
-    expect(u?.coverTitle).toBe("Clinic");
   });
 
-  it("marks a card that shows a project picture as not a person", async () => {
-    await addSite("no-photo", "No Photo", { projects: [project("p1", "Clinic", "healthcare")] });
-    expect((await getFeaturedUsers(12, now))[0]?.isPerson).toBe(false);
+  it("leaves out pages without a photo or with fewer than three projects", async () => {
+    await addSite("complete", "Complete");
+    await addSite("no-photo", "No Photo", { avatar: null });
+    await addSite("two-projects", "Two Projects", { projects: threeProjects().slice(0, 2) });
+    await addSite("no-projects", "No Projects", { projects: [] });
+    expect((await getFeaturedUsers(12, now)).map((u) => u.slug)).toEqual(["complete"]);
   });
 
   it("respects the limit", async () => {
