@@ -39,8 +39,8 @@ Hard rules:
 
 Fields:
 - job: the job's title and the hiring company, or "" if the text does not say.
-- headline: at most 80 characters. A professional title for this job, not a sentence.
-- summary: at most 1,200 characters; plain prose, no first-person "I"; lead with what matters most for this job.
+- headline: at most 80 characters. A professional title for this job, not a sentence, and never the hiring company's name.
+- summary: at most 1,200 characters; plain prose, no first-person "I"; lead with what matters most for this job. Write it the way a CV is written, about the person without naming them: never "the candidate", "the applicant", "he", "she" or "they". Never name the hiring company or say the person is applying for this job, because the person may put this summary on their public page.
 - competencies: at most 6 short skill phrases (each at most 80 characters) that the job asks for and the person's information supports.
 - experiences: the ids of the person's experiences to show, most relevant first; omit ones that add nothing for this job, but keep at least the most recent. For each, "notes" are the person's existing notes rewritten as bullet lines (one per line, no bullet symbols), at most 1,000 characters, emphasising what is relevant. Keep every fact; add none. If an experience has no notes, return "".
 - projects, certifications: the ids to show, most relevant first. Leave out ones that are clearly irrelevant.

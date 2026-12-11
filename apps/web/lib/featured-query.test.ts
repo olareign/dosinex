@@ -78,6 +78,22 @@ describe("placeOf", () => {
     expect(placeOf("Accra")).toBe("Accra");
     expect(placeOf("")).toBe("");
   });
+
+  it("counts a Nigerian state or a misspelling as Nigeria", () => {
+    expect(placeOf("Ilorin, Kwara")).toBe("Nigeria");
+    expect(placeOf("Ilorin, Kwara state")).toBe("Nigeria");
+    expect(placeOf("Akure, Ondo State")).toBe("Nigeria");
+    expect(placeOf("Kwara State")).toBe("Nigeria");
+    expect(placeOf("Nigeira")).toBe("Nigeria");
+    expect(placeOf("ilorin, nigeria")).toBe("Nigeria");
+  });
+
+  it("leaves a lone city with a state's name, and other countries, as typed", () => {
+    expect(placeOf("Lagos")).toBe("Lagos");
+    expect(placeOf("Accra, Ghana")).toBe("Ghana");
+    expect(placeOf("Niamey, Niger")).toBe("Niger");
+    expect(placeOf("Minna, Niger State")).toBe("Nigeria");
+  });
 });
 
 describe("filterFeatured", () => {

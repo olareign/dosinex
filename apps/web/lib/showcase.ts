@@ -5,8 +5,9 @@ import type { Category, Site } from "@/content/schemas";
 import { FEATURED_TAG, getDayViews, getProjectViews, getPublished, listSiteSlugs } from "./site";
 
 /*
- * The public "Featured" page: published sites that haven't opted out, most visited first. Views are the page
- * views of the last 30 days; project opens break ties, then the newest publish.
+ * The public "Featured" page: complete published sites that haven't opted out, most visited first. Views are the
+ * page views of the last 30 days; project opens break ties, then the newest publish. Views rank the list but are
+ * not shown on it: small numbers on a public page read as a site nobody visits.
  */
 
 export const SHOWCASE_DAYS = 30;
@@ -42,6 +43,14 @@ export function rankFeatured<T extends Pick<FeaturedUser, "views" | "projectView
   );
 }
 
+/** A page joins Featured only once it looks finished: the person's own photo and at least this many projects. */
+export const FEATURED_MIN_PROJECTS = 3;
+
+/** True when a published page is complete enough to show on Featured. */
+export function isFeaturedReady(site: Pick<Site, "profile" | "projects">): boolean {
+  return Boolean(site.profile.avatar) && site.projects.length >= FEATURED_MIN_PROJECTS;
+}
+
 /** The project to show on a user's card: the most opened one, else the first. */
 export function leadProject(site: Site, projectViews: Record<string, number>): Site["projects"][number] | undefined {
   return [...site.projects].sort((a, b) => (projectViews[b.id] ?? 0) - (projectViews[a.id] ?? 0))[0];
@@ -52,7 +61,7 @@ export async function getFeaturedUsers(limit = 12, now: Date = new Date()): Prom
   const loaded = await Promise.all(
     slugs.map(async (slug): Promise<FeaturedUser | null> => {
       const site = await getPublished(slug);
-      if (!site?.publishedAt || !site.settings.showInShowcase) return null;
+      if (!site?.publishedAt || !site.settings.showInShowcase || !isFeaturedReady(site)) return null;
       const [days, perProject] = await Promise.all([
         getDayViews(slug, SHOWCASE_DAYS, now),
         getProjectViews(

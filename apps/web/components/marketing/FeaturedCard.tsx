@@ -1,11 +1,9 @@
-import { Eye, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { CoverImage } from "@/components/sp/CoverImage";
-import { SHOWCASE_DAYS, type FeaturedUser } from "@/lib/showcase";
+import type { FeaturedUser } from "@/lib/showcase";
 
-const number = new Intl.NumberFormat("en");
-
-/** One featured page: their most-opened project's picture, who they are, and how many people looked. */
+/** One featured page: their photo, who they are, and how much work it shows. */
 export function FeaturedCard({ user, rank }: { user: FeaturedUser; rank: number }) {
   return (
     <Link href={`/${user.slug}`} className="mk-example mk-lift">
@@ -26,10 +24,6 @@ export function FeaturedCard({ user, rank }: { user: FeaturedUser; rank: number 
           <span className="mk-featured-slug">/{user.slug}</span>
         </div>
         <div className="mk-featured-stats">
-          <span>
-            <Eye size={15} strokeWidth={1.8} aria-hidden="true" />
-            <b>{number.format(user.views)}</b> views, last {SHOWCASE_DAYS} days
-          </span>
           <span>
             <LayoutGrid size={15} strokeWidth={1.8} aria-hidden="true" />
             {user.projects} {user.projects === 1 ? "project" : "projects"}

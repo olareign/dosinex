@@ -50,7 +50,7 @@ export default async function FeaturedPage({ searchParams }: Props) {
       <PageHead
         eyebrow="Featured"
         title="Pages people are visiting"
-        lead="Real Dosinex pages, most viewed first, counted over the last 30 days. Owners can leave this list any time in Settings."
+        lead="Real, complete Dosinex pages, most visited first. Owners can leave this list any time in Settings."
       />
       <Section>
         {ranked.length > 0 ? (
@@ -94,7 +94,7 @@ export default async function FeaturedPage({ searchParams }: Props) {
         ) : (
           <div className="mk-empty">
             <h2>Be the first featured page</h2>
-            <p>Pages appear here once they are published. The most viewed come first.</p>
+            <p>Pages appear here once they are published with a photo and at least three projects.</p>
             <MarketingButton href="/signup">Create your page</MarketingButton>
           </div>
         )}
