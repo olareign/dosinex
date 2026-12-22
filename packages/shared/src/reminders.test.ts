@@ -19,9 +19,14 @@ describe("reminder email", () => {
   });
   it("escapes what recruiters typed in the HTML copy", () => {
     const m = reminderEmail(due, "https://dosinex.com/x");
-    expect(m.html).toContain("Acme &#38; Co");
-    expect(m.html).toContain("Backend &#60;test&#62;");
+    expect(m.html).toContain("Acme &amp; Co");
+    expect(m.html).toContain("Backend &lt;test&gt;");
     expect(m.html).not.toContain("<test>");
+  });
+  it("wears the Dosinex design, with the logo and a button to the assessments page", () => {
+    const m = reminderEmail(due, "https://dosinex.com/dashboard/assessments");
+    expect(m.html).toContain('src="https://dosinex.com/brand/dosinex-logo-email.png"');
+    expect(m.html).toContain('href="https://dosinex.com/dashboard/assessments"');
   });
   it("formats midnight and noon without a 0 hour", () => {
     expect(formatWhen("2026-01-01T11:00:00.000Z")).toBe("1 Jan 2026, 12:00 PM WAT");

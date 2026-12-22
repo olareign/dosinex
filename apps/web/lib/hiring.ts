@@ -31,6 +31,7 @@ import { discoverableCandidate, discoverableCandidates } from "./discovery";
 import { formatWhen } from "./dates";
 import { reminderEmail } from "@dosinex/shared";
 import { sendEmail } from "./email";
+import { assessmentInviteEmail, integrityAlertEmail } from "./email-templates";
 import { publicSiteUrl } from "./env";
 import { hiring, leads, recruiters, users } from "./store";
 import type { AssessmentRecord, InviteRecord } from "./store/hiring";
@@ -150,17 +151,19 @@ async function notifyInvited(slug: string, r: RecruiterRecord, a: AssessmentReco
   if (!owner) return;
   const link = new URL("/dashboard/assessments", publicSiteUrl()).toString();
   const closes = a.closesAt ? formatWhen(a.closesAt) : "";
-  const note = a.inviteMessage ? `\n\n${r.name} wrote:\n${a.inviteMessage}` : "";
-  const text = `${r.name} at ${r.company} invited you to an assessment: ${a.title} (${a.timeLimitMin} minutes).${note}\n\nOpen it before ${closes} to accept or decline:\n${link}\n\nYou choose whether to take it. Your phone and email are never shared with them.`;
   await sendEmail({
     to: owner.email,
-    subject: `${r.company} invited you to an assessment`,
-    text,
-    html: `<p>${escape(r.name)} at ${escape(r.company)} invited you to an assessment: <b>${escape(a.title)}</b> (${a.timeLimitMin} minutes).</p>${a.inviteMessage ? `<blockquote>${escape(a.inviteMessage)}</blockquote>` : ""}<p><a href="${link}">Open it on Dosinex</a> before ${escape(closes)} to accept or decline.</p><p>You choose whether to take it. Your phone and email are never shared with them.</p>`,
+    ...assessmentInviteEmail({
+      link,
+      recruiter: r.name,
+      company: r.company,
+      title: a.title,
+      minutes: a.timeLimitMin,
+      closes,
+      note: a.inviteMessage,
+    }),
   });
 }
-
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ── Finishing an attempt ───────────────────────────────────────────────────
 
@@ -602,9 +605,7 @@ async function alertRecruiter(inv: Attempt, count: number) {
   const link = new URL(`/recruit/review/${inv.id}`, publicSiteUrl()).toString();
   await sendEmail({
     to: inv.recruiterEmail,
-    subject: `Integrity notes on ${inv.assessment.title}`,
-    text: `${count} events have been recorded for one person taking ${inv.assessment.title}. This is not an automatic fail; see the timeline before deciding:\n${link}`,
-    html: `<p>${count} events have been recorded for one person taking <b>${escape(inv.assessment.title)}</b>. This is not an automatic fail; <a href="${link}">see the timeline</a> before deciding.</p>`,
+    ...integrityAlertEmail({ link, title: inv.assessment.title, count }),
   });
 }
 
