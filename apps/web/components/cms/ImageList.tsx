@@ -75,7 +75,7 @@ export function ImageList({
         id={id}
         type="file"
         multiple
-        accept={UPLOAD_RULES.image.contentTypes.join(",")}
+        accept={UPLOAD_RULES.image.accept}
         className="sp-visually-hidden"
         onChange={(e) => addFiles(e.target.files)}
       />
