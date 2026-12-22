@@ -1,82 +1,57 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState } from "react";
 import { deleteAccountAction } from "@/app/(platform)/admin/actions";
 import { Button } from "@/components/sp/Button";
+import { AdminDialog } from "./Dialog";
 
-/** Deleting an account cannot be undone, so the admin has to type the page address first. */
+/** Deleting an account cannot be undone, so the page address has to be typed and a fresh code given first. */
 export function DeleteAccount({ slug }: { slug: string }) {
   const router = useRouter();
-  const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    setTyped("");
-    setError(null);
-  };
-  const confirm = () =>
-    start(async () => {
-      const result = await deleteAccountAction(slug, typed);
-      if (result.ok) router.push("/admin/users");
-      else setError(result.error);
-    });
 
   return (
     <>
       <Button size="sm" variant="ghost" className="cms-danger" onClick={() => setOpen(true)}>
         Delete account…
       </Button>
-      <dialog ref={ref} className="cms-dialog" aria-labelledby={`del-${slug}`} onClose={close}>
-        <h2 id={`del-${slug}`}>Delete /{slug}?</h2>
-        <p>
-          This removes the account, its page, enquiries, saved CVs and view history for good. Files in Cloudinary stay.
-          It cannot be undone.
-        </p>
-        <label className="ad-confirm-field">
-          <span>
+      <AdminDialog
+        open={open}
+        title={`Delete /${slug}?`}
+        body="This removes the account, its page, enquiries, saved CVs and view history for good. Uploaded files stay in storage. It cannot be undone."
+        confirmLabel="Delete for good"
+        pendingLabel="Deleting…"
+        danger
+        askCode
+        onClose={() => {
+          setOpen(false);
+          setTyped("");
+        }}
+        onConfirm={async (code) => {
+          if (typed !== slug) return { ok: false, error: `Type ${slug} to confirm.` };
+          const result = await deleteAccountAction(slug, typed, code);
+          if (result.ok) router.push("/admin/users");
+          return result;
+        }}
+      >
+        <div className="sp-field">
+          <label htmlFor="delete-address">
             Type <b>{slug}</b> to confirm
-          </span>
+          </label>
           <input
+            id="delete-address"
             className="sp-input"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
+            placeholder={slug}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
           />
-        </label>
-        {error && (
-          <p className="sp-field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="cms-dialog-actions">
-          <Button size="sm" variant="ghost" onClick={close} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            className="ad-danger-solid"
-            onClick={confirm}
-            disabled={pending || typed !== slug}
-          >
-            {pending ? "Deleting…" : "Delete for good"}
-          </Button>
         </div>
-      </dialog>
+      </AdminDialog>
     </>
   );
 }

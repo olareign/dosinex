@@ -1,9 +1,8 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import type { UserRecord } from "@/content/schemas";
 import { getUserRecord } from "./accounts";
 import { auth } from "./auth";
-import { isAdminEmail } from "./env";
 import { getRecruiter } from "./recruiters";
 import type { RecruiterRecord } from "./store/recruiters";
 
@@ -31,17 +30,7 @@ export async function requireRecruiter(): Promise<SessionUser & { recruiter: Rec
   const user = await requireUser();
   const recruiter = await getRecruiter(user.email);
   if (!recruiter) redirect((await getUserRecord(user.email)) ? "/dashboard" : "/onboarding");
+  // Every recruiter page and Server Action comes through here, so a paused account can do nothing at all.
+  if (recruiter.suspendedAt) redirect("/suspended");
   return { ...user, recruiter };
-}
-
-/**
- * Platform admin (PRD §2): the `admin` role from onboarding, or an address in ADMIN_EMAILS
- * (so an admin needs no site of their own). Everyone else gets a 404, not a hint that /admin exists.
- */
-export async function requireAdmin(): Promise<SessionUser> {
-  const user = await requireUser();
-  if (isAdminEmail(user.email)) return user;
-  const account = await getUserRecord(user.email);
-  if (account?.role === "admin") return user;
-  notFound();
 }

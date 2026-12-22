@@ -283,7 +283,7 @@ Rules:
 
 | Key | Type | Holds | Written by |
 | --- | --- | --- | --- |
-| `user:{email}` | JSON | `{ id, slug, role: "engineer" \| "admin", name, createdAt }` | Signup |
+| `user:{email}` | JSON | `{ id, slug, role: "engineer", name, createdAt }` | Signup |
 | `slug:{slug}` | string | userId — set with `SET NX` so slugs are unique | Signup, slug change |
 | `site:{slug}:draft` | JSON | Site document being edited | CMS saves |
 | `site:{slug}:published` | JSON | Site document the public sees | Publish |
@@ -327,7 +327,7 @@ listLeads(slug, page): Promise<Lead[]>
 | `/dashboard/[collection]/[id]` | Generic form (`new` for create) | Dynamic, auth |
 | `/dashboard/leads` | Leads inbox | Dynamic, auth |
 | `/dashboard/settings` | Site settings | Dynamic, auth |
-| `/admin` | Platform admin: all sites, suspend | Dynamic, admin role |
+| `/admin` | Admin console: separate admin accounts with roles (see README, Admin console) | Dynamic, signed-in admin |
 | `/api/cv/[slug]` | CV PDF | Cached per publish |
 | `/api/upload` | Signed image upload | Auth |
 | `/api/view` | View beacon (POST) | Edge |
@@ -377,7 +377,7 @@ AUTH_RESEND_KEY=
 RESEND_FROM="Dosinex <no-reply@yourdomain>"
 BLOB_READ_WRITE_TOKEN=          # or CLOUDINARY_URL
 NEXT_PUBLIC_SITE_URL=
-ADMIN_EMAILS=                   # comma-separated
+ADMIN_ENCRYPTION_KEY=           # admin console; 32+ random characters
 ```
 
 ---

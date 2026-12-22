@@ -112,6 +112,7 @@ export const RESERVED_SLUGS = new Set([
   "stories",
   "use-cases",
   "preview",
+  "suspended",
   "terms",
   "privacy",
   "blog",

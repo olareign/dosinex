@@ -14,7 +14,6 @@ vi.mock("@/lib/recruiters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/recruiters")>()),
   registerRecruiter: state.register,
 }));
-vi.mock("@/lib/env", () => ({ isAdminEmail: () => false }));
 vi.mock("@/lib/ratelimit", () => ({ allowSignup: async () => state.allowed, clientIp: () => "203.0.113.9" }));
 vi.mock("@/lib/turnstile", async (importOriginal) => ({
   turnstileMessage: (await importOriginal<typeof import("@/lib/turnstile")>()).turnstileMessage,

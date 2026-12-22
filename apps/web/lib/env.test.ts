@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env";
 
 const base = {
@@ -15,13 +15,13 @@ describe("parseEnv", () => {
       AUTH_RESEND_KEY: "",
       CLOUDINARY_URL: " ",
       NEXT_PUBLIC_SITE_URL: "",
-      ADMIN_EMAILS: "",
+      ADMIN_ENCRYPTION_KEY: "",
       RESEND_FROM: "",
     });
     expect(env.AUTH_RESEND_KEY).toBeUndefined();
     expect(env.CLOUDINARY_URL).toBeUndefined();
     expect(env.NEXT_PUBLIC_SITE_URL).toBeUndefined();
-    expect(env.ADMIN_EMAILS).toEqual([]);
+    expect(env.ADMIN_ENCRYPTION_KEY).toBeUndefined();
     expect(env.RESEND_FROM).toBe("Dosinex <onboarding@resend.dev>");
   });
 
@@ -47,8 +47,8 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...base, GROQ_DAILY_LIMIT: "0" })).toThrow(/GROQ_DAILY_LIMIT/);
   });
 
-  it("normalises admin emails", () => {
-    expect(parseEnv({ ...base, ADMIN_EMAILS: " A@x.com, b@y.com ,," }).ADMIN_EMAILS).toEqual(["a@x.com", "b@y.com"]);
+  it("refuses a short key for admin secrets", () => {
+    expect(() => parseEnv({ ...base, ADMIN_ENCRYPTION_KEY: "short" })).toThrow(/ADMIN_ENCRYPTION_KEY/);
   });
 
   it("requires the API address and its shared secret in production only", () => {

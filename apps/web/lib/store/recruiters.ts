@@ -9,6 +9,8 @@ export type RecruiterRecord = {
   createdAt: string;
   trialUntil: string;
   paidUntil?: string;
+  /** Set while an admin has paused the account. */
+  suspendedAt?: string;
   isDemo: boolean;
 };
 
@@ -21,10 +23,11 @@ type Row = {
   created_at: unknown;
   trial_until: unknown;
   paid_until: unknown;
+  suspended_at: unknown;
   is_demo: boolean;
 };
 
-const COLUMNS = "email, name, company, created_at, trial_until, paid_until, is_demo";
+const COLUMNS = "email, name, company, created_at, trial_until, paid_until, suspended_at, is_demo";
 
 const toRecord = (r: Row): RecruiterRecord => ({
   email: r.email,
@@ -33,6 +36,7 @@ const toRecord = (r: Row): RecruiterRecord => ({
   createdAt: iso(r.created_at),
   trialUntil: iso(r.trial_until),
   ...(r.paid_until ? { paidUntil: iso(r.paid_until) } : {}),
+  ...(r.suspended_at ? { suspendedAt: iso(r.suspended_at) } : {}),
   isDemo: r.is_demo,
 });
 

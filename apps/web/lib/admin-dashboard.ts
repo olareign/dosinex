@@ -1,0 +1,187 @@
+import "server-only";
+import { can, formatNaira } from "@dosinex/shared";
+import { cache } from "react";
+import { listAccounts, viewsBySlug, type AccountRow } from "./admin";
+import { admin as adminStoreOf, adminAccounts } from "./store";
+import type { PaymentSummary } from "./store/admin";
+import type { AdminRecord, HistoryEntry } from "./store/admins";
+
+/*
+ * The admin overview. Each part is only read when the person's role may see it, so nothing they cannot see is ever in
+ * the page. Red needs someone now, amber soon, and every colour comes with a word.
+ */
+
+export type Tone = "red" | "amber" | "green" | "blue" | "grey";
+
+export type Attention = {
+  id: string;
+  /** What kind of thing it is, in the words of the menu. */
+  kind: "Payments" | "Team";
+  at: string;
+  title: string;
+  note: string;
+  label: string;
+  tone: "red" | "amber";
+  /** Where to deal with it, once there is a page for it. */
+  href?: string;
+};
+
+/** Dosinex runs on Nigerian time, which has no summer change: always one hour ahead of UTC. */
+const LAGOS_MS = 60 * 60_000;
+export function monthStart(now: Date): Date {
+  const local = new Date(now.getTime() + LAGOS_MS);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - LAGOS_MS);
+}
+
+export function greeting(now: Date): string {
+  const hour = new Date(now.getTime() + LAGOS_MS).getUTCHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+/** How someone on the team is doing, in a word. The one place this is decided. */
+export function teamStatus(a: AdminRecord, now: Date): { label: string; tone: Tone } {
+  if (a.status === "disabled") return { label: "Off", tone: "grey" };
+  if (a.status === "active")
+    return a.twoStep ? { label: "Active", tone: "blue" } : { label: "Setting up app", tone: "amber" };
+  if (a.hasPassword) return { label: "Setting up app", tone: "amber" };
+  if (!a.inviteExpiresAt || new Date(a.inviteExpiresAt) <= now) return { label: "Invite expired", tone: "red" };
+  return { label: "Invited", tone: "amber" };
+}
+
+export function attentionFrom(payments: PaymentSummary | null, team: AdminRecord[] | null, now: Date): Attention[] {
+  const items: Attention[] = [];
+  for (const p of payments?.review ?? [])
+    items.push({
+      id: p.reference,
+      kind: "Payments",
+      at: p.at,
+      title: p.name,
+      note: `Paystack's amount doesn't match the ${formatNaira(p.amountKobo)} we asked for.`,
+      label: "Needs a check",
+      tone: "red",
+      href: "/admin/payments?status=review",
+    });
+  if (payments?.unconfirmed)
+    items.push({
+      id: "unconfirmed",
+      kind: "Payments",
+      at: now.toISOString(),
+      title: payments.unconfirmed === 1 ? "1 unconfirmed payment" : `${payments.unconfirmed} unconfirmed payments`,
+      note: "Started over a day ago with no answer. Open Payments and check them with Paystack.",
+      label: "Check soon",
+      tone: "amber",
+      href: "/admin/payments?status=pending",
+    });
+  for (const a of team ?? []) {
+    const s = teamStatus(a, now);
+    if (a.status !== "invited" || (s.tone !== "red" && s.tone !== "amber")) continue;
+    items.push({
+      id: a.id,
+      kind: "Team",
+      at: a.createdAt,
+      title: a.name,
+      note:
+        s.tone === "red"
+          ? "The invitation ran out before they used it. Send a new one."
+          : a.hasPassword
+            ? "Has a password, but no authenticator app yet."
+            : "Has not opened the invitation yet.",
+      label: s.label,
+      tone: s.tone,
+      href: "/admin/team",
+    });
+  }
+  return items.sort((a, b) => Number(b.tone === "red") - Number(a.tone === "red") || b.at.localeCompare(a.at));
+}
+
+const paymentsFor = cache(async (allowed: boolean): Promise<PaymentSummary | null> => {
+  const now = new Date();
+  return allowed ? adminStoreOf().payments(monthStart(now), now) : null;
+});
+const teamFor = cache(async (allowed: boolean): Promise<AdminRecord[] | null> =>
+  allowed ? adminAccounts().list() : null,
+);
+
+/** What needs this person, for the header's bell, the menu's counts and the overview. Read once per request. */
+export async function getAttention(admin: AdminRecord): Promise<Attention[]> {
+  const [payments, team] = await Promise.all([
+    paymentsFor(can(admin.role, "payments.view")),
+    teamFor(can(admin.role, "team.manage")),
+  ]);
+  return attentionFrom(payments, team, new Date());
+}
+
+export type Trend = { label: string; days: number[]; total: number; before: number };
+
+/** The last seven days against the seven before them. */
+export function trend(label: string, fourteen: readonly number[]): Trend {
+  const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
+  const days = fourteen.slice(-7);
+  return { label, days, total: sum(days), before: sum(fourteen.slice(0, -7)) };
+}
+
+/** "Up 17%", "Down 4%", "No change", or "New" when there was nothing to compare with. */
+export function changeWords(t: Pick<Trend, "total" | "before">): { text: string; tone: Tone } {
+  if (t.total === t.before) return { text: "No change", tone: "grey" };
+  if (t.before === 0) return { text: "New", tone: "green" };
+  const pct = Math.round((100 * (t.total - t.before)) / t.before);
+  if (pct === 0) return { text: "No change", tone: "grey" };
+  return pct > 0 ? { text: `Up ${pct}%`, tone: "green" } : { text: `Down ${-pct}%`, tone: "amber" };
+}
+
+export type Dashboard = {
+  counts: { users: number; pro: number; live: number; suspended: number };
+  newest: AccountRow[];
+  payments: PaymentSummary | null;
+  team: AdminRecord[] | null;
+  history: HistoryEntry[] | null;
+  trends: Trend[] | null;
+  attention: Attention[];
+};
+
+export async function getDashboard(admin: AdminRecord, now: Date = new Date()): Promise<Dashboard> {
+  const accounts = await listAccounts();
+  const [attention, payments, team, history, trends] = await Promise.all([
+    getAttention(admin),
+    paymentsFor(can(admin.role, "payments.view")),
+    teamFor(can(admin.role, "team.manage")),
+    can(admin.role, "history.view")
+      ? adminAccounts()
+          .history({ page: 0, pageSize: 3 })
+          .then((h) => h.rows)
+      : null,
+    can(admin.role, "stats.view") ? getTrends(accounts, now) : null,
+  ]);
+  return {
+    counts: {
+      users: accounts.length,
+      pro: accounts.filter((a) => a.plan === "pro").length,
+      live: accounts.filter((a) => a.status === "live" || a.status === "changes").length,
+      suspended: accounts.filter((a) => a.status === "suspended").length,
+    },
+    newest: accounts.slice(0, 5),
+    payments,
+    team,
+    history,
+    trends,
+    attention,
+  };
+}
+
+async function getTrends(accounts: AccountRow[], now: Date): Promise<Trend[]> {
+  const [views, daily] = await Promise.all([
+    viewsBySlug(
+      accounts.map((a) => a.slug),
+      14,
+      now,
+    ),
+    adminStoreOf().daily(14, now),
+  ]);
+  const pageViews = Array.from({ length: 14 }, (_, i) => [...views.values()].reduce((n, v) => n + (v[i] ?? 0), 0));
+  return [
+    trend("Page views", pageViews),
+    trend("New users", daily.signups),
+    trend("Enquiries sent", daily.enquiries),
+    trend("First publishes", daily.published),
+  ];
+}

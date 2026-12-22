@@ -1,24 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { setPlanAction } from "@/app/(platform)/admin/actions";
 import { Button } from "@/components/sp/Button";
 import type { UserPlan } from "@/content/schemas";
+import { AdminDialog } from "./Dialog";
 
+const LABEL: Record<UserPlan, string> = { free: "Free", pro: "Pro" };
+
+/** Moves someone to Pro with no end date, or back to Free. Asks for a fresh code. */
 export function PlanControl({ slug, plan }: { slug: string; plan: UserPlan }) {
   const [choice, setChoice] = useState<UserPlan>(plan);
-  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const save = () =>
-    start(async () => {
-      setMessage(null);
-      setError(null);
-      const result = await setPlanAction(slug, choice);
-      if (result.ok) setMessage(result.message ?? "Saved.");
-      else setError(result.error);
-    });
 
   return (
     <div className="ad-inline">
@@ -29,17 +23,38 @@ export function PlanControl({ slug, plan }: { slug: string; plan: UserPlan }) {
         id={`plan-${slug}`}
         className="ad-select"
         value={choice}
-        onChange={(e) => setChoice(e.target.value as UserPlan)}
+        onChange={(e) => {
+          setChoice(e.target.value as UserPlan);
+          setMessage(null);
+        }}
       >
-        <option value="free">Free (standard AI)</option>
-        <option value="pro">Pro (Claude)</option>
+        <option value="free">Free</option>
+        <option value="pro">Pro, no end date</option>
       </select>
-      <Button size="sm" variant="primary" onClick={save} disabled={pending || choice === plan}>
-        {pending ? "Saving…" : "Save plan"}
+      <Button size="sm" variant="primary" onClick={() => setOpen(true)} disabled={choice === plan}>
+        Save plan
       </Button>
       <span className="ad-result" role="status" aria-live="polite">
-        {error ? <span className="sp-field-error">{error}</span> : message}
+        {message}
       </span>
+      <AdminDialog
+        open={open}
+        title={`Move /${slug} to ${LABEL[choice]}?`}
+        body={
+          choice === "pro"
+            ? "They get everything in Pro until you change it back. Nothing is charged."
+            : "They keep what they made, with Free limits from now on. A pass they paid for still runs to its end."
+        }
+        confirmLabel={`Move to ${LABEL[choice]}`}
+        pendingLabel="Saving…"
+        askCode
+        onClose={() => setOpen(false)}
+        onConfirm={async (code) => {
+          const result = await setPlanAction(slug, choice, code);
+          if (result.ok) setMessage(result.message ?? "Saved.");
+          return result;
+        }}
+      />
     </div>
   );
 }

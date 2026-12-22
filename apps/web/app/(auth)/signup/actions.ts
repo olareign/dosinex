@@ -6,7 +6,6 @@ import { z } from "zod";
 import { NewPassword, OnboardingInput } from "@/content/schemas";
 import { registerAccount } from "@/lib/accounts";
 import { signIn } from "@/lib/auth";
-import { isAdminEmail } from "@/lib/env";
 import { allowSignup, clientIp } from "@/lib/ratelimit";
 import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 import { registerRecruiter, RecruiterInput } from "@/lib/recruiters";
@@ -73,7 +72,7 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
   const result = await registerAccount({
     email: data.email,
     password: data.password,
-    role: isAdminEmail(data.email) ? "admin" : "engineer",
+    role: "engineer",
     input: { slug: data.slug, name: data.name, firstName: firstNameOf(data.name), headline: data.headline },
   });
   if (!result.ok) {

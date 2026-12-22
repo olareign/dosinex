@@ -3,7 +3,6 @@
 import { redirect } from "next/navigation";
 import { OnboardingInput } from "@/content/schemas";
 import { onboard } from "@/lib/accounts";
-import { isAdminEmail } from "@/lib/env";
 import { createRecruiter, getRecruiter, RecruiterInput } from "@/lib/recruiters";
 import { requireUser } from "@/lib/session";
 
@@ -38,7 +37,7 @@ export async function claimSite(_prev: OnboardingState, formData: FormData): Pro
   const result = await onboard({
     userId: user.id,
     email: user.email,
-    role: isAdminEmail(user.email) ? "admin" : "engineer",
+    role: "engineer",
     input: parsed.data,
   });
 
