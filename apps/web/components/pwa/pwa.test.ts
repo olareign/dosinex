@@ -24,7 +24,7 @@ describe("install card", () => {
 describe("manifest and service worker", () => {
   it("lists icons that exist, including a maskable one", () => {
     const icons = manifest().icons ?? [];
-    for (const icon of icons) expect(existsSync(`public${icon.src}`)).toBe(true);
+    for (const icon of icons) expect(existsSync(`public${icon.src.split("?")[0]}`)).toBe(true);
     expect(icons.some((i) => i.purpose === "maskable")).toBe(true);
   });
 

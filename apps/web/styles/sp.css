@@ -609,6 +609,11 @@ textarea.sp-input {
 [data-theme="blueprint"] .brand-logo-ondark {
   display: block;
 }
+/* The D alone. !important: the side menus show `.brand-mark` when collapsed, and must not bring back the wrong one. */
+[data-theme="blueprint"] .brand-mark-onlight,
+:root:not([data-theme="blueprint"]) .brand-mark-ondark {
+  display: none !important;
+}
 
 /*
  * The empty frame a project shows until it has a photo of its own: fills the same box an image would, with a soft
