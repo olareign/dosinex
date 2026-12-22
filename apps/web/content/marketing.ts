@@ -13,7 +13,6 @@ export const CTA = {
   start: { label: "Get started", href: "/signup" },
   page: { label: "Create your page", href: "/signup" },
   hire: { label: "Start hiring", href: "/signup?as=recruiter" },
-  hireDemo: { label: "Try the hiring demo", href: "/login#explore" },
 } as const;
 
 /** The approved header (canvas: Home · light): by audience, then pricing and who we are. */
@@ -198,7 +197,6 @@ export const FOOTER_COLUMNS = [
       { label: "How sourcing works", href: "/hiring" },
       { label: "Recruiter plan", href: "/pricing#hiring" },
       { label: CTA.hire.label, href: CTA.hire.href },
-      { label: CTA.hireDemo.label, href: CTA.hireDemo.href },
     ],
   },
   {
@@ -213,7 +211,6 @@ export const FOOTER_COLUMNS = [
       { label: "Questions", href: "/product#questions" },
       { label: "Sign in", href: "/login" },
       { label: "Reset password", href: "/forgot-password" },
-      { label: "Demo accounts", href: "/login#explore" },
     ],
   },
   {

@@ -55,6 +55,14 @@ describe("marketing content", () => {
     }
   });
 
+  it("keeps the demo on the sign-in page only: no public page offers it", () => {
+    const hrefs: string[] = FOOTER_COLUMNS.flatMap((c) => c.links.map((l) => l.href));
+    expect(hrefs.filter((h) => h.includes("#explore"))).toEqual([]);
+    for (const dir of ["app/(marketing)", "components/home", "components/marketing"])
+      for (const file of sources(path.join(process.cwd(), dir)))
+        expect(readFileSync(file, "utf8"), file).not.toMatch(/\bdemo\b/i);
+  });
+
   it("gives every use case its own anchor, so a footer link opens at that group", () => {
     const slugs = USE_CASES.map((u) => u.slug);
     expect(new Set(slugs).size).toBe(slugs.length);

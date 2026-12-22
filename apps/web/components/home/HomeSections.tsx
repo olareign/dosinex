@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatNaira, PRODUCTS } from "@/content/billing";
+import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
 import { HeroExample } from "./HeroExample";
 import { Photo } from "./Photo";
 
@@ -1515,7 +1515,8 @@ export function HomeHiring() {
             </Link>
           </div>
           <span style={{ color: "rgba(255,255,255,.7)", fontSize: "14px" }}>
-            Then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card to start.
+            Free for {RECRUITER_TRIAL_DAYS} days, then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card
+            to start.
           </span>
         </div>
         <div style={{ display: "grid", gap: "14px" }}>
