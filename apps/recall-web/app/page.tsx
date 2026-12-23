@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Contours } from "@/components/site/art";
 import { Facts, Frame, GoodToKnow, Prices } from "@/components/site/frame";
 import { type Quote, Quotes } from "@/components/site/quotes";
@@ -65,6 +66,7 @@ const QUESTIONS = [
 ] as const;
 
 export default async function LandingPage() {
+  await connection();
   const [person, door] = await Promise.all([currentPerson().catch(() => null), frontDoor()]);
   if (person) redirect("/home");
   const { DOSINEX_URL } = env();

@@ -1,6 +1,7 @@
 import "server-only";
 import { DEFAULT_RECALL_SETTINGS, type RecallSettings } from "@dosinex/recall/admin";
 import type { OpenDoor } from "@dosinex/recall";
+import { connection } from "next/server";
 import { env } from "./env";
 
 /**
@@ -8,6 +9,8 @@ import { env } from "./env";
  * wait long for it: while the API is waking up they show the prices Recall ships with.
  */
 export async function frontDoor(): Promise<{ demo: boolean; passes: RecallSettings["passes"]; live: boolean }> {
+  // Drawn for each visit, never while building: the build has no secrets, and would freeze that day's prices.
+  await connection();
   const { RECALL_API_URL, RECALL_WEB_SECRET, DEMO_ENABLED, DOSINEX_URL } = env();
   const door = await fetch(new URL("/v1/open", RECALL_API_URL), {
     headers: { "x-recall-web": RECALL_WEB_SECRET, "x-client-ip": "public-pages" },
