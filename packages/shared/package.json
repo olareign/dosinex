@@ -19,6 +19,10 @@
       "types": "./dist/service-token.d.ts",
       "default": "./dist/service-token.js"
     },
+    "./recall-token": {
+      "types": "./dist/recall-token.d.ts",
+      "default": "./dist/recall-token.js"
+    },
     "./billing": {
       "types": "./dist/billing.d.ts",
       "default": "./dist/billing.js"

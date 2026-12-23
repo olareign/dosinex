@@ -1,0 +1,41 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from "@nestjs/common";
+import { AdminOnly } from "../auth/auth.js";
+import { readId } from "../problem.js";
+import { AdminService } from "./admin.service.js";
+
+/**
+ * Open only to Dosinex's own server, with a one-minute signed token that names the admin. Dosinex checks the admin's
+ * role and code before it asks, and writes what they did in its admin history.
+ */
+@AdminOnly()
+@Controller("v1/admin")
+export class AdminController {
+  constructor(@Inject(AdminService) private readonly admin: AdminService) {}
+  @Get("summary") summary(@Query() query: unknown) {
+    return this.admin.summary(query);
+  }
+  @Get("people") people(@Query() query: unknown) {
+    return this.admin.people(query);
+  }
+  @Post("people") invite(@Body() body: unknown) {
+    return this.admin.invite(body);
+  }
+  @Get("people/:id") person(@Param("id") id: string) {
+    return this.admin.person(readId(id));
+  }
+  @Post("people/:id/access") @HttpCode(200) access(@Param("id") id: string, @Body() body: unknown) {
+    return this.admin.access(readId(id), body);
+  }
+  @Post("people/:id/sign-out") @HttpCode(200) signOut(@Param("id") id: string) {
+    return this.admin.signOut(readId(id));
+  }
+  @Post("people/:id/refill") @HttpCode(200) refill(@Param("id") id: string) {
+    return this.admin.refill(readId(id));
+  }
+  @Get("settings") settings() {
+    return this.admin.readSettings();
+  }
+  @Put("settings") save(@Body() body: unknown) {
+    return this.admin.saveSettings(body);
+  }
+}

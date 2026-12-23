@@ -1,0 +1,160 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const ANSWER =
+  "One night our payout job restarted and some sellers were paid twice. I stopped the queue first. Then I added a key to every payout. It has not happened again, and I learned to test restarts on purpose.";
+const demo = async (page: Page) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible();
+};
+/** Nothing sticks out sideways, whatever the screen. */
+const fits = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+const typeAnswer = async (page: Page, text: string) => {
+  await page.getByRole("button", { name: "Type instead" }).click();
+  await page.getByLabel("Your answer", { exact: true }).last().fill(text);
+  await page.getByRole("button", { name: "Get feedback" }).click();
+};
+
+test("the demo opens in one tap, and every page fits and works in both colours", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await demo(page);
+  for (const colour of ["light", "dark"]) {
+    await page.evaluate((c) => localStorage.setItem("recall-theme", c), colour);
+    for (const [path, title] of [
+      ["/home", "You are doing well, Tobi"],
+      ["/practice", "Set up your practice"],
+      ["/cues", "Your cues"],
+      ["/memory", "Keep only what is true"],
+      ["/memory/add", "Tell Recall what you have really done"],
+      ["/memory/cv", "Which CVs should Recall use?"],
+      ["/account", "Account"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colour);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      await fits(page);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a practice from the job to saved cues", async ({ page }) => {
+  await demo(page);
+  await page.goto("/practice");
+  await page.getByRole("button", { name: "Start the practice" }).click();
+  await expect(page.getByText("Type the job title")).toBeVisible();
+  await page.getByLabel("Job title").fill("Backend engineer");
+  await page.getByRole("radio", { name: "3", exact: true }).click();
+  await page.getByRole("radio", { name: "My stories" }).click();
+  await page.getByRole("button", { name: "Start the practice" }).click();
+  await expect(page.getByText("Question 1 of 3")).toBeVisible();
+
+  await typeAnswer(page, "Too short");
+  await expect(page.getByText("Say or type a little more")).toBeVisible();
+  await page.getByLabel("Your answer", { exact: true }).last().fill(ANSWER);
+  await page.getByRole("button", { name: "Get feedback" }).click();
+  await expect(page.getByText("You covered 4 of 4")).toBeVisible();
+  await expect(page.locator("mark").first()).toBeVisible();
+  await fits(page);
+
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByRole("link", { name: "Saved. Open cues" })).toBeVisible();
+  // It is all still there after a reload.
+  await page.reload();
+  await expect(page.getByText(/Question 2 of/)).toBeVisible();
+  await page.getByRole("button", { name: "Finish here" }).click();
+  await expect(page.getByRole("heading", { name: "That is one more practice done" })).toBeVisible();
+  await expect(page.getByText("Covered 4 of 4. Saved")).toBeVisible();
+
+  await page.goto("/cues?search=added+a+key+to+every+payout");
+  await expect(page.locator(".cue").first()).toBeVisible();
+  await page.locator(".cue").nth(1).click();
+  await expect(page.locator(".cue").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Edit cues" }).click();
+  await page.getByLabel("Few words").first().fill("Paid twice at night");
+  await page.getByRole("button", { name: "Save cues" }).click();
+  await expect(page.locator(".cue").first()).toContainText("Paid twice at night");
+});
+
+test("history is sorted, and only what is kept is used", async ({ page }) => {
+  await demo(page);
+  await page.goto("/memory/add");
+  await page.getByRole("button", { name: "Sort my history" }).click();
+  await expect(page.getByText("This is too short to use")).toBeVisible();
+  await page
+    .getByLabel("The whole answer")
+    .fill(
+      "## 4. Decisions and problems\n### The warehouse label printer kept failing\nThe label printer failed every Monday. I found the paper size was wrong and fixed the setting. It has worked since.\nSource: I told you\n",
+    );
+  await page.getByRole("button", { name: "Sort my history" }).click();
+  const item = page.getByRole("article", { name: "The warehouse label printer kept failing" });
+  await expect(item).toBeVisible({ timeout: 20_000 });
+  await item.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(item).toBeHidden();
+  await page.goto("/memory?state=kept&search=label+printer");
+  await item.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Title").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Add a title")).toBeVisible();
+  await page.getByLabel("Title").fill("The label printer that hated Mondays");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.goto("/memory?state=kept&search=hated+Mondays");
+  await page.getByRole("button", { name: "Make cues" }).click();
+  await expect(page.getByRole("heading", { name: "The label printer that hated Mondays" })).toBeVisible();
+});
+
+test("a file with nothing usable is refused in plain words, and a good one is read", async ({ page }) => {
+  await demo(page);
+  await page.goto("/memory/add");
+  const photo = { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("not a cv") };
+  // Choosing a file does nothing until the page has woken up, so choose until it answers.
+  await expect(async () => {
+    await page.getByLabel("CV file").setInputFiles(photo);
+    await expect(page.locator(".err")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await page.getByLabel("CV file").setInputFiles({
+    name: "cv.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Experience\nTest lead, Brightmoor, 2019 to 2022\nLed the testing of a booking app used by 90 clinics.\n\nSkills\nPlaywright, SQL\n".repeat(
+        2,
+      ),
+    ),
+  });
+  await expect(page).toHaveURL(/\/memory\?state=waiting/);
+});
+
+test("deleting asks first, and cancelling changes nothing", async ({ page }) => {
+  await demo(page);
+  await page.goto("/memory?state=all");
+  const all = page.getByRole("link", { name: /^All \(/ });
+  const before = await all.textContent();
+  await page.getByRole("button", { name: "Delete all my memory" }).click();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(all).toHaveText(before!);
+  await page.getByRole("button", { name: "Delete all my memory" }).click();
+  await page.getByRole("button", { name: "Delete it all" }).click();
+  await expect(all).toHaveText("All (0)");
+  await page.getByRole("button", { name: "Start again" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start again" }).click();
+  await expect(all).toHaveText(before!);
+});
+
+test("signed-out people meet the front door, and unknown pages say so", async ({ page }) => {
+  await page.goto("/memory");
+  await expect(page.getByText("You are signed out")).toBeVisible();
+  expect((await page.goto("/nothing-here"))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
+  await demo(page);
+  await page.goto("/practice/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
+  // A hand-over nobody asked for is refused.
+  await page.context().clearCookies();
+  await page.goto("/auth/callback?token=made-up");
+  await expect(page.getByText("already used or too old")).toBeVisible();
+});

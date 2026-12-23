@@ -57,3 +57,15 @@ Checked locally against Postgres 16 and Redis 7 in Docker: migrations apply in o
 `/health` answers 200 with both up and reports Redis down without failing; the hourly schedule is registered in Redis
 once; unit tests cover configuration, mail and the reminder sweep (claim first, demo pages skipped, one failure does
 not stop the rest). Not verified: a live Resend send from the API, and the job on Render (needs a Key Value).
+
+## Staging's Redis
+
+Staging uses its own small Redis, `dosinex-redis-staging` on Render (`infra/staging-redis`, free plan), so tests never touch
+the live Upstash database. It answers the same calls as Upstash and forgets everything when it restarts or sleeps: page
+address index, view counts, reset links and sign-in limits. Staging only.
+
+| Setting | Where | Value |
+| --- | --- | --- |
+| `SRH_TOKEN` | Render, `dosinex-redis-staging` | a secret of at least 32 characters (`openssl rand -hex 32`) |
+| `UPSTASH_REDIS_REST_TOKEN` | Vercel, Preview, branch `staging` | the same secret |
+| `UPSTASH_REDIS_REST_URL` | Vercel, Preview, branch `staging` | the address of `dosinex-redis-staging` |

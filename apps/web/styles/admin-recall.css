@@ -1,0 +1,400 @@
+/* The Recall side of the admin console. Everything else it uses comes from admin.css. */
+
+/* ── The Dosinex | Recall switch above the menu ─────────────────────────── */
+.ad-product {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--side-soft-2);
+}
+.ad-product a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 9px;
+  color: var(--ink-muted);
+  font: 600 15px/1 var(--font-sans);
+  text-decoration: none;
+}
+.ad-product a:hover {
+  color: var(--ink);
+}
+.ad-product a[aria-current] {
+  background: var(--paper-raised);
+  color: var(--side-strong);
+  box-shadow: var(--shadow-soft);
+}
+.ad-product i {
+  display: none;
+  font-style: normal;
+}
+:is(.ad-product, .adr-range) a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* ── Period switch ──────────────────────────────────────────────────────── */
+.adr-range {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--side-soft-2);
+}
+.adr-range a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: var(--ink-muted);
+  font: 600 15px/1 var(--font-sans);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.adr-range a[aria-current] {
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+.adr-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.adr-pad {
+  padding: 18px 20px 10px;
+}
+.adr-side {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.adr-side b {
+  color: var(--ink);
+  font: 700 17px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.ad-kpi .adr-up {
+  color: var(--t-green);
+  font-weight: 600;
+}
+.ad-kpi .adr-down {
+  color: var(--t-red);
+  font-weight: 600;
+}
+.adr-alert {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--t-red) 10%, var(--paper-raised));
+  color: var(--t-red);
+}
+.ad-block.adr-first {
+  padding-top: 0;
+  border-top: 0;
+}
+.adr-decide {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.adr-decide .ad-result:empty {
+  display: none;
+}
+
+.ad-counts li > div {
+  align-content: start;
+  height: 100%;
+}
+
+/* ── Charts ─────────────────────────────────────────────────────────────── */
+.adr-chart,
+.adr-tasks,
+.adr-meter {
+  --bar: #4338ca;
+}
+[data-theme="blueprint"] :is(.adr-chart, .adr-tasks, .adr-meter) {
+  --bar: #6d74f2;
+}
+.adr-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 250px;
+  padding: 8px 0 30px;
+  border-radius: 8px;
+  color: var(--ink-muted);
+  font: 400 13.5px/1 var(--font-sans);
+  touch-action: pan-y;
+}
+.adr-chart:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.adr-axis {
+  position: relative;
+  width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.adr-axis span {
+  position: absolute;
+  right: 0;
+  translate: 0 50%;
+}
+.adr-plot {
+  position: relative;
+}
+.adr-plot hr {
+  position: absolute;
+  inset-inline: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+.adr-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+.adr-bars > div {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.adr-bars > div[data-on] {
+  background: color-mix(in srgb, var(--bar) 10%, transparent);
+}
+.adr-bars i {
+  width: min(calc(100% - 3px), 34px);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bar);
+}
+.adr-bars em {
+  position: absolute;
+  top: calc(100% + 11px);
+  font-style: normal;
+  white-space: nowrap;
+}
+.adr-bars > div:last-child em {
+  right: 0;
+}
+.adr-tip {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) * 100% + 14px);
+  z-index: 3;
+  display: grid;
+  gap: 7px;
+  padding: 11px 13px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-lift);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.adr-tip[data-end] {
+  right: calc((1 - var(--x)) * 100% + 14px);
+  left: auto;
+}
+.adr-tip b {
+  color: var(--ink);
+  font: 700 17px/1 var(--font-display);
+}
+.adr-empty {
+  padding: 40px 20px;
+}
+.adr-table {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.adr-table summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--blueprint);
+  font-weight: 600;
+  cursor: pointer;
+}
+.adr-table > div {
+  max-height: 260px;
+  overflow: auto;
+  border-top: 1px solid var(--hairline);
+}
+.adr-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.adr-table :is(th, td) {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: right;
+}
+.adr-table :is(th, td):first-child {
+  text-align: left;
+}
+.adr-table th {
+  color: var(--ink-muted);
+}
+.adr-tasks {
+  display: grid;
+  flex: 1;
+  align-content: space-evenly;
+  gap: 16px;
+  margin: 0;
+  padding: 18px 20px;
+  list-style: none;
+}
+.adr-tasks li {
+  display: grid;
+  gap: 7px;
+}
+.adr-tasks li > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+.adr-tasks b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.adr-tasks small {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+:is(.adr-tasks li > i, .adr-meter) {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--side-soft-3);
+}
+:is(.adr-tasks u, .adr-meter i) {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--bar);
+}
+.adr-meter[data-tone="amber"] {
+  --bar: var(--t-amber);
+}
+.adr-meter[data-tone="red"] {
+  --bar: var(--t-red);
+}
+
+/* ── Plans & features ───────────────────────────────────────────────────── */
+.adr-four {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.adr-pass {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.adr-pass h3 {
+  margin: 0;
+  font: 700 17px/1.2 var(--font-display);
+}
+.adr-money {
+  position: relative;
+  display: block;
+}
+.adr-money > span {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  translate: 0 -50%;
+  color: var(--ink-muted);
+}
+.adr-money .sp-input {
+  width: 100%;
+  padding-left: 34px;
+}
+.adr-short {
+  max-width: 220px;
+  margin-top: 18px;
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  /* The shared rail hides whatever follows its first menu; here the switch comes first and the menu second. */
+  .cms-sidebar.ad-side > .ad-nav {
+    display: grid;
+  }
+  .ad-product {
+    grid-template-columns: 1fr;
+  }
+  .ad-product span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ad-product i {
+    display: block;
+  }
+}
+@media (max-width: 1000px) {
+  .adr-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .adr-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 699px) {
+  .adr-range {
+    width: 100%;
+  }
+  .adr-range a {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .adr-chart {
+    gap: 8px;
+    height: 230px;
+  }
+  .adr-axis {
+    width: 38px;
+  }
+  /* Every other date, so two never touch. */
+  .adr-bars em[data-extra] {
+    display: none;
+  }
+  :is(.ad-head--row, .ad-savebar) .sp-btn {
+    min-height: 44px;
+  }
+  .adr-pass {
+    padding: 12px;
+  }
+  .adr-pad {
+    padding-inline: 16px;
+  }
+  .adr-decide {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .adr-decide .sp-btn {
+    min-height: 44px;
+  }
+}

@@ -1,0 +1,253 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { Page } from "@dosinex/recall";
+import {
+  AccessInput,
+  AI_TASKS,
+  type AiTask,
+  InviteInput,
+  LIMIT_KEYS,
+  type LimitKey,
+  PeopleQuery,
+  PERSON_STATUS,
+  type PersonStatus,
+  RangeQuery,
+  type RecallPerson,
+  type RecallPersonDetail,
+  type RecallSummary,
+  type SavedSettings,
+  SaveSettingsInput,
+} from "@dosinex/recall/admin";
+import { Database, iso, type Q, type Row } from "../database/database.js";
+import { notFound, read } from "../problem.js";
+import { Providers } from "../providers.js";
+import { readSettings, SettingsService } from "../settings.js";
+
+const TODAY = "(now() at time zone 'utc')::date";
+const when = (v: unknown) => (v ? iso(v) : null);
+const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
+
+const PERSON = `p.id, p.email, p.name, p.status, p.asked_at, p.created_at, a.id as account_id, a.last_seen_at,
+  (select count(*)::int from practices x where x.account_id = a.id and x.created_at >= now() - interval '7 days') as week`;
+const FROM = "people p left join accounts a on a.email = p.email and not a.is_demo";
+const toPerson = (r: Row): RecallPerson => ({
+  id: r.id as string,
+  email: r.email as string,
+  name: r.name as string,
+  status: r.status as PersonStatus,
+  askedAt: when(r.asked_at),
+  lastSeenAt: when(r.last_seen_at),
+  practicesThisWeek: Number(r.week),
+});
+
+/**
+ * What the Dosinex admin dashboard asks. It counts what people did and never reads what they wrote or said: no query
+ * here selects a title, a text, an answer or a card. Demo visitors are left out of every number.
+ */
+@Injectable()
+export class AdminService {
+  constructor(
+    @Inject(Database) private readonly db: Database,
+    @Inject(Providers) private readonly providers: Providers,
+    @Inject(SettingsService) private readonly settings: SettingsService,
+  ) {}
+
+  async people(query: unknown): Promise<Page<RecallPerson>> {
+    const { search, status, page, pageSize } = read(PeopleQuery, query);
+    const where = "($1 = '' or p.name ilike $2 or p.email ilike $2) and ($3::text is null or p.status = $3)";
+    const params = [search, like(search), status ?? null];
+    return this.db.system(async (q) => {
+      const [c] = await q.query<{ n: number }>(`select count(*)::int as n from people p where ${where}`, params);
+      const rows = await q.query(
+        `select ${PERSON} from ${FROM} where ${where}
+         order by (p.status = 'waiting') desc, (p.status = 'removed'), a.last_seen_at desc nulls last, p.created_at desc, p.id
+         limit $4 offset $5`,
+        [...params, pageSize, (page - 1) * pageSize],
+      );
+      return {
+        items: rows.map(toPerson),
+        total: c!.n,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(c!.n / pageSize)),
+      };
+    });
+  }
+
+  private async find(q: Q, id: string) {
+    const [r] = await q.query(`select ${PERSON} from ${FROM} where p.id = $1`, [id]);
+    if (!r) throw notFound("That person");
+    return r;
+  }
+  person(id: string): Promise<RecallPersonDetail> {
+    return this.db.system((q) => this.detail(q, id));
+  }
+  private async detail(q: Q, id: string): Promise<RecallPersonDetail> {
+    const r = await this.find(q, id);
+    const [n] = await q.query<{ items: number; cues: number; failed: boolean; cost: number }>(
+      `select (select count(*)::int from items where account_id = $1 and state <> 'removed') as items,
+              (select count(*)::int from cues where account_id = $1) as cues,
+              exists (select 1 from imports where account_id = $1 and status = 'failed') as failed,
+              (select coalesce(sum(cost_micros), 0)::float8 from ai_days
+                where account_id = $1 and day >= date_trunc('month', now() at time zone 'utc')::date) as cost`,
+      [r.account_id ?? null],
+    );
+    const used = await q.query<{ what: LimitKey; used: number }>(
+      `select what, used from usage_days where account_id = $1 and day = ${TODAY}`,
+      [r.account_id ?? null],
+    );
+    return {
+      ...toPerson(r),
+      addedAt: iso(r.created_at),
+      joined: r.account_id !== null,
+      memoryItems: n!.items,
+      cueCards: n!.cues,
+      sortingFailed: n!.failed,
+      costThisMonth: Number(n!.cost),
+      usedToday: Object.fromEntries(
+        LIMIT_KEYS.map((k) => [k, Number(used.find((u) => u.what === k)?.used ?? 0)]),
+      ) as Record<LimitKey, number>,
+      limits: (await readSettings(q)).settings.limits,
+    };
+  }
+
+  /** Lets someone in by email. Doing it twice, or for someone who asked or was removed, ends the same way. */
+  invite(body: unknown): Promise<RecallPersonDetail> {
+    const { email } = read(InviteInput, body);
+    return this.db.system(async (q) => {
+      const [row] = await q.query<{ id: string }>(
+        `insert into people (email, name, status) values ($1, coalesce((select name from accounts where email = $1), ''), 'free')
+         on conflict (email) do update set status = 'free' returning id`,
+        [email],
+      );
+      return this.detail(q, row!.id);
+    });
+  }
+
+  async access(id: string, body: unknown): Promise<RecallPersonDetail | { dismissed: true }> {
+    const { to } = read(AccessInput, body);
+    return this.db.system(async (q) => {
+      if (to === "dismissed") {
+        // Only a request can be taken off the list; someone already let in is removed instead.
+        const gone = await q.query("delete from people where id = $1 and status = 'waiting' returning id", [id]);
+        if (!gone.length) throw notFound("That request");
+        return { dismissed: true } as const;
+      }
+      const [row] = await q.query<{ email: string }>("update people set status = $2 where id = $1 returning email", [
+        id,
+        to,
+      ]);
+      if (!row) throw notFound("That person");
+      if (to === "removed") await this.endSessions(q, row.email);
+      return this.detail(q, id);
+    });
+  }
+  private endSessions(q: Q, email: unknown) {
+    return q.query(
+      "delete from sessions where account_id = (select id from accounts where email = $1 and not is_demo) returning id",
+      [email],
+    );
+  }
+  async signOut(id: string): Promise<{ ended: number }> {
+    return this.db.system(async (q) => ({
+      ended: (await this.endSessions(q, (await this.find(q, id)).email)).length,
+    }));
+  }
+  /** Today's allowance starts again from nothing. */
+  async refill(id: string): Promise<RecallPersonDetail> {
+    return this.db.system(async (q) => {
+      const { account_id } = await this.find(q, id);
+      await q.query(`delete from usage_days where account_id = $1 and day = ${TODAY}`, [account_id ?? null]);
+      return this.detail(q, id);
+    });
+  }
+
+  readSettings(): Promise<SavedSettings> {
+    return this.settings.read();
+  }
+  saveSettings(body: unknown): Promise<SavedSettings> {
+    const { settings, version } = read(SaveSettingsInput, body);
+    return this.settings.save(settings, version);
+  }
+
+  async summary(query: unknown): Promise<RecallSummary> {
+    const { days } = read(RangeQuery, query);
+    // Asked first: it opens its own transaction.
+    const claude = await this.providers.claude();
+    return this.db.system(async (q) => {
+      const { settings } = await readSettings(q);
+      const daily = (day: string, value: string, from: string) =>
+        q.query<{ ago: number; n: number }>(
+          `select (${TODAY} - ${day})::int as ago, ${value}::float8 as n from ${from} and ${day} > ${TODAY} - $1::int group by 1`,
+          [days * 2],
+        );
+      const at = "(x.created_at at time zone 'utc')::date";
+      const real = "join accounts a on a.id = x.account_id and not a.is_demo";
+      const answers = await daily(at, "count(*)", `answers x ${real} where true`);
+      const practices = await daily(at, "count(*)", `practices x ${real} where true`);
+      const cost = await daily("x.day", "sum(x.cost_micros)", "ai_days x where true");
+      const split = (rows: { ago: number; n: number }[]) => {
+        const byDay = Array.from({ length: days }, () => 0);
+        let before = 0;
+        for (const r of rows) {
+          if (r.ago < 0) continue;
+          if (r.ago < days) byDay[days - 1 - r.ago] = Number(r.n);
+          else before += Number(r.n);
+        }
+        return { byDay, before };
+      };
+      const done = split(practices);
+      const tasks = await q.query<{ task: AiTask; n: number }>(
+        `select task, sum(cost_micros)::float8 as n from ai_days where day > ${TODAY} - $1::int group by task`,
+        [days],
+      );
+      const status = await q.query<{ status: PersonStatus; n: number }>(
+        "select status, count(*)::int as n from people group by status",
+      );
+      const [one] = await q.query<{ active: number; today: string; ai: unknown; cvs: unknown }>(
+        `select (select count(distinct x.account_id)::int from (
+                   select account_id, created_at from answers union all select account_id, created_at from practices) x
+                   ${real} where ${at} > ${TODAY} - $1::int) as active,
+                ${TODAY}::text as today,
+                (select max(last_at) from ai_days) as ai,
+                (select max(x.synced_at) from shares x ${real}) as cvs`,
+        [days],
+      );
+      const top = await q.query(
+        `select ${PERSON}, t.cost from (
+           select account_id, sum(cost_micros)::float8 as cost from ai_days
+           where account_id is not null and day >= date_trunc('month', now() at time zone 'utc')::date group by account_id) t
+         join accounts a on a.id = t.account_id join people p on p.email = a.email order by t.cost desc, p.id limit 5`,
+      );
+      const waiting = await q.query(
+        "select id, name, email, asked_at, created_at from people where status = 'waiting' order by asked_at desc nulls last limit 5",
+      );
+      const failed = await q.query(
+        `select p.id, p.name, p.email from ${FROM} where exists (select 1 from imports i where i.account_id = a.id and i.status = 'failed')
+         order by p.created_at desc limit 5`,
+      );
+      const who = (r: Row) => ({ id: r.id as string, name: r.name as string, email: r.email as string });
+      return {
+        days,
+        today: one!.today,
+        people: Object.fromEntries(
+          PERSON_STATUS.map((s) => [s, status.find((x) => x.status === s)?.n ?? 0]),
+        ) as RecallSummary["people"],
+        activePeople: one!.active,
+        answers: split(answers),
+        practices: { total: done.byDay.reduce((a, b) => a + b, 0), before: done.before },
+        cost: {
+          ...split(cost),
+          byTask: Object.fromEntries(
+            AI_TASKS.map((t) => [t, Number(tasks.find((x) => x.task === t)?.n ?? 0)]),
+          ) as Record<AiTask, number>,
+        },
+        month: { cost: claude.monthCost, cap: settings.monthlyCapCents * 10_000 },
+        highestCost: top.map((r) => ({ ...who(r), practicesThisWeek: Number(r.week), cost: Number(r.cost) })),
+        waiting: waiting.map((r) => ({ ...who(r), askedAt: iso(r.asked_at ?? r.created_at) })),
+        sortingFailed: failed.map(who),
+        claude: { state: claude.state, lastAt: when(one!.ai) },
+        cvs: { on: settings.features.cvs, lastAt: when(one!.cvs) },
+      };
+    });
+  }
+}

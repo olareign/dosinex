@@ -7,3 +7,8 @@
 apps/web/*
 !apps/web/package.json
 docs
+apps/recall-web/*
+!apps/recall-web/package.json
+**/.data
+**/test-results
+**/playwright-report

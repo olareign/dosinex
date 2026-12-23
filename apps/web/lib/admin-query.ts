@@ -1,3 +1,4 @@
+import { PERSON_STATUS, RANGES, type Range } from "@dosinex/recall/admin";
 import { AdminRole } from "@dosinex/shared";
 import { CollectionNameSchema, Slug, UserPlan, type CollectionName } from "../content/schemas";
 import { PRODUCT_IDS } from "../content/billing";
@@ -90,6 +91,14 @@ export const paymentsQuery = (sp: SearchParams) => ({
   product: oneOf(PRODUCT_IDS, sp.product),
   page: pageOf(sp),
 });
+
+export const recallPeopleQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  status: oneOf(PERSON_STATUS, sp.status),
+  page: pageOf(sp),
+});
+/** How far back Recall's figures go. */
+export const recallRange = (sp: SearchParams): Range => RANGES.find((d) => String(d) === first(sp.days)) ?? 30;
 
 export const referralsQuery = (sp: SearchParams) => ({
   q: text(sp.q) ?? "",

@@ -22,6 +22,8 @@ export function AdminHeader({
 }) {
   const pathname = usePathname();
   const drawer = useNavDrawer();
+  const recall = pathname.startsWith("/admin/recall");
+  const find = recall ? "Search people in Recall" : "Search users";
   return (
     <>
       <div className="ad-phonebar">
@@ -46,8 +48,8 @@ export function AdminHeader({
             <p>{today}</p>
           </div>
         )}
-        <form action="/admin/users" method="get" role="search" className="ad-find">
-          <input className="sp-input" type="search" name="q" aria-label="Search users" placeholder="Search users" />
+        <form action={recall ? "/admin/recall/people" : "/admin/users"} method="get" role="search" className="ad-find">
+          <input className="sp-input" type="search" name="q" aria-label={find} placeholder={find} />
         </form>
         <div className="ad-top-end">
           <ThemeToggle className="ad-top-theme" />

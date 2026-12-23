@@ -4,12 +4,12 @@ import { ADMIN_ROLE_LABELS, can, type AdminRole } from "@dosinex/shared";
 import { LogOut, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signOutAdminAction } from "@/app/(platform)/admin/access-actions";
 import { Logo } from "@/components/brand/Logo";
 import { useNavDrawer } from "@/components/cms/NavDrawer";
 import { Avatar } from "./Avatar";
-import { ADMIN_NAV } from "./nav";
+import { ADMIN_NAV, RECALL_HOME, RECALL_NAV } from "./nav";
 
 /** The admin console's menu: a sidebar on a desktop, a drawer on a phone. Only pages the role may open are in it. */
 export function AdminSidebar({
@@ -31,7 +31,16 @@ export function AdminSidebar({
   useEffect(() => {
     if (drawer.open) closeRef.current?.focus();
   }, [drawer.open]);
-  const isActive = (href: string) => (href === "/admin" ? pathname === href : pathname.startsWith(href));
+  // Team, Admin history and System belong to both products, so opening one keeps the menu you came from.
+  const here = pathname.startsWith(RECALL_HOME)
+    ? "recall"
+    : ADMIN_NAV.some((n) => n.shared && pathname.startsWith(n.href))
+      ? null
+      : "dosinex";
+  const [product, setProduct] = useState<"dosinex" | "recall">(here ?? "dosinex");
+  if (here && here !== product) setProduct(here);
+  const isActive = (href: string) =>
+    href === "/admin" || href === RECALL_HOME ? pathname === href : pathname.startsWith(href);
 
   return (
     <>
@@ -51,25 +60,39 @@ export function AdminSidebar({
             <X size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
-        <nav className="ad-nav" aria-label="Admin sections">
-          {ADMIN_NAV.filter((n) => !n.needs || can(role, n.needs)).map(({ href, label, icon: Icon, group }) => (
-            <Link
-              key={href}
-              href={href}
-              title={label}
-              data-group={group}
-              aria-current={isActive(href) ? "page" : undefined}
-            >
-              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-              <span>{label}</span>
-              {counts[href] ? (
-                <b className="ad-count">
-                  {counts[href]}
-                  <span className="sp-visually-hidden"> need attention</span>
-                </b>
-              ) : null}
+        {can(role, "recall.view") && (
+          <nav className="ad-product" aria-label="Product">
+            <Link href="/admin" aria-current={product === "dosinex" ? "true" : undefined} title="Dosinex">
+              <i aria-hidden="true">D</i>
+              <span>Dosinex</span>
             </Link>
-          ))}
+            <Link href={RECALL_HOME} aria-current={product === "recall" ? "true" : undefined} title="Recall">
+              <i aria-hidden="true">R</i>
+              <span>Recall</span>
+            </Link>
+          </nav>
+        )}
+        <nav className="ad-nav" aria-label="Admin sections">
+          {(product === "recall" ? RECALL_NAV : ADMIN_NAV)
+            .filter((n) => !n.needs || can(role, n.needs))
+            .map(({ href, label, icon: Icon, group }) => (
+              <Link
+                key={href}
+                href={href}
+                title={label}
+                data-group={group}
+                aria-current={isActive(href) ? "page" : undefined}
+              >
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                <span>{label}</span>
+                {counts[href] ? (
+                  <b className="ad-count">
+                    {counts[href]}
+                    <span className="sp-visually-hidden"> need attention</span>
+                  </b>
+                ) : null}
+              </Link>
+            ))}
         </nav>
         <div className="ad-side-foot">
           {twoStep && twoStep.on < twoStep.of && (

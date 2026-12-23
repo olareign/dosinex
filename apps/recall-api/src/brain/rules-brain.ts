@@ -1,0 +1,358 @@
+import { type CueCard, coveredIn, DID, type ItemKind, type Part, PART_SIGNS as IS, sentences } from "@dosinex/recall";
+import type {
+  Brain,
+  FeedbackInput,
+  FeedbackResult,
+  KnownItem,
+  NewQuestion,
+  QuestionInput,
+  SortedItem,
+} from "./brain.js";
+
+/*
+ * Recall without an AI: it reads our own prompt's headings, asks good standing questions about kept items, and checks
+ * an answer for the four parts of a story. Used by the demo, when there is no key, and when the AI is down.
+ */
+
+const SECTION: [RegExp, ItemKind][] = [
+  [/\b(roles?|jobs?|experience|employment|work history)\b/i, "role"],
+  [/\bprojects?\b/i, "project"],
+  [/\b(skills?|tools?|technolog\w+|competenc\w+|certificat\w+)\b/i, "skill"],
+  [/\b(decisions?|problems?|stor(y|ies)|failures?|challenges?)\b/i, "story"],
+  [/\b(working style|goals?|preferences?)\b/i, "preference"],
+];
+const sectionOf = (line: string) => SECTION.find(([re]) => re.test(line))?.[1];
+const clean = (s: string) =>
+  s
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const field = (lines: string[], names: string) => {
+  const re = new RegExp(`^[-*\\s]*(?:${names})\\s*:\\s*(.+)$`, "i");
+  for (const l of lines) {
+    const m = re.exec(clean(l));
+    if (m && !/^not known\.?$/i.test(m[1]!)) return m[1]!.trim();
+  }
+  return "";
+};
+
+function sortHistory(text: string): SortedItem[] {
+  const out: SortedItem[] = [];
+  let kind: ItemKind | undefined;
+  let title = "";
+  let lines: string[] = [];
+  const flush = () => {
+    if (kind && title) {
+      const source = field(lines, "source");
+      const body = lines
+        .map((l) => clean(l.replace(/^\s*[-*]\s+/, "")))
+        .filter(
+          (l) =>
+            l && !/^(source|organi[sz]ation|company|employer|dates?|period)\s*:/i.test(l) && !/^not known\.?$/i.test(l),
+        )
+        .join("\n");
+      if (body || kind === "skill" || field(lines, "organi[sz]ation|company|employer"))
+        out.push({
+          kind,
+          title: title.slice(0, 200),
+          body: body.slice(0, 4000),
+          organisation: field(lines, "organi[sz]ation|company|employer").slice(0, 160),
+          period: field(lines, "dates?|period").slice(0, 60),
+          certainty: /infer|guess/i.test(source)
+            ? "guess"
+            : /told/i.test(source)
+              ? "told"
+              : /seen/i.test(source)
+                ? "seen"
+                : "guess",
+        });
+    }
+    title = "";
+    lines = [];
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const head =
+      /^\s*(#{1,6})\s+(.*)$/.exec(raw) ??
+      (/^\s*(\d)\.\s+(\S.*)$/.exec(raw) && raw.length < 45 && sectionOf(raw) ? [raw, "#", raw] : null);
+    if (head) {
+      const section = head[1]!.length <= 2 ? sectionOf(head[2]!) : undefined;
+      flush();
+      if (section) kind = section;
+      else title = clean(head[2]!.replace(/^\d+[.)]\s*/, ""));
+      continue;
+    }
+    // Some assistants write "**Title**: text" bullets instead of headings.
+    const bullet = kind && /^\s*[-*]\s+\*\*(.+?)\*\*\s*:?\s*(.*)$/.exec(raw);
+    if (bullet && !/^(source|organi[sz]ation|company|dates?|period)\b/i.test(bullet[1]!)) {
+      flush();
+      title = clean(bullet[1]!.replace(/:$/, ""));
+      lines = bullet[2] ? [bullet[2]] : [];
+      continue;
+    }
+    lines.push(raw);
+  }
+  flush();
+  return out;
+}
+
+const YEARS =
+  /((?:[A-Z][a-z]{2,8}\.?\s+)?(?:19|20)\d{2})\s*(?:-|–|—|to)\s*((?:[A-Z][a-z]{2,8}\.?\s+)?(?:19|20)\d{2}|present|now|current|date)/i;
+/** Whole lines only, so a job called "Project Manager" is not taken for the Projects heading. */
+const CV_HEADING: [RegExp, ItemKind | "other"][] = [
+  [/^(work |professional |relevant |career |employment )?(experience|history|employment)( history)?:?$/i, "role"],
+  [/^(selected |key |personal |recent )?projects:?$/i, "project"],
+  [
+    /^(technical |key |core |professional )?(skills|competencies|tools|technologies|certifications?)( (and|&) (skills|tools|technologies|training))?:?$/i,
+    "skill",
+  ],
+  [
+    /^(education|training|references|languages|interests|hobbies|summary|profile|about( me)?|contact|awards|publications)( .{0,20})?:?$/i,
+    "other",
+  ],
+];
+function sortCv(text: string): SortedItem[] {
+  const out: SortedItem[] = [];
+  const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
+  let section: ItemKind | "other" | undefined;
+  let current: SortedItem | undefined;
+  let before = "";
+  for (const line of lines) {
+    const heading = CV_HEADING.find(([re]) => re.test(line));
+    if (heading) {
+      section = heading[1];
+      current = undefined;
+      before = "";
+      continue;
+    }
+    if (section === "skill") {
+      for (const s of line.split(/[,;•|]/).map(clean))
+        if (s.length >= 2 && s.length <= 60)
+          out.push({ kind: "skill", title: s, body: "", organisation: "", period: "", certainty: "cv" });
+      continue;
+    }
+    if (section !== "role" && section !== "project") continue;
+    const dates = YEARS.exec(line);
+    if (dates) {
+      const rest = clean(line.replace(dates[0], "").replace(/[()|]+/g, " ")).replace(/^[,\-–\s]+|[,\-–\s]+$/g, "");
+      const name = rest || before;
+      // The title line was first taken for text under the job above it.
+      if (!rest && current && before && current.body.endsWith(before))
+        current.body = current.body.slice(0, -before.length).trim();
+      const [title = "", organisation = ""] = name.split(/\s*(?:,| at | \| | – | - )\s*/);
+      if (title) {
+        current = {
+          kind: section,
+          title: title.slice(0, 200),
+          body: "",
+          organisation: organisation.slice(0, 160),
+          period: `${dates[1]} to ${dates[2]}`,
+          certainty: "cv",
+        };
+        out.push(current);
+      }
+    } else if (current) current.body = `${current.body}\n${line.replace(/^[•\-*]\s*/, "")}`.trim().slice(0, 4000);
+    before = line;
+  }
+  return out;
+}
+
+/** Words a cue must not stop on: "half an hour together every" reads as if the rest went missing. */
+const DANGLING =
+  /(?:\s+(?:a|an|the|and|or|but|to|of|for|in|on|at|by|with|from|that|which|my|our|their|every|each|some|like|was|were|is|be|had|so))+$/i;
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+const overlap = (a: string, b: string) => {
+  const wa = words(a);
+  const wb = words(b);
+  return wa.size ? [...wa].filter((w) => wb.has(w)).length / wa.size : 1;
+};
+
+const CHANGE: Record<Part, { title: string; detail: string; follow: string }> = {
+  did: {
+    title: "Say what you did yourself",
+    detail:
+      "Start a sentence with “I” and the action you took. The listener wants to know your part, not only the team's.",
+    follow: "Which part of that did you do yourself?",
+  },
+  result: {
+    title: "Finish with the result",
+    detail: "Add one line on what happened in the end. A number helps if you have one.",
+    follow: "What was the result, and how did you know it had worked?",
+  },
+  problem: {
+    title: "Say what was wrong first",
+    detail: "One short sentence on the problem helps the rest make sense.",
+    follow: "What was the problem you were trying to solve?",
+  },
+  after: {
+    title: "Add what you learned",
+    detail: "End with what you changed afterwards. It shows you got better because of it.",
+    follow: "What would you do differently next time?",
+  },
+};
+
+const APPROACH = [
+  "Say plainly that you have not done this yet.",
+  "Name the closest thing you have done, and what is similar.",
+  "Give the first two or three steps you would take.",
+];
+const about = (i: KnownItem, n: number): string => {
+  const at = i.organisation ? ` at ${i.organisation}` : "";
+  if (i.kind === "story")
+    return [
+      `You mentioned “${i.title}”. Tell me what happened and what you did.`,
+      `Take me back to “${i.title}”. What was going on, and how did you handle it?`,
+      `I would like to hear about “${i.title}”. What was your part, and how did it end?`,
+    ][n % 3]!;
+  if (i.kind === "project") return `Walk me through “${i.title}”. What was your part in it?`;
+  if (i.kind === "role") return `In your job as ${i.title}${at}, what are you most proud of?`;
+  if (i.kind === "skill") return `Tell me about a time you used ${i.title} to solve a real problem.`;
+  return `What helps you do your best work?`;
+};
+
+export class RulesBrain implements Brain {
+  readonly writer = "rules" as const;
+
+  async sort(text: string, as: "history" | "cv"): Promise<SortedItem[]> {
+    if (as === "cv") return sortCv(text);
+    return sortHistory(text);
+  }
+
+  async questions({ jobTitle, company, jobText, focus, count, items }: QuestionInput): Promise<NewQuestion[]> {
+    const relevant = (i: KnownItem) =>
+      overlap(i.title, jobText) + (jobText.toLowerCase().includes(i.title.toLowerCase()) ? 1 : 0);
+    const byFit = (kinds: string[]) =>
+      items
+        .filter((i) => kinds.includes(i.kind))
+        .sort((a, b) => relevant(b) - relevant(a) || b.body.length - a.body.length);
+    const own = (
+      focus === "technical"
+        ? [...byFit(["skill"]), ...byFit(["project"])]
+        : [
+            ...byFit(["story"]),
+            ...byFit(["project"]),
+            ...byFit(["role"]),
+            ...(focus === "mixed" ? byFit(["skill"]) : []),
+          ]
+    ).map((i, n): NewQuestion => ({ text: about(i, n), itemId: i.id, approach: [] }));
+
+    const known = items
+      .map((i) => `${i.title} ${i.body}`)
+      .join(" ")
+      .toLowerCase();
+    const terms = [
+      ...new Set([...jobText.matchAll(/(?<=[a-z,;(]\s)([A-Z][A-Za-z0-9+#.]*[A-Za-z0-9+#])/g)].map((m) => m[1]!)),
+    ].filter((t) => t.length > 1 && !known.includes(t.toLowerCase()) && t !== company);
+    const where = company || "this company";
+    const open = (text: string, approach = APPROACH): NewQuestion => ({ text, itemId: null, approach });
+    const fromJob = terms
+      .slice(0, 3)
+      .map((t) => open(`The job mentions ${t}. How would you approach work that uses it?`));
+    const standing = [
+      open(`Why do you want to be a ${jobTitle} at ${where}?`, [
+        "Name one thing about the work that interests you.",
+        "Connect it to something you have really done.",
+        "Say what you want to get better at.",
+      ]),
+      ...(focus === "technical"
+        ? [
+            open("How do you find the cause when something you built stops working?"),
+            open("How do you decide whether a piece of work is good enough to release?"),
+            open("How would you explain a technical choice to someone who is not technical?"),
+          ]
+        : [
+            open("Tell me about a time you disagreed with someone at work."),
+            open("Tell me about something that did not go to plan."),
+            open("Tell me about a time you had to learn something quickly."),
+          ]),
+      open("What would you do in your first month here?", [
+        "Say who you would listen to first.",
+        "Pick one small thing you could finish.",
+        "Say how you would check it helped.",
+      ]),
+      open("How do you choose what to do first when everything is urgent?"),
+      open("Tell me about a time you helped someone else do better work."),
+      open("What feedback have you had that changed how you work?"),
+    ];
+    // Mostly the person's own work, with at least one question that comes from the job.
+    const outside = [...fromJob, ...standing];
+    const mine = own.slice(0, Math.max(0, count - (focus === "stories" ? 1 : Math.ceil(count / 3))));
+    return [...mine, ...outside.slice(0, count - mine.length)];
+  }
+
+  async feedback({ answer, item }: FeedbackInput): Promise<FeedbackResult> {
+    const covered = coveredIn(answer);
+    const missing = (["did", "result", "problem", "after"] as Part[]).filter((p) => !covered.includes(p));
+    const all = sentences(answer);
+    const strongest = all
+      .filter((s) => DID.test(s))
+      .sort((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)))
+      .slice(0, 2);
+    const leftOut = item
+      ? sentences(item.body)
+          .filter((s) => s.length > 15 && overlap(s, answer) < 0.4)
+          .slice(0, 2)
+      : [];
+    const first = missing[0];
+    const change = first
+      ? { title: CHANGE[first].title, detail: CHANGE[first].detail }
+      : all[0] && !DID.test(all[0]) && all.length > 4
+        ? {
+            title: "Get to what you did sooner",
+            detail: "Your action comes after the background. Try saying it in the first or second sentence.",
+          }
+        : {
+            title: "Say it once more, a little shorter",
+            detail: "Everything is there. A shorter version will be easier to remember.",
+          };
+    return {
+      headline:
+        missing.length === 0
+          ? "You covered every part"
+          : covered.length >= 2
+            ? `Good start. ${CHANGE[first!].title.toLowerCase().replace(/^./, (c) => c.toUpperCase())}`
+            : "You have the beginning of a story",
+      covered,
+      keep: strongest.length
+        ? { title: "You were clear on your own part", detail: "You said what you did, not only what the team did." }
+        : { title: "You gave it a go", detail: "The first try is the hardest. The next one builds on it." },
+      change,
+      leftOut,
+      strongest,
+      followUp: first ? CHANGE[first].follow : null,
+    };
+  }
+
+  async cues(_title: string, text: string): Promise<CueCard[]> {
+    const LABEL: Record<Part, string> = {
+      problem: "What happened",
+      did: "What you did",
+      result: "The result",
+      after: "What changed after",
+    };
+    const cards: CueCard[] = [];
+    for (const s of sentences(text)) {
+      const plain = s.replace(/[.!?]+$/, "").trim();
+      const part: Part = IS.after.test(s)
+        ? "after"
+        : /\d+\s*%|has not happened|result|in the end/i.test(s)
+          ? "result"
+          : DID.test(s)
+            ? "did"
+            : cards.length
+              ? "did"
+              : "problem";
+      const short = plain.replace(/^(?:and|then|so|but|i also|i|we|also)\s+/i, "");
+      const pieces = (short.split(/,\s+|\s+(?:and|so|but|because)\s+/)[0] ?? short)
+        .split(/\s+/)
+        .slice(0, 7)
+        .join(" ")
+        .replace(DANGLING, "");
+      const headline = (pieces.charAt(0).toUpperCase() + pieces.slice(1)).slice(0, 80);
+      const same = cards.find((c) => c.label === LABEL[part]);
+      const rest = plain.length > pieces.length + 12 ? [plain.slice(0, 140)] : [];
+      if (!same) cards.push({ label: LABEL[part], words: headline, details: rest });
+      else if (same.details.length < 3) same.details.push(plain.slice(0, 140));
+    }
+    return cards.slice(0, 4);
+  }
+}

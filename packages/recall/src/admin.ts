@@ -1,0 +1,184 @@
+import { z } from "zod";
+
+/*
+ * The one description of what passes between the Dosinex admin dashboard and Recall's API. Admins see names, status
+ * and counts. Nothing a person wrote, said or saved is in here, so it cannot reach the dashboard.
+ */
+
+export const LIMIT_KEYS = ["sort", "practice", "answer", "cue"] as const;
+export type LimitKey = (typeof LIMIT_KEYS)[number];
+export const LIMIT_LABEL: Record<LimitKey, string> = {
+  sort: "Memory sorting",
+  practice: "Practices",
+  answer: "Answers with feedback",
+  cue: "Cue cards",
+};
+
+export const RECALL_FEATURES = ["claude", "practice", "cues", "cvs", "speaking", "demo"] as const;
+export type RecallFeature = (typeof RECALL_FEATURES)[number];
+export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
+  claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
+  practice: { label: "Practice", off: "People can read old practices but not start one" },
+  cues: { label: "Cue cards", off: "Saved cards stay, and no new ones are made" },
+  cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
+  speaking: { label: "Speaking answers aloud", off: "People type their answers" },
+  demo: { label: "Public demo", off: "The demo button is hidden" },
+};
+
+const whole = (min: number, max: number) => {
+  const say = `Use a whole number from ${min.toLocaleString("en")} to ${max.toLocaleString("en")}`;
+  return z.number({ error: say }).int(say).min(min, say).max(max, say);
+};
+const pass = (days: 1 | 7 | 30 | 90) =>
+  z.object({
+    days: z.literal(days),
+    usdCents: z
+      .number({ error: "Use an amount from $1 to $1,000" })
+      .int()
+      .min(100, "Use an amount from $1 to $1,000")
+      .max(100_000, "Use an amount from $1 to $1,000"),
+    ngnKobo: z
+      .number({ error: "Use an amount from ₦100 to ₦1,000,000" })
+      .int()
+      .min(10_000, "Use an amount from ₦100 to ₦1,000,000")
+      .max(100_000_000, "Use an amount from ₦100 to ₦1,000,000"),
+  });
+
+export const RecallSettings = z.object({
+  /** test: only the people an admin lets in. anyone: everyone with a Dosinex account, except those removed. */
+  who: z.enum(["test", "anyone"]),
+  passes: z.tuple([pass(1), pass(7), pass(30), pass(90)]),
+  /** Only for adding up totals in the dashboard. */
+  nairaPerDollar: whole(100, 100_000),
+  limits: z.object({ sort: whole(1, 1000), practice: whole(1, 1000), answer: whole(1, 1000), cue: whole(1, 1000) }),
+  features: z.object({
+    claude: z.boolean(),
+    practice: z.boolean(),
+    cues: z.boolean(),
+    cvs: z.boolean(),
+    speaking: z.boolean(),
+    demo: z.boolean(),
+  }),
+  /** What Claude may cost in a month, for everyone together. */
+  monthlyCapCents: z
+    .number({ error: "Use an amount from $1 to $10,000" })
+    .int()
+    .min(100, "Use an amount from $1 to $10,000")
+    .max(1_000_000, "Use an amount from $1 to $10,000"),
+});
+export type RecallSettings = z.infer<typeof RecallSettings>;
+
+export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
+  who: "test",
+  passes: [
+    { days: 1, usdCents: 400, ngnKobo: 450_000 },
+    { days: 7, usdCents: 900, ngnKobo: 1_000_000 },
+    { days: 30, usdCents: 1900, ngnKobo: 2_300_000 },
+    { days: 90, usdCents: 4000, ngnKobo: 4_600_000 },
+  ],
+  nairaPerDollar: 1150,
+  limits: { sort: 20, practice: 15, answer: 120, cue: 60 },
+  features: { claude: true, practice: true, cues: true, cvs: true, speaking: true, demo: true },
+  monthlyCapCents: 2000,
+};
+
+const money = (n: number) => (n / 100).toLocaleString("en", { minimumFractionDigits: n % 100 ? 2 : 0 });
+/** Each change in one plain line, for the confirmation and for admin history. */
+export function describeRecallChanges(a: RecallSettings, b: RecallSettings): string[] {
+  const out: string[] = [];
+  const add = (label: string, from: string, to: string) => from !== to && out.push(`${label}: ${from} to ${to}`);
+  const who = { test: "private test", anyone: "anyone with a Dosinex account" };
+  add("Who can use Recall", who[a.who], who[b.who]);
+  b.passes.forEach((p, i) => {
+    const was = a.passes[i]!;
+    const name = `${p.days}-day pass`;
+    add(name, `$${money(was.usdCents)}`, `$${money(p.usdCents)}`);
+    add(name, `₦${money(was.ngnKobo)}`, `₦${money(p.ngnKobo)}`);
+  });
+  add("Naira to one dollar", a.nairaPerDollar.toLocaleString("en"), b.nairaPerDollar.toLocaleString("en"));
+  for (const k of LIMIT_KEYS) add(`${LIMIT_LABEL[k]} a day`, String(a.limits[k]), String(b.limits[k]));
+  for (const f of RECALL_FEATURES)
+    add(RECALL_FEATURE_LABEL[f].label, a.features[f] ? "on" : "off", b.features[f] ? "on" : "off");
+  add("Monthly Claude limit", `$${money(a.monthlyCapCents)}`, `$${money(b.monthlyCapCents)}`);
+  return out;
+}
+export const SaveSettingsInput = z.object({ settings: RecallSettings, version: z.number().int().min(0) });
+export type SavedSettings = { settings: RecallSettings; version: number };
+
+export const PERSON_STATUS = ["waiting", "free", "member", "removed"] as const;
+export type PersonStatus = (typeof PERSON_STATUS)[number];
+export const PeopleQuery = z.object({
+  search: z.string().trim().max(100).default("").catch(""),
+  status: z.enum(PERSON_STATUS).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10).catch(10),
+});
+export const PersonId = z.uuid();
+export const InviteInput = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254, "That email is too long.")
+    .pipe(z.email("Enter a full email address, such as you@company.com.")),
+});
+/** free: let them in. removed: shut them out and keep what they saved. dismissed: take a request off the list. */
+export const AccessInput = z.object({ to: z.enum(["free", "removed", "dismissed"]) });
+export type AccessTo = z.infer<typeof AccessInput>["to"];
+
+export type RecallPerson = {
+  id: string;
+  email: string;
+  name: string;
+  status: PersonStatus;
+  askedAt: string | null;
+  lastSeenAt: string | null;
+  practicesThisWeek: number;
+};
+export type RecallPersonDetail = RecallPerson & {
+  addedAt: string;
+  /** False until they first open Recall. */
+  joined: boolean;
+  memoryItems: number;
+  cueCards: number;
+  usedToday: Record<LimitKey, number>;
+  limits: Record<LimitKey, number>;
+  /** Millionths of a dollar. */
+  costThisMonth: number;
+  /** Something they pasted or uploaded could not be sorted. */
+  sortingFailed: boolean;
+};
+
+export const RANGES = [7, 30, 84] as const;
+export type Range = (typeof RANGES)[number];
+export const RangeQuery = z.object({
+  days: z.coerce
+    .number()
+    .pipe(z.union([z.literal(7), z.literal(30), z.literal(84)]))
+    .default(30)
+    .catch(30),
+});
+export const AI_TASKS = ["feedback", "questions", "cues", "sort"] as const;
+export type AiTask = (typeof AI_TASKS)[number];
+export const AI_TASK_LABEL: Record<AiTask, string> = {
+  feedback: "Feedback on answers",
+  questions: "Practice questions",
+  cues: "Cue cards",
+  sort: "Sorting memory",
+};
+/** All money is in millionths of a dollar. Days are UTC, oldest first, and the last one is `today`. */
+export type RecallSummary = {
+  days: Range;
+  today: string;
+  people: Record<PersonStatus, number>;
+  activePeople: number;
+  answers: { byDay: number[]; before: number };
+  practices: { total: number; before: number };
+  cost: { byDay: number[]; before: number; byTask: Record<AiTask, number> };
+  month: { cost: number; cap: number };
+  highestCost: { id: string; name: string; email: string; practicesThisWeek: number; cost: number }[];
+  waiting: { id: string; name: string; email: string; askedAt: string }[];
+  sortingFailed: { id: string; name: string; email: string }[];
+  claude: { state: "on" | "off" | "limit" | "no_key"; lastAt: string | null };
+  cvs: { on: boolean; lastAt: string | null };
+};

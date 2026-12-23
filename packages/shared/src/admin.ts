@@ -54,6 +54,18 @@ export const ADMIN_CAPABILITIES = [
   "system.manage",
   /** Prices, plan limits and which features are on. Owner only: it changes what people pay. */
   "plans.manage",
+  /** Dosinex Recall, managed from the same dashboard. The names of the people in it and how much it is used. */
+  "recall.view",
+  /** One person's Recall page and their email. Counts only, never what they wrote or said. */
+  "recall.open",
+  /** Sign someone out of Recall, or give back what they used today. */
+  "recall.help",
+  /** Let people into Recall and remove them. */
+  "recall.access",
+  /** What Claude costs in Recall. */
+  "recall.usage",
+  /** Recall's prices, limits and features. Owner only. */
+  "recall.manage",
   "referrals.view",
   /** Record that a referrer's reward was sent to them. */
   "referrals.pay",
@@ -77,6 +89,10 @@ const GRANTS: Record<AdminRole, ReadonlySet<AdminCapability>> = {
     "assessments.close",
     "activity.view",
     "stats.view",
+    "recall.view",
+    "recall.open",
+    "recall.help",
+    "recall.access",
   ]),
   support: new Set<AdminCapability>([
     "users.view",
@@ -84,6 +100,9 @@ const GRANTS: Record<AdminRole, ReadonlySet<AdminCapability>> = {
     "users.signout",
     "users.allowance",
     "recruiters.view",
+    "recall.view",
+    "recall.open",
+    "recall.help",
   ]),
   finance: new Set<AdminCapability>([
     "users.view",
@@ -91,6 +110,8 @@ const GRANTS: Record<AdminRole, ReadonlySet<AdminCapability>> = {
     "payments.check",
     "referrals.view",
     "referrals.pay",
+    "recall.view",
+    "recall.usage",
   ]),
 };
 

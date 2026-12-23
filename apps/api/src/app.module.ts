@@ -8,6 +8,7 @@ import { IdempotencyInterceptor } from "./idempotency/idempotency.js";
 import { HealthModule } from "./health/health.module.js";
 import { BillingModule } from "./billing/billing.module.js";
 import { LeadsModule } from "./leads/leads.module.js";
+import { RecallModule } from "./recall/recall.module.js";
 import { RedisModule } from "./redis/redis.module.js";
 import { RemindersModule } from "./reminders/reminders.module.js";
 import { MediaModule } from "./media/media.module.js";
@@ -37,6 +38,7 @@ function jobModules(): DynamicModule[] {
     BillingModule,
     RunnerModule,
     MediaModule,
+    RecallModule,
     ...jobModules(),
   ],
   providers: [

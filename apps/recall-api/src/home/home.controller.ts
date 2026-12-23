@@ -1,0 +1,131 @@
+import { Controller, Delete, Get, HttpCode, Inject } from "@nestjs/common";
+import { SkipThrottle } from "@nestjs/throttler";
+import type { Home, Me as MeView } from "@dosinex/recall";
+import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
+import { type Account, AuthService, Me, Public } from "../auth/auth.js";
+import { Database, iso } from "../database/database.js";
+import { Providers } from "../providers.js";
+import { SettingsService } from "../settings.js";
+
+@Controller()
+export class HomeController {
+  constructor(
+    @Inject(Database) private readonly db: Database,
+    @Inject(Providers) private readonly providers: Providers,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
+  ) {}
+
+  @Public() @SkipThrottle() @Get("health") async health() {
+    await this.db.system((q) => q.query("select 1"));
+    return { ok: true };
+  }
+  @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
+    const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
+    return {
+      name: me.name,
+      email: me.isDemo ? "" : me.email,
+      isDemo: me.isDemo,
+      ai: (await this.providers.brain(me)).writer === "ai",
+      features: {
+        practice: features.practice,
+        cues: features.cues,
+        cvs: features.cvs,
+        speaking: features.speaking,
+      },
+    };
+  }
+  /** Closes the Recall account: memory, practices, cues and sessions. The Dosinex account is not touched. */
+  @Delete("v1/me") @HttpCode(204) erase(@Me() me: Account) {
+    return this.auth.erase(me.id);
+  }
+
+  @Get("v1/home") home(@Me() me: Account): Promise<Home> {
+    return this.db.as(me.id, async (q) => {
+      const [n] = await q.query<{
+        practices: number;
+        stories: number;
+        saved: number;
+        waiting: number;
+        doubts: number;
+        kept: number;
+      }>(
+        `select (select count(*)::int from practices where account_id = $1 and finished_at is not null) as practices,
+                (select count(*)::int from items where account_id = $1 and state = 'kept' and kind = 'story') as stories,
+                (select count(*)::int from answers where account_id = $1 and saved_at is not null) as saved,
+                (select count(*)::int from items where account_id = $1 and state = 'waiting') as waiting,
+                (select count(*)::int from items where account_id = $1 and state = 'waiting' and check_reason is not null) as doubts,
+                (select count(*)::int from items where account_id = $1 and state = 'kept') as kept`,
+        [me.id],
+      );
+      // The latest try at each question.
+      const recent = await q.query(
+        `select * from (select distinct on (a.question_id) q.practice_id, q.text, a.saved_at, a.created_at, a.feedback
+           from answers a join questions q on q.id = a.question_id where a.account_id = $1 order by a.question_id, a.attempt desc) t
+         order by created_at desc limit 5`,
+        [me.id],
+      );
+      const parts = await q.query<{ id: string; average: number }>(
+        `select * from (select p.id, p.created_at, round(avg(t.n), 1)::float as average from practices p join (
+            select distinct on (a.question_id) q.practice_id, jsonb_array_length(a.feedback->'covered') as n
+            from answers a join questions q on q.id = a.question_id where a.account_id = $1 order by a.question_id, a.attempt desc) t on t.practice_id = p.id
+          group by p.id order by p.created_at desc limit 6) r order by created_at`,
+        [me.id],
+      );
+      const [open] = await q.query<{ id: string; job_title: string }>(
+        "select id, job_title from practices where account_id = $1 and finished_at is null order by created_at desc limit 1",
+        [me.id],
+      );
+      const [bare] = await q.query<{ title: string }>(
+        "select title from items i where account_id = $1 and state = 'kept' and kind = 'story' and body <> '' and not exists (select 1 from cues c where c.item_id = i.id) order by created_at desc limit 1",
+        [me.id],
+      );
+      const attention: Home["attention"] = [];
+      if (n!.kept === 0 && n!.waiting === 0)
+        attention.push({
+          kind: "start",
+          title: "Tell Recall what you have done",
+          detail: "Bring a CV or paste what your AI app knows about you.",
+          href: "/memory/add",
+        });
+      if (n!.waiting > 0)
+        attention.push({
+          kind: "check",
+          title: `${n!.waiting} ${n!.waiting === 1 ? "item" : "items"} to check`,
+          detail: n!.doubts
+            ? `${n!.doubts} may not be right. Recall uses only what you keep.`
+            : "Recall uses only what you keep.",
+          href: "/memory?state=waiting",
+        });
+      if (open)
+        attention.push({
+          kind: "again",
+          title: "Carry on with your practice",
+          detail: open.job_title,
+          href: `/practice/${open.id}`,
+        });
+      if (bare)
+        attention.push({
+          kind: "cue",
+          title: "Make cues for a story",
+          detail: bare.title,
+          href: "/memory?state=kept&kind=story",
+        });
+      return {
+        practices: n!.practices,
+        stories: n!.stories,
+        saved: n!.saved,
+        toCheck: n!.waiting,
+        parts: parts.map((p) => ({ practiceId: p.id, average: p.average })),
+        recent: recent.map((r) => ({
+          practiceId: r.practice_id as string,
+          question: r.text as string,
+          covered: ((r.feedback as { covered?: unknown[] } | null)?.covered ?? []).length,
+          saved: r.saved_at !== null,
+          createdAt: iso(r.created_at),
+        })),
+        attention,
+      };
+    });
+  }
+}

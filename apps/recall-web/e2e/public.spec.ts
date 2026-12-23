@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test("the landing and pricing pages read well on every screen, in both colours", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  for (const path of ["/", "/pricing"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) {
+        scrollTo(0, y);
+        // At the pace of someone reading fast: a card shows once a good part of it has been on screen.
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    });
+    // Every card has eased in, and nothing sticks out sideways.
+    await expect(page.locator(".rv:not(.in), .wait")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+  }
+  await page.getByRole("button", { name: "Use dark colours" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", { name: "Use light colours" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("prices switch to naira, quotes move, and the way in is one tap away", async ({ page }) => {
+  await page.goto("/pricing");
+  await expect(page.getByRole("article", { name: "30 days" })).toContainText("$19");
+  await page.getByRole("button", { name: "Naira" }).click();
+  await expect(page.getByRole("article", { name: "30 days" })).toContainText("₦23,000");
+  await expect(page.getByRole("link", { name: "Hire from real work" })).toHaveAttribute("href", /\/hiring$/);
+  // Nothing is for sale yet, and the button says so.
+  for (const b of await page.getByRole("button", { name: "On sale soon" }).all()) await expect(b).toBeDisabled();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Next quote" }).click();
+  await expect(page.getByRole("button", { name: "Quote 2" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Previous quote" }).click();
+  await expect(page.getByRole("button", { name: "Quote 1" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible();
+  // Signed in already: straight to the app.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/home$/);
+});
