@@ -32,7 +32,7 @@ other way round, so in both routes the person asks their AI to write a career su
 | Dosinex page address | Read a published page that was made with another email | Phase 1 |
 | Prompt | Copy our prompt into any AI, then paste the answer back or upload it as `.md` or `.txt` | Phase 1 |
 | Claude's memory export | Upload the `.zip` of Markdown files Claude produces | Phase 1 |
-| MCP | Add Recall to the AI app once, then say "send my career memory to Recall" | Phase 5 |
+| MCP | Add Recall to the AI app once, then say "Send my career history to Recall" | Built, off until an admin switches it on |
 
 The prompt works in every assistant, on free plans, on a phone and in every country. MCP saves the copying, so it is an
 extra and never the only way in.
@@ -64,7 +64,7 @@ extra and never the only way in.
 | --- | --- | --- |
 | Claude | Yes. Can also export memory as a `.zip` | Yes, on every plan; Free allows one custom connector |
 | ChatGPT | Yes | Documented for Business, Enterprise and Edu. Free and Go cannot use plugin extensions. Plus and Pro: not confirmed, test it. A published plugin needs OpenAI's review |
-| Codex | Yes, ask it in a session. Its local memory is off by default | Test in Phase 5 |
+| Codex | Yes, ask it in a session. Its local memory is off by default | Documented: `codex mcp add`, then `codex mcp login`. A real import is still to be tried |
 
 An app or plan that cannot connect shows "Not available yet" next to the prompt, which works for everyone, free plans included.
 
@@ -140,9 +140,37 @@ One server for all apps, following the MCP standard: Streamable HTTP at `/mcp` o
 - No tool returns stored memory, so a connected app cannot read back what another app sent.
 - Sign-in is OAuth with PKCE, through a maintained library, not our own. It must support the ways these apps register
   themselves (Client ID Metadata Documents and Dynamic Client Registration). Tokens are short-lived, limited to sending
-  memory, listed in Settings and revocable there.
+  memory, listed in Account and revocable there.
 - Tokens issued by Recall are the only ones accepted; calls are rate-limited per person and per connection.
 - The host must stay awake. A free instance that sleeps would time out inside the AI app.
+
+### How connecting works
+
+1. The AI app is refused without a token, and the answer tells it where to sign in.
+2. It opens the person's browser at `/oauth/authorize`. The library sets its own cookies and hands over to `/connect` in
+   recall-web, which uses the person's Recall session. Signed out, they sign in first and come back to the same question.
+3. The page says which app is asking, where the answer goes, and what the app can and cannot do. The person allows it or not,
+   every time: nothing is remembered from an earlier yes.
+4. Recall's web server gets a signed ticket for that answer. The person's browser carries it back to the API.
+5. The app swaps its code for tokens. The person sees the connection in Account and can remove it there.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-18 | Only the browser the AI app opened can finish a connection. A yes given on a link from somebody else connects nothing |
+| RCL-19 | A sign-in code goes only to Claude's or ChatGPT's own address, or to an app on the person's computer |
+| RCL-20 | Removing a connection stops it on the next call, even while the feature is switched off |
+| RCL-21 | The demo shows connected apps but can never be connected |
+
+| Lasts | How long |
+| --- | --- |
+| The question on `/connect` | 20 minutes |
+| A code | 1 minute, one use |
+| An access token | 30 minutes |
+| A renewal token | 30 days without use. Each one works once; using it twice ends the connection |
+| A connection | A year at most, then the person allows it again |
+
+Codes and tokens are random. Only their hashes are stored, in `connection_records`; a connection is a row in `connections`,
+and everything issued for it goes when the row goes.
 
 ## Where the code lives
 
