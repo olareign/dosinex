@@ -208,6 +208,35 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
       return (await store.spendStep(admin.id, step)) ? { ok: true } : { ok: false, reason: "used" };
     },
 
+    /**
+     * A signed-in admin choosing a new password. It asks for the current one and a fresh code, because someone at an
+     * unlocked computer has the session but should not be able to take the account. Other sessions are signed out.
+     */
+    async changePassword(
+      admin: AdminRecord,
+      input: { current: string; next: string; code: string; keepSessionHash: string },
+    ): Promise<{ ok: true } | { ok: false; reason: "password" } | Wrong | Paused | Used> {
+      const tried = await store.takeTry(admin.email, now());
+      if (!tried.allowed) return paused(tried.pausedUntil);
+      const fresh = await store.byEmail(admin.email);
+      if (!fresh?.totpSecret || !fresh.passwordHash) return wrong(admin, tried);
+      if (!(await verifyPassword(input.current, fresh.passwordHash))) {
+        const miss = await wrong(admin, tried);
+        return miss.reason === "paused" ? miss : { ok: false, reason: "password" };
+      }
+      const step = matchStep(open(keys, fresh.id, fresh.totpSecret), input.code, now());
+      if (step === null) return wrong(admin, tried);
+      await store.clearTries(admin.email);
+      if (!(await store.spendStep(fresh.id, step))) return { ok: false, reason: "used" };
+      const changed = await store.changePassword(
+        { id: fresh.id, from: fresh.passwordHash, to: await hashPassword(input.next) },
+        input.keepSessionHash,
+        now(),
+      );
+      // False only when the password changed under our feet, so the "current" one typed is no longer current.
+      return changed ? { ok: true } : { ok: false, reason: "password" };
+    },
+
     // ── Links ─────────────────────────────────────────────────────────────
 
     async peek(token: string, kind: "invite" | "reset"): Promise<AdminRecord | null> {

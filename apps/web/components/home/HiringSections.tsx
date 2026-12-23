@@ -1,8 +1,10 @@
+import { shownPlans } from "@/lib/plans";
 import Link from "next/link";
-import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { formatNaira } from "@/content/billing";
 import { Photo } from "./Photo";
 
-export function HiringHero() {
+export async function HiringHero() {
+  const { products, recruiter } = await shownPlans();
   return (
     <section className="hm-dots" style={{ padding: "80px 0 96px", position: "relative", overflow: "hidden" }}>
       <div
@@ -53,7 +55,7 @@ export function HiringHero() {
             </Link>
           </div>
           <span style={{ color: "var(--muted)", fontSize: "14.5px" }}>
-            Free for {RECRUITER_TRIAL_DAYS} days, then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card
+            Free for {recruiter.trialDays} days, then {formatNaira(products.recruiter_30.amountKobo)} a month. No card
             to start, nothing renews by itself.
           </span>
         </div>
@@ -474,7 +476,8 @@ export function HiringResults() {
   );
 }
 
-export function HiringTrust() {
+export async function HiringTrust() {
+  const { products, recruiter } = await shownPlans();
   return (
     <section
       className="hm-sec"
@@ -496,11 +499,11 @@ export function HiringTrust() {
         <div className="hm-card" style={{ padding: "32px", display: "grid", gap: "14px", color: "var(--ink)" }}>
           <span style={{ color: "var(--muted)", fontSize: "14px", fontWeight: "600" }}>Recruiter</span>
           <div>
-            <b style={{ fontSize: "44px", letterSpacing: "-.03em" }}>{formatNaira(PRODUCTS.recruiter_30.amountKobo)}</b>{" "}
+            <b style={{ fontSize: "44px", letterSpacing: "-.03em" }}>{formatNaira(products.recruiter_30.amountKobo)}</b>{" "}
             <span style={{ color: "var(--muted)" }}>a month</span>
           </div>
           <span style={{ color: "var(--muted)", fontSize: "14.5px" }}>
-            After a 14-day free trial. Your shortlist is kept if you stop.
+            After a {recruiter.trialDays}-day free trial. Your shortlist is kept if you stop.
           </span>
           <Link href="/signup?as=recruiter" className="hm-btn hm-btn-primary">
             Start hiring

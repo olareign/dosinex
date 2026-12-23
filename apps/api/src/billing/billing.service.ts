@@ -1,4 +1,5 @@
 import { newReference, PRODUCTS, ProductId, type Audience } from "@dosinex/shared/billing";
+import { readSettings } from "@dosinex/shared";
 import type { Db } from "@dosinex/shared";
 import { initializeTransaction, PaystackError, verifyTransaction, type PaystackDeps } from "./paystack.js";
 import { paymentStore, type PaymentRecord } from "./payments.store.js";
@@ -53,8 +54,15 @@ export class BillingService {
     if (!p.success || PRODUCTS[p.data].audience !== b.audience)
       return { ok: false, reason: "WRONG_PRODUCT", message: "Choose one of the plans on this page." };
 
+    const { settings } = await readSettings(this.db);
+    if (!settings.features.payments) return { ok: false, reason: "OFF", message: "Payments are not switched on yet." };
+    const price = settings.prices[p.data];
+    if (!price.onSale)
+      return { ok: false, reason: "WRONG_PRODUCT", message: "That plan is no longer on sale. Choose another." };
+
     const reference = newReference();
-    const record = await this.payments.create({ reference, email, product: p.data, now });
+    // The amount is fixed here: a price changed while someone is paying does not change what they were asked for.
+    const record = await this.payments.create({ reference, email, product: p.data, amountKobo: price.amountKobo, now });
     const callback = new URL(RETURN_PATHS[b.audience], this.cfg.webUrl);
     callback.searchParams.set("reference", reference);
     try {

@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { currentSettings } from "./plans";
 import { NewPassword } from "@/content/schemas";
 import { recordActivity } from "./activity";
 import { getCredentials, setPassword } from "./credentials";
@@ -34,7 +34,9 @@ export async function createRecruiter(args: {
     name: args.input.name,
     company: args.input.company,
     createdAt: now.toISOString(),
-    trialUntil: new Date(now.getTime() + RECRUITER_TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    trialUntil: new Date(
+      now.getTime() + (await currentSettings()).recruiter.trialDays * 24 * 60 * 60 * 1000,
+    ).toISOString(),
     isDemo: args.isDemo ?? false,
   };
   if (!(await recruiters().create(record))) return { ok: false, reason: "EXISTS" };

@@ -88,6 +88,27 @@ describe("checkout", () => {
     expect(await svc().checkout(EMAIL, "recruiter_30")).toMatchObject({ ok: false, reason: "DEMO" });
     expect(await db.query("select 1 from payments")).toEqual([]);
   });
+  it("charges the price the Owner set, and refuses what is off sale or while payments are off", async () => {
+    await addUser();
+    const fetch = paystack({ status: "success", amount: 450_000 });
+    const billing = new BillingService(db, { secret: "sk_test_x", webUrl: WEB }, { fetch });
+    const save = (value: unknown) =>
+      db.query(
+        `insert into platform_settings (id, value, updated_at) values (1, $1::jsonb, now())
+         on conflict (id) do update set value = excluded.value`,
+        [JSON.stringify(value)],
+      );
+
+    await save({ prices: { talent_30: { amountKobo: 450_000, onSale: true }, talent_7: { amountKobo: 100_000, onSale: false } } });
+    expect(await billing.checkout(EMAIL, "talent_30")).toMatchObject({ ok: true });
+    const [row] = await db.query<{ amount_kobo: number }>("select amount_kobo from payments");
+    expect(row!.amount_kobo).toBe(450_000);
+    expect(await billing.checkout(EMAIL, "talent_7")).toMatchObject({ ok: false, reason: "WRONG_PRODUCT" });
+
+    await save({ features: { payments: false } });
+    expect(await billing.checkout(EMAIL, "talent_30")).toMatchObject({ ok: false, reason: "OFF" });
+  });
+
   it("marks the payment failed when Paystack refuses, and keeps it pending when Paystack does not answer", async () => {
     await addUser();
     const refuse = vi.fn(async () =>

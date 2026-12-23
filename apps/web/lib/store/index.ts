@@ -1,4 +1,5 @@
 import "server-only";
+import { settingsStore } from "./settings";
 import { db } from "../db";
 import { redis } from "../redis";
 import { keys } from "../redis-keys";
@@ -24,6 +25,7 @@ export const admin = (): AdminStore => adminStore(db);
 export const adminHiring = (): AdminHiringStore => adminHiringStore(db);
 export const adminAccounts = (): AdminAccountStore => adminAccountStore(db);
 export const users = (): UserStore => userStore(db);
+export const platformSettings = () => settingsStore(db);
 export const credentialStore = (): CredStore => credStore(db);
 export const leads = (): LeadStore => leadStore(db);
 export const recruiters = (): RecruiterStore => recruiterStore(db);

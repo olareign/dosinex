@@ -1,5 +1,6 @@
+import { shownPlans } from "@/lib/plans";
 import Link from "next/link";
-import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { formatNaira } from "@/content/billing";
 import { HeroExample } from "./HeroExample";
 import { Photo } from "./Photo";
 
@@ -1484,7 +1485,8 @@ export function HomeBento() {
   );
 }
 
-export function HomeHiring() {
+export async function HomeHiring() {
+  const { products, recruiter } = await shownPlans();
   return (
     <section
       className="hm-sec"
@@ -1515,7 +1517,7 @@ export function HomeHiring() {
             </Link>
           </div>
           <span style={{ color: "rgba(255,255,255,.7)", fontSize: "14px" }}>
-            Free for {RECRUITER_TRIAL_DAYS} days, then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card
+            Free for {recruiter.trialDays} days, then {formatNaira(products.recruiter_30.amountKobo)} a month. No card
             to start.
           </span>
         </div>
@@ -1657,7 +1659,8 @@ export function HomeHiring() {
   );
 }
 
-export function HomePricing() {
+export async function HomePricing() {
+  const { products, recruiter, free, pro, lead, from } = await shownPlans();
   return (
     <section className="hm-sec">
       <div className="hm-wrap" style={{ display: "grid", gap: "56px" }}>
@@ -1715,7 +1718,7 @@ export function HomePricing() {
                 >
                   <path d="m5 12 5 5L20 7" />
                 </svg>
-                <span>AI tailoring, 5 a day</span>
+                <span>AI tailoring, {free.aiRunsPerDay} a day</span>
               </div>
               <div className="hm-tick">
                 <svg
@@ -1729,7 +1732,7 @@ export function HomePricing() {
                 >
                   <path d="m5 12 5 5L20 7" />
                 </svg>
-                <span>Keep 3 tailored CVs</span>
+                <span>Keep {free.savedCvs} tailored CVs</span>
               </div>
             </div>
             <Link href="/signup" className="hm-btn hm-btn-ghost">
@@ -1765,9 +1768,10 @@ export function HomePricing() {
             </span>
             <b style={{ fontSize: "22px" }}>Pro pass</b>
             <div>
-              <b style={{ fontSize: "44px", letterSpacing: "-.03em" }}>{formatNaira(PRODUCTS.talent_30.amountKobo)}</b>
+              <b style={{ fontSize: "44px", letterSpacing: "-.03em" }}>{formatNaira(lead.amountKobo)}</b>
               <div style={{ color: "var(--muted)", fontSize: "14px" }}>
-                for 30 days, or {formatNaira(PRODUCTS.talent_7.amountKobo)} for 7. Never renews by itself.
+                for {lead.days} days{from.id !== lead.id && `, or ${formatNaira(from.amountKobo)} for ${from.days}`}.
+                Never renews by itself.
               </div>
             </div>
             <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
@@ -1797,7 +1801,7 @@ export function HomePricing() {
                 >
                   <path d="m5 12 5 5L20 7" />
                 </svg>
-                <span>Up to 15 AI tailorings a day</span>
+                <span>Up to {pro.aiRunsPerDay} AI tailorings a day</span>
               </div>
               <div className="hm-tick">
                 <svg
@@ -1811,7 +1815,7 @@ export function HomePricing() {
                 >
                   <path d="m5 12 5 5L20 7" />
                 </svg>
-                <span>Keep 10 tailored CVs</span>
+                <span>Keep {pro.savedCvs} tailored CVs</span>
               </div>
             </div>
             <Link href="/signup" className="hm-btn hm-btn-primary">
@@ -1826,9 +1830,11 @@ export function HomePricing() {
             <b style={{ fontSize: "22px" }}>Recruiter</b>
             <div>
               <b style={{ fontSize: "44px", letterSpacing: "-.03em" }}>
-                {formatNaira(PRODUCTS.recruiter_30.amountKobo)}
+                {formatNaira(products.recruiter_30.amountKobo)}
               </b>
-              <div style={{ color: "var(--muted)", fontSize: "14px" }}>a month after a 14-day free trial</div>
+              <div style={{ color: "var(--muted)", fontSize: "14px" }}>
+                a month after a {recruiter.trialDays}-day free trial
+              </div>
             </div>
             <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
               <div className="hm-tick">

@@ -343,3 +343,55 @@ describe("stored secrets", () => {
     for (const bad of ["", "ABCD", "0000-0000", "ABCD-EFGH-2"]) expect(normaliseBackupCode(bad)).toBeNull();
   });
 });
+
+describe("changing your own password", () => {
+  const NEXT = "a different long password";
+
+  it("needs the current password and a fresh code, then signs out every other session", async () => {
+    const { admin, sessionToken: here } = await join("ada@example.com");
+    const elsewhere = (await signIn("ada@example.com")).sessionToken;
+    pass(MIN);
+    const done = await auth.changePassword(admin, {
+      current: PASSWORD,
+      next: NEXT,
+      code: await appCode("ada@example.com"),
+      keepSessionHash: hashToken(here),
+    });
+    expect(done).toEqual({ ok: true });
+    expect(await live(here)).toBe(true);
+    expect(await live(elsewhere)).toBe(false);
+    expect((await auth.password("ada@example.com", PASSWORD)).ok).toBe(false);
+    expect((await auth.password("ada@example.com", NEXT)).ok).toBe(true);
+    expect(await details()).toContain("Changed their password");
+  });
+
+  it("changes nothing for a wrong password or a wrong code", async () => {
+    const { admin, sessionToken } = await join("ada@example.com");
+    const keepSessionHash = hashToken(sessionToken);
+    const code = await appCode("ada@example.com");
+    const wrongPassword = await auth.changePassword(admin, {
+      current: "not it at all",
+      next: NEXT,
+      code,
+      keepSessionHash,
+    });
+    expect(wrongPassword).toMatchObject({ ok: false, reason: "password" });
+    const bad = code === "000000" ? "111111" : "000000";
+    const wrongCode = await auth.changePassword(admin, { current: PASSWORD, next: NEXT, code: bad, keepSessionHash });
+    expect(wrongCode).toMatchObject({ ok: false, reason: "wrong" });
+    expect((await auth.password("ada@example.com", PASSWORD)).ok).toBe(true);
+  });
+
+  it("pauses after too many wrong tries", async () => {
+    const { admin, sessionToken } = await join("ada@example.com");
+    const attempt = () =>
+      auth.changePassword(admin, {
+        current: "guess again",
+        next: NEXT,
+        code: "000000",
+        keepSessionHash: hashToken(sessionToken),
+      });
+    for (let i = 0; i < 5; i++) await attempt();
+    expect(await attempt()).toMatchObject({ ok: false, reason: "paused" });
+  });
+});

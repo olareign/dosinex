@@ -1,14 +1,16 @@
+import { shownPlans } from "@/lib/plans";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
-import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { formatNaira } from "@/content/billing";
 import { CTA, FOOTER_COLUMNS } from "@/content/marketing";
 import { env } from "@/lib/env";
 import wordmark from "@/public/brand/dosinex-logo-ondark.svg";
 import { Deco } from "./Deco";
 import { MarketingButton } from "./MarketingButton";
 
-export function MarketingFooter() {
+export async function MarketingFooter() {
+  const { products, from, recruiter } = await shownPlans();
   const supportEmail = env().SUPPORT_EMAIL;
   return (
     <footer className="mk-footer">
@@ -35,12 +37,12 @@ export function MarketingFooter() {
             <span>Your page, CV downloads and enquiries</span>
           </li>
           <li>
-            <b>Pro from {formatNaira(PRODUCTS.talent_7.amountKobo)}</b>
+            <b>Pro from {formatNaira(from.amountKobo)}</b>
             <span>A pass for when you are applying. It never renews by itself.</span>
           </li>
           <li>
-            <b>{formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month</b>
-            <span>For hiring teams, after {RECRUITER_TRIAL_DAYS} days free</span>
+            <b>{formatNaira(products.recruiter_30.amountKobo)} a month</b>
+            <span>For hiring teams, after {recruiter.trialDays} days free</span>
           </li>
           <li>
             <b>Paid through Paystack</b>
