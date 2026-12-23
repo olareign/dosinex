@@ -45,7 +45,13 @@ const toRecord = (r: Row): PaymentRecord => ({
 });
 
 export interface PaymentStore {
-  create(p: { reference: string; email: string; product: ProductId; now: Date }): Promise<PaymentRecord>;
+  create(p: {
+    reference: string;
+    email: string;
+    product: ProductId;
+    amountKobo: number;
+    now: Date;
+  }): Promise<PaymentRecord>;
   get(reference: string): Promise<PaymentRecord | null>;
   listFor(email: string, limit?: number): Promise<PaymentRecord[]>;
   /** Pending -> paid, adding the product's days to the account. Returns the new paid-up date, or null if not pending. */
@@ -56,12 +62,11 @@ export interface PaymentStore {
 
 export function paymentStore(db: () => Db): PaymentStore {
   return {
-    async create({ reference, email, product, now }) {
-      const p = PRODUCTS[product];
+    async create({ reference, email, product, amountKobo, now }) {
       const rows = await db().query<Row>(
         `insert into payments (reference, email, product, amount_kobo, currency, status, created_at)
          values ($1, $2, $3, $4, 'NGN', 'pending', $5) returning ${COLUMNS}`,
-        [reference, email.toLowerCase(), product, p.amountKobo, now.toISOString()],
+        [reference, email.toLowerCase(), product, amountKobo, now.toISOString()],
       );
       return toRecord(rows[0]!);
     },

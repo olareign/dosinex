@@ -3,7 +3,7 @@ import { Briefcase, UserRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthPanel } from "@/components/AuthPanel";
-import { RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { shownPlans } from "@/lib/plans";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { RecruiterSignupForm } from "./RecruiterSignupForm";
@@ -29,7 +29,7 @@ export default async function SignupPage({ searchParams }: Props) {
       title={hiring ? "Start hiring on Dosinex" : "Create your page"}
       lead={
         hiring
-          ? `Search professionals who chose to be found. Free for ${RECRUITER_TRIAL_DAYS} days, no card needed.`
+          ? `Search professionals who chose to be found. Free for ${(await shownPlans()).recruiter.trialDays} days, no card needed.`
           : "Free for any profession. Tell us who you are and pick your address; you add your work next."
       }
       side={hiring ? "hiring" : "talent"}

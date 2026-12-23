@@ -1,5 +1,6 @@
 "use server";
 
+import { currentSettings } from "@/lib/plans";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { issuesToFieldErrors } from "@/content/form-spec";
@@ -18,7 +19,6 @@ import { applyCvImport } from "@/lib/cv-import/apply";
 import { refreshProjectPreview } from "@/lib/project-preview";
 import { requireAccount } from "@/lib/session";
 import { isPro } from "@/content/billing";
-import { maxTailored } from "@/content/tailor";
 import type { UserRecord } from "@/content/schemas";
 import { saveSetupProfile, skipSetup, type SetupPart } from "@/lib/setup";
 import {
@@ -183,7 +183,9 @@ export async function saveTailoredAction(input: unknown): Promise<ActionResult> 
       await updateTailored(slug, id, rest);
       return id;
     }
-    return (await saveTailored(slug, rest, new Date(), maxTailored(isPro(account)))).id;
+    return (
+      await saveTailored(slug, rest, new Date(), (await currentSettings())[isPro(account) ? "pro" : "free"].savedCvs)
+    ).id;
   });
 }
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { RECRUITER_TRIAL_DAYS } from "@/content/billing";
+import { shownPlans } from "@/lib/plans";
 import { getUserRecord } from "@/lib/accounts";
 import { env } from "@/lib/env";
 import { getRecruiter } from "@/lib/recruiters";
@@ -29,7 +29,7 @@ export default async function OnboardingPage({ searchParams }: Props) {
       title={hiring ? "Set up your hiring account" : "Claim your page"}
       lead={
         hiring
-          ? `Search professionals who chose to be found and see the work behind each profile. Free for ${RECRUITER_TRIAL_DAYS} days, no card needed.`
+          ? `Search professionals who chose to be found and see the work behind each profile. Free for ${(await shownPlans()).recruiter.trialDays} days, no card needed.`
           : "Pick the address clients will visit, then tell us who you are. You fill in projects and photos next."
       }
       side={hiring ? "hiring" : "talent"}

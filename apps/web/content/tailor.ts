@@ -31,6 +31,12 @@ export const PRO_GROQ_DAILY_RUNS = 15;
 
 /** Which daily allowance a run counts against: Pro accounts on the standard engine get a bigger one of their own. */
 export type TailorAllowance = "groq" | "groq-pro" | "claude";
+/** Runs a day for each allowance, as the Owner has set them. */
+export const runsFor = (
+  s: { free: { aiRunsPerDay: number }; pro: { aiRunsPerDay: number; claudeRunsPerDay: number } },
+  allowance: TailorAllowance,
+): number =>
+  allowance === "claude" ? s.pro.claudeRunsPerDay : allowance === "groq-pro" ? s.pro.aiRunsPerDay : s.free.aiRunsPerDay;
 export const allowanceFor = (engine: TailorEngine, pro: boolean): TailorAllowance =>
   engine === "claude" ? "claude" : pro ? "groq-pro" : "groq";
 export const ALLOWANCE_RUNS: Record<TailorAllowance, number> = {

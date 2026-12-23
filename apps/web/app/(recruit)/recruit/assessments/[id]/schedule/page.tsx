@@ -1,3 +1,4 @@
+import { candidateAllowance, currentSettings } from "@/lib/plans";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ScheduleForm } from "@/components/hiring/ScheduleForm";
@@ -28,7 +29,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
     hiring().items(a.id),
   ]);
   const now = new Date();
-  const w = allowanceWindow(recruiter, now);
+  const w = allowanceWindow(recruiter, now, candidateAllowance(await currentSettings()));
   const used = await hiring().invitesSince(email, w.from);
   const invited = new Set(invites.map((i) => i.slug));
   const list = members

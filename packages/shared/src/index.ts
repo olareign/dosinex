@@ -4,3 +4,4 @@ export * from "./email-layout.js";
 export * from "./reminders.js";
 export * from "./billing.js";
 export * from "./admin.js";
+export * from "./platform-settings.js";

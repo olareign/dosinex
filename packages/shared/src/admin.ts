@@ -52,6 +52,8 @@ export const ADMIN_CAPABILITIES = [
   "team.manage",
   "history.view",
   "system.manage",
+  /** Prices, plan limits and which features are on. Owner only: it changes what people pay. */
+  "plans.manage",
 ] as const;
 export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number];
 
