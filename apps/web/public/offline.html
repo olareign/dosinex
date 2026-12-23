@@ -11,12 +11,14 @@
         --bg: #fafafd;
         --ink: #15172b;
         --muted: #565a72;
+        --stem: #21128e;
       }
       @media (prefers-color-scheme: dark) {
         :root {
           --bg: #0c0e1d;
           --ink: #eef0fb;
           --muted: #a9adc6;
+          --stem: #d3c9ff;
         }
       }
       body {
@@ -35,6 +37,9 @@
       }
       main {
         max-width: 22rem;
+      }
+      .stem {
+        fill: var(--stem);
       }
       h1 {
         font-size: 1.5rem;
@@ -59,11 +64,28 @@
   </head>
   <body>
     <main>
-      <svg width="56" height="56" viewBox="0 0 512 512" aria-hidden="true">
+      <svg viewBox="118 58 338 338" width="56" height="56" aria-hidden="true">
+        <defs>
+          <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="280" y1="90" x2="340" y2="364">
+            <stop offset="0" stop-color="#7249f4" />
+            <stop offset="1" stop-color="#4b20f0" />
+          </linearGradient>
+          <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="150" y1="160" x2="165" y2="295">
+            <stop offset="0" stop-color="#a481f4" />
+            <stop offset="1" stop-color="#7244f4" />
+          </linearGradient>
+        </defs>
         <path
-          fill="#5b3fe6"
-          fill-rule="evenodd"
-          d="M40 62Q40 44 58 44H256A211 211 0 0 1 256 466H58Q40 466 40 448V258L146 192V318Q146 350 178 350H256A95 95 0 0 0 256 160H178L40 236Z"
+          d="M173.5 90H309A137 137 0 0 1 309 364H248.5Q241.5 364 245.3 358L284 301.5Q288 296 298 296H303.5A69.5 69.5 0 0 0 303.5 157H232Q217.5 157 207 144.3L169 96Q165 90 173.5 90Z"
+          fill="url(#a)"
+        />
+        <path
+          d="M147.5 159.5H209C222 159.5 228 171 221 182L144.5 292.5Q138.5 298 138.5 289V168.5Q138.5 159.5 147.5 159.5Z"
+          fill="url(#b)"
+        />
+        <path
+          d="M224 230H250C276 230 288 254 275.5 274L217.5 357Q213.5 363.5 206 363.5H134Q125.5 363.5 131 354.5L207.5 243.5Q214 230 224 230Z"
+          class="stem"
         />
       </svg>
       <h1>You're offline</h1>

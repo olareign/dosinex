@@ -12,10 +12,11 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#fafafd",
     theme_color: "#fafafd",
+    // Raise `v` when the artwork changes: phones only refresh an installed icon when its address is new.
     icons: [
-      { src: "/brand/app-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/brand/app-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/brand/app-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/brand/app-192.png?v=2", sizes: "192x192", type: "image/png" },
+      { src: "/brand/app-512.png?v=2", sizes: "512x512", type: "image/png" },
+      { src: "/brand/app-maskable-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
