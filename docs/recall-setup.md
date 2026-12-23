@@ -52,6 +52,10 @@ New project from this repository, root directory `apps/recall-web`, with "Includ
 | `DOSINEX_URL` | the staging address of Dosinex |
 | `DEMO_ENABLED` | `true` |
 
+The staging project keeps these settings under Production, and its short address shows the project's Production deployment. A
+push to `staging` only makes a preview, so afterwards deploy the `staging` branch to that project's Production. The live site is
+a different project and is not affected.
+
 ## 5. Dosinex
 
 On Dosinex web: `RECALL_URL` (the address from step 4), `RECALL_API_URL` (the address from step 3) and `RECALL_SHARED_SECRET`. On the Dosinex API: `RECALL_SHARED_SECRET`.
@@ -83,5 +87,7 @@ The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`,
 - The on-device listener with one recorded clip in Chrome on a laptop.
 - The API's Docker image builds on Render, and the web app builds on Vercel (2026-12-23). The API stops at start-up until its
   secrets are set, as intended.
+
+- On staging (2026-12-23): the landing page, prices, sign-in page and demo, opened in a real browser.
 
 Not verified: sign-in between the two hosted apps, Neon itself, answers written by Claude, phones and real microphones.
