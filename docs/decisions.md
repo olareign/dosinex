@@ -161,3 +161,13 @@ Owner agreed to the five recommendations.
 | AI for picture-only CVs | Claude reads the PDF pages directly (the whole file, contact details included); 3 a day per account, failing closed | Owner chose Groq + Claude; paid call |
 | Guardrails | Every AI value must be found in the CV's text or it is dropped; impossible values fall back to the rules (the name as location or headline, years that are not years, reversed years); boxes where AI and rules disagree are marked "Check this" | The AI sorts, never invents; the person reviews every box |
 | Privacy | The upload screen says what is sent; privacy policy and FAQ updated | Owner chose "strip contacts and tell them" |
+
+## Dosinex Recall: a separate product (23 Dec 2026, plan only)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Product | Interview practice and visible live help, sold on its own plan with the same Dosinex account | Owner |
+| Code | `apps/recall-web`, `apps/recall-api`, `packages/recall` and its own database; talks to `apps/api` through a small internal API | Owner: must not break the current code base |
+| Career memory | A prompt people run in their own AI first; one MCP server for Claude, ChatGPT and Gemini later | Owner; the prompt works everywhere, MCP depends on plan and country |
+
+Full plan: [recall.md](recall.md). Nothing is built yet.
