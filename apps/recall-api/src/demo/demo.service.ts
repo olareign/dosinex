@@ -1,0 +1,127 @@
+import { randomUUID } from "node:crypto";
+import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
+import type { SessionStart } from "@dosinex/recall";
+import { type Account, AuthService } from "../auth/auth.js";
+import { ENV, type Env } from "../config/config.js";
+import { CuesService } from "../cues/cues.service.js";
+import { Database } from "../database/database.js";
+import { SharesService } from "../dosinex/shares.service.js";
+import { MemoryService } from "../memory/memory.service.js";
+import { SortWorker } from "../memory/sort-worker.js";
+import { PracticeService } from "../practice/practice.service.js";
+import { notFound } from "../problem.js";
+import { DEMO_ANSWERS, DEMO_HISTORY, DEMO_JOBS, DEMO_PASTE_LATER } from "./seed.js";
+
+/**
+ * A demo is a real account flagged `is_demo`, filled through the same services everyone uses. Each visitor gets their
+ * own, so nobody sees what another visitor typed, and it is deleted after a day. Providers keeps it off the outside.
+ */
+@Injectable()
+export class DemoService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private timer: NodeJS.Timeout | undefined;
+  constructor(
+    @Inject(Database) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(MemoryService) private readonly memory: MemoryService,
+    @Inject(SortWorker) private readonly worker: SortWorker,
+    @Inject(SharesService) private readonly shares: SharesService,
+    @Inject(PracticeService) private readonly practices: PracticeService,
+    @Inject(CuesService) private readonly cues: CuesService,
+  ) {}
+
+  onApplicationBootstrap() {
+    if (this.env.NODE_ENV === "test") return;
+    this.timer = setInterval(() => void this.sweep().catch(() => console.error("[demo] sweep failed")), 3_600_000);
+    this.timer.unref();
+  }
+  onApplicationShutdown() {
+    clearInterval(this.timer);
+  }
+  async sweep() {
+    await this.db.system((q) =>
+      q.query("delete from accounts where is_demo and created_at < now() - interval '1 day'"),
+    );
+  }
+
+  async enter(): Promise<SessionStart> {
+    if (!this.env.DEMO_ENABLED) throw notFound("The demo");
+    const [row] = await this.db.system((q) =>
+      q.query<{ id: string; email: string; name: string }>(
+        "insert into accounts (email, name, is_demo) values ($1, 'Tobi Adeyemi', true) returning id, email, name",
+        [`demo-${randomUUID()}@recall.invalid`],
+      ),
+    );
+    const account: Account = { ...row!, isDemo: true };
+    try {
+      await this.fill(account);
+    } catch (err) {
+      await this.auth.erase(account.id);
+      throw err;
+    }
+    return this.db.system((q) => this.auth.open(q, account.id, 1));
+  }
+
+  async reset(me: Account): Promise<{ ok: true }> {
+    if (!this.env.DEMO_ENABLED || !me.isDemo) throw notFound();
+    await this.db.as(me.id, async (q) => {
+      for (const t of ["imports", "cues", "practices", "items", "shares", "usage_days"])
+        await q.query(`delete from ${t} where account_id = $1`, [me.id]);
+    });
+    await this.fill(me);
+    return { ok: true };
+  }
+
+  private async fill(me: Account) {
+    const sorted = async (text: string, source: string) => {
+      const r = await this.memory.paste(me, { text, source });
+      await this.worker.drain();
+      return r.import.id;
+    };
+    await sorted(DEMO_HISTORY, "ChatGPT");
+    await this.shares.share(me, { ids: ["main"] });
+    const waiting = await this.memory.items(me, { state: "waiting", pageSize: 50 });
+    for (const i of waiting.items)
+      await this.memory.setState(me, i.id, { state: i.title === "Football on Sundays" ? "removed" : "kept" });
+    // Left for the visitor to check: one clash, one guess, and a few plain ones.
+    await sorted(DEMO_PASTE_LATER, "Claude");
+
+    const stories = await this.memory.items(me, { state: "kept", kind: "story", pageSize: 50 });
+    for (const s of stories.items.slice(0, 2)) await this.cues.fromItem(me, { itemId: s.id });
+
+    const ages = [9, 4, 0];
+    for (const [n, job] of DEMO_JOBS.entries()) {
+      const p = await this.practices.create(me, { key: `seed-${randomUUID()}`, ...job });
+      const answers = DEMO_ANSWERS[n] ?? [];
+      let now = p;
+      for (const a of answers) {
+        const question = p.questions.find((x) => x.item?.title === a.about);
+        if (!question) continue;
+        for (const text of a.tries)
+          now = await this.practices.answer(me, question.id, {
+            key: `seed-${randomUUID()}`,
+            text,
+            seconds: Math.round(text.split(/\s+/).length / 2.3),
+            how: "spoken",
+          });
+        if (a.save) {
+          const last = now.questions.find((x) => x.id === question.id)?.answers.at(-1);
+          if (last) await this.practices.save(me, last.id);
+        }
+      }
+      if (n < DEMO_JOBS.length - 1) await this.practices.finish(me, p.id);
+      // Spread over the past days, so the history looks lived in.
+      await this.db.as(me.id, async (q) => {
+        await q.query(
+          "update practices set created_at = now() - make_interval(days => $3) where id = $1 and account_id = $2",
+          [p.id, me.id, ages[n] ?? 0],
+        );
+        await q.query(
+          "update answers set created_at = created_at - make_interval(days => $3) where account_id = $2 and question_id in (select id from questions where practice_id = $1)",
+          [p.id, me.id, ages[n] ?? 0],
+        );
+      });
+    }
+    await this.db.as(me.id, (q) => q.query("delete from usage_days where account_id = $1", [me.id]));
+  }
+}

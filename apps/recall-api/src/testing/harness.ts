@@ -1,0 +1,132 @@
+import type { INestApplication } from "@nestjs/common";
+import type { CvFacts, CvList, SessionStart } from "@dosinex/recall";
+import { signToken } from "@dosinex/recall/tokens";
+import { createApp } from "../create-app.js";
+import { Database } from "../database/database.js";
+import type { DosinexPort } from "../dosinex/dosinex.port.js";
+import type { Brain } from "../brain/brain.js";
+import { SortWorker } from "../memory/sort-worker.js";
+
+export const SECRETS = { web: "w".repeat(40), shared: "d".repeat(40) };
+export const STATE = "s".repeat(32);
+export const TESTERS = ["ada@example.com", "ben@example.com"];
+
+export type Reply<T> = { status: number; body: T };
+export type Caller = {
+  get<T = any>(path: string): Promise<Reply<T>>;
+  post<T = any>(path: string, body?: unknown): Promise<Reply<T>>;
+  patch<T = any>(path: string, body?: unknown): Promise<Reply<T>>;
+  del<T = any>(path: string): Promise<Reply<T>>;
+};
+
+/** Dosinex as Recall sees it: each person's CVs, and one published page. Counts what was read. */
+export class StubDosinex implements DosinexPort {
+  lists: Record<string, CvList> = {};
+  facts: Record<string, Record<string, CvFacts>> = {};
+  pages: Record<string, CvFacts> = {};
+  down = false;
+  reads: string[] = [];
+  private up() {
+    if (this.down) throw new Error("down");
+  }
+  async list(email: string) {
+    this.up();
+    return this.lists[email] ?? { page: null, cvs: [] };
+  }
+  async cv(email: string, id: string) {
+    this.up();
+    this.reads.push(`${email}:${id}`);
+    return this.facts[email]?.[id] ?? null;
+  }
+  async page(_email: string, slug: string) {
+    this.up();
+    this.reads.push(`page:${slug}`);
+    return this.pages[slug] ?? null;
+  }
+}
+
+export type Harness = Awaited<ReturnType<typeof startApp>>;
+
+export async function startApp(over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort } = {}) {
+  const app: INestApplication = await createApp(
+    {
+      NODE_ENV: "test",
+      DATABASE_URL: "pglite:memory",
+      RECALL_WEB_SECRET: SECRETS.web,
+      DOSINEX_SHARED_SECRET: SECRETS.shared,
+      DOSINEX_API_URL: "http://dosinex.test",
+      RECALL_TESTERS: TESTERS.join(","),
+      DEMO_ENABLED: "true",
+      RATE_LIMIT: "100000",
+      ...over.env,
+    },
+    { brain: over.brain, dosinex: over.dosinex },
+  );
+  await app.listen(0, "127.0.0.1");
+  const base = (await app.getUrl()).replace("[::1]", "127.0.0.1");
+
+  const call = async (method: string, path: string, body: unknown, headers: Record<string, string>) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { "Content-Type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : undefined };
+  };
+  const as = (token: string | null, web: string | null = SECRETS.web): Caller => {
+    const headers = {
+      ...(web !== null && { "x-recall-web": web }),
+      ...(token !== null && { Authorization: `Bearer ${token}` }),
+    };
+    return {
+      get: (p) => call("GET", p, undefined, headers),
+      post: (p, b = {}) => call("POST", p, b, headers),
+      patch: (p, b = {}) => call("PATCH", p, b, headers),
+      del: (p) => call("DELETE", p, undefined, headers),
+    };
+  };
+  const handoff = (email: string, over: object = {}) =>
+    signToken({ aud: "recall-handoff", sub: email, name: "Ada Obi", state: STATE, secret: SECRETS.shared, ...over });
+  const signIn = async (email: string) => {
+    const r = await as(null).post<SessionStart>("/v1/auth/handoff", { token: handoff(email), state: STATE });
+    if (r.status !== 201) throw new Error(`sign-in answered ${r.status}`);
+    return Object.assign(as(r.body.token), { token: r.body.token });
+  };
+  return {
+    app,
+    as,
+    handoff,
+    signIn,
+    db: app.get(Database),
+    drain: () => app.get(SortWorker).drain(),
+    close: () => app.close(),
+  };
+}
+
+export const HISTORY = `## 1. Roles
+### Backend engineer
+Organisation: Kudi Pay
+Dates: 2021 to 2025
+Looked after payouts for 400 sellers.
+Source: I told you
+
+## 2. Projects
+### One login for the seller app
+Moved the seller app to one login. I wrote the token service in Go. Sign-in complaints fell by 60%.
+Source: seen in our work
+
+## 3. Skills and tools
+### PostgreSQL
+Used daily for four years, mostly on the ledger.
+Source: you are inferring
+
+## 4. Decisions and problems
+### The night payouts ran twice
+The payout job restarted and some sellers were paid twice. I stopped the queue first, so nothing else could go out. I found that a payout had no key of its own, and added one. It has not happened again. I learned to test restarts on purpose.
+Source: I told you
+
+## 5. Working style and goals
+### Calm on call
+Not known
+`;

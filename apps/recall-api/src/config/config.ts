@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+const flag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((v) => v === "true");
+const secret = (name: string) =>
+  z.string({ error: `${name} is required` }).min(32, `${name} must be at least 32 characters (openssl rand -hex 32)`);
+
+/** Every setting Recall's API reads, checked once at start-up. */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().default(3017),
+    /** Postgres, or `pglite:memory` / `pglite:<folder>` to run on this computer without a server. */
+    DATABASE_URL: z
+      .string({ error: "DATABASE_URL is required" })
+      .regex(/^(postgres(ql)?:\/\/|pglite:)/, "DATABASE_URL must start with postgres:// (or pglite: in development)"),
+    /** Only Recall's web server knows this; requests without it are refused. */
+    RECALL_WEB_SECRET: secret("RECALL_WEB_SECRET"),
+    /** Shared with Dosinex only: signs hand-overs and Recall's questions to Dosinex. */
+    DOSINEX_SHARED_SECRET: secret("DOSINEX_SHARED_SECRET"),
+    DOSINEX_API_URL: z.url("DOSINEX_API_URL is required (the address of the Dosinex API)"),
+    /** The private test: who may come in, separated by commas. */
+    RECALL_TESTERS: z
+      .string()
+      .default("")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    DEMO_ENABLED: flag,
+    /** Without a key, questions and feedback come from built-in rules. */
+    ANTHROPIC_API_KEY: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v || undefined),
+    ANTHROPIC_MODEL: z.string().trim().default("claude-sonnet-5-6"),
+    /** Requests a minute for one session. */
+    RATE_LIMIT: z.coerce.number().int().min(1).default(120),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "production" && env.DATABASE_URL.startsWith("pglite:"))
+      ctx.addIssue({
+        code: "custom",
+        path: ["DATABASE_URL"],
+        message: "pglite is for development; use Postgres in production",
+      });
+  });
+export type Env = z.infer<typeof envSchema>;
+
+/** Parses the settings, or throws one error naming every problem (never the values). */
+export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (parsed.success) return parsed.data;
+  throw new Error(
+    `Invalid configuration: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+  );
+}
+export const ENV = Symbol("ENV");
