@@ -116,7 +116,7 @@ const watchTheme = (cb: () => void) => {
   o.observe(document.documentElement, { attributeFilter: ["data-theme"] });
   return () => o.disconnect();
 };
-export function ThemeButton() {
+export function ThemeButton({ className = "btn icon" }: { className?: string }) {
   const dark = useSyncExternalStore(
     watchTheme,
     () => document.documentElement.dataset.theme === "dark",
@@ -125,7 +125,7 @@ export function ThemeButton() {
   return (
     <button
       type="button"
-      className="btn icon"
+      className={className}
       aria-label={dark ? "Use light colours" : "Use dark colours"}
       onClick={() => {
         const next = dark ? "light" : "dark";

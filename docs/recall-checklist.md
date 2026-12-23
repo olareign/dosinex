@@ -132,7 +132,7 @@ Then live listening:
 
 - [ ] Sign-up for Recall alone, with no portfolio address asked for
 - [ ] Product access table, passes, checkout and receipts through Dosinex; prices agreed
-- [ ] Landing page and pricing page as approved, in dollars and naira, light and dark
+- [x] Landing page and pricing page, in dollars and naira, light and dark (`apps/recall-web/components/site`). Prices come from the admin settings; the buttons say "On sale soon". Sample quotes are hidden on the live site until testers give real ones
 - [x] Admin: people, usage and cost, limits and prices (`apps/recall-api/src/admin`). Income waits for payments
 - [ ] A cap on paid backup speech for each pass, enforced on the server
 - [ ] Product menu, Plan page, privacy notice and terms

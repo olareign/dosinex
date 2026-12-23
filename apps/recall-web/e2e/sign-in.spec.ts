@@ -10,7 +10,7 @@ const as = (request: import("@playwright/test").APIRequestContext, email: string
 
 test("an invited person signs in through Dosinex, shares a CV, stops and leaves", async ({ page, request }) => {
   await as(request, "ada@example.com");
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
   await expect(page.getByText("This is a demo")).toBeHidden();
@@ -42,7 +42,7 @@ test("an invited person signs in through Dosinex, shares a CV, stops and leaves"
   await page.getByRole("button", { name: "Delete my Recall account" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByText("everything in it are deleted")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
   await page.goto("/memory");
@@ -51,7 +51,7 @@ test("an invited person signs in through Dosinex, shares a CV, stops and leaves"
 
 test("someone who is not invited can ask for access, and an admin lets them in", async ({ page, request }) => {
   await as(request, "stranger@example.com");
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page.getByText("not on the list yet")).toBeVisible();
   await page.getByRole("button", { name: "Ask for access" }).click();

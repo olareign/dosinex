@@ -16,14 +16,14 @@ export const currentPerson = cache(async (): Promise<Me | null> => {
   }
 });
 export async function requirePerson(): Promise<Me> {
-  return (await currentPerson()) ?? redirect("/?ended=1");
+  return (await currentPerson()) ?? redirect("/sign-in?ended=1");
 }
 /** Reads for a page: signed out goes to the front door, something gone shows the 404 page, the rest the error page. */
 export async function load<T>(path: string): Promise<T> {
   try {
     return await api<T>(path);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) redirect("/?ended=1");
+    if (err instanceof ApiError && err.status === 401) redirect("/sign-in?ended=1");
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }

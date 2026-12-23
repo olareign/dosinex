@@ -225,3 +225,6 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Closing an account | An invitation stays without the name; every other record of the person goes | The invitation belongs to the admin who gave it |
 | Roles | Owner all; manager access and help; support help; finance cost, with names but no emails | Follows the existing role rules |
 | Income | Not shown until passes are on sale | No invented figures |
+| Public pages | `/` and `/pricing` are the landing pages and `/sign-in` is the way in. Someone already signed in goes straight to the app | Owner asked for its own landing page |
+| Sample quotes | Shown with a "Sample" label on staging, never when `DOSINEX_URL` is dosinex.com | No invented testimonials |
+| Prices on the pages | Read from the admin settings, kept for five minutes, with the shipped prices while the API wakes up | One place to change a price |

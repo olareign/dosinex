@@ -1,102 +1,94 @@
-import { ArrowRight, Info } from "lucide-react";
-import Image from "next/image";
-import type { OpenDoor } from "@dosinex/recall";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { DemoButton } from "@/components/demo-button";
-import { Logo } from "@/components/shell";
-import { ThemeButton } from "@/components/ui";
-import { askForAccess, continueWithDosinex } from "@/lib/actions";
-import { api, ASK } from "@/lib/api";
+import { Contours } from "@/components/site/art";
+import { Facts, Frame, GoodToKnow, Prices } from "@/components/site/frame";
+import { type Quote, Quotes } from "@/components/site/quotes";
+import { Bring, CueWords, Features, Steps, Welcome } from "@/components/site/scenes";
 import { env } from "@/lib/env";
+import { frontDoor } from "@/lib/front-door";
 import { currentPerson } from "@/lib/session";
 
-const NOTICE: Record<string, string> = {
-  ended: "You are signed out. Sign in to carry on.",
-  closed: "Recall is in a private test, and this account is not on the list yet.",
-  asked: "You are on the waiting list. Sign in again once we have let you in.",
-  shut: "Recall is not open for this account. What you saved is still kept.",
-  again: "That sign-in link was already used or too old. Please sign in again.",
-  away: "Recall did not answer. Try again in a minute.",
-  deleted: "Your Recall account and everything in it are deleted. Your Dosinex account has not changed.",
-};
+/** Placeholders to show the design. A sample never appears on the live site: replace each with a real tester's words. */
+const QUOTES: Quote[] = [
+  {
+    text: "I stopped freezing on the first question. My own stories were already there.",
+    name: "Tester’s name",
+    role: "Product designer",
+    photo: "/site/t1.jpg",
+    sample: true,
+  },
+  {
+    text: "It told me I kept leaving out the result. I fixed that in one evening.",
+    name: "Tester’s name",
+    role: "Data analyst",
+    photo: "/site/t2.jpg",
+    sample: true,
+  },
+  {
+    text: "Four cue words beside the call. That was all I needed.",
+    name: "Tester’s name",
+    role: "Sales lead",
+    photo: "/site/t4.jpg",
+    sample: true,
+  },
+  {
+    text: "It only used what I’ve really done, so I never felt like I was acting.",
+    name: "Tester’s name",
+    role: "Project manager",
+    photo: "/site/t3.jpg",
+    sample: true,
+  },
+  {
+    text: "I practised at midnight before a morning interview and walked in calm.",
+    name: "Tester’s name",
+    role: "Operations manager",
+    photo: "/site/t5.jpg",
+    sample: true,
+  },
+];
+const QUESTIONS = [
+  [
+    "Does Recall make up answers for me?",
+    "No. It works from what you’ve told it. If a question falls outside your memory, it suggests an approach and labels it clearly.",
+  ],
+  [
+    "Who can see my stories and recordings?",
+    "Only you. Our support team can’t open them, and you can delete one story or everything whenever you like.",
+  ],
+  [
+    "Do I need a Dosinex portfolio?",
+    "No. Recall works on its own. If you have a Dosinex page, you can choose which of your CVs to share with Recall.",
+  ],
+  [
+    "Can I use it during an interview?",
+    "Your cue words can sit beside the call. Check what your interviewer allows first. Cues are on your screen, so anyone you share it with can see them.",
+  ],
+] as const;
 
-/** Apart from the rest of the page, so the front door never waits for the API. */
-async function Explore() {
-  if (!env().DEMO_ENABLED) return null;
-  const open = await api<OpenDoor>("/v1/open").catch(() => null);
-  if (!open?.demo) return null;
+export default async function LandingPage() {
+  const [person, door] = await Promise.all([currentPerson().catch(() => null), frontDoor()]);
+  if (person) redirect("/home");
+  const { DOSINEX_URL } = env();
+  const quotes = QUOTES.filter((q) => !q.sample || !door.live);
   return (
-    <section className="stack tight" aria-labelledby="explore">
-      <h2 id="explore">Explore Recall</h2>
-      <p className="mut">Look around as a made-up engineer called Tobi. No sign-up.</p>
-      <DemoButton />
-    </section>
-  );
-}
-
-export default async function FrontDoor({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const query = await searchParams;
-  const notice = Object.keys(NOTICE).find((k) => query[k] !== undefined);
-  // The front door opens even when the API is away.
-  if (!notice && (await currentPerson().catch(() => null))) redirect("/home");
-  const mayAsk = notice === "closed" && (await cookies()).has(ASK);
-  return (
-    <main className="door">
-      <div className="in">
-        <div className="row">
-          <Logo href="/" />
-          <ThemeButton />
-        </div>
-        <div className="mid">
-          <h1>Remember your best work when it counts</h1>
-          <p className="mut" style={{ fontSize: 17 }}>
-            Practise out loud with questions about your own stories, then keep short cues beside you.
-          </p>
-          {notice && (
-            <p className={`note ${notice === "deleted" || notice === "asked" ? "okn" : "warnn"}`} role="status">
-              <Info size={18} aria-hidden />
-              {NOTICE[notice]}
-            </p>
-          )}
-          {mayAsk && (
-            <form action={askForAccess}>
-              <button className="btn primary" type="submit" style={{ width: "100%", minHeight: 52 }}>
-                Ask for access
-              </button>
-            </form>
-          )}
-          <form action={continueWithDosinex}>
-            <button className={mayAsk ? "btn" : "btn primary"} type="submit" style={{ width: "100%", minHeight: 52 }}>
-              Continue with Dosinex <ArrowRight size={18} aria-hidden />
-            </button>
-          </form>
-          <Suspense fallback={null}>
-            <Explore />
-          </Suspense>
-        </div>
-        <p className="mut small">Private test. What you add is private to you, and you can delete it any time.</p>
-      </div>
-      <div className="pic">
-        <Image
-          src="/people/practice.jpg"
-          alt="A woman smiling at her laptop while she practises"
-          fill
-          sizes="50vw"
-          priority
-        />
-        <div className="over">
-          <p className="small" style={{ color: "#5c5e78" }}>
-            Question 2 of 5
-          </p>
-          <p style={{ fontSize: 19, fontWeight: 500 }}>Tell me about a time something broke and you had to fix it.</p>
-        </div>
-      </div>
-    </main>
+    <Frame here="/" dosinex={DOSINEX_URL} passes={door.passes} top={<Welcome demo={door.demo} />}>
+      <Facts />
+      <Features />
+      <CueWords />
+      <Steps />
+      {quotes.length > 0 && (
+        <section className="sec say" aria-label="What people say">
+          <Contours />
+          <div className="w">
+            <div className="sh">
+              <h2>What it feels like to be ready</h2>
+            </div>
+          </div>
+          <Quotes quotes={quotes} />
+        </section>
+      )}
+      <Bring dosinex={DOSINEX_URL} />
+      <Prices passes={door.passes} title />
+      <GoodToKnow items={QUESTIONS} />
+    </Frame>
   );
 }

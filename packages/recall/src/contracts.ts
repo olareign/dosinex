@@ -1,3 +1,4 @@
+import type { RecallSettings } from "./admin.js";
 import { z } from "zod";
 
 /* The one description of every request and answer between Recall's web app and its API. */
@@ -298,7 +299,8 @@ export type Me = {
   features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean };
 };
 /** What the front page may offer before anyone signs in. */
-export type OpenDoor = { demo: boolean };
+/** What anyone may know before signing in. */
+export type OpenDoor = { demo: boolean; passes: RecallSettings["passes"] };
 export type SessionStart = { token: string; expiresAt: string };
 export type Home = {
   practices: number;

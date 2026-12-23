@@ -27,7 +27,7 @@ test.afterEach(async ({ request }) => {
 
 test("switching things off is said in words, and answers can still be typed", async ({ page, request }) => {
   await request.get("http://localhost:3118/as?email=cara@example.com");
-  await page.goto("/");
+  await page.goto("/sign-in");
   await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
@@ -52,6 +52,8 @@ test("switching things off is said in words, and answers can still be typed", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Be ready for every interview question" })).toBeVisible();
+  await page.goto("/sign-in");
   await expect(page.getByRole("button", { name: "Continue with Dosinex" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try the demo" })).toBeHidden();
 });

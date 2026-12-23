@@ -27,7 +27,7 @@ async function run<T>(job: () => Promise<T>, refresh = true): Promise<Result<T>>
     return { ok: true, data };
   } catch (err) {
     if (err instanceof ApiError) {
-      if (err.status === 401) redirect("/?ended=1");
+      if (err.status === 401) redirect("/sign-in?ended=1");
       return { ok: false, ...err.problem };
     }
     throw err;
@@ -48,13 +48,13 @@ export async function continueWithDosinex(): Promise<void> {
 export async function askForAccess(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(ASK)?.value;
-  let to = "/?asked=1";
+  let to = "/sign-in?asked=1";
   try {
     await post("/v1/auth/ask", { token });
     jar.delete(ASK);
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
-    to = err.status === 401 ? "/?again=1" : "/?away=1";
+    to = err.status === 401 ? "/sign-in?again=1" : "/sign-in?away=1";
   }
   redirect(to);
 }
@@ -78,7 +78,7 @@ export async function deleteAccount(): Promise<Result> {
   const r = await run(() => api<undefined>("/v1/me", { method: "DELETE" }), false);
   if (!r.ok) return r;
   (await cookies()).delete(SESSION);
-  redirect("/?deleted=1");
+  redirect("/sign-in?deleted=1");
 }
 
 // ── Memory ──────────────────────────────────────────────────────────────────

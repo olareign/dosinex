@@ -1,6 +1,7 @@
 import type { OpenDoor } from "@dosinex/recall";
 import { Body, Controller, Delete, Get, HttpCode, Inject, Post } from "@nestjs/common";
 import { DemoService } from "../demo/demo.service.js";
+import { SettingsService } from "../settings.js";
 import { type Account, AuthService, BeforeSignIn, Me, Token } from "./auth.js";
 
 @Controller("v1")
@@ -8,6 +9,7 @@ export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(DemoService) private readonly demo: DemoService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
   @BeforeSignIn() @Post("auth/handoff") handoff(@Body() body: { token?: unknown; state?: unknown }) {
     return this.auth.handoff(body?.token, body?.state);
@@ -16,7 +18,8 @@ export class AuthController {
     return this.auth.ask(body?.token);
   }
   @BeforeSignIn() @Get("open") async open(): Promise<OpenDoor> {
-    return { demo: await this.demo.isOpen() };
+    const [demo, saved] = await Promise.all([this.demo.isOpen(), this.settings.read()]);
+    return { demo, passes: saved.settings.passes };
   }
   @BeforeSignIn() @Post("auth/demo") enterDemo() {
     return this.demo.enter();

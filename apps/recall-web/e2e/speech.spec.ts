@@ -9,7 +9,7 @@ test("a spoken answer becomes words on this device", async ({ page }) => {
   test.setTimeout(300_000);
   const sent: string[] = [];
   page.on("request", (r) => r.method() === "POST" && sent.push(`${r.url()} ${r.postData()?.length ?? 0}`));
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await page.getByRole("link", { name: "Carry on with your practice" }).click();
   await expect(page.getByText(/^Question \d/)).toBeVisible();

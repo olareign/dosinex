@@ -1,0 +1,25 @@
+import "server-only";
+import { DEFAULT_RECALL_SETTINGS, type RecallSettings } from "@dosinex/recall/admin";
+import type { OpenDoor } from "@dosinex/recall";
+import { env } from "./env";
+
+/**
+ * What the public pages need from the API: is the demo open, and today's prices. Kept for five minutes. The pages never
+ * wait long for it: while the API is waking up they show the prices Recall ships with.
+ */
+export async function frontDoor(): Promise<{ demo: boolean; passes: RecallSettings["passes"]; live: boolean }> {
+  const { RECALL_API_URL, RECALL_WEB_SECRET, DEMO_ENABLED, DOSINEX_URL } = env();
+  const door = await fetch(new URL("/v1/open", RECALL_API_URL), {
+    headers: { "x-recall-web": RECALL_WEB_SECRET, "x-client-ip": "public-pages" },
+    next: { revalidate: 300 },
+    signal: AbortSignal.timeout(1500),
+  }).then(
+    async (r) => (r.ok ? ((await r.json()) as OpenDoor) : null),
+    () => null,
+  );
+  return {
+    demo: DEMO_ENABLED && (door?.demo ?? true),
+    passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
+    live: new URL(DOSINEX_URL).hostname === "dosinex.com",
+  };
+}

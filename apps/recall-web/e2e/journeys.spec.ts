@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 const ANSWER =
   "One night our payout job restarted and some sellers were paid twice. I stopped the queue first. Then I added a key to every payout. It has not happened again, and I learned to test restarts on purpose.";
 const demo = async (page: Page) => {
-  await page.goto("/");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible();
 };

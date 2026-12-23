@@ -30,10 +30,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (err) {
     if (err instanceof ApiError) {
       const { code, ask } = err.problem;
-      if (code === "ASKED") return go("/?asked=1");
-      if (code !== "NOT_OPEN") return go(err.status === 401 ? "/?again=1" : "/?away=1");
-      if (!ask) return go("/?shut=1");
-      const res = go("/?closed=1");
+      if (code === "ASKED") return go("/sign-in?asked=1");
+      if (code !== "NOT_OPEN") return go(err.status === 401 ? "/sign-in?again=1" : "/sign-in?away=1");
+      if (!ask) return go("/sign-in?shut=1");
+      const res = go("/sign-in?closed=1");
       res.cookies.set(ASK, ask, cookieOptions(900));
       return res;
     }
