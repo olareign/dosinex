@@ -88,7 +88,7 @@ export default async function LandingPage() {
           <Quotes quotes={quotes} />
         </section>
       )}
-      <Bring dosinex={DOSINEX_URL} />
+      <Bring dosinex={DOSINEX_URL} connect={door.connect} />
       <Prices passes={door.passes} title />
       <GoodToKnow items={QUESTIONS} />
     </Frame>

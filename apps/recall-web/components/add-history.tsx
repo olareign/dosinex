@@ -1,7 +1,7 @@
 "use client";
 
 import { type ImportResult, PASTE_MAX, PasteInput } from "@dosinex/recall";
-import { Check, Copy, FileText, Upload } from "lucide-react";
+import { Check, Copy, FileText, Link2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -13,7 +13,7 @@ import { Field, Spinner, useJob } from "./ui";
 
 const SOURCES = ["ChatGPT", "Claude", "Codex", "Another AI app"] as const;
 
-export function AddHistory({ prompt }: { prompt: string }) {
+export function AddHistory({ prompt, connect }: { prompt: string; connect: boolean }) {
   const { busy, run } = useJob();
   const { toast } = useFeedback();
   const router = useRouter();
@@ -120,6 +120,15 @@ export function AddHistory({ prompt }: { prompt: string }) {
         </section>
       </div>
       <div className="stack">
+        {connect && (
+          <section className="card stack" aria-labelledby="direct">
+            <h2 id="direct">Skip the copying</h2>
+            <p className="mut">Connect Claude, ChatGPT or Codex once, and it can send your history here itself.</p>
+            <Link className="btn soft" href="/account#apps">
+              <Link2 size={17} aria-hidden /> Connect an AI app
+            </Link>
+          </section>
+        )}
         <section className="card stack" aria-labelledby="cv">
           <h2 id="cv">Your CV</h2>
           <p className="mut">Use the ones on your Dosinex page, or send a PDF or Word file.</p>

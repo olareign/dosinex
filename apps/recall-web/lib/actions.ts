@@ -1,6 +1,7 @@
 "use server";
 
 import type {
+  ConnectGo,
   Cue,
   DosinexCvs,
   ImportRecord,
@@ -10,11 +11,11 @@ import type {
   SessionStart,
   ShareResult,
 } from "@dosinex/recall";
-import { FILE_MAX_BYTES } from "@dosinex/recall";
+import { ConnectAskId, FILE_MAX_BYTES } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, ApiError, ASK, cookieOptions, SESSION, STATE } from "./api";
+import { api, ApiError, ASK, CONNECT, cookieOptions, SESSION, STATE } from "./api";
 import { env } from "./env";
 import type { Result } from "./result";
 
@@ -40,8 +41,18 @@ const id = (v: string) => encodeURIComponent(v);
 
 /** Sends the person to Dosinex to prove who they are. The random state comes back with them and must match. */
 export async function continueWithDosinex(): Promise<void> {
+  await toDosinex();
+}
+/** The same, then back to the AI app that is waiting for an answer. */
+export async function signInToConnect(ask: string): Promise<void> {
+  await toDosinex(ConnectAskId.safeParse(ask).data);
+}
+async function toDosinex(connect?: string): Promise<never> {
   const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-  (await cookies()).set(STATE, state, cookieOptions(600));
+  const jar = await cookies();
+  jar.set(STATE, state, cookieOptions(600));
+  if (connect) jar.set(CONNECT, connect, cookieOptions(600));
+  else jar.delete(CONNECT);
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
 }
 /** Puts the person Dosinex just vouched for on the waiting list. */
@@ -137,6 +148,16 @@ export async function refreshShare(shareId: string): Promise<Result<ShareResult>
 }
 export async function stopShare(shareId: string, forget: boolean): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/dosinex/shares/${id(shareId)}?forget=${forget}`, { method: "DELETE" }));
+}
+
+// ── AI apps ─────────────────────────────────────────────────────────────────
+
+/** Says yes or no to an AI app. The person's own browser then carries the answer back. */
+export async function answerConnect(ask: string, allow: boolean): Promise<Result<ConnectGo>> {
+  return run(() => post(`/v1/connect/${id(ask)}`, { allow }), false);
+}
+export async function removeConnection(connectionId: string): Promise<Result<undefined>> {
+  return run(() => api<undefined>(`/v1/connections/${id(connectionId)}`, { method: "DELETE" }));
 }
 
 // ── Practice and cues ───────────────────────────────────────────────────────

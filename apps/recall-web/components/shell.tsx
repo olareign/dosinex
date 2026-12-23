@@ -16,12 +16,24 @@ const PLACES = [
   { href: "/account", text: "Account", Icon: UserRound },
 ];
 
-export const Logo = ({ href }: { href: string }) => (
-  <Link href={href} className="logo" aria-label="Dosinex Recall">
-    <Image className="l" src="/brand/recall.svg" alt="" width={75} height={33} unoptimized priority />
-    <Image className="d" src="/brand/recall-dark.svg" alt="" width={75} height={33} unoptimized priority />
-  </Link>
-);
+/** Without an address it is only the picture, for pages that must not lead elsewhere. */
+export function Logo({ href }: { href?: string }) {
+  const pictures = (
+    <>
+      <Image className="l" src="/brand/recall.svg" alt="" width={75} height={33} unoptimized priority />
+      <Image className="d" src="/brand/recall-dark.svg" alt="" width={75} height={33} unoptimized priority />
+    </>
+  );
+  return href ? (
+    <Link href={href} className="logo" aria-label="Dosinex Recall">
+      {pictures}
+    </Link>
+  ) : (
+    <span className="logo" role="img" aria-label="Dosinex Recall">
+      {pictures}
+    </span>
+  );
+}
 
 function Links({ places }: { places: typeof PLACES }) {
   const path = usePathname();

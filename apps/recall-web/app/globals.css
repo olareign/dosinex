@@ -933,6 +933,51 @@ dialog::backdrop {
   }
 }
 
+/* An AI app asking to connect */
+.asks {
+  min-height: 100dvh;
+  width: min(100%, 540px);
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+.asks h1 {
+  font-size: clamp(25px, 5vw, 32px);
+  line-height: 1.18;
+}
+.how {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.how li::marker {
+  color: var(--mut);
+}
+.copyable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.copyable code {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.copyable .btn {
+  flex: 1 0 auto;
+}
+
 /* Front door */
 .door {
   min-height: 100dvh;

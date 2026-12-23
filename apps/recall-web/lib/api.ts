@@ -9,6 +9,8 @@ export const SESSION = "recall_session";
 export const STATE = "recall_state";
 /** Lets someone who was turned away ask for access, for a few minutes. */
 export const ASK = "recall_ask";
+/** Which AI app was asking to connect, while its person signs in. Only the id of the request, never an address. */
+export const CONNECT = "recall_connect";
 export const cookieOptions = (maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,
