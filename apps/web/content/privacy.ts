@@ -4,7 +4,7 @@
  * an edit here and a new `PRIVACY_UPDATED` date.
  */
 
-export const PRIVACY_UPDATED = "28 October 2026";
+export const PRIVACY_UPDATED = "8 December 2026";
 
 type Block = { p: string } | { ul: readonly string[] };
 export type PrivacySection = { id: string; title: string; blocks: readonly Block[] };
@@ -159,7 +159,7 @@ export const PRIVACY: readonly PrivacySection[] = [
     title: "Cookies and similar storage",
     blocks: [
       {
-        p: "We use only what is needed for the site to work. When you sign in, a secure session cookie keeps you signed in, and a security cookie protects against forged requests. Your light or dark theme choice is saved in your browser's local storage. We do not use advertising or tracking cookies, so there is no cookie banner.",
+        p: "We use only what is needed for the site to work. When you sign in, a secure session cookie keeps you signed in, and a security cookie protects against forged requests. Your browser's local storage keeps your light or dark theme choice, that you accepted this policy, that you closed the install prompt, and answers in a timed test that have not been sent yet. We do not use advertising or tracking cookies. A short notice asks you to accept this policy on your first visit, and again if the policy changes.",
       },
     ],
   },
