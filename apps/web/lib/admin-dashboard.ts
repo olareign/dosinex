@@ -147,7 +147,7 @@ export async function getDashboard(admin: AdminRecord, now: Date = new Date()): 
     teamFor(can(admin.role, "team.manage")),
     can(admin.role, "history.view")
       ? adminAccounts()
-          .history({ page: 0, pageSize: 3 })
+          .history({ page: 0, pageSize: 6 })
           .then((h) => h.rows)
       : null,
     can(admin.role, "stats.view") ? getTrends(accounts, now) : null,

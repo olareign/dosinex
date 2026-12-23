@@ -403,7 +403,7 @@ describe("listContent and describeItem", () => {
   it("describes each kind of item in a line", () => {
     expect(describeItem("projects", { title: "Bridge", role: "Lead", scope: "Deck" })).toEqual({
       title: "Bridge",
-      detail: "Lead · Deck",
+      detail: "Lead, Deck",
     });
     expect(describeItem("experiences", { role: "Engineer", company: "Acme", notes: "Built." })).toEqual({
       title: "Engineer, Acme",

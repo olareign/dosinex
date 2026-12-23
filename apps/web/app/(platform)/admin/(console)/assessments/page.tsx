@@ -25,7 +25,7 @@ export default async function AdminAssessments({ searchParams }: { searchParams:
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter assessments">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -35,7 +35,7 @@ export default async function AdminAssessments({ searchParams }: { searchParams:
           />
         </label>
         <label className="ad-field">
-          <span>Status</span>
+          <span className="sp-visually-hidden">Status</span>
           <select className="ad-select" name="status" defaultValue={query.status ?? ""}>
             <option value="">Any status</option>
             <option value="draft">Not sent</option>
@@ -43,7 +43,7 @@ export default async function AdminAssessments({ searchParams }: { searchParams:
             <option value="closed">Closed</option>
           </select>
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {filtered && (
@@ -63,16 +63,13 @@ export default async function AdminAssessments({ searchParams }: { searchParams:
               <th scope="col">Closes</th>
               <th scope="col">Questions</th>
               <th scope="col">Submitted</th>
-              <th scope="col">
-                <span className="sp-visually-hidden">Open</span>
-              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((a) => (
               <tr key={a.id}>
                 <td data-label="Assessment">
-                  <Link href={`/admin/assessments/${a.id}`} className="ad-name">
+                  <Link href={`/admin/assessments/${a.id}`} className="ad-name ad-name--row">
                     {a.title}
                   </Link>
                   <small>For {a.roleTitle}</small>
@@ -91,16 +88,11 @@ export default async function AdminAssessments({ searchParams }: { searchParams:
                 <td data-label="Submitted">
                   {a.submitted} of {a.invited}
                 </td>
-                <td className="ad-row-action">
-                  <Link href={`/admin/assessments/${a.id}`} className="sp-btn sp-btn--sm">
-                    Open
-                  </Link>
-                </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="ad-empty-cell">
+                <td colSpan={6} className="ad-empty-cell">
                   {filtered ? "No assessment matches those filters." : "No recruiter has made an assessment yet."}
                 </td>
               </tr>

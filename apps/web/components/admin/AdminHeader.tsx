@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Menu, Plus } from "lucide-react";
+import { Bell, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -9,19 +9,16 @@ import { MENU_BUTTON_ID, useNavDrawer } from "@/components/cms/NavDrawer";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import type { Attention } from "@/lib/admin-dashboard";
 
-/** The top of every admin page: who you are, find someone, today's date, light or dark, and what needs you. */
+/** The top of every admin page: find someone, light or dark, and what needs you. */
 export function AdminHeader({
   hello,
-  day,
-  date,
+  today,
   attention,
-  canInvite,
 }: {
   hello: string;
-  day: string;
-  date: string;
+  /** "Tuesday, 22 Dec 2026" */
+  today: string;
   attention: Attention[];
-  canInvite: boolean;
 }) {
   const pathname = usePathname();
   const drawer = useNavDrawer();
@@ -46,27 +43,16 @@ export function AdminHeader({
         {pathname === "/admin" && (
           <div className="ad-hello">
             <h1>{hello}</h1>
-            <p>Here’s what needs you today.</p>
+            <p>{today}</p>
           </div>
         )}
         <form action="/admin/users" method="get" role="search" className="ad-find">
           <input className="sp-input" type="search" name="q" aria-label="Search users" placeholder="Search users" />
         </form>
         <div className="ad-top-end">
-          <span className="ad-date">
-            <b>{date}</b>
-            <small>{day}</small>
-          </span>
           <ThemeToggle className="ad-top-theme" />
           <Notices items={attention} />
         </div>
-        {/* The Team page has its own, beside the list. */}
-        {canInvite && pathname !== "/admin/team" && (
-          <Link href="/admin/team?invite=1" className="sp-btn sp-btn--primary ad-invite">
-            <Plus size={18} aria-hidden="true" />
-            Invite sub-admin
-          </Link>
-        )}
       </header>
     </>
   );

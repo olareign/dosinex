@@ -45,8 +45,8 @@ export function LoginForm() {
       <Link href="/forgot-password" className="au-forgot">
         Forgot your password?
       </Link>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="login" resetKey={state} />
       <div>
-        <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </div>
     </form>

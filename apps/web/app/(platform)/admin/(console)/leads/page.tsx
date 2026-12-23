@@ -30,7 +30,7 @@ export default async function AdminLeads({ searchParams }: { searchParams: Promi
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter enquiries">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -43,7 +43,7 @@ export default async function AdminLeads({ searchParams }: { searchParams: Promi
         <label className="ad-check">
           <input type="checkbox" name="unread" value="1" defaultChecked={query.unreadOnly} /> Unread only
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {(query.q || query.slug || query.unreadOnly) && (
@@ -55,11 +55,12 @@ export default async function AdminLeads({ searchParams }: { searchParams: Promi
 
       <ul className="ad-leads">
         {rows.map((l) => (
-          <li key={l.id} className={l.read ? "ad-lead" : "ad-lead ad-lead--unread"}>
+          <li key={l.id} className="ad-lead">
             <div className="ad-lead-head">
-              <div>
+              <div className="ad-lead-who">
+                {!l.read && <Chip tone="blue">Unread</Chip>}
                 <b>{l.name}</b> <span className="ad-lead-mail">{l.email}</span>
-                {l.company && <small> · {l.company}</small>}
+                {l.company && <span className="ad-lead-mail">{l.company}</span>}
               </div>
               <div className="ad-lead-meta">
                 <Link href={`/admin/users/${l.slug}`}>/{l.slug}</Link>
@@ -70,7 +71,6 @@ export default async function AdminLeads({ searchParams }: { searchParams: Promi
             </div>
             <p className="ad-lead-body">{l.message}</p>
             <div className="ad-lead-foot">
-              {!l.read && <Chip tone="blue">Unread</Chip>}
               {can(role, "enquiries.delete") && (
                 <ActionButton
                   label="Delete"

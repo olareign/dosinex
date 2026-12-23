@@ -1,10 +1,5 @@
-export default function AdminLoading() {
-  return (
-    <div className="ad-skeleton" role="status">
-      <span className="sp-visually-hidden">Loading…</span>
-      <i />
-      <i />
-      <i />
-    </div>
-  );
+import { PageSkeleton } from "@/components/ui/Skeleton";
+
+export default function Loading() {
+  return <PageSkeleton kind="overview" />;
 }

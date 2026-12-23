@@ -329,7 +329,7 @@ export function describeItem(
     case "projects":
       return {
         title: str("title") || "Untitled project",
-        detail: clip([str("role"), str("scope")].filter(Boolean).join(" · ")),
+        detail: clip([str("role"), str("scope")].filter(Boolean).join(", ")),
       };
     case "experiences":
       return {
@@ -339,7 +339,7 @@ export function describeItem(
     case "certifications":
       return {
         title: str("title") || "Certification",
-        detail: clip([str("issuer"), String(item.year ?? "")].filter(Boolean).join(" · ")),
+        detail: clip([str("issuer"), String(item.year ?? "")].filter(Boolean).join(", ")),
       };
     case "education":
       return { title: str("qualification") || "Education", detail: clip(str("institution")) };
@@ -348,7 +348,7 @@ export function describeItem(
     case "referees":
       return {
         title: str("name") || "Referee",
-        detail: clip([str("role"), str("organisation")].filter(Boolean).join(" · ")),
+        detail: clip([str("role"), str("organisation")].filter(Boolean).join(", ")),
       };
   }
 }

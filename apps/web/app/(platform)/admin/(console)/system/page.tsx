@@ -1,5 +1,5 @@
-import { CheckCircle2, CircleSlash } from "lucide-react";
 import { ActionButton } from "@/components/admin/ActionButton";
+import { Chip } from "@/components/admin/badges";
 import { getSystemStatus } from "@/lib/admin";
 import { requireAdmin } from "@/lib/admin-session";
 import { reindexPagesAction } from "@/app/(platform)/admin/actions";
@@ -25,6 +25,21 @@ export default async function AdminSystem() {
       </header>
 
       <div className="ad-grid">
+        <section className="ad-card" aria-labelledby="int-title">
+          <h2 id="int-title">Services</h2>
+          <ul className="ad-services">
+            {status.integrations.map((i) => (
+              <li key={i.name}>
+                <div>
+                  <b>{i.name}</b>
+                  <small>{i.note}</small>
+                </div>
+                <Chip tone={i.on ? "green" : "grey"}>{i.on ? "On" : "Off"}</Chip>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="ad-card" aria-labelledby="redis-title">
           <h2 id="redis-title">Upstash Redis</h2>
           <dl className="ad-facts">
@@ -69,9 +84,9 @@ export default async function AdminSystem() {
           </div>
         </section>
 
-        <section className="ad-card" aria-labelledby="pg-title">
+        <section className="ad-card ad-span" aria-labelledby="pg-title">
           <h2 id="pg-title">Postgres (Neon)</h2>
-          <dl className="ad-facts">
+          <dl className="ad-facts ad-facts--cols">
             {Object.entries(status.tables).map(([table, count]) => (
               <div key={table}>
                 <dt>{table.replace(/_/g, " ")}</dt>
@@ -79,27 +94,6 @@ export default async function AdminSystem() {
               </div>
             ))}
           </dl>
-        </section>
-
-        <section className="ad-card" aria-labelledby="int-title">
-          <h2 id="int-title">Services</h2>
-          <ul className="ad-services">
-            {status.integrations.map((i) => (
-              <li key={i.name}>
-                {i.on ? (
-                  <CheckCircle2 className="ad-on" size={18} aria-hidden="true" />
-                ) : (
-                  <CircleSlash className="ad-off" size={18} aria-hidden="true" />
-                )}
-                <div>
-                  <b>{i.name}</b>
-                  <small>
-                    {i.on ? "On" : "Off"} · {i.note}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
       </div>
     </>

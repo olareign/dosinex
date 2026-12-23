@@ -52,8 +52,14 @@ export function AdminSidebar({
           </button>
         </div>
         <nav className="ad-nav" aria-label="Admin sections">
-          {ADMIN_NAV.filter((n) => !n.needs || can(role, n.needs)).map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} title={label} aria-current={isActive(href) ? "page" : undefined}>
+          {ADMIN_NAV.filter((n) => !n.needs || can(role, n.needs)).map(({ href, label, icon: Icon, group }) => (
+            <Link
+              key={href}
+              href={href}
+              title={label}
+              data-group={group}
+              aria-current={isActive(href) ? "page" : undefined}
+            >
               <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
               <span>{label}</span>
               {counts[href] ? (
@@ -66,16 +72,13 @@ export function AdminSidebar({
           ))}
         </nav>
         <div className="ad-side-foot">
-          {twoStep && (
-            <div className="ad-safety">
-              <b>Two-step sign-in</b>
-              <span>
-                On for {twoStep.on} of {twoStep.of} admins
-              </span>
-              <Link href="/admin/team" className="sp-btn sp-btn--primary">
-                Open team
-              </Link>
-            </div>
+          {twoStep && twoStep.on < twoStep.of && (
+            <Link href="/admin/team" className="ad-safety">
+              <b>
+                {twoStep.of - twoStep.on} {twoStep.of - twoStep.on === 1 ? "admin is" : "admins are"} not set up
+              </b>
+              <span>They still need to turn on two-step sign-in.</span>
+            </Link>
           )}
           <div className="ad-me">
             <Avatar name={name} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { closeAssessmentAction } from "@/app/(platform)/admin/actions";
+import { Meta } from "@/components/admin/Meta";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { AssessmentTag, InviteTag } from "@/components/admin/badges";
 import { LocalTime } from "@/components/cms/LocalTime";
@@ -89,14 +90,14 @@ export default async function AdminAssessment({ params }: { params: Promise<{ id
         <section className="ad-card" aria-labelledby="q-title">
           <h2 id="q-title">Questions</h2>
           {questions.length === 0 ? (
-            <p className="ad-hint">No questions yet.</p>
+            <p className="ad-none">No questions yet.</p>
           ) : (
             <ol className="ad-questions">
               {questions.map((q) => (
                 <li key={q.id}>
                   <p>{q.prompt}</p>
                   <small>
-                    {KIND_LABEL[q.kind]} · {q.points} {q.points === 1 ? "point" : "points"}
+                    <Meta items={[KIND_LABEL[q.kind], `${q.points} ${q.points === 1 ? "point" : "points"}`]} />
                   </small>
                 </li>
               ))}
@@ -110,7 +111,7 @@ export default async function AdminAssessment({ params }: { params: Promise<{ id
         <p className="ad-hint">
           Answers, recordings and camera pictures were shared with the recruiter only, so they are not shown here.
         </p>
-        <div className="ad-table-wrap">
+        <div className="ad-table-wrap ad-table-wrap--bare">
           <table className="ad-table">
             <thead>
               <tr>

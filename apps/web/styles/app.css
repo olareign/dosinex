@@ -363,17 +363,6 @@ button:focus-visible {
     filter: brightness(0.94);
     transition-duration: 0.08s;
   }
-  /* A page's main content fades in once when it opens. */
-  .rc-main > *,
-  .cms-content {
-    animation: app-enter 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  @keyframes app-enter {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
 }
 
 /* ── Page loader (components/ui/PageLoader.tsx) ─────────────────────────── */

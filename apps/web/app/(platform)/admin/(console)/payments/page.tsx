@@ -30,7 +30,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter payments">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -40,7 +40,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
           />
         </label>
         <label className="ad-field">
-          <span>Status</span>
+          <span className="sp-visually-hidden">Status</span>
           <select className="ad-select" name="status" defaultValue={query.status ?? ""}>
             <option value="">Any status</option>
             <option value="paid">Paid</option>
@@ -50,7 +50,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
           </select>
         </label>
         <label className="ad-field">
-          <span>Plan</span>
+          <span className="sp-visually-hidden">Plan</span>
           <select className="ad-select" name="product" defaultValue={query.product ?? ""}>
             <option value="">Any plan</option>
             {PRODUCT_IDS.map((id) => (
@@ -60,7 +60,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
             ))}
           </select>
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {filtered && (

@@ -122,7 +122,7 @@ export function PasswordStep({ justReset }: { justReset: boolean }) {
         />
       </div>
       <Problem>{state.error}</Problem>
-      <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="admin-login" resetKey={state} />
       <SubmitButton pendingLabel="Checking…">Continue</SubmitButton>
       <Link className="aa-link" href="/admin/forgot">
         Forgot your password?
@@ -176,6 +176,7 @@ export function CodeStep() {
         </>
       )}
       <Problem>{state.error}</Problem>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="admin-code" resetKey={state} />
       <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       {backup && <p className="aa-small">Lost those too? Ask an Owner to reset your two-step sign-in.</p>}
       <button type="button" className="aa-link" onClick={() => setBackup((b) => !b)}>
@@ -221,6 +222,7 @@ export function SetupStep({ details }: { details: { qr: ReactNode; key: string }
         <CodeInput id="code" name="code" value={code} onChange={setCode} big />
       </div>
       <Problem>{state.error}</Problem>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="admin-setup" resetKey={state} />
       <SubmitButton pendingLabel="Turning it on…">Turn on two-step sign-in</SubmitButton>
     </form>
   );
@@ -329,6 +331,11 @@ export function ChoosePassword({
         />
       </div>
       <Problem>{state.error}</Problem>
+      <Turnstile
+        siteKey={TURNSTILE_SITE_KEY}
+        action={kind === "invite" ? "admin-invite" : "admin-reset"}
+        resetKey={state}
+      />
       <SubmitButton pendingLabel="Saving…">{kind === "invite" ? "Continue" : "Save password"}</SubmitButton>
       {kind === "invite" && <p className="aa-small">This link works once and expires in 24 hours.</p>}
     </form>
@@ -368,7 +375,7 @@ export function ForgotStep() {
         />
       </div>
       <Problem>{state.error}</Problem>
-      <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="admin-forgot" resetKey={state} />
       <SubmitButton pendingLabel="Sending…">Email me a link</SubmitButton>
       <Link className="aa-link" href="/admin/login">
         Back to sign-in

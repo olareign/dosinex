@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { Field, fieldDescribedBy } from "@/components/sp/Field";
 import { SubmitButton } from "@/components/sp/SubmitButton";
+import { Turnstile } from "@/components/sp/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { requestReset, type ForgotState } from "./actions";
 
 export function ForgotForm() {
@@ -18,6 +20,11 @@ export function ForgotForm() {
   }
   return (
     <form action={action} noValidate>
+      {state.formError && (
+        <p className="sp-alert" role="alert">
+          {state.formError}
+        </p>
+      )}
       <Field id="identifier" label="Username or email" required hint={hint} error={state.error}>
         <input
           id="identifier"
@@ -28,11 +35,13 @@ export function ForgotForm() {
           spellCheck={false}
           required
           className="sp-input"
+          placeholder="you@example.com or your page address"
           defaultValue={state.identifier}
           aria-invalid={state.error ? true : undefined}
           aria-describedby={fieldDescribedBy("identifier", { hint, error: state.error })}
         />
       </Field>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="forgot-password" resetKey={state} />
       <div>
         <SubmitButton pendingLabel="Sending…">Email me a reset link</SubmitButton>
       </div>

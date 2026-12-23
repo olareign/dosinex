@@ -1,8 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
 import { CTA, FOOTER_COLUMNS } from "@/content/marketing";
 import { env } from "@/lib/env";
+import wordmark from "@/public/brand/dosinex-logo-ondark.svg";
 import { Deco } from "./Deco";
 import { MarketingButton } from "./MarketingButton";
 
@@ -80,7 +82,7 @@ export function MarketingFooter() {
         </p>
       </div>
       <div className="mk-wordmark" aria-hidden="true">
-        Dosinex
+        <Image src={wordmark} alt="" />
       </div>
     </footer>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Meta } from "@/components/admin/Meta";
 import { RecruiterTag } from "@/components/admin/badges";
 import { Pager } from "@/components/admin/Pager";
 import { LocalTime } from "@/components/cms/LocalTime";
@@ -25,7 +26,7 @@ export default async function AdminRecruiters({ searchParams }: { searchParams: 
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter recruiters">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -35,7 +36,7 @@ export default async function AdminRecruiters({ searchParams }: { searchParams: 
           />
         </label>
         <label className="ad-field">
-          <span>Access</span>
+          <span className="sp-visually-hidden">Access</span>
           <select className="ad-select" name="status" defaultValue={query.status ?? ""}>
             <option value="">Any access</option>
             <option value="trial">Free trial</option>
@@ -44,7 +45,7 @@ export default async function AdminRecruiters({ searchParams }: { searchParams: 
             <option value="suspended">Suspended</option>
           </select>
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {filtered && (
@@ -64,20 +65,17 @@ export default async function AdminRecruiters({ searchParams }: { searchParams: 
               <th scope="col">Roles</th>
               <th scope="col">Assessments</th>
               <th scope="col">Invited</th>
-              <th scope="col">
-                <span className="sp-visually-hidden">Open</span>
-              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td data-label="Recruiter">
-                  <Link href={`/admin/recruiters/${r.id}`} className="ad-name">
+                  <Link href={`/admin/recruiters/${r.id}`} className="ad-name ad-name--row">
                     {r.name}
                   </Link>
                   <small>
-                    {r.company} · {r.email}
+                    <Meta items={[r.company, r.email]} />
                   </small>
                 </td>
                 <td data-label="Access">
@@ -89,16 +87,11 @@ export default async function AdminRecruiters({ searchParams }: { searchParams: 
                 <td data-label="Roles">{r.roles}</td>
                 <td data-label="Assessments">{r.assessments}</td>
                 <td data-label="Invited">{r.invited}</td>
-                <td className="ad-row-action">
-                  <Link href={`/admin/recruiters/${r.id}`} className="sp-btn sp-btn--sm">
-                    Open
-                  </Link>
-                </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="ad-empty-cell">
+                <td colSpan={6} className="ad-empty-cell">
                   {filtered ? "No recruiter matches those filters." : "Nobody has opened a hiring account yet."}
                 </td>
               </tr>

@@ -38,10 +38,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <main className="ad-page">
             <AdminHeader
               hello={`${greeting(now)}, ${admin.name.split(" ")[0]}`}
-              date={part(now, { day: "2-digit", month: "short", year: "numeric" })}
-              day={part(now, { weekday: "long" })}
+              today={`${part(now, { weekday: "long" })}, ${part(now, { day: "2-digit", month: "short", year: "numeric" })}`}
               attention={attention}
-              canInvite={owner}
             />
             {children}
           </main>

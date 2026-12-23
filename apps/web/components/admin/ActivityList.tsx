@@ -61,14 +61,14 @@ export function ActivityList({
                 {e.slug && e.type !== "signup" && (
                   <>
                     {" "}
-                    · <Link href={`/admin/users/${e.slug}`}>/{e.slug}</Link>
+                    <Link href={`/admin/users/${e.slug}`}>/{e.slug}</Link>
                   </>
                 )}
               </p>
-              <small>
-                <LocalTime iso={e.at} format="datetime" />
-              </small>
             </div>
+            <small className="ad-feed-at">
+              <LocalTime iso={e.at} format="datetime" />
+            </small>
           </li>
         );
       })}

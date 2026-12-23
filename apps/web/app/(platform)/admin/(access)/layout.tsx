@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import type { ReactNode } from "react";
-import { Logo } from "@/components/brand/Logo";
+import { Logo, LogoMark } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import markOnDark from "@/public/brand/dosinex-mark-ondark.svg";
 import "@/styles/admin-access.css";
 
 export const metadata: Metadata = {
@@ -16,12 +14,12 @@ export default function AdminAccessLayout({ children }: { children: ReactNode })
   return (
     <div className="aa">
       <aside className="aa-side">
-        <Logo height={30} onDark />
+        <Logo height={30} />
         <div className="aa-side-text">
           <p className="aa-side-title">Admin</p>
           <p>Sign-ins are recorded, and every change you make is kept in Admin history under your name.</p>
         </div>
-        <Image src={markOnDark} alt="" width={420} height={420} className="aa-mark" />
+        <LogoMark size={420} className="aa-mark" />
       </aside>
       <div className="aa-main">
         <div className="aa-bar">

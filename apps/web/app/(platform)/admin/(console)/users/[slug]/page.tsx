@@ -2,6 +2,7 @@ import { can } from "@dosinex/shared";
 import { ArrowLeft, ExternalLink, Inbox } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Meta } from "@/components/admin/Meta";
 import { ActivityList } from "@/components/admin/ActivityList";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { InviteTag, PaymentTag, PlanTag, StatusTag } from "@/components/admin/badges";
@@ -54,7 +55,7 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
         <div>
           <h1>{draft?.profile.name ?? record.name}</h1>
           <p>
-            {account.email} · <code>/{slug}</code>
+            <Meta items={[account.email, `/${slug}`]} />
           </p>
         </div>
         <div className="ad-badges">
@@ -77,7 +78,7 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
               <dt>Sign-in</dt>
               <dd>
                 {detail.hasPassword
-                  ? `Password${detail.username ? ` · username ${detail.username}` : ""}`
+                  ? `Password${detail.username ? `, username ${detail.username}` : ""}`
                   : "No password set"}
               </dd>
             </div>
@@ -254,7 +255,7 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
           <section className="ad-card" aria-labelledby="pay-title">
             <h2 id="pay-title">Payments</h2>
             {payments.length === 0 ? (
-              <p className="ad-hint">No payments yet.</p>
+              <p className="ad-none">No payments yet.</p>
             ) : (
               <ul className="ad-rows">
                 {payments.map((p) => (
@@ -262,7 +263,9 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
                     <span>
                       <b>{formatNaira(p.amountKobo)}</b>
                       <small>
-                        {PRODUCTS[p.product].name} · <LocalTime iso={p.createdAt} format="date" />
+                        <Meta
+                          items={[PRODUCTS[p.product].name, <LocalTime key="at" iso={p.createdAt} format="date" />]}
+                        />
                       </small>
                     </span>
                     <PaymentTag status={p.status} />
@@ -304,7 +307,7 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
                         {i.title}
                       </Link>
                       <small>
-                        {i.company} · <LocalTime iso={i.sentAt} format="date" />
+                        <Meta items={[i.company, <LocalTime key="at" iso={i.sentAt} format="date" />]} />
                       </small>
                     </span>
                     <InviteTag status={i.status} />

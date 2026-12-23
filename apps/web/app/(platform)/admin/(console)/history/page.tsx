@@ -21,7 +21,7 @@ export default async function AdminHistory({ searchParams }: { searchParams: Pro
       </header>
       <form className="ad-filters" method="get" role="search" aria-label="Search admin history">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -30,7 +30,7 @@ export default async function AdminHistory({ searchParams }: { searchParams: Pro
             placeholder="Admin, person, page or what was done"
           />
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Search
         </button>
         {query.q && (

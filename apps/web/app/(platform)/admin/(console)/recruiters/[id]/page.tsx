@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setRecruiterSuspendedAction, signOutRecruiterAction } from "@/app/(platform)/admin/actions";
+import { Meta } from "@/components/admin/Meta";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { AssessmentTag, PaymentTag, RecruiterTag } from "@/components/admin/badges";
 import { DeleteRecruiter, GiveDays } from "@/components/admin/RecruiterControls";
@@ -32,7 +33,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
         <div>
           <h1>{r.name}</h1>
           <p>
-            {r.company} · {r.email}
+            <Meta items={[r.company, r.email]} />
           </p>
         </div>
         <div className="ad-badges">
@@ -110,7 +111,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
           <section className="ad-card" aria-labelledby="pay-title">
             <h2 id="pay-title">Payments</h2>
             {payments.length === 0 ? (
-              <p className="ad-hint">No payments yet.</p>
+              <p className="ad-none">No payments yet.</p>
             ) : (
               <ul className="ad-rows">
                 {payments.map((p) => (
@@ -118,7 +119,9 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
                     <span>
                       <b>{formatNaira(p.amountKobo)}</b>
                       <small>
-                        {PRODUCTS[p.product].name} · <LocalTime iso={p.createdAt} format="date" />
+                        <Meta
+                          items={[PRODUCTS[p.product].name, <LocalTime key="at" iso={p.createdAt} format="date" />]}
+                        />
                       </small>
                     </span>
                     <PaymentTag status={p.status} />
@@ -131,7 +134,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
         <section className="ad-card" aria-labelledby="roles-title">
           <h2 id="roles-title">Roles</h2>
           {roles.length === 0 ? (
-            <p className="ad-hint">No roles yet.</p>
+            <p className="ad-none">No roles yet.</p>
           ) : (
             <ul className="ad-rows">
               {roles.map((x) => (
@@ -147,7 +150,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
                         ),
                       ]
                         .filter(Boolean)
-                        .join(" · ")}
+                        .join(", ")}
                     </small>
                   </span>
                   <span>
@@ -162,7 +165,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
         <section className="ad-card" aria-labelledby="as-title">
           <h2 id="as-title">Assessments</h2>
           {assessments.rows.length === 0 ? (
-            <p className="ad-hint">No assessments yet.</p>
+            <p className="ad-none">No assessments yet.</p>
           ) : (
             <ul className="ad-rows">
               {assessments.rows.map((a) => (
@@ -176,7 +179,7 @@ export default async function AdminRecruiter({ params }: { params: Promise<{ id:
                       <b>{a.title}</b>
                     )}
                     <small>
-                      {a.roleTitle} · {a.submitted} of {a.invited} submitted
+                      <Meta items={[a.roleTitle, `${a.submitted} of ${a.invited} submitted`]} />
                     </small>
                   </span>
                   <AssessmentTag status={a.status} />

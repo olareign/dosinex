@@ -1,0 +1,294 @@
+/* styles/motion.css — how screens arrive. One timing for the whole app: a soft fade with a small rise, a little over
+   300 ms, one item after another. While data is on its way, shimmer placeholders hold the shape of what is coming.
+   People who ask for reduced motion get still placeholders and no entrances. */
+:root {
+  --enter: 340ms;
+  --enter-step: 45ms;
+  --enter-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --sk: #e9ebf5;
+  --sk-shine: rgba(255, 255, 255, 0.75);
+}
+[data-theme="blueprint"] {
+  --sk: #1d2140;
+  --sk-shine: rgba(165, 180, 252, 0.13);
+}
+
+@keyframes soft-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes soft-row {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The parts of a page, top to bottom. `backwards`, never `both`: once settled, nothing is left on the element that
+     could trap a fixed or sticky child. */
+  .cms-content > *,
+  .rc-page > *,
+  .ad-page > *,
+  .sp-auth-body > *,
+  .aa-box > *,
+  .aa-box > form > * {
+    animation: soft-in var(--enter) var(--enter-ease) calc(var(--i, 0) * var(--enter-step)) backwards;
+  }
+  /* The admin's own bars stay put from page to page. */
+  .ad-page > .ad-phonebar,
+  .ad-page > .ad-top,
+  .aa-box > form {
+    animation: none;
+  }
+
+  /* Rows and cards inside them follow, one after another. The tenth and later arrive together, so a long list is never
+     slow to read. */
+  .ad-table tbody > tr,
+  .ad-rows > li,
+  .ad-feed > li,
+  .ad-leads > li,
+  .ad-kpis > li,
+  .ad-line,
+  .hr-table tbody > tr,
+  .hr-rows > li,
+  .hr-kpis > *,
+  .hr-practice > *,
+  .cms-leads > li,
+  .cms-rows > li,
+  .msg-list > *,
+  .rc-items > * {
+    animation: soft-row var(--enter) var(--enter-ease) calc(90ms + var(--i, 0) * var(--enter-step)) backwards;
+  }
+
+  :is(
+      .cms-content,
+      .rc-page,
+      .ad-page,
+      .sp-auth-body,
+      .aa-box,
+      .aa-box > form,
+      .ad-table tbody,
+      .ad-rows,
+      .ad-feed,
+      .ad-leads,
+      .ad-kpis,
+      .ad-panel,
+      .hr-table tbody,
+      .hr-rows,
+      .hr-kpis,
+      .hr-practice,
+      .cms-leads,
+      .cms-rows,
+      .msg-list,
+      .rc-items
+    )
+    > * {
+    --i: 9;
+  }
+  :is(
+    .cms-content,
+    .rc-page,
+    .ad-page,
+    .sp-auth-body,
+    .aa-box,
+    .aa-box > form,
+    .ad-table tbody,
+    .ad-rows,
+    .ad-feed,
+    .ad-leads,
+    .ad-kpis,
+    .ad-panel,
+    .hr-table tbody,
+    .hr-rows,
+    .hr-kpis,
+    .hr-practice,
+    .cms-leads,
+    .cms-rows,
+    .msg-list,
+    .rc-items
+  ) {
+    > :nth-child(1) {
+      --i: 0;
+    }
+    > :nth-child(2) {
+      --i: 1;
+    }
+    > :nth-child(3) {
+      --i: 2;
+    }
+    > :nth-child(4) {
+      --i: 3;
+    }
+    > :nth-child(5) {
+      --i: 4;
+    }
+    > :nth-child(6) {
+      --i: 5;
+    }
+    > :nth-child(7) {
+      --i: 6;
+    }
+    > :nth-child(8) {
+      --i: 7;
+    }
+    > :nth-child(9) {
+      --i: 8;
+    }
+  }
+}
+
+/* ── Shimmer placeholders (components/ui/Skeleton.tsx) ──────────────────────────────────────────────────────────── */
+.sk-page {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  width: 100%;
+}
+.sk {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--sk);
+}
+.sk--title {
+  width: min(240px, 60%);
+  height: 30px;
+  border-radius: 9px;
+}
+.sk--text {
+  width: min(420px, 85%);
+}
+.sk--big {
+  width: 55%;
+  height: 26px;
+  border-radius: 8px;
+}
+.sk--short {
+  width: 45%;
+  height: 11px;
+}
+.sk--mid {
+  width: 72%;
+}
+.sk--control {
+  height: 44px;
+  border-radius: 10px;
+}
+.sk--chip {
+  width: 84px;
+  height: 26px;
+  border-radius: 999px;
+}
+.sk--round {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.sk--tall {
+  height: 132px;
+  border-radius: 12px;
+}
+.sk-head,
+.sk-lines,
+.sk-form {
+  display: grid;
+  gap: 10px;
+}
+.sk-form {
+  gap: 18px;
+}
+.sk-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 110px;
+  gap: 12px;
+}
+.sk-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--paper-raised);
+}
+.sk-card--rows {
+  gap: 0;
+  padding: 0;
+}
+.sk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px 20px;
+}
+.sk-row--round {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.sk-row + .sk-row {
+  border-top: 1px solid var(--hairline);
+}
+.sk-row .sk-lines {
+  gap: 8px;
+  max-width: 420px;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 1000px) {
+  .sk-grid {
+    grid-template-columns: repeat(min(var(--n, 2), 2), minmax(0, 1fr));
+  }
+}
+@media (max-width: 699px) {
+  .sk-grid:not(.sk-grid--figures) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sk-grid--figures {
+    gap: 12px;
+  }
+  .sk-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sk-tools > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A page that is ready at once never shows its placeholder. */
+  .sk-page,
+  .cms-content > .sk-page,
+  .rc-page > .sk-page,
+  .ad-page > .sk-page {
+    animation: sk-in 0.2s ease-out 0.12s backwards;
+  }
+  /* The light crosses every shape on a page together, from left to right. */
+  .sk::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--sk-shine) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: sk-sweep 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  @keyframes sk-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes sk-sweep {
+    60%,
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}

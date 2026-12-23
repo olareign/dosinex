@@ -35,11 +35,11 @@ export default async function AdminTeam({ searchParams }: { searchParams: Promis
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter the team">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input className="sp-input" type="search" name="q" defaultValue={query.q} placeholder="Name or email" />
         </label>
         <label className="ad-field">
-          <span>Role</span>
+          <span className="sp-visually-hidden">Role</span>
           <select className="ad-select" name="role" defaultValue={query.role ?? ""}>
             <option value="">Any role</option>
             {ADMIN_ROLES.map((r) => (
@@ -49,7 +49,7 @@ export default async function AdminTeam({ searchParams }: { searchParams: Promis
             ))}
           </select>
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {(query.q || query.role) && (

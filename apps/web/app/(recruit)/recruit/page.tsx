@@ -128,7 +128,7 @@ export default async function RecruitHome() {
       </section>
 
       <div className="hr-grid2">
-        <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 18, minWidth: 0 }}>
           <section className="hr-card" aria-labelledby="todo-h">
             <div className="hr-card-h">
               <h2 id="todo-h">To do today</h2>

@@ -6,6 +6,7 @@ import { bricolage, figtree, inter } from "./fonts";
 import "@/styles/tokens.css";
 import "@/styles/sp.css";
 import "@/styles/app.css";
+import "@/styles/motion.css";
 
 export const metadata: Metadata = {
   metadataBase: publicSiteUrl(),

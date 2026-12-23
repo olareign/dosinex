@@ -1,10 +1,18 @@
 /* styles/admin-access.css — signing in to the admin console: split screen, form centred on the right. */
 .aa {
+  --aa-side: #e3e6fb;
+  --aa-side-ink: #3d3b72;
+  --aa-side-title: #1e1b4b;
   display: grid;
   grid-template-columns: minmax(320px, 40%) minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
+}
+[data-theme="blueprint"] .aa {
+  --aa-side: #1e1b4b;
+  --aa-side-ink: #e0e7ff;
+  --aa-side-title: #ffffff;
 }
 .aa-side {
   position: relative;
@@ -12,8 +20,8 @@
   display: flex;
   flex-direction: column;
   padding: 48px;
-  background: #1e1b4b;
-  color: #e0e7ff;
+  background: var(--aa-side);
+  color: var(--aa-side-ink);
 }
 .aa-side > .brand-logo {
   align-self: flex-start;
@@ -30,7 +38,7 @@
 }
 .aa-side-text .aa-side-title {
   margin-bottom: 12px;
-  color: #fff;
+  color: var(--aa-side-title);
   font: 700 44px/1.1 var(--font-display);
 }
 .aa-mark {

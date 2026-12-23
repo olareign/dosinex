@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { Field, fieldDescribedBy } from "@/components/sp/Field";
 import { SubmitButton } from "@/components/sp/SubmitButton";
+import { Turnstile } from "@/components/sp/Turnstile";
+import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { startRecruiting, type RecruiterField, type RecruiterState } from "./actions";
 
 const PLACEHOLDERS: Record<RecruiterField, string> = { name: "e.g. Chiamaka Eze", company: "e.g. Brightpath Talent" };
@@ -33,6 +35,7 @@ export function RecruiterForm() {
       <Field id="company" label="Company or agency" required error={err("company")}>
         <input {...control("company")} autoComplete="organization" />
       </Field>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="onboarding-recruiter" resetKey={state} />
       <div>
         <SubmitButton pendingLabel="Setting up…">Start hiring</SubmitButton>
       </div>

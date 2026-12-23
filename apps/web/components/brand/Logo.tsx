@@ -10,7 +10,8 @@ const RATIO = 720 / 152;
 
 /**
  * The D on its own. Its navy stroke would disappear on a dark surface, so there is a second file with that stroke in
- * lavender; both are rendered and the theme shows one (see `.brand-mark-*` in sp.css).
+ * lavender; both are rendered (eagerly, so it never pops in late) and the theme shows one (see
+ * `.brand-mark-*` in sp.css).
  */
 export function LogoMark({ size, className = "", alt = "" }: { size: number; className?: string; alt?: string }) {
   return (
@@ -20,6 +21,7 @@ export function LogoMark({ size, className = "", alt = "" }: { size: number; cla
         alt={alt}
         width={size}
         height={size}
+        loading="eager"
         className={`${className} brand-mark-onlight`.trim()}
       />
       <Image
@@ -27,6 +29,7 @@ export function LogoMark({ size, className = "", alt = "" }: { size: number; cla
         alt={alt}
         width={size}
         height={size}
+        loading="eager"
         className={`${className} brand-mark-ondark`.trim()}
       />
     </>
@@ -51,7 +54,9 @@ export function Logo({
 }) {
   const width = Math.round(height * RATIO);
   if (onDark) {
-    return <Image src={logoOnDark} alt="Dosinex" width={width} height={height} className="brand-logo" />;
+    return (
+      <Image src={logoOnDark} alt="Dosinex" width={width} height={height} loading="eager" className="brand-logo" />
+    );
   }
   return (
     <>

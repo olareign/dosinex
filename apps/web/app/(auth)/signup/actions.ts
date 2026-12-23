@@ -63,7 +63,7 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
   const data = parsed.data;
 
   const ip = clientIp(await headers());
-  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip));
+  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip, "signup"));
   if (human) return { values, formError: human };
   if (!(await allowSignup(ip))) {
     return { values, formError: "Too many sign-ups from this network. Try again in an hour." };
@@ -123,7 +123,7 @@ export async function signUpRecruiter(_prev: RecruiterSignupState, formData: For
     return { values, fieldErrors };
   }
   const ip = clientIp(await headers());
-  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip));
+  const human = turnstileMessage(await verifyTurnstile(formData.get("cf-turnstile-response"), ip, "signup-recruiter"));
   if (human) return { values, formError: human };
   if (!(await allowSignup(ip))) {
     return { values, formError: "Too many sign-ups from this network. Try again in an hour." };

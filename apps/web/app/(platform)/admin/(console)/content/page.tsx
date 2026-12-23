@@ -45,7 +45,7 @@ export default async function AdminContent({ searchParams }: { searchParams: Pro
       <form className="ad-filters" method="get" role="search" aria-label={`Search ${label.toLowerCase()}`}>
         <input type="hidden" name="c" value={query.collection} />
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -55,7 +55,7 @@ export default async function AdminContent({ searchParams }: { searchParams: Pro
           />
         </label>
         {query.slug && <input type="hidden" name="slug" value={query.slug} />}
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Search
         </button>
         {(query.q || query.slug) && (

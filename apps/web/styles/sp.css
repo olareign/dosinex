@@ -594,25 +594,34 @@ textarea.sp-input {
   text-decoration: none;
 }
 
-/* The wordmark comes in a dark-lettered and a light-lettered file; the theme shows the one that reads. */
+/*
+ * The logo, and the D alone, come in a version for light surfaces and one for dark; the theme shows the one that reads.
+ * Set through variables so the nearest theme decides: a person's page has its own theme inside the visitor's.
+ */
+:root,
+[data-theme="sheet"] {
+  --brand-onlight: block;
+  --brand-ondark: none;
+}
+[data-theme="blueprint"] {
+  --brand-onlight: none;
+  --brand-ondark: block;
+}
 .brand-logo {
   display: block;
   width: auto;
 }
+.brand-logo-onlight,
+.brand-mark-onlight {
+  display: var(--brand-onlight);
+}
 .brand-logo-ondark,
+.brand-mark-ondark {
+  display: var(--brand-ondark);
+}
+/* In a side menu, the D shows only while the menu is collapsed. */
 .brand-mark {
   display: none;
-}
-[data-theme="blueprint"] .brand-logo-onlight {
-  display: none;
-}
-[data-theme="blueprint"] .brand-logo-ondark {
-  display: block;
-}
-/* The D alone. !important: the side menus show `.brand-mark` when collapsed, and must not bring back the wrong one. */
-[data-theme="blueprint"] .brand-mark-onlight,
-:root:not([data-theme="blueprint"]) .brand-mark-ondark {
-  display: none !important;
 }
 
 /*
@@ -646,4 +655,12 @@ textarea.sp-input {
   height: auto;
   color: var(--ink-muted);
   opacity: 0.55;
+}
+
+/* Cloudflare's bot check. Its height is held from the start, so the button below never jumps when it arrives. */
+.sp-turnstile {
+  min-height: 65px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
 }

@@ -1,10 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { OnboardingInput } from "@/content/schemas";
 import { onboard } from "@/lib/accounts";
+import { clientIp } from "@/lib/ratelimit";
 import { createRecruiter, getRecruiter, RecruiterInput } from "@/lib/recruiters";
 import { requireUser } from "@/lib/session";
+import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 
 export type OnboardingField = keyof OnboardingInput;
 export type OnboardingState = {
@@ -33,6 +36,11 @@ export async function claimSite(_prev: OnboardingState, formData: FormData): Pro
     }
     return { values, fieldErrors };
   }
+
+  const human = turnstileMessage(
+    await verifyTurnstile(formData.get("cf-turnstile-response"), clientIp(await headers()), "onboarding"),
+  );
+  if (human) return { values, formError: human };
 
   const result = await onboard({
     userId: user.id,
@@ -65,6 +73,10 @@ export async function startRecruiting(_prev: RecruiterState, formData: FormData)
     for (const issue of parsed.error.issues) fieldErrors[issue.path[0] as RecruiterField] ??= issue.message;
     return { values, fieldErrors };
   }
+  const human = turnstileMessage(
+    await verifyTurnstile(formData.get("cf-turnstile-response"), clientIp(await headers()), "onboarding-recruiter"),
+  );
+  if (human) return { values, formError: human };
   const result = await createRecruiter({ email: user.email, input: parsed.data });
   if (!result.ok && result.reason === "HAS_PAGE") redirect("/dashboard");
   // Created, or already a recruiter (double submit): the recruiter area is next either way.

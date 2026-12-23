@@ -1,9 +1,9 @@
 import { ADMIN_ROLE_LABELS, ADMIN_ROLE_NOTES, can, formatNaira, type AdminRole } from "@dosinex/shared";
-import { Banknote, FileStack, History, ShieldCheck, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/admin/Avatar";
 import { Chip, PlanTag } from "@/components/admin/badges";
+import { Meta } from "@/components/admin/Meta";
 import { ADMIN_NAV } from "@/components/admin/nav";
 import { LocalTime } from "@/components/cms/LocalTime";
 import {
@@ -19,11 +19,11 @@ import { requireAdmin } from "@/lib/admin-session";
 
 const n = (value: number) => value.toLocaleString("en");
 
-type Kpi = { label: string; value: string; note: string; icon: LucideIcon; tone?: Tone; href?: string };
+type Kpi = { label: string; value: string; note: string; tone?: Tone; href?: string };
 
 function kpis(d: Dashboard, role: AdminRole): Kpi[] {
   const cards: Kpi[] = [
-    { label: "Users", value: n(d.counts.users), note: `${n(d.counts.pro)} on Pro`, icon: Users, href: "/admin/users" },
+    { label: "Users", value: n(d.counts.users), note: `${n(d.counts.pro)} on Pro`, href: "/admin/users" },
   ];
   if (d.payments) {
     const checks = d.payments.review.length;
@@ -32,14 +32,12 @@ function kpis(d: Dashboard, role: AdminRole): Kpi[] {
         label: "Paid this month",
         value: formatNaira(d.payments.month.paid),
         note: "Received",
-        icon: Banknote,
         tone: "green",
       },
       {
         label: "Payments to check",
         value: n(checks),
         note: checks ? "Needs you now" : "All clear",
-        icon: TriangleAlert,
         tone: checks ? "red" : "green",
       },
     );
@@ -47,12 +45,12 @@ function kpis(d: Dashboard, role: AdminRole): Kpi[] {
   if (d.team) {
     const now = new Date();
     const people = d.team.filter((a) => a.status !== "disabled");
-    const waiting = people.filter((a) => a.status === "invited").length;
+    // The same people the menu counts: invited, or in without an authenticator app yet.
+    const waiting = people.filter((a) => !a.twoStep).length;
     cards.push({
       label: "Admins",
       value: n(people.length),
-      note: waiting ? `${n(waiting)} still to join` : "All set up",
-      icon: ShieldCheck,
+      note: waiting ? `${n(waiting)} still setting up` : "All set up",
       tone: people.some((a) => teamStatus(a, now).tone === "red") ? "red" : waiting ? "amber" : "blue",
       href: "/admin/team",
     });
@@ -61,7 +59,6 @@ function kpis(d: Dashboard, role: AdminRole): Kpi[] {
       label: "Published pages",
       value: n(d.counts.live),
       note: "On the public site",
-      icon: FileStack,
       tone: "blue",
       href: "/admin/users?status=live",
     });
@@ -71,7 +68,6 @@ function kpis(d: Dashboard, role: AdminRole): Kpi[] {
       label: "Suspended pages",
       value: n(d.counts.suspended),
       note: d.counts.suspended ? "Taken off the public site" : "None",
-      icon: TriangleAlert,
       tone: "grey",
       href: can(role, "users.view") ? "/admin/users?status=suspended" : undefined,
     });
@@ -87,16 +83,11 @@ export default async function AdminOverview() {
     <>
       <ul className="ad-kpis" style={{ "--n": cards.length } as React.CSSProperties}>
         {cards.map((k) => (
-          <li key={k.label}>
-            <Maybe href={k.href} className="ad-card ad-kpi">
-              <span className={`ad-tile ad-tile--${k.tone ?? "accent"}`}>
-                <k.icon size={24} strokeWidth={1.75} aria-hidden="true" />
-              </span>
-              <span className="ad-kpi-text">
-                <span>{k.label}</span>
-                <b>{k.value}</b>
-                <small>{k.note}</small>
-              </span>
+          <li key={k.label} className={k.tone && `ad-kpi--${k.tone}`}>
+            <Maybe href={k.href} className="ad-kpi">
+              <span>{k.label}</span>
+              <b>{k.value}</b>
+              <small>{k.note}</small>
             </Maybe>
           </li>
         ))}
@@ -126,7 +117,7 @@ export default async function AdminOverview() {
         </div>
         <div className="ad-col">
           {d.team && (
-            <Panel title="Admin team" more={{ href: "/admin/team", label: "Manage" }}>
+            <Panel title="Admin team" more={{ href: "/admin/team?invite=1", label: "Invite" }}>
               {d.team.slice(0, 4).map((a) => {
                 const s = teamStatus(a, new Date());
                 return (
@@ -147,13 +138,10 @@ export default async function AdminOverview() {
               {d.history.length === 0 && <p className="ad-empty">No changes yet.</p>}
               {d.history.map((h) => (
                 <div key={h.id} className="ad-line">
-                  <span className="ad-av ad-av--plain">
-                    <History size={19} strokeWidth={1.75} aria-hidden="true" />
-                  </span>
                   <span className="ad-line-text">
                     <b>{h.detail}</b>
                     <small>
-                      {h.adminName} · <LocalTime iso={h.at} format="datetime" />
+                      <Meta items={[h.adminName, <LocalTime key="at" iso={h.at} format="datetime" />]} />
                     </small>
                   </span>
                 </div>
@@ -220,7 +208,6 @@ function NeedsYou({ items }: { items: Attention[] }) {
       {items.length === 0 && <p className="ad-empty">You’re all caught up.</p>}
       {items.slice(0, 6).map((i) => (
         <Maybe key={i.id} href={i.href} className="ad-line">
-          <Avatar name={i.title} />
           <span className="ad-line-text">
             <b>{i.title}</b>
             <small>{i.note}</small>
@@ -307,13 +294,11 @@ function YourAccess({ role }: { role: AdminRole }) {
   );
 }
 
-const TREND_TONES = ["accent", "blue", "green", "amber"];
-
 function Week({ trends }: { trends: Trend[] }) {
   return (
-    <Panel title="Last 7 days" side={<span className="ad-muted">vs the week before</span>}>
+    <Panel title="Last 7 days" side={<span className="ad-muted">Compared with the week before</span>}>
       <div className="ad-week">
-        {trends.map((t, i) => {
+        {trends.map((t) => {
           const change = changeWords(t);
           const top = Math.max(1, ...t.days);
           const line = t.days.map((v, x) => `${x * 20} ${(36 - (30 * v) / top).toFixed(1)}`).join("L");
@@ -324,12 +309,7 @@ function Week({ trends }: { trends: Trend[] }) {
                 <b>{n(t.total)}</b>
                 <span className={`ad-text--${change.tone}`}>{change.text}</span>
               </span>
-              <svg
-                viewBox="0 0 120 40"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                className={`ad-spark ad-spark--${TREND_TONES[i]}`}
-              >
+              <svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true" className="ad-spark">
                 <path d={`M${line}L120 40L0 40Z`} className="ad-spark-fill" />
                 <path d={`M${line}`} className="ad-spark-line" vectorEffect="non-scaling-stroke" />
               </svg>

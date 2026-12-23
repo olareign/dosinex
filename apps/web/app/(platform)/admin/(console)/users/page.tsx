@@ -1,11 +1,14 @@
 import { can } from "@dosinex/shared";
 import Link from "next/link";
+import { Meta } from "@/components/admin/Meta";
 import { PlanTag, StatusTag } from "@/components/admin/badges";
 import { Pager } from "@/components/admin/Pager";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { filterAccounts, listAccounts, withoutContact } from "@/lib/admin";
 import { paginate, usersQuery, type SearchParams } from "@/lib/admin-query";
 import { requireAdmin } from "@/lib/admin-session";
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 export default async function AdminUsers({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { role } = await requireAdmin("users.view");
@@ -34,7 +37,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
 
       <form className="ad-filters" method="get" role="search" aria-label="Filter users">
         <label className="ad-field ad-field--grow">
-          <span>Search</span>
+          <span className="sp-visually-hidden">Search</span>
           <input
             className="sp-input"
             type="search"
@@ -44,7 +47,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
           />
         </label>
         <label className="ad-field">
-          <span>Plan</span>
+          <span className="sp-visually-hidden">Plan</span>
           <select className="ad-select" name="plan" defaultValue={query.plan ?? ""}>
             <option value="">Any plan</option>
             <option value="free">Free</option>
@@ -52,7 +55,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
           </select>
         </label>
         <label className="ad-field">
-          <span>Page</span>
+          <span className="sp-visually-hidden">Page</span>
           <select className="ad-select" name="status" defaultValue={query.status ?? ""}>
             <option value="">Any status</option>
             <option value="live">Published</option>
@@ -61,7 +64,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
             <option value="suspended">Suspended</option>
           </select>
         </label>
-        <button type="submit" className="sp-btn sp-btn--primary sp-btn--sm">
+        <button type="submit" className="sp-btn">
           Apply
         </button>
         {(query.q || query.plan || query.status) && (
@@ -83,9 +86,6 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                 <>
                   <th scope="col">Content</th>
                   <th scope="col">Enquiries</th>
-                  <th scope="col">
-                    <span className="sp-visually-hidden">Open</span>
-                  </th>
                 </>
               )}
             </tr>
@@ -95,14 +95,14 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
               <tr key={r.slug}>
                 <td data-label="Account">
                   {open ? (
-                    <Link href={`/admin/users/${r.slug}`} className="ad-name">
+                    <Link href={`/admin/users/${r.slug}`} className="ad-name ad-name--row">
                       {r.name}
                     </Link>
                   ) : (
                     <b>{r.name}</b>
                   )}
                   <small>
-                    {open && `${r.email} · `}/{r.slug}
+                    <Meta items={[open && r.email, `/${r.slug}`]} />
                   </small>
                 </td>
                 <td data-label="Plan">
@@ -117,16 +117,11 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                 {open && (
                   <>
                     <td data-label="Content">
-                      {r.projects} projects · {r.certifications} certs
+                      {count(r.projects, "project")}, {count(r.certifications, "certificate")}
                     </td>
                     <td data-label="Enquiries">
                       {r.leads}
-                      {r.unread > 0 && <span className="ad-unread"> · {r.unread} unread</span>}
-                    </td>
-                    <td className="ad-row-action">
-                      <Link href={`/admin/users/${r.slug}`} className="sp-btn sp-btn--sm">
-                        Open
-                      </Link>
+                      {r.unread > 0 && <span className="ad-unread">{r.unread} unread</span>}
                     </td>
                   </>
                 )}
@@ -134,7 +129,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
             ))}
             {view.rows.length === 0 && (
               <tr>
-                <td colSpan={open ? 7 : 4} className="ad-empty-cell">
+                <td colSpan={open ? 6 : 4} className="ad-empty-cell">
                   No account matches those filters.
                 </td>
               </tr>
