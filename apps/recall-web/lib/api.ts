@@ -62,7 +62,10 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
       // Writing questions and feedback takes a while; the free API host may also need a moment to wake up.
       signal: AbortSignal.timeout(90_000),
     });
-  } catch {
+  } catch (err) {
+    // The person sees plain words; the log keeps the reason. Never the address's query or what was sent.
+    const why = err instanceof Error ? ((err.cause as { code?: string } | undefined)?.code ?? err.name) : "unknown";
+    console.error(`[api] no answer to ${init.method ?? "GET"} ${path.split("?")[0]}: ${why}`);
     throw new ApiError(502, AWAY);
   }
   if (res.status === 204) return undefined as T;
