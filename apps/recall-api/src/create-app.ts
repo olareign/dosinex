@@ -11,6 +11,10 @@ import { BRAIN, type Brain } from "./brain/brain.js";
 import { ClaudeBrain } from "./brain/claude-brain.js";
 import { RulesBrain } from "./brain/rules-brain.js";
 import { ENV, type Env, loadEnv } from "./config/config.js";
+import { AiAppsController } from "./connect/ai-apps.controller.js";
+import { CareerTools } from "./connect/career-tools.js";
+import { ConnectController } from "./connect/connect.controller.js";
+import { ConnectService } from "./connect/connect.service.js";
 import { CuesController } from "./cues/cues.controller.js";
 import { CuesService } from "./cues/cues.service.js";
 import { Database } from "./database/database.js";
@@ -44,7 +48,9 @@ class AppModule {
             ttl: 60_000,
             // The endpoints open before sign-in get a sixth of it, by visitor address.
             limit: (ctx) =>
-              Reflect.hasMetadata(OPEN, ctx.getHandler()) ? Math.ceil(env.RATE_LIMIT / 6) : env.RATE_LIMIT,
+              Reflect.hasMetadata(OPEN, ctx.getHandler()) && Reflect.getMetadata(OPEN, ctx.getHandler()) !== "app"
+                ? Math.ceil(env.RATE_LIMIT / 6)
+                : env.RATE_LIMIT,
           },
         ]),
       ],
@@ -56,6 +62,8 @@ class AppModule {
         PracticeController,
         CuesController,
         AdminController,
+        ConnectController,
+        AiAppsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -69,6 +77,8 @@ class AppModule {
         AdminService,
         Providers,
         AuthService,
+        ConnectService,
+        CareerTools,
         SortWorker,
         MemoryService,
         SharesService,
