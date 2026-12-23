@@ -6,7 +6,7 @@ Recall is two apps and one database, next to Dosinex and never inside it.
 | --- | --- | --- |
 | `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the address Vercel gives it, or `recall-staging.dosinex.com`) |
 | `apps/recall-api` | Render, its own service, Virginia | private use: only recall-web calls it |
-| `recall` database | Neon: `dosinex-preview` for staging, the Dosinex project for production | not public |
+| `recall` database | Neon: the `dosinex-preview` project for staging, its own `dosinex-recall` project for production | not public |
 
 Use different secrets and a different database for staging and production.
 
@@ -35,7 +35,7 @@ region Virginia, health check `/health`.
 | `MIGRATION_DATABASE_URL` | Neon, direct |
 | `RECALL_WEB_SECRET`, `DOSINEX_SHARED_SECRET` | step 1 |
 | `DOSINEX_API_URL` | the staging address of the Dosinex API |
-| `RECALL_TESTERS` | emails allowed in, separated by commas |
+| `RECALL_TESTERS` | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard |
 | `DEMO_ENABLED` | `true` |
 | `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
 
@@ -54,8 +54,12 @@ New project from this repository, root directory `apps/recall-web`, with "Includ
 
 ## 5. Dosinex
 
-On Dosinex web: `RECALL_URL` (the address from step 4) and `RECALL_SHARED_SECRET`. On the Dosinex API: `RECALL_SHARED_SECRET`.
-Without them Dosinex behaves exactly as before and its Recall addresses answer "not found".
+On Dosinex web: `RECALL_URL` (the address from step 4), `RECALL_API_URL` (the address from step 3) and `RECALL_SHARED_SECRET`. On the Dosinex API: `RECALL_SHARED_SECRET`.
+Without them Dosinex behaves exactly as before and its Recall addresses answer "not found". Without `RECALL_API_URL` only the
+Recall side of the admin dashboard is off, and it says so.
+
+The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`, a different one for staging) and a first Owner:
+`pnpm admin:owner --email … --name …` in `apps/web`, with that environment's `DATABASE_URL` and `NEXT_PUBLIC_SITE_URL`.
 
 ## 6. Domain
 

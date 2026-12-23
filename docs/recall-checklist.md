@@ -18,7 +18,7 @@ The order puts working features first. **Step 3 is the first version worth using
 | Cues, with a small floating window | `recall-api/src/cues`, `recall-web/components/cues.tsx` | API tests, browser journey |
 | Demo: one tap, a private copy for each visitor, deleted after a day | `recall-api/src/demo` | API tests, browser journeys |
 
-Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser, the switch in Dosinex admin,
+Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser,
 step 2b and everything from step 4.
 
 ## Before any code
@@ -41,7 +41,7 @@ step 2b and everything from step 4.
 - [ ] Demo account with made-up history, reset daily, with no outside calls
 - [ ] With `RECALL_ENABLED` off, every existing Dosinex test passes unchanged
 
-- [ ] Dosinex admin: the Dosinex and Recall switch, the people who have access, and features on or off, for the owner
+- [x] Dosinex admin: the Dosinex and Recall switch, the people who have access, and features on or off, for the owner
 
 ## Step 1. My memory
 
@@ -133,7 +133,7 @@ Then live listening:
 - [ ] Sign-up for Recall alone, with no portfolio address asked for
 - [ ] Product access table, passes, checkout and receipts through Dosinex; prices agreed
 - [ ] Landing page and pricing page as approved, in dollars and naira, light and dark
-- [ ] Admin: passes and prices, usage and cost
+- [x] Admin: people, usage and cost, limits and prices (`apps/recall-api/src/admin`). Income waits for payments
 - [ ] A cap on paid backup speech for each pass, enforced on the server
 - [ ] Product menu, Plan page, privacy notice and terms
 - [ ] Trademark check on the name

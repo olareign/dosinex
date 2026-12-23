@@ -209,3 +209,19 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Free days | 7, 14, 30 or 90, added after the access that is left; Owner with a fresh code | Same rule as giving Pro |
 | Deviation | Admin accounts live in the web app's stores, not the API | Same place as the rest of the console until the backend migration reaches it |
 | Email design | The frame, button and colours live in `packages/shared/src/email-layout.ts`; the three hiring emails now use them | The API sends reminders too, so one copy keeps every email the same |
+
+## Dosinex Recall in the admin dashboard (2026-12-23)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Place | The same dashboard and the same admin sign-in, with a Dosinex and Recall switch above the menu | Owner approved the design |
+| Contract | `apps/web` imports `@dosinex/recall/admin`; recall-api serves `/v1/admin/*` to a signed one-minute token | One shape for both sides; Recall keeps its own database |
+| Who may come in | The `people` table. `RECALL_TESTERS` only adds the first people at start-up | Owner manages access without a new release |
+| Asking for access | Someone who is turned away can ask, and shows as waiting for an admin | No email is sent; the admin tells them |
+| Privacy | Admins see counts, never memory, answers or cues | Same rule as private answers in Dosinex |
+| Claude cost | Counted per day, task and person in millionths of a dollar, from the tokens Claude reports. An answer that could not be read is not counted | A small answer must not round to nothing |
+| Monthly limit | At the limit Recall uses its own simple questions and feedback until the 1st | Practice never stops. Calls already running can pass the limit slightly |
+| Switches | The API refuses what is off; the screens say it is paused. Saved work stays readable. The demo is not affected, apart from its own switch | Hiding a button is never the check |
+| Closing an account | An invitation stays without the name; every other record of the person goes | The invitation belongs to the admin who gave it |
+| Roles | Owner all; manager access and help; support help; finance cost, with names but no emails | Follows the existing role rules |
+| Income | Not shown until passes are on sale | No invented figures |
