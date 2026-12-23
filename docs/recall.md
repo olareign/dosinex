@@ -111,6 +111,7 @@ apps/api            existing, unchanged except the list below
 packages/shared     existing; Recall does not import it
 apps/recall-web     new: Next.js, served at dosinex.com/recall
 apps/recall-api     new: NestJS, owns the rules, the jobs and /mcp
+apps/recall-live    new, in the live phase: live sessions only, scaled on its own
 packages/recall     new: zod contracts and Recall's own migrations
 ```
 
@@ -127,6 +128,32 @@ packages/recall     new: zod contracts and Recall's own migrations
 Why not a module in `apps/api`: less to host, but a Recall release could then break Dosinex, and the owner asked for
 separation. Why not a separate repository: sign-in, access and checkout changes would need matching releases in two places.
 The cost of this choice is one more service and database to run and watch.
+
+### Audio is separate, so it can scale on its own
+
+Ordinary pages are short requests. A live interview holds a connection open for up to an hour. Mixed together, a busy hour
+of interviews would slow every page, and each release of the app would cut live calls off. So audio work runs apart:
+
+| Part | Does | Scales by |
+| --- | --- | --- |
+| `apps/recall-live` | Live sessions: issues the short-lived speech credential, receives finished sentences, streams cues back, counts the minutes | Open sessions |
+| Recording worker | Practice: turns a recording into text, then feedback. Same code as `recall-api`, started as its own process, fed by a queue | Jobs waiting |
+| `apps/recall-api` | Everything else | Ordinary requests |
+
+- **Audio avoids our servers where it can.** Live audio goes from the browser straight to the speech service, and practice
+  recordings go straight to private storage with a short-lived upload link. If a speech provider needs the audio to pass
+  through us, only `recall-live` changes.
+- **`recall-live` owns no data and no rules.** It asks `recall-api` to reserve, confirm and return minutes, and holds nothing
+  that matters only in memory. If a copy stops, the browser reconnects to another and the session carries on.
+- **Releases do not cut calls.** A copy being replaced takes no new sessions and lets open ones finish or reconnect.
+- **When it is full, it says so.** Each copy has a session limit; past it, the person is told before any minutes are used.
+- **If it is down,** practice, memory and payments keep working.
+- The limits per copy come from a load test in the live phase, not a guess. No user numbers are quoted before that.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-8 | A dropped or moved live session never charges the same minute twice, and unused minutes are returned |
+| RCL-9 | Live load cannot slow or stop practice, sign-in or payments |
 
 ### The only changes to existing code
 
@@ -162,7 +189,7 @@ front page and navigation, and shares the logo, tokens, buttons, forms, top bar 
 | 1 Memory | CV, prompt, paste, upload, review | Most testers finish the import on a phone without help |
 | 2 Practice | Spoken questions built from memory, feedback, saved answers, passes | Testers rate its questions better than CV-only ones |
 | 3 MCP | One server: Claude first, then ChatGPT, then Gemini | Each app completes a real import; limits shown honestly by app |
-| 4 Live | Visible companion using saved answers | Cues arrive in time in real calls |
+| 4 Live | `apps/recall-live`: visible companion using saved answers | Cues arrive in time in real calls, and a load test sets the limit per copy |
 
 MCP comes after practice because it saves copying for some people, while practice is what people pay for. If the owner
 prefers it straight after memory, phases 2 and 3 can swap without other changes.
@@ -178,6 +205,7 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 | Product | Separate plan, one shared Dosinex account | Owner |
 | Career memory | Prompt first, then one MCP server for Claude, ChatGPT and Gemini | Owner |
 | Code | Separate codebase inside the monorepo that talks to Dosinex | Owner |
+| Audio | Runs apart from the main app so it scales on its own | Owner |
 | Branch | `staging` only for now, not `main` | Owner |
 | Live help | Visible, never hidden | Default, can change |
 | Dosinex Pro | Does not include Recall | Default, can change |
