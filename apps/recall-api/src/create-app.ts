@@ -18,6 +18,8 @@ import { DemoService } from "./demo/demo.service.js";
 import { DOSINEX, type DosinexPort, HttpDosinex } from "./dosinex/dosinex.port.js";
 import { SharesController } from "./dosinex/shares.controller.js";
 import { SharesService } from "./dosinex/shares.service.js";
+import { ExtensionController, ExtensionLinksController } from "./extension/extension.controller.js";
+import { ExtensionService } from "./extension/extension.service.js";
 import { HomeController } from "./home/home.controller.js";
 import { MemoryController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
@@ -55,6 +57,8 @@ class AppModule {
         SharesController,
         PracticeController,
         CuesController,
+        ExtensionLinksController,
+        ExtensionController,
         AdminController,
       ],
       providers: [
@@ -73,6 +77,7 @@ class AppModule {
         MemoryService,
         SharesService,
         CuesService,
+        ExtensionService,
         PracticeService,
         DemoService,
       ],

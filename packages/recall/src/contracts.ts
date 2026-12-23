@@ -296,7 +296,7 @@ export type Me = {
   isDemo: boolean;
   ai: boolean;
   /** What is switched on right now. The API refuses the rest. */
-  features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean };
+  features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean; extension: boolean };
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */

@@ -14,7 +14,7 @@ export const LIMIT_LABEL: Record<LimitKey, string> = {
   cue: "Cue cards",
 };
 
-export const RECALL_FEATURES = ["claude", "practice", "cues", "cvs", "speaking", "demo"] as const;
+export const RECALL_FEATURES = ["claude", "practice", "cues", "cvs", "speaking", "extension", "demo"] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
 export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
   claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
@@ -22,6 +22,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   cues: { label: "Cue cards", off: "Saved cards stay, and no new ones are made" },
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
+  extension: { label: "Browser extension", off: "Nobody can connect it, and connected ones show no cues" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
 };
 
@@ -57,6 +58,8 @@ export const RecallSettings = z.object({
     cues: z.boolean(),
     cvs: z.boolean(),
     speaking: z.boolean(),
+    /** Off until the owner opens it. The default lets an older dashboard save without knowing about it. */
+    extension: z.boolean().default(false),
     demo: z.boolean(),
   }),
   /** What Claude may cost in a month, for everyone together. */
@@ -78,7 +81,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60 },
-  features: { claude: true, practice: true, cues: true, cvs: true, speaking: true, demo: true },
+  features: { claude: true, practice: true, cues: true, cvs: true, speaking: true, extension: false, demo: true },
   monthlyCapCents: 2000,
 };
 
