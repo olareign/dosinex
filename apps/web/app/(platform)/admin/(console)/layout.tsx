@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/admin-session";
 import { adminAccounts } from "@/lib/store";
 import "@/styles/cms.css";
 import "@/styles/admin.css";
+import "@/styles/admin-recall.css";
 
 export const metadata: Metadata = { title: { absolute: "Dosinex Admin" }, robots: { index: false, follow: false } };
 

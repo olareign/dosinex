@@ -2,6 +2,7 @@ import type { AdminCapability } from "@dosinex/shared";
 import {
   Activity,
   BriefcaseBusiness,
+  ChartColumn,
   ClipboardCheck,
   CreditCard,
   FileStack,
@@ -15,8 +16,17 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  needs?: AdminCapability;
+  group?: true;
+  /** In the Recall menu too. */
+  shared?: true;
+};
 /** The console's pages, in menu order, with what it takes to see each one. `group` starts a new block in the menu. */
-export const ADMIN_NAV: { href: string; label: string; icon: LucideIcon; needs?: AdminCapability; group?: true }[] = [
+export const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users, needs: "users.view", group: true },
   { href: "/admin/content", label: "Content", icon: FileStack, needs: "content.view" },
@@ -25,8 +35,18 @@ export const ADMIN_NAV: { href: string; label: string; icon: LucideIcon; needs?:
   { href: "/admin/assessments", label: "Assessments", icon: ClipboardCheck, needs: "assessments.view" },
   { href: "/admin/payments", label: "Payments", icon: CreditCard, needs: "payments.view" },
   { href: "/admin/plans", label: "Plans & features", icon: SlidersHorizontal, needs: "plans.manage" },
-  { href: "/admin/team", label: "Team", icon: ShieldCheck, needs: "team.manage", group: true },
+  { href: "/admin/team", label: "Team", icon: ShieldCheck, needs: "team.manage", group: true, shared: true },
   { href: "/admin/activity", label: "Activity", icon: Activity, needs: "activity.view" },
-  { href: "/admin/history", label: "Admin history", icon: History, needs: "history.view" },
-  { href: "/admin/system", label: "System", icon: ServerCog, needs: "system.manage" },
+  { href: "/admin/history", label: "Admin history", icon: History, needs: "history.view", shared: true },
+  { href: "/admin/system", label: "System", icon: ServerCog, needs: "system.manage", shared: true },
+];
+
+/** The same console with the switch on Recall. */
+export const RECALL_HOME = "/admin/recall";
+export const RECALL_NAV: NavItem[] = [
+  { href: RECALL_HOME, label: "Overview", icon: LayoutDashboard, needs: "recall.view" },
+  { href: "/admin/recall/people", label: "Subscribers", icon: Users, needs: "recall.view", group: true },
+  { href: "/admin/recall/usage", label: "Usage & cost", icon: ChartColumn, needs: "recall.usage" },
+  { href: "/admin/recall/settings", label: "Plans & features", icon: SlidersHorizontal, needs: "recall.manage" },
+  ...ADMIN_NAV.filter((n) => n.shared),
 ];

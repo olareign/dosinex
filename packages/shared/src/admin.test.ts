@@ -26,6 +26,10 @@ describe("the role rules", () => {
         "content.remove",
         "content.view",
         "enquiries.view",
+        "recall.access",
+        "recall.help",
+        "recall.open",
+        "recall.view",
         "recruiters.suspend",
         "recruiters.view",
         "stats.view",
@@ -37,17 +41,33 @@ describe("the role rules", () => {
       ].sort(),
     );
     expect(allowed("support")).toEqual([
+      "recall.help",
+      "recall.open",
+      "recall.view",
       "recruiters.view",
       "users.allowance",
       "users.open",
       "users.signout",
       "users.view",
     ]);
-    expect(allowed("finance")).toEqual(["payments.check", "payments.view", "users.view"]);
+    expect(allowed("finance")).toEqual([
+      "payments.check",
+      "payments.view",
+      "recall.usage",
+      "recall.view",
+      "users.view",
+    ]);
   });
 
   it("keeps the powers that matter most with the Owner alone", () => {
-    for (const cap of ["team.manage", "history.view", "system.manage", "users.plan", "users.delete"] as const) {
+    for (const cap of [
+      "team.manage",
+      "history.view",
+      "system.manage",
+      "users.plan",
+      "users.delete",
+      "recall.manage",
+    ] as const) {
       expect(ADMIN_ROLES.filter((r) => can(r, cap))).toEqual(["owner"]);
     }
   });

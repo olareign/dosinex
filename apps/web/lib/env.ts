@@ -35,6 +35,8 @@ const EnvSchema = z
     INTERNAL_API_SECRET: optional(z.string().min(32, "INTERNAL_API_SECRET must be at least 32 characters")),
     /** Dosinex Recall, the separate interview product: its address, and the secret its servers share with ours. */
     RECALL_URL: optional(z.url()),
+    /** Recall's API, which the Recall side of the admin dashboard asks. */
+    RECALL_API_URL: optional(z.url()),
     RECALL_SHARED_SECRET: optional(z.string().min(32, "RECALL_SHARED_SECRET must be at least 32 characters")),
     /** Cloudflare Turnstile (bot check on sign-in and sign-up). Without the secret the check is off. */
     TURNSTILE_SECRET_KEY: optional(z.string().min(10)),
