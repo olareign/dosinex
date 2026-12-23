@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { matchCandidate, parsePlainQuery, SearchFilters, type Candidate, type Match } from "@/content/discovery";
 import { env } from "./env";
+import { currentSettings } from "./plans";
 import { takeRecruiterRun } from "./ratelimit";
 import { groqStructured } from "./tailor/groq";
 
@@ -17,9 +18,9 @@ import { groqStructured } from "./tailor/groq";
 export type Ask = (args: { system: string; user: string; schema: Record<string, unknown> }) => Promise<unknown>;
 
 /** The real model call, or null when AI is switched off. */
-function defaultAsk(): Ask | null {
+async function defaultAsk(): Promise<Ask | null> {
   const e = env();
-  if (!e.GROQ_API_KEY) return null;
+  if (!e.GROQ_API_KEY || !(await currentSettings()).features.sourcing) return null;
   const apiKey = e.GROQ_API_KEY;
   return ({ system, user, schema }) => groqStructured({ apiKey, model: e.GROQ_MODEL, system, user, schema });
 }
@@ -31,7 +32,7 @@ export async function withAi<T>(
   deps: Deps,
   run: (ask: Ask) => Promise<T>,
 ): Promise<{ value: T; by: "ai" } | { value: null; by: "plain" }> {
-  const ask = deps.ask === undefined ? defaultAsk() : deps.ask;
+  const ask = deps.ask === undefined ? await defaultAsk() : deps.ask;
   if (!ask) return { value: null, by: "plain" };
   if (!(await (deps.allow ?? ((e) => takeRecruiterRun("ai", e)))(email))) return { value: null, by: "plain" };
   try {

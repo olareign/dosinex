@@ -1,3 +1,4 @@
+import { currentSettings } from "@/lib/plans";
 import { NextResponse } from "next/server";
 import { getUserRecord } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
@@ -71,8 +72,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const now = new Date();
+  const aiOn = (await currentSettings()).features.cvReading;
   if (!layout || layout.letters < MIN_LETTERS) {
-    if (!canReadPictures()) return NextResponse.json({ error: READ_ERRORS.EMPTY }, { status: 422 });
+    if (!aiOn || !canReadPictures()) return NextResponse.json({ error: READ_ERRORS.EMPTY }, { status: 422 });
     if (!(await allowCvPictureRead(account.slug))) {
       return NextResponse.json(
         {
@@ -99,6 +101,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     layout.lines.map((l) => l.size),
   );
   const text = lines.join("\n");
-  const ai = await aiReadText(redact(text));
+  const ai = aiOn ? await aiReadText(redact(text)) : null;
   return NextResponse.json(mergeCv(rules, ai, text, now));
 }

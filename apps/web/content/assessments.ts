@@ -422,6 +422,7 @@ export const ALLOWANCE = { trial: 5, paid: 10 } as const;
 export function allowanceWindow(
   r: { createdAt: string; trialUntil: string; paidUntil?: string },
   now: Date,
+  allowance: { trial: number; paid: number } = ALLOWANCE,
 ): {
   from: Date;
   limit: number;
@@ -429,9 +430,9 @@ export function allowanceWindow(
 } {
   if (r.paidUntil && new Date(r.paidUntil) > now) {
     const end = new Date(r.paidUntil);
-    return { from: new Date(end.getTime() - 30 * 86_400_000), limit: ALLOWANCE.paid, resetsAt: end };
+    return { from: new Date(end.getTime() - 30 * 86_400_000), limit: allowance.paid, resetsAt: end };
   }
-  return { from: new Date(r.createdAt), limit: ALLOWANCE.trial, resetsAt: null };
+  return { from: new Date(r.createdAt), limit: allowance.trial, resetsAt: null };
 }
 
 // ── Integrity ──────────────────────────────────────────────────────────────

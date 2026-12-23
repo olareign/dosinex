@@ -1,3 +1,6 @@
+import { isPro } from "@/content/billing";
+import { currentSettings } from "@/lib/plans";
+import { users } from "@/lib/store";
 import "server-only";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
@@ -61,11 +64,29 @@ export async function getDraft(slug: string): Promise<Site | null> {
   return raw === null ? null : parseSite(raw, `draft of /${s}`);
 }
 
+/**
+ * The plan's project limit, set by an Owner. It only stops adding: a page already over the limit (because the limit was
+ * lowered, or Pro ran out) can still be edited and trimmed.
+ */
+async function checkProjectLimit(slug: string, count: number, now: Date): Promise<void> {
+  if (count === 0) return;
+  const settings = await currentSettings();
+  if (settings.free.projects === null && settings.pro.projects === null) return;
+  const account = (await users().getBySlug(slug))?.record;
+  if (!account || account.isDemo) return;
+  const limit = isPro(account, now) ? settings.pro.projects : settings.free.projects;
+  if (limit === null || count <= limit) return;
+  if (count <= ((await getDraft(slug))?.projects.length ?? 0)) return;
+  const message = `Your plan holds ${limit} ${limit === 1 ? "project" : "projects"}. Remove one, or move to a bigger plan.`;
+  throw new SiteError("INVALID", message, [{ code: "custom", path: ["projects"], message, input: undefined }]);
+}
+
 /** Validates the whole document and stamps `updatedAt`. */
 export async function saveDraft(slug: string, site: SiteInput, now: Date = new Date()): Promise<Site> {
   const s = assertSlug(slug);
   const parsed = Site.safeParse({ ...site, updatedAt: now.toISOString() });
   if (!parsed.success) throw new SiteError("INVALID", "Draft failed validation", parsed.error.issues);
+  await checkProjectLimit(s, parsed.data.projects.length, now);
   await sites().put(s, { draft: parsed.data });
   return parsed.data;
 }

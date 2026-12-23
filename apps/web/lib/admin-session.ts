@@ -55,6 +55,10 @@ export async function requireAdmin(capability?: AdminCapability): Promise<AdminR
 
 // ── Cookies (Server Actions only) ───────────────────────────────────────────
 
+/** This browser's own session, so a password change can keep it and end the others. */
+export async function sessionToken(): Promise<string | null> {
+  return (await cookies()).get(sessionCookie())?.value ?? null;
+}
 export async function openSession(token: string, expiresAt: Date): Promise<void> {
   const jar = await cookies();
   jar.set(sessionCookie(), token, options(expiresAt));

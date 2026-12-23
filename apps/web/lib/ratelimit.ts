@@ -148,22 +148,35 @@ export type TailorQuota = { remaining: number; limit: number };
 
 // One counter per engine per account, so a Pro account's Claude runs and standard runs never share an allowance.
 // Pro accounts on the standard engine count against a bigger allowance of their own ("groq-pro").
-const tailorByAccount: Partial<Record<TailorAllowance, Ratelimit>> = {};
-const tailorLimiter = (allowance: TailorAllowance): Ratelimit =>
-  (tailorByAccount[allowance] ??= new Ratelimit({
-    redis: redis(),
-    limiter: Ratelimit.slidingWindow(ALLOWANCE_RUNS[allowance], "24 h"),
-    prefix: `ratelimit:tailor:${allowance}:account`,
-    analytics: false,
-  }));
+const tailorByAccount = new Map<string, Ratelimit>();
+const tailorLimiter = (allowance: TailorAllowance, runs: number): Ratelimit => {
+  // Cached per size, so a limit an Owner changes applies on the next run. Runs already used still count.
+  const key = `${allowance}:${runs}`;
+  let limiter = tailorByAccount.get(key);
+  if (!limiter) {
+    limiter = new Ratelimit({
+      redis: redis(),
+      limiter: Ratelimit.slidingWindow(runs, "24 h"),
+      prefix: `ratelimit:tailor:${allowance}:account`,
+      analytics: false,
+    });
+    tailorByAccount.set(key, limiter);
+  }
+  return limiter;
+};
 
 /**
  * AI tailorings left today for one account on one engine, without using one. Each run costs real money, so unlike the
  * other limiters this one fails closed: if the counter cannot be read, nobody gets a run until it can.
  */
-export async function tailorQuota(engine: TailorAllowance, accountKey: string): Promise<TailorQuota | null> {
+export async function tailorQuota(
+  engine: TailorAllowance,
+  accountKey: string,
+  runs: number = ALLOWANCE_RUNS[engine],
+): Promise<TailorQuota | null> {
+  if (runs === 0) return { remaining: 0, limit: 0 };
   try {
-    const { remaining, limit } = await tailorLimiter(engine).getRemaining(accountKey.trim().toLowerCase());
+    const { remaining, limit } = await tailorLimiter(engine, runs).getRemaining(accountKey.trim().toLowerCase());
     return { remaining, limit };
   } catch (err) {
     console.error("[tailor] rate limiter unavailable:", err instanceof Error ? err.message : err);
@@ -175,9 +188,11 @@ export async function tailorQuota(engine: TailorAllowance, accountKey: string): 
 export async function takeTailorRun(
   engine: TailorAllowance,
   accountKey: string,
+  runs: number = ALLOWANCE_RUNS[engine],
 ): Promise<(TailorQuota & { allowed: boolean }) | null> {
+  if (runs === 0) return { allowed: false, remaining: 0, limit: 0 };
   try {
-    const { success, remaining, limit } = await tailorLimiter(engine).limit(accountKey.trim().toLowerCase());
+    const { success, remaining, limit } = await tailorLimiter(engine, runs).limit(accountKey.trim().toLowerCase());
     return { allowed: success, remaining, limit };
   } catch (err) {
     console.error("[tailor] rate limiter unavailable:", err instanceof Error ? err.message : err);

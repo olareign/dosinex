@@ -1,3 +1,4 @@
+import { candidateAllowance, currentSettings } from "@/lib/plans";
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { after } from "next/server";
@@ -113,7 +114,10 @@ export async function scheduleAssessment(
   const people = await peopleFor(r.isDemo);
   const slugs = [...new Set(args.slugs)].filter((s) => members.has(s) && people.has(s));
   if (slugs.length === 0) return { ok: false, error: "Choose at least one person from this role." };
-  const w = allowanceWindow(r, now);
+  const settings = await currentSettings();
+  if (!settings.features.assessments)
+    return { ok: false, error: "Sending assessments is switched off for now. Your assessment is saved." };
+  const w = allowanceWindow(r, now, candidateAllowance(settings));
   const result = await hiring().schedule(r.email, a.id, {
     opensAt: args.opensAt,
     closesAt: args.closesAt,
@@ -976,7 +980,7 @@ async function buildHub(r: RecruiterRecord, now: Date) {
       });
     }
   }
-  const w = allowanceWindow(r, now);
+  const w = allowanceWindow(r, now, candidateAllowance(await currentSettings()));
   const used = await hiring().invitesSince(r.email, w.from);
   return { roles, rows, allowance: { used, limit: w.limit, resetsAt: w.resetsAt?.toISOString() ?? null } };
 }

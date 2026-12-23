@@ -1,7 +1,8 @@
+import { currentSettings } from "@/lib/plans";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isPro } from "@/content/billing";
-import { allowanceFor, pickEngine } from "@/content/tailor";
+import { allowanceFor, runsFor, pickEngine } from "@/content/tailor";
 import { recordActivity } from "@/lib/activity";
 import { getUserRecord } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
@@ -39,6 +40,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     claude: Boolean(keys.ANTHROPIC_API_KEY),
     groq: Boolean(keys.GROQ_API_KEY),
   });
+  const settings = await currentSettings();
+  if (!settings.features.tailoring)
+    return NextResponse.json({ error: "AI tailoring is switched off for now." }, { status: 503 });
   if (!engine) return NextResponse.json({ error: "AI tailoring is not switched on yet." }, { status: 503 });
 
   const body = Body.safeParse(await request.json().catch(() => null));
@@ -47,7 +51,8 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // A look at the allowance first, so a person who has none left is told before anything is fetched.
   const allowance = allowanceFor(engine, pro);
-  const quota = await tailorQuota(allowance, account.slug);
+  const runs = runsFor(settings, allowance);
+  const quota = await tailorQuota(allowance, account.slug, runs);
   if (!quota)
     return NextResponse.json({ error: "Tailoring is unavailable for a moment. Try again shortly." }, { status: 503 });
   if (quota.remaining <= 0) return NextResponse.json({ error: NO_MORE_TODAY(quota.limit) }, { status: 429 });
@@ -70,7 +75,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     // Reading the link costs nothing, so a bad link does not use up one of today's tailorings.
     const job = await resolveJob(body.data);
-    const taken = await takeTailorRun(allowance, account.slug);
+    const taken = await takeTailorRun(allowance, account.slug, runs);
     if (!taken)
       return NextResponse.json({ error: "Tailoring is unavailable for a moment. Try again shortly." }, { status: 503 });
     if (!taken.allowed) return NextResponse.json({ error: NO_MORE_TODAY(taken.limit) }, { status: 429 });

@@ -2,11 +2,13 @@ import { BuyPlans } from "@/components/billing/BuyPlans";
 import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { PaymentResult } from "@/components/billing/PaymentResult";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { productsFor, recruiterAccess } from "@/content/billing";
+import { recruiterAccess } from "@/content/billing";
 import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { allowanceWindow } from "@/content/assessments";
 import { hiring } from "@/lib/store";
+import { candidateAllowance, currentSettings } from "@/lib/plans";
+import { pricedProducts } from "@dosinex/shared";
 import { buyRecruiterPlan } from "../actions";
 import "@/styles/billing.css";
 
@@ -24,7 +26,11 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
   }
   const access = recruiterAccess(result?.state === "paid" ? { ...recruiter, paidUntil: result.until } : recruiter);
   const { items: history, paymentsOn } = await paymentHistory(email, 10);
-  const w = allowanceWindow(recruiter, new Date());
+  const settings = await currentSettings();
+  const onSale = Object.values(pricedProducts(settings)).filter(
+    (p) => p.audience === "recruiter" && settings.prices[p.id].onSale,
+  );
+  const w = allowanceWindow(recruiter, new Date(), candidateAllowance(settings));
   const used = await hiring().invitesSince(email, w.from);
   const pct = Math.min(100, Math.round((used / Math.max(1, w.limit)) * 100));
 
@@ -83,13 +89,13 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
       <section className="rc-block">
         <h2>{access.active ? "Add a month" : "Keep searching"}</h2>
         <BuyPlans
-          products={productsFor("recruiter")}
+          products={onSale}
           action={buyRecruiterPlan}
           featured="recruiter_30"
           disabledReason={
             recruiter.isDemo
               ? "This is a demo account, so nothing can be bought here."
-              : paymentsOn
+              : paymentsOn && settings.features.payments
                 ? undefined
                 : "Payments are not switched on yet."
           }

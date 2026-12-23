@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/lib/db";
 import { createEmptySite } from "@/content/schemas";
 import { FakeRedis } from "@/test/fake-redis";
 import { clearPages, seedPage } from "@/test/pages";
@@ -355,3 +356,30 @@ async function mutateDraftForTest(id: string, preview: Record<string, unknown>) 
     draft: { ...current, projects: current.projects.map((p) => (p.id === id ? { ...p, preview } : p)) },
   });
 }
+
+describe("a plan's project limit", () => {
+  const limit = (n: number) =>
+    db().query(
+      `insert into platform_settings (id, value, updated_at) values (1, $1::jsonb, now())
+       on conflict (id) do update set value = excluded.value`,
+      [JSON.stringify({ free: { projects: n }, pro: { projects: n } })],
+    );
+  const add = () => upsertItem(SLUG, "projects", "new", project());
+
+  it("stops adding at the limit, and never takes away what is already there", async () => {
+    await db().query(
+      "insert into users (id, email, slug, role, name, created_at) values ('u1', 'idris@example.test', $1, 'engineer', 'Idris', now())",
+      [SLUG],
+    );
+    await add();
+    await add();
+    await limit(1);
+    await expect(add()).rejects.toThrow(/holds 1 project/);
+    expect((await draft()).projects).toHaveLength(2);
+    // Over the limit, the page can still be edited and trimmed.
+    const [first] = (await draft()).projects;
+    await upsertItem(SLUG, "projects", first!.id, project({ title: "Renamed" }));
+    await deleteItem(SLUG, "projects", first!.id);
+    expect((await draft()).projects).toHaveLength(1);
+  });
+});

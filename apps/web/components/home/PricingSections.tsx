@@ -1,5 +1,6 @@
+import { shownPlans } from "@/lib/plans";
 import Link from "next/link";
-import { formatNaira, PRODUCTS } from "@/content/billing";
+import { formatNaira } from "@/content/billing";
 
 export function PricingHead() {
   return (
@@ -46,7 +47,8 @@ export function PricingHead() {
   );
 }
 
-export function PricingPlans() {
+export async function PricingPlans() {
+  const { products, recruiter, free, pro, lead, talent } = await shownPlans();
   return (
     <section style={{ padding: "24px 0 96px" }}>
       <div
@@ -95,7 +97,7 @@ export function PricingPlans() {
               >
                 <path d="m5 12 5 5L20 7" />
               </svg>
-              <span>AI tailoring, 5 a day</span>
+              <span>AI tailoring, {free.aiRunsPerDay} a day</span>
             </div>
             <div className="hm-tick">
               <svg
@@ -109,7 +111,7 @@ export function PricingPlans() {
               >
                 <path d="m5 12 5 5L20 7" />
               </svg>
-              <span>Keep 3 tailored CVs</span>
+              <span>Keep {free.savedCvs} tailored CVs</span>
             </div>
             <div className="hm-tick">
               <svg
@@ -159,16 +161,18 @@ export function PricingPlans() {
           </span>
           <b style={{ fontSize: "22px" }}>Pro pass</b>
           <div>
-            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(PRODUCTS.talent_30.amountKobo)}</b>
-            <div style={{ color: "var(--muted)", fontSize: "14px" }}>for 30 days</div>
+            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(lead.amountKobo)}</b>
+            <div style={{ color: "var(--muted)", fontSize: "14px" }}>for {lead.days} days</div>
             <div style={{ display: "flex", gap: "6px", marginTop: "10px" }}>
-              <span className="hm-chip" style={{ background: "var(--sunken)", color: "var(--muted)" }}>
-                {formatNaira(PRODUCTS.talent_7.amountKobo)} · 7 days
-              </span>
-              <span className="hm-chip">{formatNaira(PRODUCTS.talent_30.amountKobo)} · 30 days</span>
-              <span className="hm-chip" style={{ background: "var(--sunken)", color: "var(--muted)" }}>
-                {formatNaira(PRODUCTS.talent_90.amountKobo)} · 90 days
-              </span>
+              {talent.map((p) => (
+                <span
+                  key={p.id}
+                  className="hm-chip"
+                  style={p.id === lead.id ? undefined : { background: "var(--sunken)", color: "var(--muted)" }}
+                >
+                  {formatNaira(p.amountKobo)} · {p.days} days
+                </span>
+              ))}
             </div>
           </div>
           <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
@@ -198,7 +202,7 @@ export function PricingPlans() {
               >
                 <path d="m5 12 5 5L20 7" />
               </svg>
-              <span>Up to 15 AI tailorings a day</span>
+              <span>Up to {pro.aiRunsPerDay} AI tailorings a day</span>
             </div>
             <div className="hm-tick">
               <svg
@@ -212,7 +216,7 @@ export function PricingPlans() {
               >
                 <path d="m5 12 5 5L20 7" />
               </svg>
-              <span>Keep 10 tailored CVs, one per application</span>
+              <span>Keep {pro.savedCvs} tailored CVs, one per application</span>
             </div>
             <div className="hm-tick">
               <svg
@@ -241,8 +245,10 @@ export function PricingPlans() {
           <span style={{ color: "var(--muted)", fontSize: "14px", fontWeight: "600" }}>For hiring teams</span>
           <b style={{ fontSize: "22px" }}>Recruiter</b>
           <div>
-            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(PRODUCTS.recruiter_30.amountKobo)}</b>
-            <div style={{ color: "var(--muted)", fontSize: "14px" }}>a month after a 14-day free trial</div>
+            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(products.recruiter_30.amountKobo)}</b>
+            <div style={{ color: "var(--muted)", fontSize: "14px" }}>
+              a month after a {recruiter.trialDays}-day free trial
+            </div>
           </div>
           <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
             <div className="hm-tick">
@@ -311,7 +317,8 @@ export function PricingPlans() {
   );
 }
 
-export function PricingCompare() {
+export async function PricingCompare() {
+  const { free, pro } = await shownPlans();
   return (
     <section style={{ padding: "0 0 96px" }}>
       <div className="hm-wrap" style={{ display: "grid", gap: "28px" }}>
@@ -355,16 +362,16 @@ export function PricingCompare() {
                 </tr>
                 <tr>
                   <td>AI tailorings a day</td>
-                  <td className="hm-c">5</td>
+                  <td className="hm-c">{free.aiRunsPerDay}</td>
                   <td className="hm-c">
-                    <b>15</b>
+                    <b>{pro.aiRunsPerDay}</b>
                   </td>
                 </tr>
                 <tr>
                   <td>Tailored CVs you can keep</td>
-                  <td className="hm-c">3</td>
+                  <td className="hm-c">{free.savedCvs}</td>
                   <td className="hm-c">
-                    <b>10</b>
+                    <b>{pro.savedCvs}</b>
                   </td>
                 </tr>
               </tbody>

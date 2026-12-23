@@ -521,6 +521,38 @@ export function adminAccountStore(db: () => Db) {
 
     // ── History ───────────────────────────────────────────────────────────
 
+    /**
+     * Swaps the password hash only if it is still the one that was checked, ends every other session, voids unused
+     * sign-in steps and email links, and writes history, all in one statement.
+     */
+    async changePassword(
+      p: { id: string; from: string; to: string },
+      keepSessionHash: string,
+      now: Date,
+    ): Promise<boolean> {
+      const rows = await db().query<{ id: string }>(
+        `with changed as (
+           update admins a set password_hash = $3 where a.id = $1::uuid and a.password_hash = $2
+           returning a.id, a.name, a.email
+         ), ended as (
+           update admin_sessions s set ended_at = $5::timestamptz from changed c
+           where s.admin_id = c.id and s.token_hash <> $4 and s.ended_at is null returning 1
+         ), dropped as (
+           update admin_challenges h set used_at = $5::timestamptz from changed c
+           where h.admin_id = c.id and h.used_at is null returning 1
+         ), links as (
+           update admin_links l set used_at = $5::timestamptz from changed c
+           where l.admin_id = c.id and l.used_at is null returning 1
+         ), logged as (
+           ${LOG} select $5::timestamptz, c.id, c.name, c.email, 'password', 'Changed their password', ''
+           from changed c returning 1
+         )
+         select id from changed`,
+        [p.id, p.from, p.to, keepSessionHash, now.toISOString()],
+      );
+      return rows.length === 1;
+    },
+
     async record(actor: Actor, entry: NewHistory, now: Date): Promise<void> {
       await db().query(`${LOG} values ($1, $2, $3, $4, $5, $6, $7)`, [
         now.toISOString(),

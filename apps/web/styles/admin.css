@@ -40,13 +40,19 @@
   align-content: start;
   gap: 20px;
   width: 100%;
-  max-width: 1360px;
   min-height: 100dvh;
-  margin: 0 auto;
   padding: clamp(16px, 2.2vw, 28px);
 }
 .ad-page > * {
   min-width: 0;
+}
+/* The overview has a fixed set of panels: on a tall screen the last one takes the spare height, so no empty band. */
+.ad-page:has(> .ad-cols) {
+  display: flex;
+  flex-direction: column;
+}
+.ad-page:has(> .ad-cols) > .ad-panel:last-child {
+  flex: 1 0 auto;
 }
 .ad-muted {
   color: var(--ink-muted);
@@ -152,6 +158,19 @@ a.ad-kpi:focus-visible {
   gap: 12px;
   padding: 14px 12px 2px;
   border-top: 1px solid var(--hairline);
+}
+a.ad-me {
+  border-radius: 10px;
+  padding-bottom: 8px;
+  text-decoration: none;
+}
+a.ad-me:hover,
+a.ad-me[aria-current="page"] {
+  background: var(--side-hover);
+}
+a.ad-me:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .ad-me > span:last-child {
   display: grid;
@@ -434,6 +453,9 @@ a.ad-kpi:hover b {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 20px;
 }
+.ad-card.ad-panel > .ad-week {
+  flex: 1;
+}
 .ad-card.ad-panel {
   display: flex;
   flex-direction: column;
@@ -548,7 +570,8 @@ a.ad-kpi:hover b {
   padding: 18px 20px;
 }
 .ad-week > div {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
 .ad-week-sum {
@@ -573,7 +596,9 @@ a.ad-kpi:hover b {
 .ad-spark {
   --t: var(--t-accent);
   width: 100%;
-  height: 46px;
+  min-height: 46px;
+  max-height: 180px;
+  flex: 1 1 46px;
 }
 .ad-spark-fill {
   fill: var(--t);
@@ -919,18 +944,72 @@ a.ad-kpi:hover b {
   flex: 1 1 240px;
 }
 .ad-select {
+  appearance: none;
   width: 100%;
   min-width: 0;
   height: 42px;
-  padding: 0 var(--space-3);
+  padding: 0 44px 0 14px;
+  cursor: pointer;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
-  background: var(--paper-raised);
+  background-color: var(--paper-raised);
+  /* Two gradients draw the chevron, so it follows the theme and sits 16px in from the edge. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position:
+    right 21px center,
+    right 16px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
   color: var(--ink);
   font: 400 15px/1 var(--font-sans);
 }
 .ad-inline .ad-select {
   width: auto;
+}
+.ad-select option {
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+/* Where the browser can style the open list (newer Chromium), give it padding and our colours. */
+@supports (appearance: base-select) {
+  .ad-select,
+  .ad-select::picker(select) {
+    appearance: base-select;
+  }
+  .ad-select {
+    display: inline-flex;
+    align-items: center;
+  }
+  .ad-select::picker-icon {
+    display: none;
+  }
+  .ad-select::picker(select) {
+    min-width: anchor-size(width);
+    margin-block: 6px;
+    padding: 6px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--paper-raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+  }
+  .ad-select option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .ad-select option:hover,
+  .ad-select option:focus-visible {
+    background: var(--side-hover);
+  }
+  .ad-select option:checked {
+    background: var(--side-active);
+  }
 }
 .ad-select:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -1348,6 +1427,196 @@ a.ad-kpi:hover b {
   overflow-wrap: anywhere;
 }
 
+/* ── Your account ───────────────────────────────────────────────────────── */
+.ad-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.ad-account h2 {
+  margin: 0 0 14px;
+  font: 700 18px/1.2 var(--font-display);
+}
+.ad-form {
+  display: grid;
+  gap: 16px;
+}
+.ad-form .sp-field {
+  margin: 0;
+}
+.ad-problem {
+  margin: 0;
+  color: var(--hivis-ink);
+  font: 500 13px/1.4 var(--font-sans);
+}
+@media (max-width: 900px) {
+  .ad-account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Plans and features ────────────────────────────────────────────────── */
+.ad-plans {
+  display: grid;
+  gap: 20px;
+}
+.ad-plans h2 {
+  margin: 0 0 6px;
+  font: 700 18px/1.2 var(--font-display);
+}
+.ad-note {
+  margin: 0 0 14px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.ad-prices,
+.ad-features,
+.ad-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-prices li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 100px;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+  font-weight: 600;
+}
+.ad-prices .ad-problem {
+  grid-column: 2 / -1;
+}
+.ad-naira {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ad-naira .sp-input {
+  width: 100%;
+  min-width: 0;
+}
+.ad-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.ad-tick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blueprint);
+}
+.ad-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.ad-trio .ad-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.ad-trio h2,
+.ad-trio .ad-note {
+  margin: 0;
+}
+.ad-features li {
+  border-top: 1px solid var(--hairline);
+}
+.ad-features label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.ad-features small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.ad-plans input.ad-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: var(--ink-muted);
+  cursor: pointer;
+}
+.ad-plans input.ad-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ad-plans input.ad-switch:checked {
+  background: var(--blueprint);
+}
+.ad-plans input.ad-switch:checked::after {
+  left: 23px;
+}
+.ad-plans input.ad-switch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ad-savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--paper-raised);
+}
+.ad-savebar > span {
+  margin-right: auto;
+  color: var(--ink-muted);
+}
+.ad-changes {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .ad-trio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  .ad-prices li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ad-prices li > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .ad-prices .ad-problem {
+    grid-column: 1 / -1;
+  }
+  .ad-savebar > span {
+    flex-basis: 100%;
+  }
+  .ad-savebar .sp-btn {
+    flex: 1;
+  }
+}
+
 /* ── Smaller screens ────────────────────────────────────────────────────── */
 @media (max-width: 1100px) {
   .ad-kpis {
@@ -1484,8 +1753,12 @@ a.ad-kpi:hover b {
   .ad-brand > span,
   .ad-brand img.brand-logo,
   .ad-side-foot .ad-safety,
-  .ad-side-foot .ad-me {
+  .ad-side-foot .ad-me > span:last-child {
     display: none;
+  }
+  .ad-side-foot .ad-me {
+    justify-content: center;
+    padding-inline: 0;
   }
   .ad-brand img.brand-mark-onlight {
     display: var(--brand-onlight);

@@ -2,11 +2,12 @@ import { BuyPlans } from "@/components/billing/BuyPlans";
 import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { PaymentResult } from "@/components/billing/PaymentResult";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { isPro, productsFor } from "@/content/billing";
-import { MAX_TAILORED, MAX_TAILORED_PRO, PRO_GROQ_DAILY_RUNS, TAILOR_ENGINES } from "@/content/tailor";
+import { isPro } from "@/content/billing";
 import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
 import { getCmsContext } from "@/lib/cms-data";
 import { env } from "@/lib/env";
+import { currentSettings } from "@/lib/plans";
+import { pricedProducts } from "@dosinex/shared";
 import { buyTalentPass } from "./actions";
 import "@/styles/billing.css";
 
@@ -28,6 +29,10 @@ export default async function BillingPage({ searchParams }: Props) {
   const pro = isPro(fresh);
   const claudeOn = Boolean(env().ANTHROPIC_API_KEY);
   const { items: history, paymentsOn } = await paymentHistory(email, 10);
+  const settings = await currentSettings();
+  const onSale = Object.values(pricedProducts(settings)).filter(
+    (p) => p.audience === "talent" && settings.prices[p.id].onSale,
+  );
 
   return (
     <main className="cms-content">
@@ -51,17 +56,17 @@ export default async function BillingPage({ searchParams }: Props) {
         <h2 id="plan-what">What Pro adds</h2>
         <ul className="bill-compare">
           <li>
-            <b>{MAX_TAILORED_PRO}</b> saved tailored CVs (free: {MAX_TAILORED})
+            <b>{settings.pro.savedCvs}</b> saved tailored CVs (free: {settings.free.savedCvs})
           </li>
           <li>
             {claudeOn ? (
               <>
-                Tailoring written by <b>Claude</b>, up to {TAILOR_ENGINES.claude.dailyRuns} a day (free: standard AI,{" "}
-                {TAILOR_ENGINES.groq.dailyRuns} a day)
+                Tailoring written by <b>Claude</b>, up to {settings.pro.claudeRunsPerDay} a day (free: standard AI,{" "}
+                {settings.free.aiRunsPerDay} a day)
               </>
             ) : (
               <>
-                <b>{PRO_GROQ_DAILY_RUNS}</b> AI tailorings a day (free: {TAILOR_ENGINES.groq.dailyRuns})
+                <b>{settings.pro.aiRunsPerDay}</b> AI tailorings a day (free: {settings.free.aiRunsPerDay})
               </>
             )}
           </li>
@@ -71,13 +76,13 @@ export default async function BillingPage({ searchParams }: Props) {
       <section className="cms-section" aria-labelledby="plan-buy">
         <h2 id="plan-buy">{pro ? "Add more time" : "Get Pro"}</h2>
         <BuyPlans
-          products={productsFor("talent")}
+          products={onSale}
           action={buyTalentPass}
           featured="talent_30"
           disabledReason={
             account.isDemo
               ? "This is a demo account, so nothing can be bought here."
-              : paymentsOn
+              : paymentsOn && settings.features.payments
                 ? undefined
                 : "Payments are not switched on yet. Everything is free in the meantime."
           }

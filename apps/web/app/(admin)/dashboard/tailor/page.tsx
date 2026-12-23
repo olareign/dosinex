@@ -2,9 +2,10 @@ import { TailorStudio } from "@/components/cms/TailorStudio";
 import type { BankItem, TailorFacts, TemplateChoice } from "@/components/cms/tailor-ui";
 import { CV_TEMPLATE_IDS, CV_TEMPLATES, offeredCvTemplates } from "@/content/cv-templates";
 import { isPro } from "@/content/billing";
-import { ALLOWANCE_RUNS, allowanceFor, maxTailored, pickEngine } from "@/content/tailor";
+import { allowanceFor, pickEngine, runsFor } from "@/content/tailor";
 import { getCmsContext } from "@/lib/cms-data";
 import { env } from "@/lib/env";
+import { currentSettings } from "@/lib/plans";
 import { tailorQuota } from "@/lib/ratelimit";
 import { listTailored, tailoredUndo } from "@/lib/tailor/service";
 
@@ -16,14 +17,15 @@ export default async function TailorPage() {
   const { account, draft } = await getCmsContext();
   const keys = env();
   const pro = isPro(account);
-  const engine = pickEngine(pro ? "pro" : "free", {
-    claude: Boolean(keys.ANTHROPIC_API_KEY),
-    groq: Boolean(keys.GROQ_API_KEY),
-  });
+  const settings = await currentSettings();
+  const engine = settings.features.tailoring
+    ? pickEngine(pro ? "pro" : "free", { claude: Boolean(keys.ANTHROPIC_API_KEY), groq: Boolean(keys.GROQ_API_KEY) })
+    : null;
+  const runs = engine ? runsFor(settings, allowanceFor(engine, pro)) : 0;
   const [saved, undo, quota] = await Promise.all([
     listTailored(account.slug),
     tailoredUndo(account.slug),
-    engine ? tailorQuota(allowanceFor(engine, pro), account.slug) : Promise.resolve(null),
+    engine ? tailorQuota(allowanceFor(engine, pro), account.slug, runs) : Promise.resolve(null),
   ]);
 
   const facts: TailorFacts = {
@@ -54,11 +56,11 @@ export default async function TailorPage() {
       <TailorStudio
         engine={engine}
         upgradeHint={!pro}
-        quota={quota ?? (engine ? { remaining: 0, limit: ALLOWANCE_RUNS[allowanceFor(engine, pro)] } : null)}
+        quota={quota ?? (engine ? { remaining: 0, limit: runs } : null)}
         quotaKnown={quota !== null}
         facts={facts}
         bank={bank}
-        maxSaved={maxTailored(pro)}
+        maxSaved={settings[pro ? "pro" : "free"].savedCvs}
         restore={undo ? { label: undo.label, takenAt: undo.takenAt } : null}
         templates={templates}
         defaultTemplate={offeredCvTemplates(draft.settings)[0] ?? "modern"}
