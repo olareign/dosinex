@@ -30,6 +30,7 @@ test("prices switch to naira, quotes move, and the way in is one tap away", asyn
   await expect(page.getByRole("article", { name: "30 days" })).toContainText("$19");
   await page.getByRole("button", { name: "Naira" }).click();
   await expect(page.getByRole("article", { name: "30 days" })).toContainText("₦23,000");
+  await expect(page.getByRole("link", { name: "Hire from real work" })).toHaveAttribute("href", /\/hiring$/);
   // Nothing is for sale yet, and the button says so.
   for (const b of await page.getByRole("button", { name: "On sale soon" }).all()) await expect(b).toBeDisabled();
 

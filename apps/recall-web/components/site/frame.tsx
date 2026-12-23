@@ -125,7 +125,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
           <b>Dosinex</b>
           <a href={dosinex}>Make your page</a>
           <a href={`${dosinex}/featured`}>Featured people</a>
-          <a href={`${dosinex}/recruiters`}>Hire from real work</a>
+          <a href={`${dosinex}/hiring`}>Hire from real work</a>
         </nav>
         <nav aria-label="Help and account">
           <b>Help and account</b>
