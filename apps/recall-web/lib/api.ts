@@ -7,6 +7,8 @@ import { env } from "./env";
 
 export const SESSION = "recall_session";
 export const STATE = "recall_state";
+/** Lets someone who was turned away ask for access, for a few minutes. */
+export const ASK = "recall_ask";
 export const cookieOptions = (maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,

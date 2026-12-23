@@ -25,7 +25,16 @@ import { Field, Spinner, useJob } from "./ui";
 
 const last = (q: Question): Answer | undefined => q.answers.at(-1);
 
-export function Session({ first }: { first: Practice }) {
+export function Session({
+  first,
+  canSpeak,
+  makesCues,
+}: {
+  first: Practice;
+  /** Off: people type their answers. */
+  canSpeak: boolean;
+  makesCues: boolean;
+}) {
   const [practice, setPractice] = useState(first);
   const [at, setAt] = useState(() =>
     first.finished
@@ -77,7 +86,7 @@ export function Session({ first }: { first: Practice }) {
               () => saveAnswer(answer.id),
               (p) => {
                 setPractice(p);
-                toast("Saved. Its cues are ready");
+                toast(makesCues ? "Saved. Its cues are ready" : "Saved");
               },
             )
           }
@@ -89,6 +98,7 @@ export function Session({ first }: { first: Practice }) {
           key={`${q.id}:${q.answers.length}`}
           practice={practice}
           at={at}
+          canSpeak={canSpeak}
           done={(p) => {
             setPractice(p);
             setAt(p.questions.findIndex((x) => x.id === q.id));
@@ -134,6 +144,7 @@ function Head({ practice, at }: { practice: Practice; at: number }) {
 function Ask(p: {
   practice: Practice;
   at: number;
+  canSpeak: boolean;
   done: (p: Practice) => void;
   back?: () => void;
   skip?: () => void;
@@ -143,8 +154,8 @@ function Ask(p: {
   const [hints] = useState(p.practice.hints);
   const speech = useSpeech(hints);
   const { busy, run } = useJob();
-  const [text, setText] = useState<string | null>(null);
-  const [how, setHow] = useState<"spoken" | "typed">("spoken");
+  const [text, setText] = useState<string | null>(p.canSpeak ? null : "");
+  const [how, setHow] = useState<"spoken" | "typed">(p.canSpeak ? "spoken" : "typed");
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"said" | "notes">("said");
   const key = useRef("");
@@ -219,9 +230,11 @@ function Ask(p: {
               <button className="btn primary" type="submit" disabled={busy}>
                 {busy && <Spinner />} {busy ? "Reading your answer" : "Get feedback"}
               </button>
-              <button className="btn" type="button" disabled={busy} onClick={begin}>
-                <Mic size={17} aria-hidden /> {how === "spoken" ? "Say it again" : "Speak instead"}
-              </button>
+              {p.canSpeak && (
+                <button className="btn" type="button" disabled={busy} onClick={begin}>
+                  <Mic size={17} aria-hidden /> {how === "spoken" ? "Say it again" : "Speak instead"}
+                </button>
+              )}
             </div>
           </form>
         )}

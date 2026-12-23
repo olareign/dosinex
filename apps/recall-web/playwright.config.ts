@@ -26,8 +26,19 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: "phone", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
-    { name: "desktop", use: { viewport: { width: 1280, height: 820 } } },
+    {
+      name: "phone",
+      testIgnore: "switches.spec.ts",
+      use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+    { name: "desktop", testIgnore: "switches.spec.ts", use: { viewport: { width: 1280, height: 820 } } },
+    // Turns features off for everyone, so it waits for the others.
+    {
+      name: "switches",
+      testMatch: "switches.spec.ts",
+      dependencies: ["phone", "desktop"],
+      use: { viewport: { width: 390, height: 844 } },
+    },
   ],
   webServer: {
     command: "node e2e/stack.mjs",

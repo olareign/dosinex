@@ -14,7 +14,7 @@ import { FILE_MAX_BYTES } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, ApiError, cookieOptions, SESSION, STATE } from "./api";
+import { api, ApiError, ASK, cookieOptions, SESSION, STATE } from "./api";
 import { env } from "./env";
 import type { Result } from "./result";
 
@@ -43,6 +43,20 @@ export async function continueWithDosinex(): Promise<void> {
   const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
   (await cookies()).set(STATE, state, cookieOptions(600));
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
+}
+/** Puts the person Dosinex just vouched for on the waiting list. */
+export async function askForAccess(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(ASK)?.value;
+  let to = "/?asked=1";
+  try {
+    await post("/v1/auth/ask", { token });
+    jar.delete(ASK);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    to = err.status === 401 ? "/?again=1" : "/?away=1";
+  }
+  redirect(to);
 }
 export async function openDemo(): Promise<Result> {
   const r = await run(() => post<SessionStart>("/v1/auth/demo"), false);

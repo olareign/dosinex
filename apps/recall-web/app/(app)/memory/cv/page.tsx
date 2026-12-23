@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChooseCvs, PageAddress, UploadCv } from "@/components/cvs";
 import { env } from "@/lib/env";
-import { load } from "@/lib/session";
+import { load, requirePerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Your CVs" };
 
@@ -21,6 +21,19 @@ const Facts = ({ title, facts }: { title: string; facts: [string, string][] }) =
 );
 
 export default async function CvPage() {
+  const { features } = await requirePerson();
+  if (!features.cvs)
+    return (
+      <>
+        <div className="head">
+          <h1>Bring your CV into Recall</h1>
+          <p className="mut">Bringing CVs from Dosinex is paused for now. You can still upload a file.</p>
+        </div>
+        <div className="wide">
+          <UploadCv />
+        </div>
+      </>
+    );
   const list = await load<DosinexCvs>("/v1/dosinex/cvs");
   if (list.cvs.length)
     return (

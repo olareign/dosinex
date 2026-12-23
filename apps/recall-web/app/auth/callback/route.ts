@@ -1,7 +1,7 @@
 import type { SessionStart } from "@dosinex/recall";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
-import { api, ApiError, cookieOptions, SESSION, STATE } from "@/lib/api";
+import { api, ApiError, ASK, cookieOptions, SESSION, STATE } from "@/lib/api";
 
 /** Dosinex sends the person back here with a one-use pass, which the API swaps for a session. */
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -28,8 +28,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
     return res;
   } catch (err) {
-    if (err instanceof ApiError)
-      return go(err.problem.code === "NOT_OPEN" ? "/?closed=1" : err.status === 401 ? "/?again=1" : "/?away=1");
+    if (err instanceof ApiError) {
+      const { code, ask } = err.problem;
+      if (code === "ASKED") return go("/?asked=1");
+      if (code !== "NOT_OPEN") return go(err.status === 401 ? "/?again=1" : "/?away=1");
+      if (!ask) return go("/?shut=1");
+      const res = go("/?closed=1");
+      res.cookies.set(ASK, ask, cookieOptions(900));
+      return res;
+    }
     throw err;
   }
 }

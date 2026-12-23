@@ -1,3 +1,4 @@
+import { signToken } from "@dosinex/recall/tokens";
 import { expect, test } from "@playwright/test";
 
 // One after another: the stand-in for Dosinex signs in one person at a time.
@@ -48,9 +49,29 @@ test("an invited person signs in through Dosinex, shares a CV, stops and leaves"
   await expect(page.getByRole("link", { name: "All (0)" })).toBeVisible();
 });
 
-test("someone who is not invited is told so", async ({ page, request }) => {
+test("someone who is not invited can ask for access, and an admin lets them in", async ({ page, request }) => {
   await as(request, "stranger@example.com");
   await page.goto("/");
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page.getByText("not on the list yet")).toBeVisible();
+  await page.getByRole("button", { name: "Ask for access" }).click();
+  await expect(page.getByText("You are on the waiting list")).toBeVisible();
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await expect(page.getByText("You are on the waiting list")).toBeVisible();
+
+  const admin = () => ({
+    Authorization: `Bearer ${signToken({ aud: "dosinex-admin", sub: "owner@example.com", secret: "x".repeat(40) })}`,
+  });
+  const people = "http://localhost:3117/v1/admin/people";
+  const { items } = await (await request.get(`${people}?status=waiting`, { headers: admin() })).json();
+  await request.post(`${people}/${items[0].id}/access`, { headers: admin(), data: { to: "free" } });
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
+
+  await request.post(`${people}/${items[0].id}/access`, { headers: admin(), data: { to: "removed" } });
+  await page.goto("/home");
+  await expect(page.getByText("You are signed out")).toBeVisible();
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await expect(page.getByText("not open for this account")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask for access" })).toBeHidden();
 });
