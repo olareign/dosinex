@@ -217,6 +217,9 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Free days | 7, 14, 30 or 90, added after the access that is left; Owner with a fresh code | Same rule as giving Pro |
 | Deviation | Admin accounts live in the web app's stores, not the API | Same place as the rest of the console until the backend migration reaches it |
 | Email design | The frame, button and colours live in `packages/shared/src/email-layout.ts`; the three hiring emails now use them | The API sends reminders too, so one copy keeps every email the same |
+| Bot check | On all 13 sign-in, sign-up, password, onboarding and admin access forms; each token must name its own form and this site | Owner asked for it on every authentication screen |
+| Loading and entrances | One set of shimmer placeholders (`components/ui/Skeleton.tsx`) and one timing (`styles/motion.css`, 340 ms, items 45 ms apart); off for reduced motion | Owner: about 300 ms or a little above, "that touch of premium" |
+| Admin look | Flat accent, one radius, whole rows open, the invite button only where the team is | Owner: tidy the admin screens and make them top notch |
 
 ## Dosinex Recall in the admin dashboard (2026-12-23)
 
