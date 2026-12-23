@@ -8,10 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { signOutAdminAction } from "@/app/(platform)/admin/access-actions";
 import { Logo } from "@/components/brand/Logo";
 import { useNavDrawer } from "@/components/cms/NavDrawer";
+import { RailBackdrop, RailToggle, useRail } from "@/components/shell/Rail";
 import { Avatar } from "./Avatar";
 import { ADMIN_NAV, RECALL_HOME, RECALL_NAV } from "./nav";
 
-/** The admin console's menu: a sidebar on a desktop, a drawer on a phone. Only pages the role may open are in it. */
+/** The admin console's menu: a sidebar on a desktop, an icon rail that opens on a tablet, a drawer on a phone. Only pages the role may open are in it. */
 export function AdminSidebar({
   name,
   role,
@@ -27,6 +28,7 @@ export function AdminSidebar({
 }) {
   const pathname = usePathname();
   const drawer = useNavDrawer();
+  const rail = useRail();
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (drawer.open) closeRef.current?.focus();
@@ -44,7 +46,19 @@ export function AdminSidebar({
 
   return (
     <>
-      <aside id="cms-drawer" className="cms-sidebar ad-side" aria-label="Admin" data-open={drawer.open}>
+      <aside
+        id="cms-drawer"
+        className={`cms-sidebar ad-side${rail.open ? " rail-open" : ""}`}
+        aria-label="Admin"
+        data-open={drawer.open}
+        onPointerDown={rail.onPointerDown}
+      >
+        <RailToggle
+          open={rail.open}
+          onToggle={() => rail.setOpen((o) => !o)}
+          toggleRef={rail.toggleRef}
+          controls="cms-drawer"
+        />
         <div className="ad-side-head">
           <Link href="/admin" className="ad-brand">
             <Logo height={26} withMark />
@@ -123,6 +137,7 @@ export function AdminSidebar({
           </form>
         </div>
       </aside>
+      <RailBackdrop open={rail.open} onClose={() => rail.setOpen(false)} />
       <button
         type="button"
         className="cms-scrim"

@@ -1742,54 +1742,62 @@ a.ad-kpi:hover b {
     display: none;
   }
 }
-/* Tablet: an icon rail, as in the rest of the dashboard. Names stay as tooltips and for screen readers. */
+/* Tablet: an icon rail, as in the rest of the dashboard. Names stay as tooltips and for screen readers.
+   The button at the top opens the full menu, so everything here that hides a name is for the closed rail only. */
 @media (min-width: 700px) and (max-width: 1099px) {
   .cms.ad {
     grid-template-columns: 76px minmax(0, 1fr);
   }
-  .ad-brand {
+  .ad-side:not(.rail-open) .ad-brand {
     padding: 0 9px;
   }
-  .ad-brand > span,
-  .ad-brand img.brand-logo,
-  .ad-side-foot .ad-safety,
-  .ad-side-foot .ad-me > span:last-child {
+  .ad-side:not(.rail-open) .ad-brand > span,
+  .ad-side:not(.rail-open) .ad-brand img.brand-logo,
+  .ad-side:not(.rail-open) .ad-side-foot .ad-safety,
+  .ad-side:not(.rail-open) .ad-side-foot .ad-me > span:last-child {
     display: none;
   }
-  .ad-side-foot .ad-me {
+  .ad-side:not(.rail-open) .ad-side-foot .ad-me {
     justify-content: center;
     padding-inline: 0;
   }
-  .ad-brand img.brand-mark-onlight {
+  .ad-side:not(.rail-open) .ad-brand img.brand-mark-onlight {
     display: var(--brand-onlight);
   }
-  .ad-brand img.brand-mark-ondark {
+  .ad-side:not(.rail-open) .ad-brand img.brand-mark-ondark {
     display: var(--brand-ondark);
   }
   .cms-sidebar.ad-side > .ad-side-foot {
     display: grid;
   }
-  .ad-nav a,
-  .ad-out {
+  .ad-side:not(.rail-open) .ad-nav a,
+  .ad-side:not(.rail-open) .ad-out {
     position: relative;
     justify-content: center;
     padding: 0;
   }
-  .ad-nav a > span,
-  .ad-out > span {
+  .ad-side:not(.rail-open) .ad-nav a > span,
+  .ad-side:not(.rail-open) .ad-out > span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .ad-count {
+  .ad-side:not(.rail-open) .ad-count {
     position: absolute;
     top: 2px;
     right: 0;
     min-width: 18px;
     padding: 3px 5px;
     font-size: 11px;
+  }
+  /* This menu has its own side padding, so the button fills it. */
+  .ad-side .rail-toggle {
+    margin-block: 0;
+  }
+  .ad-side.rail-open .rail-toggle {
+    width: 100%;
   }
 }
 @media (max-width: 1180px) {
