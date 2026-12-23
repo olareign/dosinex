@@ -39,7 +39,7 @@ export default async function Image() {
             background: "#ffffff",
           }}
         >
-          <img src={logoSrc} alt="Dosinex" width={Math.round(52 * (720 / 153))} height={52} />
+          <img src={logoSrc} alt="Dosinex" width={Math.round(52 * (720 / 152))} height={52} />
         </div>
         <div style={{ display: "flex", marginTop: 40, maxWidth: 620, fontSize: 70, fontWeight: 800, lineHeight: 1.04 }}>
           Your work, your CV and your enquiries on one page

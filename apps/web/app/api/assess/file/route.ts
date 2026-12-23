@@ -63,7 +63,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // A recruiter's attachment: only on their own assessment, only before anyone has started.
   const recruiter = await getRecruiter(email);
-  if (!recruiter || recruiter.email !== ctx.recruiterEmail)
+  if (!recruiter || recruiter.suspendedAt || recruiter.email !== ctx.recruiterEmail)
     return NextResponse.json({ error: "That question was not found." }, { status: 404 });
   if (await hiring().locked(ctx.assessmentId))
     return NextResponse.json(

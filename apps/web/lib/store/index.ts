@@ -3,6 +3,8 @@ import { db } from "../db";
 import { redis } from "../redis";
 import { keys } from "../redis-keys";
 import { adminStore, type AdminStore } from "./admin";
+import { adminHiringStore, type AdminHiringStore } from "./admin-hiring";
+import { adminAccountStore, type AdminAccountStore } from "./admins";
 import { credStore, type CredStore, type KV } from "./credentials";
 import { hiringStore, type HiringStore } from "./hiring";
 import { kvFor } from "./kv";
@@ -19,6 +21,8 @@ import { userStore, type UserStore } from "./users";
 
 export const credentialKv = (): KV => kvFor(redis)();
 export const admin = (): AdminStore => adminStore(db);
+export const adminHiring = (): AdminHiringStore => adminHiringStore(db);
+export const adminAccounts = (): AdminAccountStore => adminAccountStore(db);
 export const users = (): UserStore => userStore(db);
 export const credentialStore = (): CredStore => credStore(db);
 export const leads = (): LeadStore => leadStore(db);

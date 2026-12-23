@@ -1,10 +1,9 @@
-import { PageLoader } from "@/components/ui/PageLoader";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 
-/** Shown while a dashboard page loads. */
-export default function DashboardLoading() {
+export default function Loading() {
   return (
     <main className="cms-content">
-      <PageLoader />
+      <PageSkeleton kind="overview" />
     </main>
   );
 }

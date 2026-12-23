@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 import { Field, fieldDescribedBy } from "@/components/sp/Field";
 import { SubmitButton } from "@/components/sp/SubmitButton";
+import { Turnstile } from "@/components/sp/Turnstile";
 import { PLACEHOLDERS, SLUG_PLACEHOLDER } from "@/content/placeholders";
+import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { claimSite, type OnboardingField, type OnboardingState } from "./actions";
 
 const HINTS: Partial<Record<OnboardingField, string>> = {
@@ -62,6 +64,7 @@ export function OnboardingForm({ siteHost }: { siteHost: string }) {
           <input {...control("headline")} placeholder={PLACEHOLDERS.headline} />
         </Field>
       </div>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="onboarding" resetKey={state} />
       <div>
         <SubmitButton pendingLabel="Claiming…">Claim page</SubmitButton>
       </div>

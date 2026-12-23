@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { enquiryEmail, escapeHtml, passwordChangedEmail, passwordResetEmail } from "./email-templates";
+import { escapeHtml } from "@dosinex/shared";
+import {
+  assessmentInviteEmail,
+  enquiryEmail,
+  integrityAlertEmail,
+  passwordChangedEmail,
+  passwordResetEmail,
+} from "./email-templates";
 
 const lead = {
   name: 'Ada <script>alert("x")</script>',
@@ -117,5 +124,43 @@ describe("passwordChangedEmail", () => {
 
   it("never contains a password or a token", () => {
     expect(mail.text).not.toMatch(/token|password:/i);
+  });
+});
+
+describe("assessment emails", () => {
+  const invite = {
+    link: "https://dosinex.com/dashboard/assessments",
+    recruiter: "Bisi <b>",
+    company: "Acme & Sons",
+    title: "Backend test",
+    minutes: 45,
+    closes: "8 Jan 2027, 5:00 PM WAT",
+  };
+
+  it("use the Dosinex design, with the logo and a button to the right page", () => {
+    const alert = integrityAlertEmail({
+      link: "https://dosinex.com/recruit/review/1",
+      title: "Backend test",
+      count: 3,
+    });
+    for (const html of [assessmentInviteEmail(invite).html, alert.html])
+      expect(html).toContain("https://dosinex.com/brand/dosinex-logo-email.png");
+    expect(assessmentInviteEmail(invite).html).toContain('href="https://dosinex.com/dashboard/assessments"');
+    expect(alert.html).toContain('href="https://dosinex.com/recruit/review/1"');
+    expect(alert.text).toContain("not an automatic fail");
+  });
+
+  it("escape what the recruiter typed, and show their note only when there is one", () => {
+    const withNote = assessmentInviteEmail({ ...invite, note: "<img src=x>" });
+    expect(withNote.html).not.toContain("<img src=x>");
+    expect(withNote.html).toContain("Bisi &lt;b&gt; at Acme &amp; Sons");
+    expect(withNote.text).toContain("wrote:\n<img src=x>");
+    expect(assessmentInviteEmail(invite).text).not.toContain("wrote:");
+  });
+
+  it("leave the closing time out when there is none", () => {
+    const { text, html } = assessmentInviteEmail({ ...invite, closes: "" });
+    expect(text).toContain("Open it to accept or decline:");
+    expect(html).not.toContain("before");
   });
 });

@@ -23,7 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   let allowed = false;
   const recruiter = await getRecruiter(email);
   // The owner, or a recruiter the owner asked to review this assessment.
-  if (recruiter && (await hiring().access(recruiter.email, ctx.assessmentId))) allowed = true;
+  if (recruiter && !recruiter.suspendedAt && (await hiring().access(recruiter.email, ctx.assessmentId))) allowed = true;
   else {
     const account = await getUserRecord(email);
     if (account) {

@@ -3,6 +3,7 @@
 import { AlertTriangle, BatteryMedium, Check, LayoutGrid, Maximize, ShieldCheck, Wifi, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LogoMark } from "@/components/brand/Logo";
 import { logEventAction, saveAnswerAction, submitAction } from "@/app/(assess)/assess/actions";
 import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
 import { QuestionMap } from "@/components/assess/QuestionMap";
@@ -605,6 +606,7 @@ export function TakeRunner(p: Props) {
   const exam = (
     <div className="ax">
       <header className="ax-bar">
+        <LogoMark size={26} alt="Dosinex" />
         <b>{p.title}</b>
         <span className="hr-muted ax-hide-sm">· {p.company}</span>
         <span className="ax-bar-spacer" />

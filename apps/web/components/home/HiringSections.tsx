@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatNaira, PRODUCTS } from "@/content/billing";
+import { formatNaira, PRODUCTS, RECRUITER_TRIAL_DAYS } from "@/content/billing";
 import { Photo } from "./Photo";
 
 export function HiringHero() {
@@ -51,12 +51,10 @@ export function HiringHero() {
             <Link href="/signup?as=recruiter" className="hm-btn hm-btn-primary" style={{ minHeight: "54px" }}>
               Start hiring
             </Link>
-            <Link href="#explore" className="hm-btn hm-btn-ghost" style={{ minHeight: "54px" }}>
-              Try the hiring demo
-            </Link>
           </div>
           <span style={{ color: "var(--muted)", fontSize: "14.5px" }}>
-            Then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card to start, nothing renews by itself.
+            Free for {RECRUITER_TRIAL_DAYS} days, then {formatNaira(PRODUCTS.recruiter_30.amountKobo)} a month. No card
+            to start, nothing renews by itself.
           </span>
         </div>
         <div style={{ position: "relative", padding: "0 0 60px 40px" }}>
@@ -468,7 +466,7 @@ export function HiringResults() {
             </div>
           </article>
           <span style={{ textAlign: "center", color: "var(--muted)", fontSize: "13px" }}>
-            Sample people from the demo. Real pages are written by the professionals themselves.
+            Example people, made up for this site. Real pages are written by the professionals themselves.
           </span>
         </div>
       </div>

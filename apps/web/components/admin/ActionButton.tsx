@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import type { AdminResult } from "@/app/(platform)/admin/actions";
-import { ConfirmDialog } from "@/components/cms/ConfirmDialog";
+import type { AdminResult } from "@/app/(platform)/admin/guard";
 import { Button } from "@/components/sp/Button";
+import { AdminDialog } from "./Dialog";
 
 /**
  * One admin action as a button: it can ask first, shows that it is working, and says in words what happened. The page
@@ -15,6 +15,7 @@ export function ActionButton<Args extends unknown[]>({
   action,
   args,
   confirm,
+  askCode,
   danger,
   primary,
   icon,
@@ -23,27 +24,27 @@ export function ActionButton<Args extends unknown[]>({
 }: {
   label: ReactNode;
   pendingLabel?: string;
-  /** A Server Action and the values to call it with. Pages cannot pass a closure to a client component, only these. */
-  action: (...args: Args) => Promise<AdminResult>;
+  /**
+   * A Server Action and the values to call it with. Pages cannot pass a closure to a client component, only these. With
+   * `askCode`, the code the person types is added after them.
+   */
+  action: (...args: [...Args, code?: unknown]) => Promise<AdminResult>;
   args: Args;
   /** Ask before running. Leave out for changes that are easy to undo. */
   confirm?: { title: string; body: string; confirmLabel: string };
+  /** For risky changes: also ask for a fresh code. Needs `confirm`. */
+  askCode?: boolean;
   danger?: boolean;
   primary?: boolean;
   icon?: ReactNode;
   className?: string;
   ariaLabel?: string;
 }) {
+  // The props above already tie `args` to the action; TypeScript cannot follow a spread of a generic tuple any further.
+  const run = action as (...values: unknown[]) => Promise<AdminResult>;
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<AdminResult | null>(null);
-
-  const go = () =>
-    start(async () => {
-      setResult(null);
-      setResult(await action(...args));
-      setAsking(false);
-    });
 
   return (
     <>
@@ -54,7 +55,11 @@ export function ActionButton<Args extends unknown[]>({
         icon={icon}
         disabled={pending}
         aria-label={ariaLabel}
-        onClick={() => (confirm ? setAsking(true) : go())}
+        onClick={() => {
+          setResult(null);
+          if (confirm) setAsking(true);
+          else start(async () => setResult(await run(...args)));
+        }}
       >
         {pending ? (pendingLabel ?? "Working…") : label}
       </Button>
@@ -62,14 +67,20 @@ export function ActionButton<Args extends unknown[]>({
         {result && !result.ok ? <span className="sp-field-error">{result.error}</span> : result?.message}
       </span>
       {confirm && (
-        <ConfirmDialog
+        <AdminDialog
           open={asking}
           title={confirm.title}
           body={confirm.body}
           confirmLabel={confirm.confirmLabel}
-          pending={pending}
-          onConfirm={go}
-          onCancel={() => setAsking(false)}
+          pendingLabel={pendingLabel}
+          danger={danger}
+          askCode={askCode}
+          onClose={() => setAsking(false)}
+          onConfirm={async (code) => {
+            const r = askCode ? await run(...args, code) : await run(...args);
+            if (r.ok) setResult(r);
+            return r;
+          }}
         />
       )}
     </>

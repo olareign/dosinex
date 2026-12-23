@@ -4,6 +4,7 @@ import { Eye, Menu, Rocket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
+import { LogoMark } from "@/components/brand/Logo";
 import { publishAction, signOutAction } from "@/app/(admin)/dashboard/actions";
 import { issueHref, type PublishState } from "@/content/cms";
 import { Button } from "@/components/sp/Button";
@@ -108,6 +109,10 @@ export function TopBar({
       >
         <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
+      {/* Phones only: the side menu, where the logo lives, is closed there. */}
+      <Link href="/dashboard" className="cms-topbar-brand" aria-label="Dosinex, dashboard home">
+        <LogoMark size={26} />
+      </Link>
       <nav className="cms-crumbs sp-label" aria-label="Breadcrumb">
         {crumbs(pathname, labels).map((c, i, all) => (
           <span key={c.href} className="cms-crumbs">

@@ -1,0 +1,270 @@
+/* styles/admin-access.css — signing in to the admin console: split screen, form centred on the right. */
+.aa {
+  --aa-side: #e3e6fb;
+  --aa-side-ink: #3d3b72;
+  --aa-side-title: #1e1b4b;
+  display: grid;
+  grid-template-columns: minmax(320px, 40%) minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+[data-theme="blueprint"] .aa {
+  --aa-side: #1e1b4b;
+  --aa-side-ink: #e0e7ff;
+  --aa-side-title: #ffffff;
+}
+.aa-side {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 48px;
+  background: var(--aa-side);
+  color: var(--aa-side-ink);
+}
+.aa-side > .brand-logo {
+  align-self: flex-start;
+}
+.aa-side-text {
+  position: relative;
+  z-index: 1;
+  margin-block: auto;
+  max-width: 34ch;
+  font: 400 17px/1.6 var(--font-sans);
+}
+.aa-side-text p {
+  margin: 0;
+}
+.aa-side-text .aa-side-title {
+  margin-bottom: 12px;
+  color: var(--aa-side-title);
+  font: 700 44px/1.1 var(--font-display);
+}
+.aa-mark {
+  position: absolute;
+  right: -90px;
+  bottom: -90px;
+  opacity: 0.14;
+}
+.aa-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.aa-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px 20px;
+}
+.aa-bar .sp-theme-toggle {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.aa-phone-logo {
+  display: none;
+}
+.aa-box {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 16px 20px 72px;
+}
+.aa-box,
+.aa-box form {
+  display: grid;
+  gap: 18px;
+}
+.aa-head {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.aa-head h1 {
+  margin: 0;
+  font: 700 30px/1.15 var(--font-display);
+}
+.aa-head p {
+  margin: 0;
+  color: var(--ink-muted);
+  font: 400 16px/1.5 var(--font-sans);
+}
+.aa .sp-input {
+  height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.aa .sp-field label {
+  font-size: 15px;
+}
+.aa .sp-btn:not(.sp-theme-toggle) {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.aa-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--blueprint);
+  font: 600 15px/1.2 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.aa-link:hover {
+  text-decoration: underline;
+}
+.aa-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  border-radius: 10px;
+}
+.aa-link--quiet {
+  margin-top: -14px;
+  color: var(--ink-muted);
+}
+.aa-error,
+.aa-paused,
+.aa-good {
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font: 600 15px/1.45 var(--font-sans);
+  text-align: center;
+}
+.aa-error,
+.aa-paused {
+  background: color-mix(in srgb, var(--hivis-ink) 11%, var(--paper-raised));
+  color: var(--hivis-ink);
+}
+.aa-good {
+  background: color-mix(in srgb, var(--cured) 12%, var(--paper-raised));
+  color: var(--cured);
+}
+.aa-small {
+  margin: 0;
+  color: var(--ink-muted);
+  font: 400 14px/1.5 var(--font-sans);
+  text-align: center;
+}
+.ad-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+.aa .ad-code--big {
+  height: 60px;
+  padding: 0 0 0 0.3em;
+  font: 700 28px/1 var(--font-sans);
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.aa .aa-backup {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.aa .aa-backup::placeholder {
+  text-transform: none;
+}
+.aa-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--paper-sunken);
+  font: 400 15px/1.4 var(--font-sans);
+}
+.aa-who b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aa-who span {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.aa-scan {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+/* Always dark on white, in both themes: many phone cameras cannot read an inverted code. */
+.aa-qr {
+  width: 188px;
+  height: 188px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: #fff;
+  fill: #0f172a;
+  shape-rendering: crispEdges;
+}
+.aa-scan p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font: 400 14px/1.4 var(--font-sans);
+  text-align: center;
+}
+.aa-scan span {
+  color: var(--ink-muted);
+}
+.aa-scan code {
+  font: 600 15px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.aa-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--paper-sunken);
+  list-style: none;
+  text-align: center;
+  font: 600 16px/2 var(--font-mono);
+}
+.aa-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  font: 600 15px/1.3 var(--font-sans);
+}
+.aa-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--blueprint);
+}
+@media (max-width: 860px) {
+  .aa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aa-side {
+    display: none;
+  }
+  .aa-bar {
+    justify-content: space-between;
+  }
+  .aa-phone-logo {
+    display: inline-flex;
+  }
+  .aa-box {
+    margin-top: 24px;
+  }
+}

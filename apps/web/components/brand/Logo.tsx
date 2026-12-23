@@ -1,7 +1,40 @@
 import Image from "next/image";
+// Imported, not linked by path: the address carries a hash of the file, so a changed logo is never served from cache.
+import logoOnDark from "@/public/brand/dosinex-logo-light.png";
+import logoOnLight from "@/public/brand/dosinex-logo.png";
+import markOnDark from "@/public/brand/dosinex-mark-ondark.svg";
+import markOnLight from "@/public/brand/dosinex-mark.svg";
 
-// Both files are 720x157; the display size follows from the height asked for.
-const RATIO = 720 / 157;
+// Both files are 720x152; the display size follows from the height asked for.
+const RATIO = 720 / 152;
+
+/**
+ * The D on its own. Its navy stroke would disappear on a dark surface, so there is a second file with that stroke in
+ * lavender; both are rendered (eagerly, so it never pops in late) and the theme shows one (see
+ * `.brand-mark-*` in sp.css).
+ */
+export function LogoMark({ size, className = "", alt = "" }: { size: number; className?: string; alt?: string }) {
+  return (
+    <>
+      <Image
+        src={markOnLight}
+        alt={alt}
+        width={size}
+        height={size}
+        loading="eager"
+        className={`${className} brand-mark-onlight`.trim()}
+      />
+      <Image
+        src={markOnDark}
+        alt={alt}
+        width={size}
+        height={size}
+        loading="eager"
+        className={`${className} brand-mark-ondark`.trim()}
+      />
+    </>
+  );
+}
 
 /**
  * The Dosinex wordmark. The dark-lettered file reads on light surfaces and the light-lettered one on dark ones. On
@@ -22,14 +55,14 @@ export function Logo({
   const width = Math.round(height * RATIO);
   if (onDark) {
     return (
-      <Image src="/brand/dosinex-logo-light.png" alt="Dosinex" width={width} height={height} className="brand-logo" />
+      <Image src={logoOnDark} alt="Dosinex" width={width} height={height} loading="eager" className="brand-logo" />
     );
   }
   return (
     <>
-      {withMark && <Image src="/brand/dosinex-mark.svg" alt="Dosinex" width={30} height={30} className="brand-mark" />}
+      {withMark && <LogoMark size={30} alt="Dosinex" className="brand-mark" />}
       <Image
-        src="/brand/dosinex-logo.png"
+        src={logoOnLight}
         alt="Dosinex"
         width={width}
         height={height}
@@ -37,7 +70,7 @@ export function Logo({
         className="brand-logo brand-logo-onlight"
       />
       <Image
-        src="/brand/dosinex-logo-light.png"
+        src={logoOnDark}
         alt="Dosinex"
         width={width}
         height={height}

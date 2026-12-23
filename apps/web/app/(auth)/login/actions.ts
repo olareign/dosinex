@@ -20,7 +20,7 @@ export async function signInWithPassword(_prev: PasswordLoginState, formData: Fo
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, identifier };
   // The bot check runs before the password is looked at, so scripted guessing never reaches it.
   const human = turnstileMessage(
-    await verifyTurnstile(formData.get("cf-turnstile-response"), clientIp(await headers())),
+    await verifyTurnstile(formData.get("cf-turnstile-response"), clientIp(await headers()), "login"),
   );
   if (human) return { error: human, identifier };
 

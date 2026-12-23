@@ -502,8 +502,11 @@
   .rs-side:not(.open) .rs-brand img.brand-logo {
     display: none;
   }
-  .rs-side:not(.open) .rs-brand img.brand-mark {
-    display: block;
+  .rs-side:not(.open) .rs-brand img.brand-mark-onlight {
+    display: var(--brand-onlight);
+  }
+  .rs-side:not(.open) .rs-brand img.brand-mark-ondark {
+    display: var(--brand-ondark);
   }
   .rs-tag,
   .rs-label,
@@ -577,6 +580,7 @@
   align-items: center;
   gap: 11px;
   width: 100%;
+  text-align: left;
   min-height: 40px;
   padding: 0 10px;
   border: 0;
@@ -752,10 +756,13 @@
   }
   .cms-sidebar.rail-open .cms-nav-label,
   .cms-sidebar.rail-open .cms-count,
-  .cms-sidebar.rail-open .cms-badge,
   .cms-sidebar.rail-open .cms-nav-chev,
   .cms-sidebar.rail-open .cms-nav-lock {
     display: revert;
+  }
+  /* Not `revert`: that drops the grid that centres the number in its circle. */
+  .cms-sidebar.rail-open .cms-badge {
+    display: inline-grid;
   }
   .cms-sidebar.rail-open .cms-nav > a,
   .cms-sidebar.rail-open .cms-nav > .cms-nav-closed,

@@ -1,5 +1,5 @@
 // Keeps one thing only: the offline screen. Pages, sign-in and account data are never stored on the device.
-const CACHE = "dosinex-offline-v1";
+const CACHE = "dosinex-offline-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

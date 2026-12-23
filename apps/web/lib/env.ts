@@ -51,12 +51,11 @@ const EnvSchema = z
     DEMO_ENABLED: optional(z.enum(["true", "false"])).transform((v) => v === "true"),
     /** Where privacy requests and support questions go; shown on the privacy policy. */
     SUPPORT_EMAIL: optional(z.email()),
-    ADMIN_EMAILS: optional(z.string()).transform((raw) =>
-      (raw ?? "")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean),
-    ),
+    /**
+     * Encrypts admins' authenticator secrets and keys their backup codes. Without it the admin console is off (its
+     * sign-in page says so) and the rest of the site is unaffected. Changing it makes every admin set up again.
+     */
+    ADMIN_ENCRYPTION_KEY: optional(z.string().min(32, "ADMIN_ENCRYPTION_KEY must be at least 32 characters")),
   })
   .superRefine((env, ctx) => {
     // Outside production password-reset emails are printed to the server console instead of sent,
@@ -100,11 +99,6 @@ let cached: Env | undefined;
 export function env(): Env {
   cached ??= parseEnv(process.env);
   return cached;
-}
-
-/** Paystack checkouts are on when a secret key is set. */
-export function isAdminEmail(email: string): boolean {
-  return env().ADMIN_EMAILS.includes(email.trim().toLowerCase());
 }
 
 /** Local development without a Resend key: reset emails are printed to the server console. */
