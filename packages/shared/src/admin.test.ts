@@ -43,7 +43,13 @@ describe("the role rules", () => {
       "users.signout",
       "users.view",
     ]);
-    expect(allowed("finance")).toEqual(["payments.check", "payments.view", "users.view"]);
+    expect(allowed("finance")).toEqual([
+      "payments.check",
+      "payments.view",
+      "referrals.pay",
+      "referrals.view",
+      "users.view",
+    ]);
   });
 
   it("keeps the powers that matter most with the Owner alone", () => {

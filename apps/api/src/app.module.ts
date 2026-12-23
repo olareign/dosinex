@@ -1,9 +1,10 @@
 import { BullModule } from "@nestjs/bullmq";
 import { type DynamicModule, Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AppConfigModule, loadEnv } from "./config/app-config.js";
 import { DatabaseModule } from "./database/database.module.js";
+import { IdempotencyInterceptor } from "./idempotency/idempotency.js";
 import { HealthModule } from "./health/health.module.js";
 import { BillingModule } from "./billing/billing.module.js";
 import { LeadsModule } from "./leads/leads.module.js";
@@ -38,6 +39,9 @@ function jobModules(): DynamicModule[] {
     MediaModule,
     ...jobModules(),
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+  ],
 })
 export class AppModule {}

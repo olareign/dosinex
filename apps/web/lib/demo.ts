@@ -6,13 +6,14 @@ import {
   DEMO_TALENT_EMAIL,
   DEMO_EMAIL_DOMAIN,
 } from "@/content/demo-seed";
+import { setReferralCode } from "@dosinex/shared";
 import { DEMO_SLUG_PREFIX, Site, UserRecord } from "@/content/schemas";
 import { db } from "./db";
 import { env } from "./env";
 import { addLead, publish } from "./site";
 import { seedAssessmentLibrary } from "./demo-assessments";
 import { finishAttempt } from "./hiring";
-import { hiring, recruiters, sites, users } from "./store";
+import { hiring, recruiters, referrals, sites, users } from "./store";
 import { templateById } from "@/content/assessment-templates";
 import type { Stage } from "@/content/assessments";
 
@@ -86,7 +87,38 @@ export async function seedDemo(now: Date = new Date()): Promise<void> {
     );
   }
 
+  await seedReferrals(now);
   await seedHiring(now);
+}
+
+/** Referrals in each state, seen only while an Owner has referrals switched on. Demo codes work for nobody else. */
+async function seedReferrals(now: Date): Promise<void> {
+  const [main, ...others] = DEMO_PEOPLE;
+  if (await referrals().hasReferrer(others[0]!.email)) return;
+  await setReferralCode(db(), main!.email, "tolu-refers", now);
+  const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
+  await db().batch(
+    others.slice(0, 3).flatMap(({ email }, i) => {
+      const id = crypto.randomUUID();
+      const counted = i > 0 ? ago(i) : null;
+      return [
+        {
+          text: `insert into referrals (id, referrer_email, referred_email, code, counts_on, created_at, counted_at)
+                 values ($1::uuid, $2, $3, 'tolu-refers', 'first_payment', $4, $5) on conflict do nothing`,
+          params: [id, main!.email, email, ago(i + 3), counted],
+        },
+        ...(counted
+          ? [
+              {
+                text: `insert into referral_rewards (referral_id, referrer_email, kind, amount_kobo, status, created_at, settled_at)
+                       select $1::uuid, $2, 'cash', 50000, $3::text, $4, $5 where exists (select 1 from referrals where id = $1::uuid)`,
+                params: [id, main!.email, i === 1 ? "open" : "paid", counted, i === 1 ? null : counted],
+              },
+            ]
+          : []),
+      ];
+    }),
+  );
 }
 
 const P = (key: string) => `${DEMO_SLUG_PREFIX}${key}`;
@@ -295,6 +327,11 @@ export async function clearDemo(): Promise<void> {
   const domain = `%@${DEMO_EMAIL_DOMAIN}`;
   await db().batch([
     { text: "delete from recruiters where is_demo = true and email like $1", params: [domain] },
+    {
+      text: "delete from referral_rewards where referrer_email like $1",
+      params: [domain],
+    },
+    { text: "delete from referrals where referrer_email like $1", params: [domain] },
     { text: "delete from payments where email like $1", params: [domain] },
     { text: "delete from leads where slug like $1", params: [prefix] },
     { text: "delete from tailored_cvs where slug like $1", params: [prefix] },

@@ -1,0 +1,130 @@
+/* The person's own referral page and the "Who referred you?" pop-up. */
+.ref-lead {
+  margin: 0 0 20px;
+}
+.ref-form {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.ref-form .sp-field {
+  width: min(100%, 420px);
+}
+.cms-section .ref-code {
+  margin: 0;
+  color: var(--ink);
+  font: 700 28px/1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.ref-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.ref-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ref-link .sp-btn {
+  flex: none;
+}
+.ref-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.ref-earned,
+.ref-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ref-earned {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.ref-earned li {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--ref-tone);
+  border-radius: 12px;
+}
+.ref-earned b {
+  font: 700 24px/1.2 var(--font-display);
+}
+.ref-earned span {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+[data-tone="done"] {
+  --ref-tone: #15803d;
+}
+[data-tone="due"] {
+  --ref-tone: #d97706;
+}
+[data-tone="waiting"] {
+  --ref-tone: #64748b;
+}
+.ref-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+}
+.ref-people li div {
+  display: grid;
+  min-width: 0;
+}
+.ref-people li div span {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.ref-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ref-tag::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ref-tone);
+}
+.ref-nobody {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 699px) {
+  .ref-form,
+  .ref-form > * {
+    width: 100%;
+  }
+  .ref-form .sp-btn {
+    width: 100%;
+  }
+  .ref-link {
+    display: grid;
+    padding: 14px;
+  }
+}

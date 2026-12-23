@@ -22,6 +22,8 @@ type Init = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number>;
+  /** Names one action of the person, so sending it twice does it once. Every write gets one; pass your own to retry. */
+  idempotencyKey?: string;
 };
 
 /**
@@ -41,6 +43,9 @@ export async function api<T>(email: string, path: string, init: Init = {}, fetch
       method: init.method ?? "GET",
       headers: {
         Authorization: `Bearer ${signServiceToken(email, INTERNAL_API_SECRET)}`,
+        ...(init.method && init.method !== "GET"
+          ? { "Idempotency-Key": init.idempotencyKey ?? crypto.randomUUID() }
+          : {}),
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,

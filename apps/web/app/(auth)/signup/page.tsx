@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthPanel } from "@/components/AuthPanel";
 import { shownPlans } from "@/lib/plans";
+import { referralRules } from "@/lib/referrals";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { RecruiterSignupForm } from "./RecruiterSignupForm";
@@ -14,12 +15,14 @@ export const metadata: Metadata = {
   description: "Make your Dosinex page in a few minutes, free. Hiring? Start a free recruiter trial.",
 };
 
-type Props = { searchParams: Promise<{ as?: string }> };
+type Props = { searchParams: Promise<{ as?: string; ref?: string }> };
 
 export default async function SignupPage({ searchParams }: Props) {
   const session = await auth();
   if (session?.user) redirect("/dashboard");
-  const hiring = (await searchParams).as === "recruiter";
+  const { as, ref } = await searchParams;
+  const hiring = as === "recruiter";
+  const askReferral = !hiring && Boolean(await referralRules());
 
   const siteUrl = env().NEXT_PUBLIC_SITE_URL;
   const siteHost = siteUrl ? new URL(siteUrl).host : "dosinex";
@@ -42,7 +45,11 @@ export default async function SignupPage({ searchParams }: Props) {
           <Briefcase size={17} aria-hidden="true" /> Hiring team
         </Link>
       </nav>
-      {hiring ? <RecruiterSignupForm /> : <SignupForm siteHost={siteHost} />}
+      {hiring ? (
+        <RecruiterSignupForm />
+      ) : (
+        <SignupForm siteHost={siteHost} askReferral={askReferral} referral={ref?.slice(0, 20)} />
+      )}
       <p className="au-alt">
         Already have an account? <Link href="/login">Sign in</Link>
       </p>

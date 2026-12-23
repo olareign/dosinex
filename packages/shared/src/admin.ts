@@ -54,6 +54,9 @@ export const ADMIN_CAPABILITIES = [
   "system.manage",
   /** Prices, plan limits and which features are on. Owner only: it changes what people pay. */
   "plans.manage",
+  "referrals.view",
+  /** Record that a referrer's reward was sent to them. */
+  "referrals.pay",
 ] as const;
 export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number];
 
@@ -82,7 +85,13 @@ const GRANTS: Record<AdminRole, ReadonlySet<AdminCapability>> = {
     "users.allowance",
     "recruiters.view",
   ]),
-  finance: new Set<AdminCapability>(["users.view", "payments.view", "payments.check"]),
+  finance: new Set<AdminCapability>([
+    "users.view",
+    "payments.view",
+    "payments.check",
+    "referrals.view",
+    "referrals.pay",
+  ]),
 };
 
 export const can = (role: AdminRole, capability: AdminCapability): boolean => GRANTS[role].has(capability);

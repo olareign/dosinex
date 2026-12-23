@@ -67,7 +67,31 @@ export const PlatformSettings = z.object({
       payments: z.boolean().default(true),
     })
     .prefault({}),
+  // Every way of rewarding keeps its own numbers, so switching between them loses nothing.
+  referrals: z
+    .object({
+      enabled: z.boolean().default(false),
+      countsOn: z.enum(["first_payment", "signup"]).default("first_payment"),
+      reward: z.enum(["fixed", "percent", "discount", "free_days"]).default("fixed"),
+      payout: z.enum(["cash", "credit"]).default("cash"),
+      fixedKobo: z
+        .number("Enter an amount.")
+        .int()
+        .min(PRICE_MIN_KOBO, `At least ${formatNaira(PRICE_MIN_KOBO)}.`)
+        .max(PRICE_MAX_KOBO, `At most ${formatNaira(PRICE_MAX_KOBO)}.`)
+        .default(500_00),
+      percent: whole(1, 100).default(10),
+      discountPercent: whole(1, 100).default(20),
+      everyReferrals: whole(1, 1000).default(5),
+      freeDays: whole(1, 366).default(30),
+    })
+    .refine((r) => r.reward !== "percent" || r.countsOn === "first_payment", {
+      path: ["countsOn"],
+      message: "A share of a payment can only count when they first pay.",
+    })
+    .prefault({}),
 });
+export type ReferralSettings = z.infer<typeof PlatformSettings>["referrals"];
 export type PlatformSettings = z.infer<typeof PlatformSettings>;
 export type FeatureName = keyof PlatformSettings["features"];
 
@@ -111,6 +135,17 @@ const LIMIT_LABELS: Record<string, string> = {
   "recruiter.paidCandidates": "Paid candidates a month",
 };
 
+const REFERRAL_REWARDS: Record<ReferralSettings["reward"], (r: ReferralSettings) => string> = {
+  fixed: (r) => `${formatNaira(r.fixedKobo)}${r.payout === "credit" ? " credit" : ""}`,
+  percent: (r) => `${r.percent}% of what they first pay${r.payout === "credit" ? ", as credit" : ""}`,
+  discount: (r) => `${r.discountPercent}% off your next pass`,
+  free_days: (r) => `${r.freeDays} free days of Pro`,
+};
+
+/** The reward in words, such as "₦500 for every person" or "30 free days of Pro for every 5 people". */
+export const describeReward = (r: ReferralSettings): string =>
+  `${REFERRAL_REWARDS[r.reward](r)} for every ${r.reward === "free_days" && r.everyReferrals > 1 ? `${r.everyReferrals} people` : "person"}`;
+
 /** What changed, in words, for the admin history. Empty when nothing did. */
 export function describeChanges(before: PlatformSettings, after: PlatformSettings): string[] {
   const out: string[] = [];
@@ -128,5 +163,10 @@ export function describeChanges(before: PlatformSettings, after: PlatformSetting
   for (const name of Object.keys(FEATURE_LABELS) as FeatureName[])
     if (before.features[name] !== after.features[name])
       out.push(`${FEATURE_LABELS[name].label}: switched ${after.features[name] ? "on" : "off"}`);
+  const [a, b] = [before.referrals, after.referrals];
+  if (a.enabled !== b.enabled) out.push(`Referrals: switched ${b.enabled ? "on" : "off"}`);
+  if (describeReward(a) !== describeReward(b)) out.push(`Referral reward: ${describeReward(b)}`);
+  if (a.countsOn !== b.countsOn)
+    out.push(`A referral counts: ${b.countsOn === "signup" ? "at sign-up" : "when they first pay"}`);
   return out;
 }

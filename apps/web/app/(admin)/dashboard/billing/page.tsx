@@ -6,8 +6,9 @@ import { isPro } from "@/content/billing";
 import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
 import { getCmsContext } from "@/lib/cms-data";
 import { env } from "@/lib/env";
+import { db } from "@/lib/db";
 import { currentSettings } from "@/lib/plans";
-import { pricedProducts } from "@dosinex/shared";
+import { pricedProducts, spendableRewards } from "@dosinex/shared";
 import { buyTalentPass } from "./actions";
 import "@/styles/billing.css";
 
@@ -77,6 +78,8 @@ export default async function BillingPage({ searchParams }: Props) {
         <h2 id="plan-buy">{pro ? "Add more time" : "Get Pro"}</h2>
         <BuyPlans
           products={onSale}
+          rewards={await spendableRewards(db(), email)}
+          buyKey={crypto.randomUUID()}
           action={buyTalentPass}
           featured="talent_30"
           disabledReason={

@@ -91,6 +91,12 @@ export const paymentsQuery = (sp: SearchParams) => ({
   page: pageOf(sp),
 });
 
+export const referralsQuery = (sp: SearchParams) => ({
+  q: text(sp.q) ?? "",
+  owedOnly: first(sp.owed) === "1",
+  page: pageOf(sp),
+});
+
 export function leadsQuery(sp: SearchParams) {
   return { q: text(sp.q), slug: slugOf(sp.slug), unreadOnly: first(sp.unread) === "1", page: pageOf(sp) };
 }

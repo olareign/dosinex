@@ -12,6 +12,7 @@ import { signUp, type SignupField, type SignupState } from "./actions";
 
 const HINTS: Partial<Record<SignupField, string>> = {
   slug: "Your page lives here. 3–40 characters: lowercase letters, numbers, hyphens.",
+  referral: "If someone told you about Dosinex, enter their code.",
   password: "At least 10 characters. You can also sign in with your page address instead of your email.",
 };
 
@@ -25,7 +26,16 @@ const slugFrom = (name: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
 
-export function SignupForm({ siteHost }: { siteHost: string }) {
+export function SignupForm({
+  siteHost,
+  askReferral,
+  referral,
+}: {
+  siteHost: string;
+  askReferral: boolean;
+  /** From a shared link. */
+  referral?: string;
+}) {
   const [state, action] = useActionState<SignupState, FormData>(signUp, {});
   // The address follows the name until the person types in it themselves.
   const [slug, setSlug] = useState<string | null>(null);
@@ -97,6 +107,21 @@ export function SignupForm({ siteHost }: { siteHost: string }) {
       <Field id="password" label="Password" required hint={HINTS.password} error={err("password")}>
         <PasswordInput {...props("password")} placeholder="Choose a password" autoComplete="new-password" />
       </Field>
+      {askReferral && (
+        <Field id="referral" label="Referral code (optional)" hint={HINTS.referral} error={err("referral")}>
+          <input
+            {...props("referral")}
+            required={false}
+            className="sp-input"
+            maxLength={20}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="ada-builds"
+            defaultValue={state.values?.referral ?? referral}
+          />
+        </Field>
+      )}
       <div className="sp-field">
         <label className="sp-check" htmlFor="agree">
           <input
