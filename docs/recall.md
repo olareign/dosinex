@@ -30,7 +30,7 @@ other way round, so in both routes the person asks their AI to write a career su
 | CV | Upload, or reuse the Dosinex one after agreeing | Phase 1 |
 | Prompt | Copy our prompt into any AI, then paste the answer back or upload it as `.md` or `.txt` | Phase 1 |
 | Claude's memory export | Upload the `.zip` of Markdown files Claude produces | Phase 1 |
-| MCP | Add Recall to the AI app once, then say "send my career memory to Recall" | Phase 3 |
+| MCP | Add Recall to the AI app once, then say "send my career memory to Recall" | Phase 5 |
 
 The prompt works in every assistant, on free plans, on a phone and in every country. MCP saves the copying, so it is an
 extra and never the only way in.
@@ -42,7 +42,7 @@ extra and never the only way in.
 | Claude | Yes. Can also export memory as a `.zip` | Yes, on every plan; Free allows one custom connector |
 | ChatGPT | Yes | Documented for Business, Enterprise and Edu. Free and Go cannot use plugin extensions. Plus and Pro: not confirmed, test it. A published plugin needs OpenAI's review |
 | Gemini | Yes | Personal accounts, 18 or over, **US only**, in English, added on the web |
-| Codex | Yes, ask it in a session. Its local memory is off by default | Test in Phase 3 |
+| Codex | Yes, ask it in a session. Its local memory is off by default | Test in Phase 5 |
 
 ChatGPT's full data export is not accepted at first: it can take up to 7 days and holds every chat, far more than we need.
 
@@ -169,9 +169,9 @@ Each is additive, behind `RECALL_ENABLED` (off by default) where it shows, and s
 The Dockerfile copies named packages, so Recall gets its own image and the current one does not change. Lint, tests and
 build for the existing apps must pass unchanged with Recall switched off.
 
-## Screens (to design next, not started)
+## Screens (three directions drawn, waiting for the owner to choose)
 
-Uses the current look: `apps/web/styles/tokens.css`, Bricolage Grotesque and Figtree, light and dark. Recall has its own
+The base is the current look: `apps/web/styles/tokens.css`, Bricolage Grotesque and Figtree, light and dark. Recall has its own
 front page and navigation, and shares the logo, tokens, buttons, forms, top bar and account menu.
 
 1. Front page and plans
@@ -185,14 +185,16 @@ front page and navigation, and shares the logo, tokens, buttons, forms, top bar 
 
 | Phase | Ships | Move on when |
 | --- | --- | --- |
-| 0 Ground | Approved screens, new apps, internal API, access, demo tenant; a one-day trial connecting a test MCP server to each app | Existing tests pass with Recall off; the trial results are written here |
+| 0 Ground | Approved screens, new apps, internal API, invited testers only, demo tenant | Existing tests pass with Recall off |
 | 1 Memory | CV, prompt, paste, upload, review | Most testers finish the import on a phone without help |
-| 2 Practice | Spoken questions built from memory, feedback, saved answers, passes | Testers rate its questions better than CV-only ones |
-| 3 MCP | One server: Claude first, then ChatGPT, then Gemini | Each app completes a real import; limits shown honestly by app |
-| 4 Live | `apps/recall-live`: visible companion using saved answers | Cues arrive in time in real calls, and a load test sets the limit per copy |
+| 2 Practice | Spoken questions built from memory, feedback, saved answers | Testers rate its questions better than CV-only ones |
+| 3 Cue screen | Saved answers as short cues beside a call, picked by hand. No listening | A tester uses it from start to finish without help |
+| 4 Live | `apps/recall-live`: hears the question and brings up the cues | Cues arrive in time in real calls, and a load test sets the limit per copy |
+| 5 MCP | One server: Claude first, then ChatGPT, then Gemini | Each app completes a real import; limits shown honestly by app |
+| 6 Open | Sign-up for Recall alone, passes, front page, Plan page | A test-mode payment passes and prices are agreed |
 
-MCP comes after practice because it saves copying for some people, while practice is what people pay for. If the owner
-prefers it straight after memory, phases 2 and 3 can swap without other changes.
+Working features come first: phase 3 is usable without payments, a public
+page or live audio. MCP only saves copying, so it follows. Every item is in the [build checklist](recall-checklist.md).
 
 Every phase updates the demo in the same change and passes the gates in the project rules: cross-account tests, every role plus
 anonymous, duplicate and concurrent requests, a migration check, and a browser check at 390, 768 and 1280px.
@@ -206,6 +208,7 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 | Career memory | Prompt first, then one MCP server for Claude, ChatGPT and Gemini | Owner |
 | Code | Separate codebase inside the monorepo that talks to Dosinex | Owner |
 | Audio | Runs apart from the main app so it scales on its own | Owner |
+| Order | Working features first: memory, practice, cue screen, then live, MCP and payments | Owner asked for function first; order is our proposal |
 | Branch | `staging` only for now, not `main` | Owner |
 | Live help | Visible, never hidden | Default, can change |
 | Dosinex Pro | Does not include Recall | Default, can change |

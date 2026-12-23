@@ -170,5 +170,6 @@ Owner agreed to the five recommendations.
 | Code | `apps/recall-web`, `apps/recall-api`, `packages/recall` and its own database; talks to `apps/api` through a small internal API | Owner: must not break the current code base |
 | Audio | `apps/recall-live` for live sessions and a separate worker for practice recordings | Owner: scale audio without scaling the whole app |
 | Career memory | A prompt people run in their own AI first; one MCP server for Claude, ChatGPT and Gemini later | Owner; the prompt works everywhere, MCP depends on plan and country |
+| Order | Memory, practice, cue screen, live listening, MCP, then payments and public sign-up | Owner asked for working features first |
 
-Full plan: [recall.md](recall.md). Nothing is built yet.
+Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Nothing is built yet.
