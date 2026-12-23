@@ -125,6 +125,27 @@ export class AuthService implements OnApplicationBootstrap {
 
   /** The person behind a session, read on every request, so ending one works at once. */
   async who(token: string): Promise<Account | null> {
+    return this.admit(
+      "sessions s join accounts a on a.id = s.account_id",
+      "s.token_hash = $1 and s.expires_at > now()",
+      [hash(token)],
+    );
+  }
+  /** The person an AI app's connection belongs to, checked on every call. The demo has no real connections. */
+  async viaConnection(connectionId: string): Promise<Account | null> {
+    const me = await this.admit(
+      "connections c join accounts a on a.id = c.account_id",
+      "c.id = $1 and c.expires_at > now()",
+      [connectionId],
+    );
+    return me?.isDemo ? null : me;
+  }
+  async byId(accountId: string): Promise<Account | null> {
+    const me = await this.admit("accounts a", "a.id = $1", [accountId]);
+    return me?.isDemo ? null : me;
+  }
+
+  private admit(from: string, where: string, params: string[]): Promise<Account | null> {
     return this.db.system(async (q: Q) => {
       const [r] = await q.query<{
         id: string;
@@ -136,9 +157,8 @@ export class AuthService implements OnApplicationBootstrap {
       }>(
         `select a.id, a.email, a.name, a.is_demo, p.status,
                 (a.last_seen_at is null or a.last_seen_at < now() - interval '10 minutes') as stale
-         from sessions s join accounts a on a.id = s.account_id left join people p on p.email = a.email
-         where s.token_hash = $1 and s.expires_at > now()`,
-        [hash(token)],
+         from ${from} left join people p on p.email = a.email where ${where}`,
+        params,
       );
       if (!r) return null;
       // Checked every time, so removing someone, or closing Recall to a test again, works at once.
@@ -195,6 +215,8 @@ export const OPEN = "open-door";
 /** For the endpoints used before anyone is signed in. They still need our web server's secret. */
 export const BeforeSignIn = () => SetMetadata(OPEN, "web");
 export const Public = () => SetMetadata(OPEN, "public");
+/** For AI apps and the browsers they send here: no web secret. The sign-in library and the token decide. */
+export const ForAiApps = () => SetMetadata(OPEN, "app");
 /** For the Dosinex admin dashboard: no web secret and no session, only a token Dosinex signed a moment ago. */
 export const AdminOnly = () => SetMetadata(OPEN, "admin");
 
@@ -211,7 +233,7 @@ export class DoorGuard implements CanActivate {
   ) {}
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const open = this.reflector.getAllAndOverride<string | undefined>(OPEN, [ctx.getHandler(), ctx.getClass()]);
-    if (open === "public") return true;
+    if (open === "public" || open === "app") return true;
     const req = ctx.switchToHttp().getRequest<WithAccount>();
     if (open === "admin") {
       const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
@@ -242,7 +264,10 @@ export class DoorGuard implements CanActivate {
 export class RateGuard extends ThrottlerGuard {
   protected override async getTracker(req: WithAccount): Promise<string> {
     const token = bearer(req);
-    return token ? hash(token) : `ip:${String(req.headers["x-client-ip"] ?? req.ip)}`;
+    if (token) return hash(token);
+    // Only our web server calls /v1, and it says whose browser is asking. Anyone else could write that header.
+    if (req.path.startsWith("/v1/")) return `ip:${String(req.headers["x-client-ip"] ?? req.ip)}`;
+    return `ip:${String(req.headers["cf-connecting-ip"] ?? req.ip)}`;
   }
 }
 

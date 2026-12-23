@@ -76,6 +76,8 @@ const running = [
     DOSINEX_SHARED_SECRET: shared,
     DOSINEX_API_URL: `http://localhost:${DOSINEX}`,
     RECALL_TESTERS: "ada@example.com,ben@example.com,cara@example.com,dan@example.com",
+    RECALL_API_PUBLIC_URL: `http://localhost:${API}`,
+    RECALL_WEB_URL: `http://localhost:${WEB}`,
     DEMO_ENABLED: "true",
     RATE_LIMIT: "100000",
   }),

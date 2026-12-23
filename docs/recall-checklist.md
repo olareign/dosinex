@@ -17,7 +17,8 @@ The order puts working features first. **Step 3 is the first version worth using
 | Speech on the device, with hint words | `recall-web/lib/speech.ts` | One recorded clip (`e2e/speech.spec.ts`) |
 | Cues, with a small floating window | `recall-api/src/cues`, `recall-web/components/cues.tsx` | API tests, browser journey |
 | Demo: one tap, a private copy for each visitor, deleted after a day | `recall-api/src/demo` | API tests, browser journeys |
-| Browser extension: side panel with stories and cues. **Off** until an admin switches it on. On `feat/recall-extension`, not on staging | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
+| Browser extension: side panel with stories and cues. **Off** until an admin switches it on. | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
+| Direct connection: `/mcp`, sign-in, approval page, list and remove, guide for each app. **Off** until an admin switches it on | `recall-api/src/connect`, `recall-web/app/connect`, `recall-web/components/ai-apps.tsx` | API tests with the official MCP client, browser journey (`e2e/connect.spec.ts`) |
 
 Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser,
 step 2b and live listening in step 4.
@@ -124,8 +125,10 @@ Then live listening:
 
 ## Step 5. Connect AI apps (MCP)
 
+Built on `feat/recall-mcp`, not on staging yet. How to switch it on: [recall-setup.md](recall-setup.md), section 7.
+
 - [ ] One server at `/mcp`: `get_career_guide`, `submit_career_memory`, `get_import_status`
-- [ ] Sign-in through a maintained OAuth library; connections listed and revocable in Settings
+- [ ] Sign-in through a maintained OAuth library; connections listed and revocable in Account
 - [ ] A real import from Claude, then Codex, then ChatGPT where the plan allows. Anything that cannot connect says "Not available yet"
 - [ ] Tests: a wrong or expired token, someone else's token, too many calls, the same import twice
 

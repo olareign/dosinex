@@ -1,7 +1,8 @@
-import type { Share } from "@dosinex/recall";
+import type { Connections, Share } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ExtensionLink } from "@dosinex/recall/extension";
+import { AiApps } from "@/components/ai-apps";
 import { CloseAccount, SharedCv } from "@/components/account";
 import { ConnectedBrowser } from "@/components/extension";
 import { signOut } from "@/lib/actions";
@@ -10,10 +11,11 @@ import { load, requirePerson } from "@/lib/session";
 export const metadata: Metadata = { title: "Account" };
 
 export default async function AccountPage() {
-  const [me, shares, browsers] = await Promise.all([
+  const [me, shares, browsers, apps] = await Promise.all([
     requirePerson(),
     load<Share[]>("/v1/dosinex/shares"),
     load<ExtensionLink[]>("/v1/extension/links"),
+    load<Connections>("/v1/connections"),
   ]);
   return (
     <>
@@ -52,21 +54,7 @@ export default async function AccountPage() {
             </button>
           </form>
         </section>
-        <section className="card stack" aria-labelledby="apps">
-          <h2 id="apps">AI apps</h2>
-          <p className="mut">For now, copy the prompt into your AI app and paste its answer into Recall.</p>
-          <ul className="rows">
-            {["Claude", "ChatGPT", "Codex"].map((a) => (
-              <li key={a} className="row">
-                <h3>{a}</h3>
-                <span className="chip plain">Not available yet</span>
-              </li>
-            ))}
-          </ul>
-          <Link className="btn" href="/memory/add" style={{ justifySelf: "start" }}>
-            Copy the prompt
-          </Link>
-        </section>
+        <AiApps {...apps} isDemo={me.isDemo} />
         {(me.features.extension || browsers.length > 0) && (
           <section className="card stack" aria-labelledby="browsers">
             <h2 id="browsers">Browser extension</h2>

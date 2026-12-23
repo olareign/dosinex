@@ -10,7 +10,7 @@ const TRIES = 3;
 type Job = {
   id: string;
   account_id: string;
-  kind: "paste" | "file" | "cv";
+  kind: "paste" | "file" | "cv" | "app";
   label: string;
   raw_text: string;
   attempts: number;
@@ -91,7 +91,9 @@ export class SortWorker implements OnApplicationBootstrap, OnApplicationShutdown
         "failed",
         job.kind === "cv"
           ? "We could not find jobs or skills in that CV. Try a Word file, or paste the text."
-          : "We could not find any work history in that. Copy the prompt, ask your AI app again, and paste its whole answer.",
+          : job.kind === "app"
+            ? "We could not find any work history in that. Ask your AI app to read the career guide and send it again."
+            : "We could not find any work history in that. Copy the prompt, ask your AI app again, and paste its whole answer.",
       );
     await this.db.as(job.account_id, async (q) => {
       // Gone, or claimed again by someone else: keep nothing.

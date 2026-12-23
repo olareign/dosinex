@@ -358,7 +358,7 @@ export const Steps = () => (
   </section>
 );
 
-export const Bring = ({ dosinex }: { dosinex: string }) => (
+export const Bring = ({ dosinex, connect }: { dosinex: string; connect: boolean }) => (
   <section className="sec">
     <div className="w">
       <div className="sc">
@@ -419,7 +419,7 @@ export const Bring = ({ dosinex }: { dosinex: string }) => (
               <Ico name="link-32" />
             </span>
             <span>
-              Direct connection<small>Not available yet</small>
+              Direct connection<small>{connect ? "Set it up in Account" : "Not available yet"}</small>
             </span>
           </div>
         </div>

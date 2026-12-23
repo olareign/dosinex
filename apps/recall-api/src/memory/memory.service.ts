@@ -54,7 +54,17 @@ export class MemoryService {
     return this.queue(me, as === "cv" ? "cv" : "file", name, await readFile(name, data));
   }
 
-  private async queue(me: Account, kind: "paste" | "file" | "cv", label: string, text: string): Promise<ImportResult> {
+  /** Sent by an AI app the person allowed. It waits for them like everything else. */
+  async fromApp(me: Account, app: string, text: string): Promise<ImportResult> {
+    return this.queue(me, "app", app, text.replaceAll("\0", ""));
+  }
+
+  private async queue(
+    me: Account,
+    kind: "paste" | "file" | "cv" | "app",
+    label: string,
+    text: string,
+  ): Promise<ImportResult> {
     const hash = contentHash(text);
     const result = await this.db.as(me.id, async (q) => {
       // A text that failed before gets a fresh start; one that worked, or is on its way, is left alone.
@@ -81,6 +91,17 @@ export class MemoryService {
         q.query("select * from imports where account_id = $1 order by created_at desc limit 20", [me.id]),
       )
     ).map(toImport);
+  }
+  /** One import, or the newest one an AI app sent. */
+  async importFor(me: Account, id: string | undefined): Promise<ImportRecord | null> {
+    const [row] = await this.db.as(me.id, (q) =>
+      q.query(
+        `select * from imports where account_id = $1 and (case when $2::uuid is null then kind = 'app' else id = $2 end)
+         order by created_at desc limit 1`,
+        [me.id, id ?? null],
+      ),
+    );
+    return row ? toImport(row) : null;
   }
   async retry(me: Account, id: string): Promise<ImportRecord> {
     const [row] = await this.db.as(me.id, async (q) => {

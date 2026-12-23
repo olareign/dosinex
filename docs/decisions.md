@@ -186,6 +186,14 @@ Owner agreed to the five recommendations.
 | No AI key | Built-in rules write questions, feedback and cues | The demo and tests never call or pay for an AI |
 | AI answers | Checked against the person's words; an answer that is cut short is asked for once more, a refusal is not | Never adds an employer, a number or a result |
 | Next.js | Recall pins its own version (16.4.6) | Each product updates on its own schedule |
+| AI app sign-in | `oidc-provider`, with the official MCP SDK for `/mcp` | A maintained, certified library; it covers both ways these apps register. We write no sign-in protocol ourselves |
+| Tokens for AI apps | Random and looked up on every call, not self-contained | Removing an app works at once, and only hashes are stored |
+| Who may connect | Claude, ChatGPT, and apps on the person's own computer, by address | A stranger's site could otherwise show our approval page and collect the code. A new app needs its address added in `connect/apps.ts` |
+| Name on the approval page | Claude and ChatGPT are named by where the answer goes, not by what the app says it is called | An app could call itself anything |
+| Yes, every time | Connecting always asks, and the yes only counts in the browser that started | A planted link or a shared computer connects nothing |
+| Direct connection switch | Off by default, and also off until both public addresses are set | Owner: off until approved. Without the addresses it could not work |
+| Connected apps per person | 10 | Default chosen in the build; change `MAX_CONNECTIONS` |
+| Pop-up windows | `/connect` and `/auth/callback` do not cut themselves off from the window that opened them | An AI app may wait for that window. Links out load a fresh page, so speaking still works |
 
 Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Hosting: [recall-setup.md](recall-setup.md).
 

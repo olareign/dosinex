@@ -8,7 +8,12 @@ import { env } from "./env";
  * What the public pages need from the API: is the demo open, and today's prices. Kept for five minutes. The pages never
  * wait long for it: while the API is waking up they show the prices Recall ships with.
  */
-export async function frontDoor(): Promise<{ demo: boolean; passes: RecallSettings["passes"]; live: boolean }> {
+export async function frontDoor(): Promise<{
+  demo: boolean;
+  connect: boolean;
+  passes: RecallSettings["passes"];
+  live: boolean;
+}> {
   // Drawn for each visit, never while building: the build has no secrets, and would freeze that day's prices.
   await connection();
   const { RECALL_API_URL, RECALL_WEB_SECRET, DEMO_ENABLED, DOSINEX_URL } = env();
@@ -22,6 +27,7 @@ export async function frontDoor(): Promise<{ demo: boolean; passes: RecallSettin
   );
   return {
     demo: DEMO_ENABLED && (door?.demo ?? true),
+    connect: door?.connect ?? false,
     passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
     live: new URL(DOSINEX_URL).hostname === "dosinex.com",
   };

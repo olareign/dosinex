@@ -11,6 +11,8 @@ export const STATE = "recall_state";
 export const ASK = "recall_ask";
 /** The page to open after signing in, when it is not Home. */
 export const BACK = "recall_back";
+/** Which AI app was asking to connect, while its person signs in. Only the id of the request, never an address. */
+export const CONNECT = "recall_connect";
 export const cookieOptions = (maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,

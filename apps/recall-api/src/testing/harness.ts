@@ -48,7 +48,9 @@ export class StubDosinex implements DosinexPort {
 
 export type Harness = Awaited<ReturnType<typeof startApp>>;
 
-export async function startApp(over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort } = {}) {
+export async function startApp(
+  over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort; port?: number } = {},
+) {
   const app: INestApplication = await createApp(
     {
       NODE_ENV: "test",
@@ -63,7 +65,7 @@ export async function startApp(over: { env?: Record<string, string>; brain?: Bra
     },
     { brain: over.brain, dosinex: over.dosinex },
   );
-  await app.listen(0, "127.0.0.1");
+  await app.listen(over.port ?? 0, "127.0.0.1");
   const base = (await app.getUrl()).replace("[::1]", "127.0.0.1");
 
   const call = async (method: string, path: string, body: unknown, headers: Record<string, string>) => {

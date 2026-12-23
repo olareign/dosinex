@@ -220,6 +220,7 @@ describe("limits and switches", () => {
       cvs: false,
       speaking: false,
       extension: false,
+      connect: false,
     });
     expect((await ada.post("/v1/practices", job("two"))).body.code).toBe("PAUSED");
     expect((await ada.get(`/v1/practices/${practice.id}`)).status).toBe(200);
@@ -233,12 +234,12 @@ describe("limits and switches", () => {
   });
 
   it("closes the demo to new visitors, and the front page can tell", async () => {
-    expect((await h.as(null).get("/v1/open")).body).toEqual({ demo: true, passes: SHIPPED.passes });
+    expect((await h.as(null).get("/v1/open")).body).toEqual({ demo: true, connect: false, passes: SHIPPED.passes });
     await save({
       features: { ...SHIPPED.features, demo: false, practice: false },
       limits: { ...SHIPPED.limits, practice: 1 },
     });
-    expect((await h.as(null).get("/v1/open")).body).toEqual({ demo: false, passes: SHIPPED.passes });
+    expect((await h.as(null).get("/v1/open")).body).toEqual({ demo: false, connect: false, passes: SHIPPED.passes });
     expect((await h.as(null).post("/v1/auth/demo")).status).toBe(404);
     // Open again with practice paused: the demo still shows the whole product.
     await save({ features: { ...SHIPPED.features, practice: false } });

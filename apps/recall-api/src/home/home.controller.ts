@@ -3,6 +3,7 @@ import { SkipThrottle } from "@nestjs/throttler";
 import type { Home, Me as MeView } from "@dosinex/recall";
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
+import { ConnectService } from "../connect/connect.service.js";
 import { Database, iso } from "../database/database.js";
 import { Providers } from "../providers.js";
 import { SettingsService } from "../settings.js";
@@ -14,6 +15,7 @@ export class HomeController {
     @Inject(Providers) private readonly providers: Providers,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(ConnectService) private readonly connect: ConnectService,
   ) {}
 
   @Public() @SkipThrottle() @Get("health") async health() {
@@ -35,6 +37,7 @@ export class HomeController {
         speaking: features.speaking,
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
+        connect: await this.connect.isOpen(me),
       },
     };
   }

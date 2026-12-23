@@ -26,7 +26,7 @@ export async function readSettings(q: Q): Promise<SavedSettings> {
   return { settings, version: row.version };
 }
 
-const CLOSED: Record<Exclude<RecallFeature, "claude" | "speaking" | "extension" | "demo">, string> = {
+const CLOSED: Record<Exclude<RecallFeature, "claude" | "speaking" | "extension" | "connect" | "demo">, string> = {
   practice: "New practices are paused for now. Your old ones are still here to read.",
   cues: "New cue cards are paused for now. The ones you saved are still here.",
   cvs: "Bringing CVs from Dosinex is paused for now. You can upload a CV file instead.",
