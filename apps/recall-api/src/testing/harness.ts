@@ -15,6 +15,7 @@ export type Reply<T> = { status: number; body: T };
 export type Caller = {
   get<T = any>(path: string): Promise<Reply<T>>;
   post<T = any>(path: string, body?: unknown): Promise<Reply<T>>;
+  put<T = any>(path: string, body?: unknown): Promise<Reply<T>>;
   patch<T = any>(path: string, body?: unknown): Promise<Reply<T>>;
   del<T = any>(path: string): Promise<Reply<T>>;
 };
@@ -82,6 +83,7 @@ export async function startApp(over: { env?: Record<string, string>; brain?: Bra
     return {
       get: (p) => call("GET", p, undefined, headers),
       post: (p, b = {}) => call("POST", p, b, headers),
+      put: (p, b = {}) => call("PUT", p, b, headers),
       patch: (p, b = {}) => call("PATCH", p, b, headers),
       del: (p) => call("DELETE", p, undefined, headers),
     };
@@ -93,8 +95,21 @@ export async function startApp(over: { env?: Record<string, string>; brain?: Bra
     if (r.status !== 201) throw new Error(`sign-in answered ${r.status}`);
     return Object.assign(as(r.body.token), { token: r.body.token });
   };
+  /** Dosinex's server asking for an admin. Every call carries a fresh token, as the real one does. */
+  const admin = (over: object = {}): Caller => {
+    const now = () =>
+      as(signToken({ aud: "dosinex-admin", sub: "owner@example.com", secret: SECRETS.shared, ...over }), null);
+    return {
+      get: (p) => now().get(p),
+      post: (p, b) => now().post(p, b),
+      put: (p, b) => now().put(p, b),
+      patch: (p, b) => now().patch(p, b),
+      del: (p) => now().del(p),
+    };
+  };
   return {
     app,
+    admin,
     as,
     handoff,
     signIn,

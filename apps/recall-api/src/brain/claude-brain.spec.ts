@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedbackInput, QuestionInput } from "./brain.js";
+import { costMicros } from "./cost.js";
 import { ClaudeBrain, type ClaudeClient } from "./claude-brain.js";
 import { checkCues, checkFeedback, checkSorted } from "./guard.js";
 
@@ -54,6 +55,20 @@ describe("asking Claude", () => {
     const twice = brain(answer(null, "max_tokens"), answer(null, "max_tokens"), answer(cards));
     await expect(twice.brain.cues("a", "b")).rejects.toThrow("max_tokens");
     expect(twice.parse).toHaveBeenCalledTimes(2);
+  });
+  it("counts what every try used, and prices it", async () => {
+    const used = (n: number) => ({ usage: { input_tokens: n, output_tokens: 10 } });
+    const b = brain({ ...answer(null, "max_tokens"), ...used(100) }, { ...answer({ cards: [] }), ...used(200) });
+    const seen: unknown[] = [];
+    await b.brain.metered(async (task, t) => void seen.push([task, t.input, t.output])).cues("a", "b");
+    expect(seen).toEqual([
+      ["cues", 100, 10],
+      ["cues", 200, 10],
+    ]);
+    expect(costMicros("claude-sonnet-5-6", { input: 100, output: 10 })).toBe(300);
+    expect(costMicros("claude-haiku-5-5", { input: 1, output: 0 })).toBe(1);
+    // A model nobody priced yet counts as an expensive one.
+    expect(costMicros("something-new", { input: 100, output: 10 })).toBeGreaterThan(300);
   });
   it("never repeats a refusal or an error from the service", async () => {
     for (const reply of [answer(null, "refusal"), new Anthropic.APIConnectionError({ message: "down" })]) {

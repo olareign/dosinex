@@ -1,9 +1,11 @@
 import { Controller, Delete, Get, HttpCode, Inject } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Home, Me as MeView } from "@dosinex/recall";
+import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
 import { Database, iso } from "../database/database.js";
 import { Providers } from "../providers.js";
+import { SettingsService } from "../settings.js";
 
 @Controller()
 export class HomeController {
@@ -11,18 +13,26 @@ export class HomeController {
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
     @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
   @Public() @SkipThrottle() @Get("health") async health() {
     await this.db.system((q) => q.query("select 1"));
     return { ok: true };
   }
-  @Get("v1/me") me(@Me() me: Account): MeView {
+  @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
+    const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
     return {
       name: me.name,
       email: me.isDemo ? "" : me.email,
       isDemo: me.isDemo,
-      ai: this.providers.brain(me).writer === "ai",
+      ai: (await this.providers.brain(me)).writer === "ai",
+      features: {
+        practice: features.practice,
+        cues: features.cues,
+        cvs: features.cvs,
+        speaking: features.speaking,
+      },
     };
   }
   /** Closes the Recall account: memory, practices, cues and sessions. The Dosinex account is not touched. */

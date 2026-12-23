@@ -5,6 +5,7 @@ import { RulesBrain } from "../brain/rules-brain.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
+import { need } from "../settings.js";
 import { take } from "../usage.js";
 
 const toCue = (r: Row): Cue => ({
@@ -61,7 +62,10 @@ export class CuesService {
       if (had) return toCue(had);
       if (!item.body.trim())
         throw new ApiProblem(400, "NEEDS_STORY", "Add a few words about what happened first, then make cues from it.");
-      await this.db.as(me.id, (q) => take(q, me.id, "cue"));
+      await this.db.as(me.id, async (q) => {
+        await need(q, me, "cues");
+        await take(q, me, "cue");
+      });
       const cards = await this.cards(me, item.title, item.body);
       return this.db.as(me.id, async (q) => {
         // Still kept? It may have been removed while the cues were being written.

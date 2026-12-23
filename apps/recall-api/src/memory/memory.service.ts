@@ -65,7 +65,7 @@ export class MemoryService {
         [me.id, kind, label, hash, text],
       );
       if (made) {
-        await take(q, me.id, "sort");
+        await take(q, me, "sort");
         return { import: toImport(made), repeated: false };
       }
       const [was] = await q.query("select * from imports where account_id = $1 and content_hash = $2", [me.id, hash]);
@@ -88,7 +88,7 @@ export class MemoryService {
         "update imports set status = 'queued', attempts = 0, problem = null, run_after = now() where id = $1 and account_id = $2 and status = 'failed' and raw_text is not null returning *",
         [id, me.id],
       );
-      if (rows.length) await take(q, me.id, "sort");
+      if (rows.length) await take(q, me, "sort");
       return rows;
     });
     if (!row) throw notFound("That upload");

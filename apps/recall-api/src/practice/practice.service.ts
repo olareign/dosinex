@@ -16,6 +16,7 @@ import { CuesService } from "../cues/cues.service.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
+import { need, readSettings } from "../settings.js";
 import { take } from "../usage.js";
 
 const ITEM = "id, kind, title, body, organisation, period";
@@ -82,7 +83,8 @@ export class PracticeService {
       if (had) return this.get(me, had.id);
       // Only what the person kept is ever used.
       const items = await this.db.as(me.id, async (q) => {
-        await take(q, me.id, "practice");
+        await need(q, me, "practice");
+        await take(q, me, "practice");
         return q.query<KnownItem>(
           `select ${ITEM} from items where account_id = $1 and state = 'kept' order by length(body) desc, created_at desc limit 80`,
           [me.id],
@@ -221,7 +223,7 @@ export class PracticeService {
         const had =
           (await q.query("select 1 from answers where account_id = $1 and request_key = $2", [me.id, input.key]))
             .length > 0;
-        if (!had) await take(q, me.id, "answer");
+        if (!had) await take(q, me, "answer");
         const [item] = question.item_id
           ? await q.query<KnownItem>(`select ${ITEM} from items where id = $1 and account_id = $2 and state = 'kept'`, [
               question.item_id,
@@ -263,6 +265,7 @@ export class PracticeService {
   /** Saves one answer a question, and turns it into cues for the cue screen. */
   async save(me: Account, answerId: string): Promise<Practice> {
     return this.once.run(`${me.id}:save:${answerId}`, async () => {
+      const makeCues = me.isDemo || (await this.db.as(me.id, readSettings)).settings.features.cues;
       const [a] = await this.db.as(me.id, (q) =>
         q.query<{
           text: string;
@@ -280,7 +283,7 @@ export class PracticeService {
       if (!a) throw notFound("That answer");
       if (a.saved_at) return this.get(me, a.practice_id);
       const title = a.item_title ?? a.question;
-      const cards = await this.cues.cards(me, title, a.text);
+      const cards = makeCues ? await this.cues.cards(me, title, a.text) : null;
       await this.db.as(me.id, async (q) => {
         await this.question(q, me, a.question_id, true);
         await q.query(
@@ -288,6 +291,7 @@ export class PracticeService {
           [a.question_id, me.id],
         );
         await q.query("update answers set saved_at = now() where id = $1 and account_id = $2", [answerId, me.id]);
+        if (!cards) return;
         await this.cues.replaceForAnswer(
           q,
           me,

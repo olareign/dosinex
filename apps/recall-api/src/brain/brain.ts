@@ -1,4 +1,5 @@
 import type { Certainty, CueCard, Feedback, ItemKind, Writer } from "@dosinex/recall";
+import type { Meter } from "./cost.js";
 
 /* The thinking behind Recall, behind one narrow port: Claude when there is a key, built-in rules when there is not. */
 
@@ -38,6 +39,9 @@ export type FeedbackResult = Feedback & { followUp: string | null };
 
 export interface Brain {
   readonly writer: Writer;
+  readonly model?: string;
+  /** The same brain, telling `meter` what each call used. Only a brain that costs money has this. */
+  metered?(meter: Meter): Brain;
   sort(text: string, as: "history" | "cv"): Promise<SortedItem[]>;
   questions(input: QuestionInput): Promise<NewQuestion[]>;
   feedback(input: FeedbackInput): Promise<FeedbackResult>;

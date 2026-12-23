@@ -66,7 +66,7 @@ export class SortWorker implements OnApplicationBootstrap, OnApplicationShutdown
     if (!job) return false;
     const as = job.kind === "cv" ? "cv" : "history";
     try {
-      const brain = this.providers.brain({ isDemo: job.is_demo });
+      const brain = await this.providers.brain({ id: job.account_id, isDemo: job.is_demo });
       const sorted = await brain.sort(job.raw_text, as).catch((err) => {
         // Our own prompt has headings the built-in rules can read, so an AI outage does not lose the paste.
         if (brain.writer === "ai" && job.attempts >= TRIES) return new RulesBrain().sort(job.raw_text, as);

@@ -5,8 +5,8 @@ import type { z } from "zod";
 
 /** A failure in words the person can act on. */
 export class ApiProblem extends HttpException {
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
-    super({ code, message, ...(fields && { fields }) } satisfies Problem, status);
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>, ask?: string) {
+    super({ code, message, ...(fields && { fields }), ...(ask && { ask }) } satisfies Problem, status);
   }
 }
 export const notFound = (what = "That") =>

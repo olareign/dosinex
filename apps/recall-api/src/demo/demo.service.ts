@@ -10,6 +10,7 @@ import { MemoryService } from "../memory/memory.service.js";
 import { SortWorker } from "../memory/sort-worker.js";
 import { PracticeService } from "../practice/practice.service.js";
 import { notFound } from "../problem.js";
+import { SettingsService } from "../settings.js";
 import { DEMO_ANSWERS, DEMO_HISTORY, DEMO_JOBS, DEMO_PASTE_LATER } from "./seed.js";
 
 /**
@@ -28,6 +29,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(SharesService) private readonly shares: SharesService,
     @Inject(PracticeService) private readonly practices: PracticeService,
     @Inject(CuesService) private readonly cues: CuesService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -44,8 +46,11 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     );
   }
 
+  async isOpen(): Promise<boolean> {
+    return this.env.DEMO_ENABLED && (await this.settings.on("demo"));
+  }
   async enter(): Promise<SessionStart> {
-    if (!this.env.DEMO_ENABLED) throw notFound("The demo");
+    if (!(await this.isOpen())) throw notFound("The demo");
     const [row] = await this.db.system((q) =>
       q.query<{ id: string; email: string; name: string }>(
         "insert into accounts (email, name, is_demo) values ($1, 'Tobi Adeyemi', true) returning id, email, name",

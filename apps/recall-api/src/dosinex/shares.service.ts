@@ -13,6 +13,7 @@ import { Database, iso, type Q } from "../database/database.js";
 import { addItems, type NewItem } from "../memory/items.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
+import { need } from "../settings.js";
 
 const cut = (s: string, max: number) => s.replaceAll("\0", "").trim().slice(0, max);
 const span = (from: string, to: string) => cut(from ? `${from} to ${to || "now"}` : to, 60);
@@ -66,6 +67,7 @@ export class SharesService {
 
   /** The person's CVs by name. Nothing inside them is read until they tick one. */
   async cvs(me: Account): Promise<DosinexCvs> {
+    await this.db.as(me.id, (q) => need(q, me, "cvs"));
     let list;
     try {
       list = await this.providers.dosinex(me).list(me.email);
@@ -129,6 +131,7 @@ export class SharesService {
 
   async share(me: Account, body: unknown): Promise<ShareResult> {
     const ids = [...new Set(read(ShareInput, body).ids)];
+    await this.db.as(me.id, (q) => need(q, me, "cvs"));
     const cvs: CvFacts[] = [];
     for (const id of ids) {
       const cv = await this.ask(() => this.providers.dosinex(me).cv(me.email, id));
@@ -153,6 +156,7 @@ export class SharesService {
       const message = "Use your Dosinex page address, like dosinex.com/your-name";
       throw new ApiProblem(400, "CHECK_FIELDS", message, { address: message });
     }
+    await this.db.as(me.id, (q) => need(q, me, "cvs"));
     const cv = await this.ask(() => this.providers.dosinex(me).page(me.email, slug));
     if (!cv) {
       const message = "We could not find a published page there. Publish it on Dosinex first, or check the spelling.";
@@ -169,6 +173,7 @@ export class SharesService {
       ]),
     );
     if (!s) throw notFound("That CV");
+    await this.db.as(me.id, (q) => need(q, me, "cvs"));
     const from = this.providers.dosinex(me);
     const cv = await this.ask(() => (s.kind === "page" ? from.page(me.email, s.ref) : from.cv(me.email, s.ref)));
     if (!cv) throw notFound("That CV");

@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { migrate, readMigrations } from "@dosinex/recall/migrate";
+import { AdminController } from "./admin/admin.controller.js";
+import { AdminService } from "./admin/admin.service.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthService, DoorGuard, OPEN, RateGuard } from "./auth/auth.js";
 import { BRAIN, type Brain } from "./brain/brain.js";
@@ -24,6 +26,7 @@ import { PracticeController } from "./practice/practice.controller.js";
 import { PracticeService } from "./practice/practice.service.js";
 import { ProblemFilter } from "./problem.js";
 import { Providers } from "./providers.js";
+import { SettingsService } from "./settings.js";
 
 type Overrides = { brain?: Brain | undefined; dosinex?: DosinexPort | undefined };
 
@@ -52,6 +55,7 @@ class AppModule {
         SharesController,
         PracticeController,
         CuesController,
+        AdminController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -61,6 +65,8 @@ class AppModule {
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateGuard },
         { provide: APP_GUARD, useClass: DoorGuard },
+        SettingsService,
+        AdminService,
         Providers,
         AuthService,
         SortWorker,

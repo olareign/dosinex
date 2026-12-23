@@ -289,7 +289,16 @@ export type Cue = {
 
 // ── Account and home ────────────────────────────────────────────────────────
 
-export type Me = { name: string; email: string; isDemo: boolean; ai: boolean };
+export type Me = {
+  name: string;
+  email: string;
+  isDemo: boolean;
+  ai: boolean;
+  /** What is switched on right now. The API refuses the rest. */
+  features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean };
+};
+/** What the front page may offer before anyone signs in. */
+export type OpenDoor = { demo: boolean };
 export type SessionStart = { token: string; expiresAt: string };
 export type Home = {
   practices: number;
@@ -302,4 +311,10 @@ export type Home = {
   attention: { kind: "check" | "cue" | "again" | "start"; title: string; detail: string; href: string }[];
 };
 /** Every failure the API answers with: words the person can act on, and the field it belongs to when there is one. */
-export type Problem = { message: string; code: string; fields?: Record<string, string> };
+export type Problem = {
+  message: string;
+  code: string;
+  fields?: Record<string, string>;
+  /** With NOT_OPEN: lets the person Dosinex vouched for ask for access, for a few minutes. */
+  ask?: string;
+};
