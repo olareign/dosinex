@@ -6,7 +6,7 @@ Recall is two apps and one database, next to Dosinex and never inside it.
 | --- | --- | --- |
 | `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the address Vercel gives it, or `recall-staging.dosinex.com`) |
 | `apps/recall-api` | Render, its own service, Virginia | private use: only recall-web calls it |
-| `recall` database | Neon, in the Dosinex project | not public |
+| `recall` database | Neon: `dosinex-preview` for staging, the Dosinex project for production | not public |
 
 Use different secrets and a different database for staging and production.
 
@@ -21,7 +21,7 @@ Make each with `openssl rand -hex 32`. Keep them in the hosting settings, never 
 
 ## 2. Database (Neon)
 
-Create a database called `recall`. Copy two addresses: the pooled one and the direct one, both with `sslmode=require`.
+Create a database called `recall`. Staging uses the `dosinex-preview` project, so it never sits beside live data. Copy two addresses: the pooled one and the direct one, both with `sslmode=require`.
 The API creates its tables when it starts.
 
 ## 3. API (Render)
@@ -77,6 +77,7 @@ Without them Dosinex behaves exactly as before and its Recall addresses answer "
 - On this repository's build: every journey in a real browser at phone and desktop size, with a stand-in for Dosinex.
 - The API and its migrations on a real Postgres 18, as a user without administrator rights, with two copies starting together.
 - The on-device listener with one recorded clip in Chrome on a laptop.
-- Both Docker images' install step. The images themselves have not been built, because Docker was not running.
+- The API's Docker image builds on Render, and the web app builds on Vercel (2026-12-23). The API stops at start-up until its
+  secrets are set, as intended.
 
 Not verified: sign-in between the two hosted apps, Neon itself, answers written by Claude, phones and real microphones.

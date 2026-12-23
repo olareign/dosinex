@@ -360,7 +360,6 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 
 ## Open questions
 
-- Refund terms for passes. (Prices and what each pass includes are settled by the owner.)
 - A trademark check on the name before the paid launch.
 - Whether ChatGPT Plus and Pro accounts can add the server themselves.
 - Which AI service reads the memory, and the wording of the consent for sending it abroad.
