@@ -19,11 +19,18 @@ const addUser = (isDemo = false) =>
     "insert into users (id, email, slug, role, name, created_at, is_demo) values ('u1', $1, 'ada', 'engineer', 'Ada', $2, $3)",
     [EMAIL, NOW.toISOString(), isDemo],
   );
-const addRecruiter = () =>
-  db.query("insert into recruiters (email, name, company, created_at, trial_until) values ($1, 'R', 'Acme', $2, $2)", [
-    EMAIL,
-    NOW.toISOString(),
-  ]);
+const addRecruiter = (trialDaysLeft = 0) =>
+  db.query(
+    "insert into recruiters (email, name, company, created_at, trial_until) values ($1, 'R', 'Acme', $2, $3)",
+    [EMAIL, NOW.toISOString(), new Date(NOW.getTime() + trialDaysLeft * 86_400_000).toISOString()],
+  );
+const recruiterRow = async () =>
+  (
+    await db.query<{ paid: unknown; plan: string | null }>(
+      "select paid_until as paid, paid_plan as plan from recruiters where email = $1",
+      [EMAIL],
+    )
+  )[0]!;
 const proUntil = async () =>
   (await db.query<{ v: unknown }>("select pro_until as v from users where email = $1", [EMAIL]))[0]?.v;
 const status = async (ref: string) =>
@@ -103,6 +110,19 @@ describe("checkout", () => {
   });
 });
 
+describe("hiring plans", () => {
+  it("refuses a lower plan while a higher one is running, and allows upgrades and renewals", async () => {
+    await addRecruiter();
+    await db.query("update recruiters set paid_until = $1, paid_plan = 'business'", [
+      new Date(NOW.getTime() + 10 * 86_400_000).toISOString(),
+    ]);
+    expect(await svc().checkout(EMAIL, "recruiter_30", NOW)).toMatchObject({ ok: false, reason: "HIGHER_PLAN" });
+    expect(await svc().checkout(EMAIL, "business_30", NOW)).toMatchObject({ ok: true });
+    await db.query("update recruiters set paid_until = $1", [new Date(NOW.getTime() - 86_400_000).toISOString()]);
+    expect(await svc().checkout(EMAIL, "recruiter_30", NOW)).toMatchObject({ ok: true });
+  });
+});
+
 describe("settle", () => {
   it("adds the days once, from now, when Paystack confirms the exact amount", async () => {
     await addUser();
@@ -173,6 +193,32 @@ describe("settle", () => {
     });
     const [r] = await db.query<{ v: unknown }>("select paid_until as v from recruiters");
     expect(iso(r!.v)).toBe("2026-12-27T10:00:00.000Z");
+  });
+  it("keeps the trial days a recruiter still has when they pay during the trial", async () => {
+    await addRecruiter(13);
+    await pending("recruiter_30");
+    await svc(paystack({ status: "success", amount: 2000000 })).settle("dsx_1", () => NOW);
+    // 13 trial days left + 30 paid = 43; paying early must not lose the trial.
+    expect(iso((await recruiterRow()).paid)).toBe("2027-01-09T10:00:00.000Z");
+  });
+  it("puts the recruiter on the plan they paid for", async () => {
+    await addRecruiter();
+    await pending("business_30", "dsx_b");
+    await svc(paystack({ status: "success", amount: 5000000 })).settle("dsx_b", () => NOW);
+    expect(await recruiterRow()).toMatchObject({ plan: "business" });
+    await pending("recruiter_30", "dsx_r");
+    await db.query("update recruiters set paid_until = null, paid_plan = null");
+    await svc(paystack({ status: "success", amount: 2000000 })).settle("dsx_r", () => NOW);
+    expect(await recruiterRow()).toMatchObject({ plan: "recruiter" });
+  });
+  it("holds the payment for checking, and grants nothing, when the account is gone", async () => {
+    await addUser();
+    await pending("talent_30", "dsx_gone");
+    await db.query("delete from users");
+    expect(await svc(paystack({ status: "success", amount: 300000 })).settle("dsx_gone", () => NOW)).toMatchObject({
+      state: "review",
+    });
+    expect(await status("dsx_gone")).toBe("review");
   });
   it("shows a payment only to its owner, and knows nothing of references it did not create", async () => {
     await addUser();

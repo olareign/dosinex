@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { initials } from "@/content/derive";
 import { publicSiteUrl } from "@/lib/env";
@@ -18,6 +20,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const { slug } = await params;
   const site = await getPublished(slug);
   const host = publicSiteUrl().host;
+  // The light-lettered logo reads on the indigo card.
+  const logoSrc = `data:image/png;base64,${await readFile(join(process.cwd(), "public/brand/dosinex-logo-light.png"), "base64")}`;
 
   const name = site?.profile.name ?? "Dosinex";
   const headline = site?.profile.headline ?? "Your work, your CV and your enquiries on one page";
@@ -64,7 +68,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       </div>
       {/* 1200 - 2 x 72 padding - 360 photo - 64 gap: a fixed width is what makes long names wrap instead of running off the card */}
       <div style={{ display: "flex", flexDirection: "column", width: 632, marginLeft: 64 }}>
-        <div style={{ display: "flex", fontSize: 24, letterSpacing: 6, opacity: 0.8 }}>DOSINEX</div>
+        <img src={logoSrc} alt="Dosinex" width={Math.round(40 * (720 / 157))} height={40} />
         <div
           style={{
             display: "flex",

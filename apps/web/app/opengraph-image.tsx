@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { publicSiteUrl } from "@/lib/env";
 
-// The link preview for the landing page and the other marketing pages: it speaks for the product. A person's own page
+// The link preview for every page without its own card (landing, marketing, sign-in, dashboards): it speaks for the product. A person's own page
 // has its own card with their photo (see app/(public)/[slug]/opengraph-image.tsx).
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

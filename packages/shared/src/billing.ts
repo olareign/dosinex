@@ -5,11 +5,15 @@ import { z } from "zod";
  * one place, so the pricing page, the checkout and the settlement all agree. Money is an integer in kobo.
  */
 
-export const PRODUCT_IDS = ["talent_7", "talent_30", "talent_90", "recruiter_30"] as const;
+export const PRODUCT_IDS = ["talent_7", "talent_30", "talent_90", "recruiter_30", "business_30"] as const;
 export const ProductId = z.enum(PRODUCT_IDS);
 export type ProductId = z.infer<typeof ProductId>;
 
 export type Audience = "talent" | "recruiter";
+
+/** The hiring plans. Business ranks above Recruiter: it has the bigger monthly assessment allowance. */
+export const RECRUITER_TIERS = ["recruiter", "business"] as const;
+export type RecruiterTier = (typeof RECRUITER_TIERS)[number];
 
 export type Product = {
   id: ProductId;
@@ -18,6 +22,8 @@ export type Product = {
   days: number;
   amountKobo: number;
   blurb: string;
+  /** Set on hiring plans: which tier a payment puts the account on. */
+  tier?: RecruiterTier;
 };
 
 export const PRODUCTS: Record<ProductId, Product> = {
@@ -52,8 +58,24 @@ export const PRODUCTS: Record<ProductId, Product> = {
     days: 30,
     amountKobo: 20_000_00,
     blurb: "Search, shortlist and contact professionals for a month.",
+    tier: "recruiter",
+  },
+  business_30: {
+    id: "business_30",
+    audience: "recruiter",
+    name: "Business for 30 days",
+    days: 30,
+    amountKobo: 50_000_00,
+    blurb: "Everything in Recruiter, with 50 assessment candidates a month.",
+    tier: "business",
   },
 };
+
+/** Nigerian VAT. Prices are VAT-inclusive, so the VAT is a part of the price, not an extra charge. */
+export const VAT_PERCENT = 7.5;
+
+/** The VAT inside a VAT-inclusive price, in kobo: price x 7.5 / 107.5, rounded to the nearest kobo. */
+export const vatIncluded = (amountKobo: number): number => Math.round((amountKobo * 75) / 1075);
 
 /** The free trial a new recruiter account starts with. */
 export const RECRUITER_TRIAL_DAYS = 14;
@@ -80,6 +102,10 @@ export function isPro(account: { plan: "free" | "pro"; proUntil?: string }, now:
   if (account.plan === "pro") return true;
   return account.proUntil !== undefined && new Date(account.proUntil) > now;
 }
+
+/** A paid month beats a lower tier still running: buying Recruiter while Business is active is refused. */
+export const outranks = (a: RecruiterTier, b: RecruiterTier): boolean =>
+  RECRUITER_TIERS.indexOf(a) > RECRUITER_TIERS.indexOf(b);
 
 export type RecruiterAccess = { active: boolean; reason: "trial" | "paid" | "expired"; until: string };
 
