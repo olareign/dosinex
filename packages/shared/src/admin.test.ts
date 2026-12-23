@@ -55,6 +55,8 @@ describe("the role rules", () => {
       "payments.view",
       "recall.usage",
       "recall.view",
+      "referrals.pay",
+      "referrals.view",
       "users.view",
     ]);
   });

@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
   FolderKanban,
+  Gift,
   GraduationCap,
   Inbox,
   LayoutDashboard,
@@ -48,6 +49,7 @@ const ICONS = {
   leads: Inbox,
   settings: Settings,
   billing: CreditCard,
+  referrals: Gift,
   assessments: ClipboardCheck,
   content: FolderKanban,
 } satisfies Record<string, LucideIcon>;

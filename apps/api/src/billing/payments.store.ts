@@ -14,6 +14,9 @@ export type PaymentRecord = {
   email: string;
   product: ProductId;
   amountKobo: number;
+  /** What referral rewards took off, and how many this checkout is holding. */
+  discountKobo: number;
+  rewardCount: number;
   currency: string;
   status: PaymentStatus;
   createdAt: string;
@@ -25,19 +28,24 @@ type Row = {
   email: string;
   product: string;
   amount_kobo: number;
+  discount_kobo: number;
+  reward_count: number;
   currency: string;
   status: PaymentStatus;
   created_at: unknown;
   settled_at: unknown;
 };
 
-const COLUMNS = "reference, email, product, amount_kobo, currency, status, created_at, settled_at";
+const COLUMNS =
+  "reference, email, product, amount_kobo, discount_kobo, reward_count, currency, status, created_at, settled_at";
 
 const toRecord = (r: Row): PaymentRecord => ({
   reference: r.reference,
   email: r.email,
   product: ProductId.parse(r.product),
   amountKobo: r.amount_kobo,
+  discountKobo: r.discount_kobo,
+  rewardCount: r.reward_count,
   currency: r.currency,
   status: r.status,
   createdAt: iso(r.created_at),
@@ -50,11 +58,14 @@ export interface PaymentStore {
     email: string;
     product: ProductId;
     amountKobo: number;
+    discountKobo?: number;
+    /** Rewards this checkout spends. A newer checkout may take them over; settling then refuses the older one. */
+    rewards?: readonly string[];
     now: Date;
   }): Promise<PaymentRecord>;
   get(reference: string): Promise<PaymentRecord | null>;
   listFor(email: string, limit?: number): Promise<PaymentRecord[]>;
-  /** Pending -> paid, adding the product's days to the account. Returns the new paid-up date, or null if not pending. */
+  /** Pending -> paid, adding the product's days to the account. Null if not pending, or if its rewards were spent elsewhere. */
   settle(args: { reference: string; providerId: string; now: Date }): Promise<string | null>;
   /** Pending -> failed or review. False when it was no longer pending. */
   close(reference: string, status: "failed" | "review", now: Date): Promise<boolean>;
@@ -62,13 +73,27 @@ export interface PaymentStore {
 
 export function paymentStore(db: () => Db): PaymentStore {
   return {
-    async create({ reference, email, product, amountKobo, now }) {
-      const rows = await db().query<Row>(
-        `insert into payments (reference, email, product, amount_kobo, currency, status, created_at)
-         values ($1, $2, $3, $4, 'NGN', 'pending', $5) returning ${COLUMNS}`,
-        [reference, email.toLowerCase(), product, amountKobo, now.toISOString()],
-      );
-      return toRecord(rows[0]!);
+    async create({ reference, email, product, amountKobo, discountKobo = 0, rewards = [], now }) {
+      await db().batch([
+        {
+          text: `insert into payments (reference, email, product, amount_kobo, discount_kobo, reward_count, currency, status, created_at)
+                 values ($1, $2, $3, $4, $5, $6, 'NGN', 'pending', $7)`,
+          params: [
+            reference,
+            email.toLowerCase(),
+            product,
+            amountKobo,
+            discountKobo,
+            rewards.length,
+            now.toISOString(),
+          ],
+        },
+        ...rewards.map((id) => ({
+          text: "update referral_rewards set payment_ref = $1 where id = $2::uuid and referrer_email = $3 and status = 'open'",
+          params: [reference, id, email.toLowerCase()],
+        })),
+      ]);
+      return (await this.get(reference))!;
     },
     async get(reference) {
       const rows = await db().query<Row>(`select ${COLUMNS} from payments where reference = $1`, [reference]);
@@ -94,7 +119,11 @@ export function paymentStore(db: () => Db): PaymentStore {
         `with claimed as (
            update payments set status = 'paid', settled_at = $2, provider_id = $3
            where reference = $1 and status = 'pending'
+             and reward_count = (select count(*) from referral_rewards where payment_ref = $1 and status = 'open')
            returning email
+         ), spent as (
+           update referral_rewards set status = 'used', settled_at = $2
+           where payment_ref = $1 and status = 'open' and exists (select 1 from claimed)
          )
          update ${target.table} t
            set ${target.column} = greatest(coalesce(t.${target.column}, $2::timestamptz), $2::timestamptz) + ($4 * interval '1 day')

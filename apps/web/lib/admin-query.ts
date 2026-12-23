@@ -100,6 +100,12 @@ export const recallPeopleQuery = (sp: SearchParams) => ({
 /** How far back Recall's figures go. */
 export const recallRange = (sp: SearchParams): Range => RANGES.find((d) => String(d) === first(sp.days)) ?? 30;
 
+export const referralsQuery = (sp: SearchParams) => ({
+  q: text(sp.q) ?? "",
+  owedOnly: first(sp.owed) === "1",
+  page: pageOf(sp),
+});
+
 export function leadsQuery(sp: SearchParams) {
   return { q: text(sp.q), slug: slugOf(sp.slug), unreadOnly: first(sp.unread) === "1", page: pageOf(sp) };
 }

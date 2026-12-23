@@ -5,12 +5,13 @@ import { AuthError } from "next-auth";
 import { z } from "zod";
 import { NewPassword, OnboardingInput } from "@/content/schemas";
 import { registerAccount } from "@/lib/accounts";
+import { checkSignupCode, claimAtSignup } from "@/lib/referrals";
 import { signIn } from "@/lib/auth";
 import { allowSignup, clientIp } from "@/lib/ratelimit";
 import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 import { registerRecruiter, RecruiterInput } from "@/lib/recruiters";
 
-export type SignupField = "name" | "email" | "slug" | "headline" | "password" | "agree";
+export type SignupField = "name" | "email" | "slug" | "headline" | "password" | "agree" | "referral";
 export type SignupState = {
   values?: Partial<Record<Exclude<SignupField, "password" | "agree">, string>> & { agree?: boolean };
   fieldErrors?: Partial<Record<SignupField, string>>;
@@ -48,6 +49,7 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
     email: raw.email,
     slug: raw.slug,
     headline: raw.headline,
+    referral: String(formData.get("referral") ?? "").slice(0, 40),
     agree: raw.agree === "on",
   };
 
@@ -69,6 +71,9 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
     return { values, formError: "Too many sign-ups from this network. Try again in an hour." };
   }
 
+  const referral = await checkSignupCode(values.referral);
+  if (referral.error) return { values, fieldErrors: { referral: referral.error } };
+
   const result = await registerAccount({
     email: data.email,
     password: data.password,
@@ -80,6 +85,8 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
       ? { values, fieldErrors: { slug: "That address is taken. Try another." } }
       : { values, fieldErrors: { email: "That email already has an account. Sign in, or reset your password." } };
   }
+
+  await claimAtSignup(data.email, data.slug, referral.code);
 
   try {
     await signIn("credentials", { identifier: data.email, password: data.password, redirectTo: "/dashboard/setup" });

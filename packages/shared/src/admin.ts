@@ -66,6 +66,9 @@ export const ADMIN_CAPABILITIES = [
   "recall.usage",
   /** Recall's prices, limits and features. Owner only. */
   "recall.manage",
+  "referrals.view",
+  /** Record that a referrer's reward was sent to them. */
+  "referrals.pay",
 ] as const;
 export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number];
 
@@ -101,7 +104,15 @@ const GRANTS: Record<AdminRole, ReadonlySet<AdminCapability>> = {
     "recall.open",
     "recall.help",
   ]),
-  finance: new Set<AdminCapability>(["users.view", "payments.view", "payments.check", "recall.view", "recall.usage"]),
+  finance: new Set<AdminCapability>([
+    "users.view",
+    "payments.view",
+    "payments.check",
+    "referrals.view",
+    "referrals.pay",
+    "recall.view",
+    "recall.usage",
+  ]),
 };
 
 export const can = (role: AdminRole, capability: AdminCapability): boolean => GRANTS[role].has(capability);
