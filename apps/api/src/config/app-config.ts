@@ -30,6 +30,16 @@ export const envSchema = z
     INTERNAL_API_SECRET: z
       .string()
       .min(32, "INTERNAL_API_SECRET must be at least 32 characters (openssl rand -hex 32)"),
+    // Shared with Dosinex Recall's servers only. Without it, the endpoints Recall reads CVs from answer 404.
+    RECALL_SHARED_SECRET: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v || undefined)
+      .refine(
+        (v) => !v || v.length >= 32,
+        "RECALL_SHARED_SECRET must be at least 32 characters (openssl rand -hex 32)",
+      ),
     // Paystack secret key (sk_live_ in production). Without it, checkouts answer "payments are off" instead of failing.
     PAYSTACK_SECRET_KEY: z.string().trim().optional(),
     // "true" lets a sk_test_ key run in production while the owner reviews payments end to end. Off by default.
