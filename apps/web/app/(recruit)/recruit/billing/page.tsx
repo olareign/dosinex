@@ -90,6 +90,7 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
         <h2>{access.active ? "Add a month" : "Keep searching"}</h2>
         <BuyPlans
           products={onSale}
+          buyKey={crypto.randomUUID()}
           action={buyRecruiterPlan}
           featured="recruiter_30"
           disabledReason={

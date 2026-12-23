@@ -28,10 +28,20 @@ export type SettleResult =
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: string; message: string };
 
+/** The key the buy form sent, if it is a usable one; without it the request simply gets a key of its own. */
+export function buyKey(form: FormData): string | undefined {
+  const key = String(form.get("key") ?? "");
+  return /^[A-Za-z0-9_-]{16,100}$/.test(key) ? key : undefined;
+}
+
 /** Opens a Paystack checkout. Who is buying, and at what price, is decided by the API from the signed-in email. */
-export async function checkout(email: string, product: unknown): Promise<CheckoutResult> {
+export async function checkout(email: string, product: unknown, key?: string): Promise<CheckoutResult> {
   try {
-    return await api<CheckoutResult>(email, "v1/me/billing/checkout", { method: "POST", body: { product } });
+    return await api<CheckoutResult>(email, "v1/me/billing/checkout", {
+      method: "POST",
+      body: { product },
+      idempotencyKey: key,
+    });
   } catch (err) {
     if (err instanceof ApiError)
       return { ok: false, reason: "API", message: "We couldn't reach the payment service. Try again in a minute." };

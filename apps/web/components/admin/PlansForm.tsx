@@ -59,7 +59,8 @@ const toDraft = (s: PlatformSettings): Draft => ({
 
 const toNumber = (text: string) => (/^\s*\d+(\.\d{1,2})?\s*$/.test(text) ? Number(text) : Number.NaN);
 
-function fromDraft(d: Draft) {
+/** `referrals` has its own page, so its saved rules pass through untouched. */
+function fromDraft(d: Draft, referrals: PlatformSettings["referrals"]) {
   const value: Record<string, Record<string, unknown>> = { free: {}, pro: {}, recruiter: {} };
   for (const [path, text] of Object.entries(d.limits)) {
     const [group, key] = path.split(".");
@@ -72,14 +73,14 @@ function fromDraft(d: Draft) {
       { amountKobo: Math.round(toNumber(d.prices[id].naira) * 100), onSale: d.prices[id].onSale },
     ]),
   );
-  return PlatformSettings.safeParse({ ...value, prices, features: d.features });
+  return PlatformSettings.safeParse({ ...value, prices, features: d.features, referrals });
 }
 
 export function PlansForm({ saved, version, counts }: { saved: PlatformSettings; version: number; counts: Counts }) {
   const [draft, setDraft] = useState(() => toDraft(saved));
   const [open, setOpen] = useState(false);
 
-  const parsed = fromDraft(draft);
+  const parsed = fromDraft(draft, saved.referrals);
   const problems = new Map(
     parsed.success ? [] : parsed.error.issues.map((i) => [i.path.slice(0, 2).join("."), i.message]),
   );

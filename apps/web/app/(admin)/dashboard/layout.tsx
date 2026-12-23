@@ -12,10 +12,13 @@ import { ViewsChart } from "@/components/cms/ViewsChart";
 import { publishState } from "@/content/cms";
 import { missingRequired, setupLocked } from "@/content/setup";
 import { collections, type CollectionName } from "@/content/schemas";
+import { AskReferrer } from "@/components/referrals/AskReferrer";
+import { ASKED_COOKIE, referralRules, shouldAskReferrer } from "@/lib/referrals";
 import { getCmsContext } from "@/lib/cms-data";
 import { myInvites } from "@/lib/hiring";
 import "@/styles/cms.css";
 import "@/styles/shell.css";
+import "@/styles/referrals.css";
 
 export const metadata: Metadata = { title: { default: "Dashboard", template: "%s · Dashboard · Dosinex" } };
 
@@ -29,7 +32,8 @@ const NAV_COLLECTIONS: CollectionName[] = [
 ];
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const { account, draft, published, unread, weekViews } = await getCmsContext();
+  const { email, account, draft, published, unread, weekViews } = await getCmsContext();
+  const referralsOn = Boolean(await referralRules());
   // Invitations still waiting for an answer or a start, shown as a count beside Assessments.
   const openInvites = (await myInvites(account.slug)).filter(
     (i) => i.effective === "invited" || i.effective === "accepted" || i.effective === "in_progress",
@@ -43,6 +47,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const missing = missingRequired(required).length;
   // A new page stays on the setup guide until it has the basics, unless the owner skips.
   const locked = setupLocked({ ...required, published: Boolean(published), skipped: draft.settings.setupSkipped });
+  // One thing at a time: the question waits until the setup guide is done.
+  const askReferrer = !locked && !account.isDemo && (await shouldAskReferrer(email, account.slug));
   const items: NavItem[] = [
     ...(published && missing === 0
       ? []
@@ -82,6 +88,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       badgeLabel: "to do",
     },
     { href: "/dashboard/billing", label: "Plan", icon: "billing", group: "Account" },
+    ...(referralsOn
+      ? [{ href: "/dashboard/referrals", label: "Refer people", icon: "referrals" as const, group: "Account" }]
+      : []),
   ];
   const labels = Object.fromEntries([
     ...NAV_COLLECTIONS.map((n) => [n, collections[n].label]),
@@ -93,6 +102,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     ["settings", "Settings"],
     ["leads", "Leads"],
     ["billing", "Plan"],
+    ["referrals", "Refer people"],
     ["assessments", "Assessments"],
   ]);
 
@@ -116,6 +126,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
               }}
             />
             <InstallApp />
+            {askReferrer && <AskReferrer cookie={`${ASKED_COOKIE}=${account.slug}`} />}
             <SetupGate locked={locked}>{children}</SetupGate>
           </div>
           <MobileDock locked={locked} unread={unread} />

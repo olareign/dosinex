@@ -1,5 +1,5 @@
 import { newReference, PRODUCTS, ProductId, type Audience } from "@dosinex/shared/billing";
-import { readSettings } from "@dosinex/shared";
+import { applyRewards, countReferral, readSettings, spendableRewards } from "@dosinex/shared";
 import type { Db } from "@dosinex/shared";
 import { initializeTransaction, PaystackError, verifyTransaction, type PaystackDeps } from "./paystack.js";
 import { paymentStore, type PaymentRecord } from "./payments.store.js";
@@ -62,7 +62,16 @@ export class BillingService {
 
     const reference = newReference();
     // The amount is fixed here: a price changed while someone is paying does not change what they were asked for.
-    const record = await this.payments.create({ reference, email, product: p.data, amountKobo: price.amountKobo, now });
+    const { payKobo, offKobo, used } = applyRewards(price.amountKobo, await spendableRewards(this.db, email));
+    const record = await this.payments.create({
+      reference,
+      email,
+      product: p.data,
+      amountKobo: payKobo,
+      discountKobo: offKobo,
+      rewards: used,
+      now,
+    });
     const callback = new URL(RETURN_PATHS[b.audience], this.cfg.webUrl);
     callback.searchParams.set("reference", reference);
     try {
@@ -129,10 +138,20 @@ export class BillingService {
     const until = await this.payments.settle({ reference, providerId: verified.providerId, now: now() });
     if (!until) {
       const latest = await this.payments.get(reference);
+      if (latest?.status === "pending" && latest.rewardCount > 0) {
+        // Paid at a reduced price, but a newer checkout already used the reward: a person decides.
+        await this.payments.close(reference, "review", now());
+        console.error(`[billing] ${reference} paid with a reward used elsewhere; needs review`);
+        return { state: "review", product: payment.product };
+      }
       return latest && latest.status !== "pending"
         ? { state: "already", status: latest.status, product: payment.product }
         : { state: "pending", product: payment.product };
     }
+    // The payment stands whatever happens here; a missed count is picked up when the referrals page is next opened.
+    await countReferral(this.db, payment.email, now()).catch((err: unknown) =>
+      console.error("[referrals] count failed:", err instanceof Error ? err.message : err),
+    );
     return { state: "paid", until, product: payment.product, email: payment.email };
   }
 }
