@@ -159,6 +159,19 @@ a.ad-kpi:focus-visible {
   padding: 14px 12px 2px;
   border-top: 1px solid var(--hairline);
 }
+a.ad-me {
+  border-radius: 10px;
+  padding-bottom: 8px;
+  text-decoration: none;
+}
+a.ad-me:hover,
+a.ad-me[aria-current="page"] {
+  background: var(--side-hover);
+}
+a.ad-me:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .ad-me > span:last-child {
   display: grid;
   min-width: 0;
@@ -1414,6 +1427,35 @@ a.ad-kpi:hover b {
   overflow-wrap: anywhere;
 }
 
+/* ── Your account ───────────────────────────────────────────────────────── */
+.ad-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.ad-account h2 {
+  margin: 0 0 14px;
+  font: 700 18px/1.2 var(--font-display);
+}
+.ad-form {
+  display: grid;
+  gap: 16px;
+}
+.ad-form .sp-field {
+  margin: 0;
+}
+.ad-problem {
+  margin: 0;
+  color: var(--hivis-ink);
+  font: 500 13px/1.4 var(--font-sans);
+}
+@media (max-width: 900px) {
+  .ad-account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Smaller screens ────────────────────────────────────────────────────── */
 @media (max-width: 1100px) {
   .ad-kpis {
@@ -1550,8 +1592,12 @@ a.ad-kpi:hover b {
   .ad-brand > span,
   .ad-brand img.brand-logo,
   .ad-side-foot .ad-safety,
-  .ad-side-foot .ad-me {
+  .ad-side-foot .ad-me > span:last-child {
     display: none;
+  }
+  .ad-side-foot .ad-me {
+    justify-content: center;
+    padding-inline: 0;
   }
   .ad-brand img.brand-mark-onlight {
     display: var(--brand-onlight);

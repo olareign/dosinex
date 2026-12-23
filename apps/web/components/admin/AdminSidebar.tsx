@@ -80,13 +80,18 @@ export function AdminSidebar({
               <span>They still need to turn on two-step sign-in.</span>
             </Link>
           )}
-          <div className="ad-me">
+          <Link
+            href="/admin/account"
+            className="ad-me"
+            title="Your account"
+            aria-current={isActive("/admin/account") ? "page" : undefined}
+          >
             <Avatar name={name} />
             <span>
               <b>{name}</b>
               <small>{ADMIN_ROLE_LABELS[role]}</small>
             </span>
-          </div>
+          </Link>
           <form action={signOutAdminAction}>
             <button type="submit" className="ad-out" title="Sign out">
               <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
