@@ -155,7 +155,7 @@ packages/shared     existing; Recall does not import it
 apps/recall-web     new: Next.js, served at recall.dosinex.com
 apps/recall-api     new: NestJS, owns the rules, the jobs and /mcp
 apps/recall-live    new, in the live phase: live sessions only, scaled on its own
-apps/recall-extension  new, in the live phase: the browser extension, a thin screen over recall-api
+apps/recall-extension  new: the browser extension, a thin screen over recall-api
 packages/recall     new: zod contracts and Recall's own migrations
 ```
 
@@ -233,7 +233,7 @@ The owner wants Recall ready beside any page, like Loom, without opening the sit
 | Browser extension (Chrome and Edge) | A side panel beside the call, opened from the toolbar or with **Alt+X** (Option+X on a Mac) | 4, before live listening |
 | Desktop app | Help beside calls in desktop apps such as Zoom | Only if testers need it |
 
-What Chrome allows (checked in its documentation, 23 Dec 2026; not tried yet):
+What Chrome allows (checked in its documentation, 23 Dec 2026; the panel, a taken shortcut and reading one tab's address also tried):
 
 - A side panel can open from the toolbar button or a keyboard shortcut, and can stay open as the person moves between tabs.
 - Alt+X works while Chrome is in front. We cannot preset it for use from other apps: Chrome limits those suggestions to
@@ -241,12 +241,13 @@ What Chrome allows (checked in its documentation, 23 Dec 2026; not tried yet):
 - If another extension already uses Alt+X, ours is left without a shortcut. We check on install and tell the person.
 - After a click or the shortcut, an extension can hear the current tab. It cannot hear a call in a desktop app.
 
-How it is built:
+How it is built ([recall-extension.md](recall-extension.md); live listening is still to come):
 
 - The extension holds no rules and no AI keys. It signs in to Recall and uses the same API and `packages/recall` contracts.
 - It asks for the fewest permissions that work, and never for access to read every site.
 - It is a normal, visible panel. It appears if the person shares their whole screen or browser window, and we say so. A "Sharing
   my screen" button closes the cues and stops listening.
+- It learns a site's address only when the person opens Recall there, so cues stay closed on any other site until then.
 - Before the first session on each site, it asks the person to confirm that the interview allows notes or AI help.
 
 | ID | Rule that must always hold |

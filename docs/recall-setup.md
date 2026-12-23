@@ -37,6 +37,7 @@ region Virginia, health check `/health`.
 | `DOSINEX_API_URL` | the staging address of the Dosinex API |
 | `RECALL_TESTERS` | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard |
 | `DEMO_ENABLED` | `true` |
+| `RECALL_EXTENSION_IDS` | empty, until the browser extension is in a store ([recall-extension.md](recall-extension.md)) |
 | `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
 
 A free service sleeps after 15 minutes, and the first visit then waits about a minute. Sorting pauses while it sleeps.
