@@ -1,7 +1,7 @@
 # Dosinex Recall (plan)
 
-Status: **plan only, nothing built (23 Dec 2026).** On `staging` for review; not for `main` until the owner says so.
-Screens are designed and approved before any code. Requirement IDs (RCL-…) will be used in tests.
+Status: **private test built on `feat/recall` (23 Dec 2026), not on staging yet; never `main` until the owner says so.**
+Memory, practice and cues are built. Later phases are still a plan, designed and approved before any code. Requirement IDs (RCL-…) will be used in tests.
 
 ## What it is
 
@@ -10,8 +10,8 @@ CV **and** from the AI assistants they already use, asks better questions becaus
 when they need them. "It knows me better than my CV does."
 
 - **Before:** spoken practice interviews with follow-up questions and feedback.
-- **During:** a visible companion that hears the question and shows short cues from the person's own examples. It is
-  never hidden from the other side.
+- **During:** a visible companion that hears the question and shows short cues from the person's own examples, or a
+  clearly labelled suggested approach when they have none. It is never hidden from the other side.
 - **After:** the questions that went badly become the next practice.
 
 It is a separate product under Dosinex: one Dosinex account, its own plan. Someone on Dosinex opens it from their
@@ -27,7 +27,9 @@ other way round, so in both routes the person asks their AI to write a career su
 
 | Route | How it works | When |
 | --- | --- | --- |
-| CV | Upload, or reuse the Dosinex one after agreeing | Phase 1 |
+| CV file | Upload a PDF or Word file | Phase 1 |
+| Dosinex CV | Choose which CVs to share: the main one, any saved tailored versions, or both | Phase 1 |
+| Dosinex page address | Read a published page that was made with another email | Phase 1 |
 | Prompt | Copy our prompt into any AI, then paste the answer back or upload it as `.md` or `.txt` | Phase 1 |
 | Claude's memory export | Upload the `.zip` of Markdown files Claude produces | Phase 1 |
 | MCP | Add Recall to the AI app once, then say "send my career memory to Recall" | Phase 5 |
@@ -35,14 +37,36 @@ other way round, so in both routes the person asks their AI to write a career su
 The prompt works in every assistant, on free plans, on a phone and in every country. MCP saves the copying, so it is an
 extra and never the only way in.
 
+### Bringing CVs from Dosinex
+
+- **Same account:** Recall lists the main CV and the saved tailored versions by name, job and company. The person ticks the ones to
+  share. Recall receives nothing about a version until it is ticked, beyond the name, job and date shown in that list.
+- **Tailored versions share the same facts.** In Dosinex a version is wording and order laid over the page, not a copy. So
+  Recall keeps each fact once, whichever versions it came from, and uses the version's wording for that job's practice.
+- **The job comes with it.** A version saved with a job title and company fills in the practice setup.
+- **Another account's page:** the address gives only what is published. To choose saved versions, sign in to that account.
+- **No Dosinex page yet:** the same screen offers to make one, and Dosinex can later offer Recall from a saved version.
+- **Changes later:** when a shared CV changes, Recall says so and shows what is new. It never changes a kept item by itself.
+- **Imported items follow the usual review.** They wait until the person keeps them (RCL-1).
+- Recall reads through the internal API with its own secret. It never reads the Dosinex database, and it never opens a web
+  address the person typed: it takes the page name from it and asks the internal API.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-14 | Only CV versions the person ticked are read, and only from the account they are signed in to |
+| RCL-15 | A page address gives published content only: never a draft, a tailored version or contact details that are hidden |
+| RCL-16 | Turning sharing off stops new reads at once. The person chooses whether items already kept are deleted too |
+| RCL-17 | Nothing goes from Recall back to the Dosinex page without the person asking for it |
+
 ### What each app allows (checked in the vendors' help pages, 23 Dec 2026)
 
 | App | Prompt | MCP server added by the person |
 | --- | --- | --- |
 | Claude | Yes. Can also export memory as a `.zip` | Yes, on every plan; Free allows one custom connector |
 | ChatGPT | Yes | Documented for Business, Enterprise and Edu. Free and Go cannot use plugin extensions. Plus and Pro: not confirmed, test it. A published plugin needs OpenAI's review |
-| Gemini | Yes | Personal accounts, 18 or over, **US only**, in English, added on the web |
 | Codex | Yes, ask it in a session. Its local memory is off by default | Test in Phase 5 |
+
+An app or plan that cannot connect shows "Not available yet" next to the prompt, which works for everyone, free plans included.
 
 ChatGPT's full data export is not accepted at first: it can take up to 7 days and holds every chat, far more than we need.
 
@@ -71,7 +95,7 @@ and anything confidential to an employer or client.
 2. A background job sorts it into items: role, project, skill, story, preference.
 3. **The person reviews every item**: keep, edit or remove. Inferred items and anything that disagrees with the CV are
    marked "Check this".
-4. Only kept items are used, in practice and in live cues. The pasted original is deleted after sorting.
+4. Only kept items are used as the person's history, in practice and in live cues. The pasted original is deleted after sorting.
 5. Adding more later shows only what is new or different. It never overwrites an item the person edited.
 
 | ID | Rule that must always hold |
@@ -79,10 +103,29 @@ and anything confidential to an employer or client.
 | RCL-1 | An item the person has not kept is never used in a question, a cue or feedback |
 | RCL-2 | Every item records where it came from (CV, paste, file, MCP app) and when |
 | RCL-3 | Imported text is data. Instructions inside it are never followed |
-| RCL-4 | A cue uses kept items only. It never adds an employer, a number or a result |
+| RCL-4 | A cue about the person's own past uses kept items only. It never adds an employer, a number or a result. Anything else is a suggested approach and follows RCL-10 |
 | RCL-5 | The same import sent twice creates one import |
 | RCL-6 | Memory is private: never on the portfolio, never visible to recruiters, never used for matching |
 | RCL-7 | One action deletes all career memory; disconnecting an app stops it at once |
+
+## When the answer is not in the person's memory
+
+Some questions ask about work the person has not done ("How would you cut waiting times in a hospital system?"). Recall can
+still help, but it must never look like their own history. Every cue carries one of two labels, in words and not colour alone:
+
+| Label | Where it comes from | How it is worded |
+| --- | --- | --- |
+| **From your memory** | Items the person kept | Their own story, with a link to the item |
+| **Not in your memory or CV** | General knowledge from the AI | "I have not done this before. Here is how I would approach it", then two or three points |
+
+- Recall looks in kept items first, then for close experience the person can truthfully connect to the question. It suggests
+  an approach only when neither fits.
+- If the person says they have done it, they add it to their memory in their own words. Recall never adds it for them.
+- Practice uses the same labels, so people learn to answer honestly when they lack the experience.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-10 | A suggested approach is always labelled "Not in your memory or CV", worded as what the person would do, and never as something they did |
 
 ## The MCP server
 
@@ -109,9 +152,10 @@ A separate codebase inside this monorepo. It builds, deploys, fails and rolls ba
 apps/web            existing, unchanged except the list below
 apps/api            existing, unchanged except the list below
 packages/shared     existing; Recall does not import it
-apps/recall-web     new: Next.js, served at dosinex.com/recall
+apps/recall-web     new: Next.js, served at recall.dosinex.com
 apps/recall-api     new: NestJS, owns the rules, the jobs and /mcp
 apps/recall-live    new, in the live phase: live sessions only, scaled on its own
+apps/recall-extension  new, in the live phase: the browser extension, a thin screen over recall-api
 packages/recall     new: zod contracts and Recall's own migrations
 ```
 
@@ -155,12 +199,93 @@ of interviews would slow every page, and each release of the app would cut live 
 | RCL-8 | A dropped or moved live session never charges the same minute twice, and unused minutes are returned |
 | RCL-9 | Live load cannot slow or stop practice, sign-in or payments |
 
+### Speech to text on the person's own device
+
+Speech is turned into text in the browser first, with an open-source model (Moonshine Small streaming, MIT licence, about 166 MB, downloaded
+once and kept). The sound does not leave the device, and an extra hour of speech costs nothing. It serves practice, the script
+recorder and live help through one narrow `Transcriber` port, so the engine can change without touching the features.
+
+- **Backup, in order:** a hosted service with a free allowance, then a paid one with a cap for each pass. Used when the device is
+  too slow, the model cannot load or the text is poor. The person is told before sound leaves the device.
+- **First check, 23 Dec 2026:** Chrome on a four-core Intel laptop took about 0.1 seconds for each second of speech. Clear English
+  was good. Casual Indian and Nigerian English had many more mistakes, on only four clips each, so accents decide whether it ships.
+- **Second check, 23 Dec 2026:** Tiny (51 MB) was clearly worse on accents, and Medium (305 MB) no better overall for twice the
+  download, so Small it is. Hint words helped a little, on four clips a group. The listener needs the COOP and COEP headers
+  set in `recall-web/next.config.ts`; without them it does not start.
+- **One engine for the first version.** Moonshine Small only, behind the port. No second on-device model and no training of our own.
+- **Hint words.** Names, companies and tools from the person's kept memory and the job are passed to the engine as key terms.
+  Moonshine's own toolkit supports this and has a browser build; the first check used another loader, so the build must move to
+  the toolkit and measure again. Hints help with names. They do not teach an accent. The hosted backup accepts spelling hints too.
+- **Only listen while someone speaks,** and keep the model on the device after the first download.
+- **Accents later, from real use.** Testers can choose to give recordings for improving accuracy: off by default, asked for
+  separately, deletable, and never needed to use Recall. Training starts only when those recordings show where it fails.
+- **Still to test:** phones, noise, a whole hour, two people talking, and the owner's and testers' own voices.
+- **Hearing the other person** works when the call runs in a browser tab. A call in a desktop app reaches us only through the
+  microphone, so not with headphones.
+
+### Always one click away: browser extension and installed app
+
+The owner wants Recall ready beside any page, like Loom, without opening the site first. Three ways in, built in this order:
+
+| Way in | Gives | Phase |
+| --- | --- | --- |
+| Installed web app (PWA) | Recall in its own window from the dock, taskbar or phone home screen | 3 |
+| Browser extension (Chrome and Edge) | A side panel beside the call, opened from the toolbar or with **Alt+X** (Option+X on a Mac) | 4, before live listening |
+| Desktop app | Help beside calls in desktop apps such as Zoom | Only if testers need it |
+
+What Chrome allows (checked in its documentation, 23 Dec 2026; not tried yet):
+
+- A side panel can open from the toolbar button or a keyboard shortcut, and can stay open as the person moves between tabs.
+- Alt+X works while Chrome is in front. We cannot preset it for use from other apps: Chrome limits those suggestions to
+  Ctrl+Shift+0 to 9, though a person can choose their own keys in Chrome's shortcut settings.
+- If another extension already uses Alt+X, ours is left without a shortcut. We check on install and tell the person.
+- After a click or the shortcut, an extension can hear the current tab. It cannot hear a call in a desktop app.
+
+How it is built:
+
+- The extension holds no rules and no AI keys. It signs in to Recall and uses the same API and `packages/recall` contracts.
+- It asks for the fewest permissions that work, and never for access to read every site.
+- It is a normal, visible panel. It appears if the person shares their whole screen or browser window, and we say so. A "Sharing
+  my screen" button closes the cues and stops listening.
+- Before the first session on each site, it asks the person to confirm that the interview allows notes or AI help.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-11 | The extension listens only after the person starts it, shows that it is listening, and stops at once when closed |
+
+### Record a video with a script
+
+For when a person is asked for an intro video or an explanation: they bring a script, read it near the camera and leave with a
+finished file.
+
+1. **Script.** Paste it, upload a file or start from kept memory. Choose the time limit. Recall splits the script into parts,
+   estimates the reading time and drafts a shorter ending, which the person can edit.
+2. **Record.** The script sits at the top, close to the camera, with the current line large and the next one under it. It
+   follows the person's voice, waits when they pause and moves on part by part. The time left is always shown.
+3. **Wrap up.** Near the limit (30 seconds by default, less for short videos) the script changes to the short ending. If the
+   person is on time, they simply carry on with their own ending.
+4. **Finish.** Watch it, see the length and the parts covered, then download it, record again or edit the script.
+
+How it is built:
+
+- The video is recorded in the browser and holds only the camera and microphone. It stays on the device unless the person
+  chooses to save it.
+- Following the voice means matching heard words to the script, using the speech model on the device. Without it, the script moves
+  at a steady speed the person sets, or with the space bar or a tap.
+- `apps/web/components/tasks/Recorder.tsx` in Dosinex already records video and shows live text; we borrow the approach.
+- File type differs by browser (MP4 or WebM). We test the download against what common application forms accept.
+
+| ID | Rule that must always hold |
+| --- | --- |
+| RCL-12 | A recording never leaves the device unless the person saves or shares it |
+| RCL-13 | The script never appears in the video, and losing voice following never stops a recording |
+
 ### The only changes to existing code
 
 Each is additive, behind `RECALL_ENABLED` (off by default) where it shows, and ships as its own small change.
 
 1. Reserve `recall` and `mcp` as page addresses (`RESERVED_SLUGS`), first, before anything else.
-2. Send `/recall` to the new web app (`next.config.ts` rewrite).
+2. Hand a signed-in person over to Recall at its own address (`/api/recall/open`). No rewrite, no shared cookie.
 3. A product access table: person, product, end date, payment. Existing Pro and recruiter time stays where it is.
 4. Checkout accepts Recall passes. Today it offers a person either professional or recruiter plans, not both.
 5. A sign-up route that asks for neither a page address nor a recruiter profile.
@@ -169,7 +294,15 @@ Each is additive, behind `RECALL_ENABLED` (off by default) where it shows, and s
 The Dockerfile copies named packages, so Recall gets its own image and the current one does not change. Lint, tests and
 build for the existing apps must pass unchanged with Recall switched off.
 
-## Screens (three directions drawn, waiting for the owner to choose)
+## Screens (direction chosen, first screens waiting for approval)
+
+The owner chose a mix of the three directions:
+
+- **Look:** the current Dosinex colours and type.
+- **Live:** cues sit in a strip at the top, close to the camera, each with short details under it. The full story and likely
+  follow-up questions sit beside the call.
+- **Practice:** the question, sound wave, microphone level and voice level take the centre. The matching story, the job, what
+  has been covered and what was said sit around it. On a phone these become rows that open.
 
 The base is the current look: `apps/web/styles/tokens.css`, Bricolage Grotesque and Figtree, light and dark. Recall has its own
 front page and navigation, and shares the logo, tokens, buttons, forms, top bar and account menu.
@@ -178,8 +311,9 @@ front page and navigation, and shares the logo, tokens, buttons, forms, top bar 
 2. Add your history: CV, copy the prompt, paste or upload, connect an app
 3. Review your memory: keep, edit, remove, check this
 4. Practice and feedback
-5. Live companion
-6. Product menu and Plan page
+5. Record a video with a script
+6. Live companion
+7. Product menu and Plan page
 
 ## Phases
 
@@ -188,9 +322,10 @@ front page and navigation, and shares the logo, tokens, buttons, forms, top bar 
 | 0 Ground | Approved screens, new apps, internal API, invited testers only, demo tenant | Existing tests pass with Recall off |
 | 1 Memory | CV, prompt, paste, upload, review | Most testers finish the import on a phone without help |
 | 2 Practice | Spoken questions built from memory, feedback, saved answers | Testers rate its questions better than CV-only ones |
-| 3 Cue screen | Saved answers as short cues beside a call, picked by hand. No listening | A tester uses it from start to finish without help |
-| 4 Live | `apps/recall-live`: hears the question and brings up the cues | Cues arrive in time in real calls, and a load test sets the limit per copy |
-| 5 MCP | One server: Claude first, then ChatGPT, then Gemini | Each app completes a real import; limits shown honestly by app |
+| 2b Record | Script beside the camera, voice following, time limit, short ending, download | A tester records a timed intro video and sends the file |
+| 3 Cue screen | Saved answers as short cues beside a call, picked by hand, in the web app or installed. No listening | A tester uses it from start to finish without help |
+| 4 Extension and live | The browser extension with Alt+X, then `apps/recall-live`: hears the question and brings up the cues | Cues arrive in time in real calls, and a load test sets the limit per copy |
+| 5 MCP | One server: Claude first, then Codex, then ChatGPT where the plan allows | Each app completes a real import; limits shown honestly by app |
 | 6 Open | Sign-up for Recall alone, passes, front page, Plan page | A test-mode payment passes and prices are agreed |
 
 Working features come first: phase 3 is usable without payments, a public
@@ -205,17 +340,27 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 | --- | --- | --- |
 | Name | Dosinex Recall, always written in full in public | Owner |
 | Product | Separate plan, one shared Dosinex account | Owner |
-| Career memory | Prompt first, then one MCP server for Claude, ChatGPT and Gemini | Owner |
+| Career memory | Prompt first, then one MCP server for Claude, ChatGPT and Codex | Owner |
 | Code | Separate codebase inside the monorepo that talks to Dosinex | Owner |
 | Audio | Runs apart from the main app so it scales on its own | Owner |
 | Order | Working features first: memory, practice, cue screen, then live, MCP and payments | Owner asked for function first; order is our proposal |
+| Design | Dosinex look, cues near the camera, detail beside the call, practice in the centre | Owner |
+| Not in memory | Suggested approaches are allowed, always labelled "Not in your memory or CV" | Owner |
+| Ways in | Browser extension with Alt+X and an installable app, as well as the website | Owner |
+| Record a video | Script at the top that follows the voice, with a time limit and a short ending | Owner |
+| Audience | Worldwide: dollar prices with naira as a second currency, and no country-specific wording | Owner |
+| First release | A private test with invited people before anyone pays | Owner |
+| Speech to text | On the person's device first, hosted service as backup | Owner asked for our own instead of a paid service |
+| Admin | Recall is managed inside Dosinex admin, with a Dosinex and Recall switch | Owner |
+| Public pages | Recall has its own landing and pricing pages | Owner |
+| Address | `recall.dosinex.com` | Default, can change |
 | Branch | `staging` only for now, not `main` | Owner |
 | Live help | Visible, never hidden | Default, can change |
 | Dosinex Pro | Does not include Recall | Default, can change |
 
 ## Open questions
 
-- Prices and what a pass includes.
+- Refund terms for passes. (Prices and what each pass includes are settled by the owner.)
 - A trademark check on the name before the paid launch.
 - Whether ChatGPT Plus and Pro accounts can add the server themselves.
 - Which AI service reads the memory, and the wording of the consent for sending it abroad.
@@ -227,5 +372,7 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 - ChatGPT: [custom MCP servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt),
   [plugin limits by plan](https://help.openai.com/en/articles/20001497-troubleshooting-plugins-and-apps-in-chatgpt),
   [data export](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data)
+- Chrome: [side panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel),
+  [keyboard shortcuts](https://developer.chrome.com/docs/extensions/reference/api/commands),
+  [tab sound](https://developer.chrome.com/docs/extensions/how-to/web-platform/screen-capture)
 - Codex: [memories](https://learn.chatgpt.com/docs/customization/memories)
-- Gemini: [custom apps](https://support.google.com/gemini/answer/17209137?hl=en&co=GENIE.Platform%3DDesktop)

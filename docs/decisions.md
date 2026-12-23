@@ -162,14 +162,29 @@ Owner agreed to the five recommendations.
 | Guardrails | Every AI value must be found in the CV's text or it is dropped; impossible values fall back to the rules (the name as location or headline, years that are not years, reversed years); boxes where AI and rules disagree are marked "Check this" | The AI sorts, never invents; the person reviews every box |
 | Privacy | The upload screen says what is sent; privacy policy and FAQ updated | Owner chose "strip contacts and tell them" |
 
-## Dosinex Recall: a separate product (23 Dec 2026, plan only)
+## Dosinex Recall: a separate product (23 Dec 2026)
 
 | Decision | Choice | Why / who |
 | --- | --- | --- |
 | Product | Interview practice and visible live help, sold on its own plan with the same Dosinex account | Owner |
 | Code | `apps/recall-web`, `apps/recall-api`, `packages/recall` and its own database; talks to `apps/api` through a small internal API | Owner: must not break the current code base |
 | Audio | `apps/recall-live` for live sessions and a separate worker for practice recordings | Owner: scale audio without scaling the whole app |
-| Career memory | A prompt people run in their own AI first; one MCP server for Claude, ChatGPT and Gemini later | Owner; the prompt works everywhere, MCP depends on plan and country |
-| Order | Memory, practice, cue screen, live listening, MCP, then payments and public sign-up | Owner asked for working features first |
+| Career memory | A prompt people run in their own AI first; one MCP server for Claude, Codex and ChatGPT later | Owner; the prompt works everywhere, MCP depends on plan and country |
+| Not in memory | Help with unfamiliar questions is allowed, always labelled "Not in your memory or CV" and worded as what the person would do | Owner; keeps the person honest about experience they do not have |
+| Record a video | A script near the camera that follows the voice, with a time limit and a short ending; the file stays on the device | Owner: for intro videos and explanations asked for in applications |
+| Speech to text | An open-source model on the person's device, hosted service as backup | Owner wanted our own; it adds no cost per hour and keeps the sound private. Accents still to prove |
+| Audience | Worldwide, private test first, own landing and pricing pages, managed from Dosinex admin | Owner |
+| Speech, first version | One on-device engine with hint words and a hosted backup; accent training waits for recordings people choose to give | Owner approved: reach the market sooner |
+| Dosinex CVs | A person can share their main CV and any saved tailored versions with Recall, or give a published page address | Owner: helps people start faster, and gives people a reason to use both products |
+| Logo | DXR: the D from the Dosinex icon beside the joined X and R | Owner |
+| Ways in | Website, installable app, and a browser extension opened with Alt+X | Owner: ready beside any page, like Loom. A desktop app only if testers need it |
+| Order | Memory, practice, cue screen, extension, live listening, MCP, then payments and public sign-up | Owner asked for working features first |
+| Address | Its own site at `recall.dosinex.com`, not a rewrite under `/recall` | Own sign-in cookie, headers and releases |
+| Sign-in | Dosinex hands over a signed, one-minute, one-use token tied to the browser that asked | One account; a stolen or planted link does not work |
+| Waiting jobs | A table in Recall's Postgres, no Redis | One less service for a private test; change if sorting ever queues up |
+| Demo | Each visitor gets their own copy, deleted after a day | Visitors never see what others typed |
+| No AI key | Built-in rules write questions, feedback and cues | The demo and tests never call or pay for an AI |
+| AI answers | Checked against the person's words; an answer that is cut short is asked for once more, a refusal is not | Never adds an employer, a number or a result |
+| Next.js | Recall pins its own version (16.4.6) | Each product updates on its own schedule |
 
-Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Nothing is built yet.
+Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Hosting: [recall-setup.md](recall-setup.md).
