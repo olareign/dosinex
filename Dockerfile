@@ -6,6 +6,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
+# The web app lists it, so pnpm must be able to find it; none of its code goes into this image.
+COPY packages/recall/package.json packages/recall/package.json
 # Only the API and what it depends on.
 RUN pnpm install --frozen-lockfile --filter "@dosinex/api..."
 COPY packages/shared packages/shared
