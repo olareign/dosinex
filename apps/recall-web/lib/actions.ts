@@ -14,8 +14,9 @@ import { FILE_MAX_BYTES } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, ApiError, ASK, cookieOptions, SESSION, STATE } from "./api";
+import { api, ApiError, ASK, BACK, cookieOptions, SESSION, STATE } from "./api";
 import { env } from "./env";
+import { backToConnect } from "./extension";
 import type { Result } from "./result";
 
 /* Each action calls one API endpoint, which checks who is asking and everything they sent. */
@@ -39,9 +40,13 @@ const id = (v: string) => encodeURIComponent(v);
 // ── Signing in and out ──────────────────────────────────────────────────────
 
 /** Sends the person to Dosinex to prove who they are. The random state comes back with them and must match. */
-export async function continueWithDosinex(): Promise<void> {
+export async function continueWithDosinex(back?: unknown): Promise<void> {
   const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-  (await cookies()).set(STATE, state, cookieOptions(600));
+  const jar = await cookies();
+  jar.set(STATE, state, cookieOptions(600));
+  const to = backToConnect(back);
+  if (to) jar.set(BACK, to, cookieOptions(600));
+  else jar.delete(BACK);
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
 }
 /** Puts the person Dosinex just vouched for on the waiting list. */
@@ -79,6 +84,15 @@ export async function deleteAccount(): Promise<Result> {
   if (!r.ok) return r;
   (await cookies()).delete(SESSION);
   redirect("/sign-in?deleted=1");
+}
+
+// ── The browser extension ───────────────────────────────────────────────────
+
+export async function approveExtension(input: unknown): Promise<Result<{ goTo: string }>> {
+  return run(() => post("/v1/extension/links", input), false);
+}
+export async function endExtension(linkId: string): Promise<Result<undefined>> {
+  return run(() => api<undefined>(`/v1/extension/links/${id(linkId)}`, { method: "DELETE" }));
 }
 
 // ── Memory ──────────────────────────────────────────────────────────────────
