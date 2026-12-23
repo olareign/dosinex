@@ -1,3 +1,4 @@
+import { ExtensionId, UNPACKED_EXTENSION_ID } from "@dosinex/recall/extension";
 import { z } from "zod";
 
 const flag = z
@@ -32,6 +33,18 @@ export const envSchema = z
           .filter(Boolean),
       ),
     DEMO_ENABLED: flag,
+    /** The browser extensions that may ask for access, separated by commas: the stores' ids once it is published. */
+    RECALL_EXTENSION_IDS: z
+      .string()
+      .default("")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .transform((ids) => (ids.length ? ids : [UNPACKED_EXTENSION_ID]))
+      .pipe(z.array(ExtensionId)),
     /** Without a key, questions and feedback come from built-in rules. */
     ANTHROPIC_API_KEY: z
       .string()

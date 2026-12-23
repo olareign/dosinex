@@ -21,7 +21,8 @@ export class HomeController {
     return { ok: true };
   }
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
-    const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
+    const now = (await this.settings.read()).settings.features;
+    const features = me.isDemo ? DEFAULT_RECALL_SETTINGS.features : now;
     return {
       name: me.name,
       email: me.isDemo ? "" : me.email,
@@ -32,6 +33,8 @@ export class HomeController {
         cues: features.cues,
         cvs: features.cvs,
         speaking: features.speaking,
+        // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
+        extension: now.extension,
       },
     };
   }

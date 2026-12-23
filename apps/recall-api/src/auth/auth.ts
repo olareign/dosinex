@@ -24,7 +24,7 @@ import { readSettings } from "../settings.js";
 export type Account = { id: string; email: string; name: string; isDemo: boolean };
 type WithAccount = Request & { account?: Account; sessionHash?: string };
 export const SESSION_DAYS = 30;
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const bearer = (req: Request) => /^Bearer (\S{20,200})$/.exec(req.headers.authorization ?? "")?.[1];
 
 /** The one rule for who may use Recall. Someone an admin removed stays out even when it is open to everyone. */
@@ -148,6 +148,34 @@ export class AuthService implements OnApplicationBootstrap {
     });
   }
 
+  /** The person behind a browser extension's token. Kept apart from sessions, so neither opens the other's doors. */
+  async whoseExtension(token: string): Promise<Account | null> {
+    return this.db.system(async (q) => {
+      const [r] = await q.query<{
+        id: string;
+        email: string;
+        name: string;
+        is_demo: boolean;
+        status: PersonStatus | null;
+        link: string;
+        stale: boolean;
+      }>(
+        `select a.id, a.email, a.name, a.is_demo, p.status, l.id as link,
+                (l.last_used_at is null or l.last_used_at < now() - interval '10 minutes') as stale
+         from extension_links l join accounts a on a.id = l.account_id left join people p on p.email = a.email
+         where l.token_hash = $1 and l.expires_at > now()`,
+        [hash(token)],
+      );
+      if (!r) return null;
+      if (!r.is_demo && !mayEnter((await readSettings(q)).settings.who, r.status)) return null;
+      if (r.stale) {
+        await q.query("update extension_links set last_used_at = now() where id = $1", [r.link]);
+        await q.query("update accounts set last_seen_at = now() where id = $1", [r.id]);
+      }
+      return { id: r.id, email: r.email, name: r.name, isDemo: r.is_demo };
+    });
+  }
+
   async close(token: string) {
     await this.db.system((q) => q.query("delete from sessions where token_hash = $1", [hash(token)]));
   }
@@ -169,6 +197,9 @@ export const BeforeSignIn = () => SetMetadata(OPEN, "web");
 export const Public = () => SetMetadata(OPEN, "public");
 /** For the Dosinex admin dashboard: no web secret and no session, only a token Dosinex signed a moment ago. */
 export const AdminOnly = () => SetMetadata(OPEN, "admin");
+
+/** For the browser extension: our web server's secret and an extension's own token. A session does not open these. */
+export const ExtensionOnly = () => SetMetadata(OPEN, "extension");
 
 /** Default deny: every endpoint needs our web server's secret and a live session, unless it says otherwise. */
 @Injectable()
@@ -195,7 +226,11 @@ export class DoorGuard implements CanActivate {
     if (!timingSafeEqual(given, want)) throw new UnauthorizedException();
     if (open === "web") return true;
     const token = bearer(req);
-    const account = token ? await this.auth.who(token) : null;
+    const account = !token
+      ? null
+      : open === "extension"
+        ? await this.auth.whoseExtension(token)
+        : await this.auth.who(token);
     if (!account) throw new UnauthorizedException();
     req.account = account;
     return true;

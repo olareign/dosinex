@@ -1,0 +1,35 @@
+{
+  "name": "@dosinex/recall-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dosinex Recall's side panel for Chrome and Edge: your stories and their cue words, one key away.",
+  "scripts": {
+    "build": "vite build",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "pnpm --filter @dosinex/recall-api build && pnpm --filter @dosinex/recall-web build && playwright test",
+    "prebuild": "pnpm --filter @dosinex/recall build",
+    "pretest": "pnpm --filter @dosinex/recall build",
+    "pretypecheck": "pnpm --filter @dosinex/recall build",
+    "try": "pnpm --filter @dosinex/recall-api build && pnpm --filter @dosinex/recall-web build && node scripts/try.mjs"
+  },
+  "dependencies": {
+    "@dosinex/recall": "workspace:*",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "lucide-react": "^1.48.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3",
+    "vite": "8.3.1",
+    "vitest": "^5.0.2"
+  }
+}

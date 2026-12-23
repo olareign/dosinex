@@ -9,6 +9,8 @@ export const SESSION = "recall_session";
 export const STATE = "recall_state";
 /** Lets someone who was turned away ask for access, for a few minutes. */
 export const ASK = "recall_ask";
+/** The page to open after signing in, when it is not Home. */
+export const BACK = "recall_back";
 export const cookieOptions = (maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,
@@ -38,10 +40,11 @@ const AWAY: Problem = {
 export const clientIp = (h: Headers): string =>
   h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
 
-type Init = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
+type Init = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown; token?: string | null };
 export async function api<T>(path: string, init: Init = {}): Promise<T> {
   const { RECALL_API_URL, RECALL_WEB_SECRET } = env();
-  const token = (await cookies()).get(SESSION)?.value;
+  // The browser extension brings its own token; everyone else has the session cookie.
+  const token = init.token === undefined ? (await cookies()).get(SESSION)?.value : init.token;
   let res: Response;
   try {
     res = await fetch(new URL(path, RECALL_API_URL), {

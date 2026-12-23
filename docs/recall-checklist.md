@@ -17,9 +17,10 @@ The order puts working features first. **Step 3 is the first version worth using
 | Speech on the device, with hint words | `recall-web/lib/speech.ts` | One recorded clip (`e2e/speech.spec.ts`) |
 | Cues, with a small floating window | `recall-api/src/cues`, `recall-web/components/cues.tsx` | API tests, browser journey |
 | Demo: one tap, a private copy for each visitor, deleted after a day | `recall-api/src/demo` | API tests, browser journeys |
+| Browser extension: side panel with stories and cues. **Off** until an admin switches it on. On `feat/recall-extension`, not on staging | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
 
 Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser,
-step 2b and everything from step 4.
+step 2b and live listening in step 4.
 
 ## Before any code
 
@@ -101,7 +102,7 @@ step 2b and everything from step 4.
 
 ## Step 4. Browser extension and live listening
 
-First the extension, showing the step 3 cues:
+First the extension, showing the step 3 cues. Built, not on staging yet. How to load it: [recall-extension.md](recall-extension.md).
 
 - [ ] `apps/recall-extension`: a side panel for Chrome and Edge that signs in to Recall and finds stories and cues
 - [ ] Opens from the toolbar and with Alt+X (Option+X on a Mac). If the shortcut is taken, the person is told how to choose another
