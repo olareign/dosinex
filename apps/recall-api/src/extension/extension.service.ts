@@ -82,8 +82,7 @@ export class ExtensionService {
         [hash(code), createHash("sha256").update(verifier).digest("base64url"), hash(token)],
       ),
     );
-    if (!row)
-      throw new ApiProblem(401, "ASK_AGAIN", "That sign-in took too long or was already used. Sign in again.");
+    if (!row) throw new ApiProblem(401, "ASK_AGAIN", "That sign-in took too long or was already used. Sign in again.");
     return { token, expiresAt: iso(row.expires_at) };
   }
 
