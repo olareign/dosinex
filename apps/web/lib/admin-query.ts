@@ -1,4 +1,7 @@
+import { AdminRole } from "@dosinex/shared";
 import { CollectionNameSchema, Slug, UserPlan, type CollectionName } from "../content/schemas";
+import { PRODUCT_IDS } from "../content/billing";
+import { ASSESSMENT_STATUSES, PAYMENT_STATUSES, RECRUITER_STATUSES } from "./store/admin-hiring";
 import { ACTIVITY_TYPES, type ActivityType } from "./activity-types";
 
 /*
@@ -31,13 +34,11 @@ export type StatusFilter = (typeof STATUSES)[number];
 
 export function usersQuery(sp: SearchParams) {
   const status = first(sp.status);
-  const role = first(sp.role);
   const plan = UserPlan.safeParse(first(sp.plan));
   return {
     q: text(sp.q),
     plan: plan.success ? plan.data : undefined,
     status: STATUSES.find((s) => s === status),
-    role: role === "admin" || role === "engineer" ? role : undefined,
     page: pageOf(sp),
   } as const;
 }
@@ -56,6 +57,39 @@ export function contentQuery(sp: SearchParams): {
     page: pageOf(sp),
   };
 }
+
+export function teamQuery(sp: SearchParams) {
+  const role = AdminRole.safeParse(first(sp.role));
+  return { q: text(sp.q), role: role.success ? role.data : undefined, page: pageOf(sp) };
+}
+
+/** One search box and a page: Admin history. */
+export function textQuery(sp: SearchParams) {
+  return { q: text(sp.q), page: pageOf(sp) };
+}
+
+/** One of a fixed list of words, or nothing. */
+const oneOf = <T extends string>(list: readonly T[], value: string | string[] | undefined): T | undefined =>
+  list.find((x) => x === first(value));
+
+export const recruitersQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  status: oneOf(RECRUITER_STATUSES, sp.status),
+  page: pageOf(sp),
+});
+
+export const assessmentsQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  status: oneOf(ASSESSMENT_STATUSES, sp.status),
+  page: pageOf(sp),
+});
+
+export const paymentsQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  status: oneOf(PAYMENT_STATUSES, sp.status),
+  product: oneOf(PRODUCT_IDS, sp.product),
+  page: pageOf(sp),
+});
 
 export function leadsQuery(sp: SearchParams) {
   return { q: text(sp.q), slug: slugOf(sp.slug), unreadOnly: first(sp.unread) === "1", page: pageOf(sp) };

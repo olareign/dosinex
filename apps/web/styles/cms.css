@@ -334,6 +334,9 @@
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
   backdrop-filter: saturate(1.4) blur(14px);
 }
+.cms-topbar-brand {
+  display: none;
+}
 .cms-crumbs {
   display: flex;
   gap: var(--space-2);
@@ -898,6 +901,12 @@
     padding: 8px 14px;
     background: color-mix(in srgb, var(--paper) 92%, transparent);
   }
+  .cms-topbar-brand {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-height: 44px;
+  }
   .cms-menu-btn {
     display: grid;
     place-items: center;
@@ -1430,7 +1439,7 @@
   gap: var(--space-4);
 }
 .ov > * {
-  animation: ov-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: ov-rise var(--enter) var(--enter-ease) both;
 }
 .ov > :nth-child(2) {
   animation-delay: 0.06s;
@@ -3800,8 +3809,11 @@ textarea.tl-big {
   .cms-sidebar:not(.rail-open) .cms-brand img.brand-logo {
     display: none;
   }
-  .cms-sidebar:not(.rail-open) .cms-brand img.brand-mark {
-    display: block;
+  .cms-sidebar:not(.rail-open) .cms-brand img.brand-mark-onlight {
+    display: var(--brand-onlight);
+  }
+  .cms-sidebar:not(.rail-open) .cms-brand img.brand-mark-ondark {
+    display: var(--brand-ondark);
   }
   .cms-nav-label,
   .cms-count,

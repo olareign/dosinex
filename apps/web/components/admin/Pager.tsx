@@ -21,7 +21,7 @@ export function Pager({
     <nav className="ad-pager" aria-label="Pages">
       <span>
         {total.toLocaleString("en")} {noun}
-        {pages > 1 && ` · page ${page + 1} of ${pages}`}
+        {pages > 1 && `, page ${page + 1} of ${pages}`}
       </span>
       {pages > 1 && (
         <span className="ad-pager-links">

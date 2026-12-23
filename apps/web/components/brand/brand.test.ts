@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (file: string) => readFileSync(file, "utf8");
+
+/** The one place each area of the product draws the logo. */
+const PLACES = [
+  "components/marketing/MarketingHeader.tsx",
+  "components/marketing/MarketingFooter.tsx",
+  "components/AuthPanel.tsx",
+  "components/cms/Sidebar.tsx",
+  "components/cms/TopBar.tsx",
+  "components/recruit/RecruitShell.tsx",
+  "components/assess/TakeRunner.tsx",
+  "components/public/templates/shared.tsx",
+  "components/admin/AdminSidebar.tsx",
+  "components/admin/AdminHeader.tsx",
+  "app/(platform)/admin/(access)/layout.tsx",
+];
+
+describe("the logo", () => {
+  it.each(PLACES)("%s draws it with the shared component", (file) => {
+    expect(read(file)).toMatch(/<Logo(Mark)?\s/);
+  });
+
+  it("never loads late: every copy is fetched with the page", () => {
+    const logo = read("components/brand/Logo.tsx");
+    expect(logo.match(/loading="eager"/g)).toHaveLength(logo.match(/<Image\s/g)!.length);
+  });
+
+  it("has a light and a dark version, and the theme picks one", () => {
+    const css = read("styles/sp.css");
+    for (const part of ["logo", "mark"])
+      for (const surface of ["onlight", "ondark"]) expect(css).toContain(`.brand-${part}-${surface}`);
+    // The navy stroke would vanish on a dark surface.
+    expect(read("public/brand/dosinex-mark.svg")).not.toEqual(read("public/brand/dosinex-mark-ondark.svg"));
+  });
+});

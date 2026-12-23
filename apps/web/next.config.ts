@@ -21,6 +21,20 @@ const nextConfig: NextConfig = {
     { source: "/examples", destination: "/featured", permanent: true },
     { source: "/stories", destination: "/use-cases", permanent: true },
   ],
+  headers: async () => [
+    {
+      // The admin console: never framed, never kept by a cache, and links out of it do not say where they came from.
+      // `same-origin`, not `no-referrer`: with no referrer the browser hides the origin and Server Actions are refused.
+      source: "/admin/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "Referrer-Policy", value: "same-origin" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ],
+    },
+  ],
   // The CV renderer reads its fonts from disk at request time, which file tracing cannot see.
   outputFileTracingIncludes: { "/api/cv/[slug]": ["./lib/fonts/**/*"] },
   images: {

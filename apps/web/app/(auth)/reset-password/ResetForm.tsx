@@ -5,7 +5,9 @@ import { useActionState } from "react";
 import { Field } from "@/components/sp/Field";
 import { PasswordInput } from "@/components/sp/PasswordInput";
 import { SubmitButton } from "@/components/sp/SubmitButton";
+import { Turnstile } from "@/components/sp/Turnstile";
 import { PASSWORD_MIN } from "@/content/schemas";
+import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { completeReset, type ResetState } from "./actions";
 
 export function ResetForm({ token }: { token: string }) {
@@ -25,12 +27,14 @@ export function ResetForm({ token }: { token: string }) {
           name="newPassword"
           autoComplete="new-password"
           minLength={PASSWORD_MIN}
+          placeholder="Choose a password"
           required
         />
       </Field>
       <Field id="confirm" label="Repeat new password" required>
-        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Type it again" required />
       </Field>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="reset-password" resetKey={state} />
       <div>
         <SubmitButton pendingLabel="Saving…">Save new password</SubmitButton>
       </div>

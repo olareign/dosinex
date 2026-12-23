@@ -86,8 +86,8 @@ export function RecruiterSignupForm() {
           </span>
         )}
       </div>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="signup-recruiter" resetKey={state} />
       <div>
-        <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
         <SubmitButton pendingLabel="Setting up…">Start hiring</SubmitButton>
       </div>
     </form>

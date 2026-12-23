@@ -31,14 +31,16 @@ const {
   setSuspended,
   signOutEverywhere,
   viewsBySlug,
+  withoutContact,
 } = await import("./admin");
 const { listActivity } = await import("./activity");
-const { users, leads: leadsStore } = await import("./store");
+const { adminAccounts, users, leads: leadsStore } = await import("./store");
 const { onboard } = await import("./accounts");
 const { addLead, getPublished, publish, saveDraft, getDraft } = await import("./site");
 
 const seed = JSON.parse(readFileSync("seed/idris.json", "utf8")) as { site: Record<string, unknown> };
 const SLUG = "idris-rasaq";
+const ROOT = { id: "00000000-0000-4000-8000-000000000001", name: "Root", email: "root@example.com" };
 const signup = new Date("2026-09-28T10:00:00.000Z");
 let fake: FakeRedis;
 
@@ -175,17 +177,16 @@ describe("listAccounts and filterAccounts", () => {
     expect(rows.find((r) => r.slug === "bob-new")).toMatchObject({ status: "unpublished", leads: 0 });
   });
 
-  it("filters by text, plan, status and role", async () => {
+  it("filters by text, plan and status", async () => {
     await onboardAndPublish(18);
-    await addAccount("bob-new", "bob@example.com", "admin");
-    await setPlan("bob-new", "pro", "root@example.com");
+    await addAccount("bob-new", "bob@example.com");
+    await setPlan("bob-new", "pro", ROOT);
     const rows = await listAccounts();
     const slugs = (q: Parameters<typeof filterAccounts>[1]) => filterAccounts(rows, q).map((r) => r.slug);
     expect(slugs({ q: "BOB@" })).toEqual(["bob-new"]);
     expect(slugs({ q: "rasaq" })).toEqual([SLUG]);
     expect(slugs({ plan: "pro" })).toEqual(["bob-new"]);
     expect(slugs({ status: "live" })).toEqual([SLUG]);
-    expect(slugs({ role: "admin" })).toEqual(["bob-new"]);
     expect(slugs({ q: "nobody" })).toEqual([]);
     expect(slugs({})).toHaveLength(2);
   });
@@ -244,15 +245,15 @@ describe("getAccountDetail", () => {
 describe("admin changes are applied and logged with who did them", () => {
   it("moves an account between plans", async () => {
     await onboardAndPublish(18);
-    await setPlan(SLUG, "pro", "root@example.com");
+    await setPlan(SLUG, "pro", ROOT);
     expect((await users().get("idris@example.com"))?.plan).toBe("pro");
     const [last] = (await listActivity({ slug: SLUG })).events;
     expect(last).toMatchObject({
       type: "admin",
-      actor: "root@example.com",
-      detail: "Moved the account to the pro plan",
+      actor: "Root",
+      detail: "Moved the account to the Pro plan",
     });
-    await expect(setPlan("ghost-page", "pro", "root@example.com")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(setPlan("ghost-page", "pro", ROOT)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("logs a suspension only when an admin is named", async () => {
@@ -260,8 +261,8 @@ describe("admin changes are applied and logged with who did them", () => {
     const before = (await listActivity()).events.length;
     await setSuspended(SLUG, true);
     expect((await listActivity()).events).toHaveLength(before);
-    await setSuspended(SLUG, false, "root@example.com");
-    expect((await listActivity()).events[0]).toMatchObject({ detail: "Restored the page", actor: "root@example.com" });
+    await setSuspended(SLUG, false, ROOT);
+    expect((await listActivity()).events[0]).toMatchObject({ detail: "Restored the page", actor: "Root" });
   });
 
   it("records sign-ups, publishes and enquiries as they happen, without what anyone wrote", async () => {
@@ -277,7 +278,7 @@ describe("admin changes are applied and logged with who did them", () => {
     await onboardAndPublish(18);
     const { getSessionEpoch } = await import("./credentials");
     const before = await getSessionEpoch("idris@example.com");
-    await signOutEverywhere(SLUG, "root@example.com");
+    await signOutEverywhere(SLUG, ROOT);
     expect(await getSessionEpoch("idris@example.com")).toBe(before + 1);
   });
 
@@ -285,7 +286,7 @@ describe("admin changes are applied and logged with who did them", () => {
     await fake.set("ratelimit:tailor:groq:account:ada:123", 3);
     await fake.set("ratelimit:tailor:claude:account:ada:123", 1);
     await fake.set("ratelimit:tailor:groq:account:bob:123", 2);
-    expect(await resetAllowances("ada", "root@example.com")).toBe(2);
+    expect(await resetAllowances("ada", ROOT)).toBe(2);
     expect([...fake.strings.keys()]).toEqual(["ratelimit:tailor:groq:account:bob:123"]);
   });
 
@@ -293,13 +294,13 @@ describe("admin changes are applied and logged with who did them", () => {
     await onboardAndPublish(18);
     const draft = await getDraft(SLUG);
     const [first, second] = draft!.projects;
-    expect(await removeItem(SLUG, "projects", first!.id, "root@example.com")).toBe(true);
+    expect(await removeItem(SLUG, "projects", first!.id, ROOT)).toBe(true);
     expect((await getDraft(SLUG))?.projects.map((p) => p.id)).not.toContain(first!.id);
     expect((await getPublished(SLUG))?.projects.map((p) => p.id)).not.toContain(first!.id);
     expect((await getPublished(SLUG))?.projects.map((p) => p.id)).toContain(second!.id);
     expect(revalidateTag).toHaveBeenCalledWith(`site:${SLUG}`, { expire: 0 });
-    expect(await removeItem(SLUG, "projects", first!.id, "root@example.com")).toBe(false);
-    await expect(removeItem("ghost-page", "projects", "x", "root@example.com")).rejects.toMatchObject({
+    expect(await removeItem(SLUG, "projects", first!.id, ROOT)).toBe(false);
+    await expect(removeItem("ghost-page", "projects", "x", ROOT)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
@@ -307,8 +308,8 @@ describe("admin changes are applied and logged with who did them", () => {
   it("deletes an enquiry on its own page", async () => {
     await onboardAndPublish(18);
     const lead = await addLead(SLUG, { name: "A", email: "a@example.com", message: "Hi" });
-    expect(await deleteLead("another-page", lead.id, "root@example.com")).toBe(false);
-    expect(await deleteLead(SLUG, lead.id, "root@example.com")).toBe(true);
+    expect(await deleteLead("another-page", lead.id, ROOT)).toBe(false);
+    expect(await deleteLead(SLUG, lead.id, ROOT)).toBe(true);
     expect(await leadsStore().count(SLUG)).toBe(0);
   });
 });
@@ -323,7 +324,7 @@ describe("deleteAccount", () => {
     await fake.set("views:keep-me:2026-10-01", 9);
     await recordActivityFor(SLUG);
 
-    expect(await deleteAccount(SLUG, "root@example.com")).toEqual({ ok: true });
+    expect(await deleteAccount(SLUG, ROOT)).toEqual({ ok: true });
 
     expect(await users().get("idris@example.com")).toBeNull();
     expect(await getDraft(SLUG)).toBeNull();
@@ -337,15 +338,47 @@ describe("deleteAccount", () => {
     expect((await listActivity()).events[0]).toMatchObject({ type: "admin", detail: `Deleted the account /${SLUG}` });
   });
 
-  it("refuses an unknown account, an admin and the admin doing it", async () => {
-    await addAccount("root-page", "root@example.com", "admin");
-    await addAccount("other-admin", "boss@example.com", "admin");
+  it("refuses an unknown account, and a member who is also an admin", async () => {
+    await addAccount("other-admin", "boss@example.com");
     await addAccount("plain-user", "plain@example.com");
-    expect(await deleteAccount("ghost-page", "root@example.com")).toEqual({ ok: false, reason: "NOT_FOUND" });
-    expect(await deleteAccount("root-page", "ROOT@example.com")).toEqual({ ok: false, reason: "SELF" });
-    expect(await deleteAccount("other-admin", "root@example.com")).toEqual({ ok: false, reason: "ADMIN" });
+    await adminAccounts().invite(
+      { id: "00000000-0000-4000-8000-000000000002", email: "boss@example.com", name: "Boss", role: "support" },
+      { tokenHash: "x", expiresAt: signup },
+      ROOT,
+      signup,
+    );
+    expect(await deleteAccount("ghost-page", ROOT)).toEqual({ ok: false, reason: "NOT_FOUND" });
+    expect(await deleteAccount("other-admin", ROOT)).toEqual({ ok: false, reason: "ADMIN" });
     expect(await users().get("boss@example.com")).not.toBeNull();
-    expect(await deleteAccount("plain-user", "root@example.com")).toEqual({ ok: true });
+    expect(await deleteAccount("plain-user", ROOT)).toEqual({ ok: true });
+  });
+});
+
+describe("Admin history", () => {
+  it("keeps every change for good, with who, what and to whom", async () => {
+    await onboardAndPublish(18);
+    await setPlan(SLUG, "pro", ROOT);
+    await setSuspended(SLUG, true, ROOT);
+    await signOutEverywhere(SLUG, ROOT);
+    await resetAllowances(SLUG, ROOT);
+    await reindexPages(ROOT);
+    await deleteAccount(SLUG, ROOT);
+    const { rows } = await adminAccounts().history({ page: 0, pageSize: 20 });
+    expect(rows.map((r) => r.action).sort()).toEqual(
+      ["allowance", "delete_account", "plan", "sign_out", "suspend", "system"].sort(),
+    );
+    for (const r of rows) expect(r).toMatchObject({ adminName: "Root", adminEmail: "root@example.com" });
+    expect(rows.find((r) => r.action === "delete_account")?.target).toBe(`/${SLUG}`);
+  });
+});
+
+describe("withoutContact", () => {
+  it("leaves names and plans and takes out how to reach people, so a search cannot confirm an email either", async () => {
+    await onboardAndPublish(18);
+    const rows = withoutContact(await listAccounts());
+    expect(rows[0]).toMatchObject({ slug: SLUG, plan: "free" });
+    expect(JSON.stringify(rows)).not.toContain("@");
+    expect(filterAccounts(rows, { q: "idris@example.com" })).toEqual([]);
   });
 });
 
@@ -370,7 +403,7 @@ describe("listContent and describeItem", () => {
   it("describes each kind of item in a line", () => {
     expect(describeItem("projects", { title: "Bridge", role: "Lead", scope: "Deck" })).toEqual({
       title: "Bridge",
-      detail: "Lead · Deck",
+      detail: "Lead, Deck",
     });
     expect(describeItem("experiences", { role: "Engineer", company: "Acme", notes: "Built." })).toEqual({
       title: "Engineer, Acme",
@@ -404,7 +437,7 @@ describe("system status and the page index", () => {
   it("adds pages missing from the Redis index and logs it", async () => {
     await onboardAndPublish(18);
     await fake.srem("sites", SLUG);
-    expect(await reindexPages("root@example.com")).toEqual({ added: 1, total: 1 });
+    expect(await reindexPages(ROOT)).toEqual({ added: 1, total: 1 });
     expect(await fake.sismember("sites", SLUG)).toBe(1);
     expect((await listActivity()).events[0]?.detail).toMatch(/Rebuilt the page index/);
   });

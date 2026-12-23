@@ -1,10 +1,9 @@
-import { PageLoader } from "@/components/ui/PageLoader";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 
-/** Shown while a recruit page loads. */
-export default function RecruitLoading() {
+export default function Loading() {
   return (
     <main className="rc-page hr">
-      <PageLoader />
+      <PageSkeleton kind="overview" />
     </main>
   );
 }

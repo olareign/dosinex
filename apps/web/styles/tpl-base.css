@@ -432,6 +432,11 @@
 .tpl-footer a {
   color: inherit;
 }
+.tpl-made {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* Scroll reveal: only once the script has run (see TemplateEffects), never for reduced motion */
 .tpl[data-fx="on"] [data-reveal] {

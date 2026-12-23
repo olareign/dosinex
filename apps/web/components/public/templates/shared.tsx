@@ -1,6 +1,7 @@
 import { Award, BookOpen, ExternalLink, GraduationCap, MessageCircle, Quote } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LogoMark } from "@/components/brand/Logo";
 import { MobileMenu } from "@/components/MobileMenu";
 import { Button } from "@/components/sp/Button";
 import { CoverImage } from "@/components/sp/CoverImage";
@@ -340,7 +341,10 @@ export function TplFooter({ site }: PageContext) {
         <span>
           {site.publishedAt ? `Last published ${publishedDate(site.publishedAt)}` : "Draft · not yet published"}
         </span>
-        <Link href="/">Made with Dosinex</Link>
+        <Link href="/" className="tpl-made">
+          <LogoMark size={18} />
+          Made with Dosinex
+        </Link>
       </div>
     </footer>
   );

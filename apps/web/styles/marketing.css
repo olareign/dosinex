@@ -1545,24 +1545,25 @@
   color: #64748b;
   font-size: 12.5px;
 }
+/* The logo, huge and faint, cut off by the end of the page. */
 .mk-wordmark {
   position: relative;
   height: 150px;
   overflow: hidden;
   margin-top: 8px;
-  text-align: center;
-  white-space: nowrap;
   user-select: none;
-  font-weight: 700;
-  font-size: 210px;
-  line-height: 1;
-  letter-spacing: -0.06em;
-  color: rgba(255, 255, 255, 0.06);
+}
+.mk-wordmark img {
+  display: block;
+  width: min(820px, 88%);
+  height: auto;
+  margin: 0 auto;
+  filter: brightness(0) invert(1);
+  opacity: 0.06;
 }
 @media (max-width: 760px) {
   .mk-wordmark {
-    font-size: 96px;
-    height: 70px;
+    height: 62px;
   }
 }
 

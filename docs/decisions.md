@@ -188,3 +188,24 @@ Owner agreed to the five recommendations.
 | Next.js | Recall pins its own version (16.4.6) | Each product updates on its own schedule |
 
 Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Hosting: [recall-setup.md](recall-setup.md).
+
+## Admin console: separate accounts and roles (22 Dec 2026)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Who is an admin | A separate account with its own table, sign-in, cookie and sessions; `ADMIN_EMAILS` and the member role no longer open anything | Owner: an overall admin plus sub-admins |
+| Roles | Four fixed roles (Owner, Manager, Support, Finance), one capability list in the shared package | Simple to explain; no permission builder |
+| Two-step sign-in | Required for every admin, with ten backup codes; an accepted code cannot be used again; risky actions ask for a new one | Admins can reach every account |
+| Last Owner | Checked and changed in one statement with the Owner rows locked | Two Owners removing each other must leave one (raced 60 times on Postgres 17) |
+| Admin history | Append-only in the database; written straight after a change to a member, not in the same transaction | Known limit: a crash between the two loses that entry |
+| Finance and emails | Removed on the server from lists, payments and search | Hiding them on screen is not enough |
+| Wrong passwords | Sign-in pauses for 15 minutes after repeated misses | Known limit: someone who knows an admin's email can cause the pause |
+| Demo | The admin console is left out of the public demo | Owner approved; it would show how the platform is run |
+| Order | 1 secure access, 2 plans and feature switches, 3 payments and recruiter reviews, 4 alerts; referrals stay in the backlog | Owner |
+| Coverage | Recruiters, assessments, payments, and a user's tests, badges and payments added to the console | Owner: every feature on the platform must be in the admin |
+| Private answers | Admins see questions, status, scores and warnings, never a candidate's answers, recordings or camera pictures | Default: those were shared with the recruiter only. Owner may change it |
+| Payments | An admin can ask Paystack again, but never set a status or refund from the console | Only a verified answer may turn a plan on; refunds stay in Paystack |
+| Suspended recruiter | Cannot use any recruiter page or action; assessments already sent stay open unless closed | Default: candidates should not lose an attempt |
+| Free days | 7, 14, 30 or 90, added after the access that is left; Owner with a fresh code | Same rule as giving Pro |
+| Deviation | Admin accounts live in the web app's stores, not the API | Same place as the rest of the console until the backend migration reaches it |
+| Email design | The frame, button and colours live in `packages/shared/src/email-layout.ts`; the three hiring emails now use them | The API sends reminders too, so one copy keeps every email the same |

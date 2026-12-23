@@ -9,14 +9,23 @@ import { env } from "./env";
 import { tailorQuota } from "./ratelimit";
 import { redis } from "./redis";
 import { keys } from "./redis-keys";
-import { admin as adminStoreOf, credentialStore, leads as leadStore, sites, tailored, users } from "./store";
+import {
+  admin as adminStoreOf,
+  adminAccounts,
+  credentialStore,
+  leads as leadStore,
+  sites,
+  tailored,
+  users,
+} from "./store";
+import type { Actor } from "./store/admins";
 import { reindexSites } from "./store/sites";
 import { FEATURED_TAG, getDraft, getPublishedFresh, siteTag, SiteError } from "./site";
 
 /*
  * What the admin console shows and changes. Reading is set-based (a few queries however many accounts there are);
- * every change is recorded in the activity log with the admin who made it. Authorisation is NOT here: every Server
- * Action in app/(platform)/admin calls `requireAdmin` before anything in this file.
+ * every change is recorded under the admin who made it: for good in Admin history, and for 90 days in the account's own
+ * activity log. Authorisation is NOT here: every Server Action in app/(platform)/admin calls `requireAdmin` first.
  */
 
 export type Signup = UserRecord & { email: string };
@@ -141,13 +150,19 @@ export async function listSites(): Promise<SiteSummary[]> {
   return summaries.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
+/**
+ * The same list for a role that may see names and plans but not who to contact: everything else is taken out here, on
+ * the server, so it is never in the page at all.
+ */
+export const withoutContact = (rows: readonly AccountRow[]): AccountRow[] =>
+  rows.map((r) => ({ ...r, email: "", headline: "" }));
+
 // ── Filtering the account list ──────────────────────────────────────────────
 
 export type AccountQuery = {
   q?: string;
   plan?: UserPlan;
   status?: PublishState;
-  role?: UserRecord["role"];
 };
 
 /** Name, email, page address or headline contains the text (any case); the other filters must all match. */
@@ -157,7 +172,6 @@ export function filterAccounts(rows: readonly AccountRow[], query: AccountQuery)
     (r) =>
       (!query.plan || r.plan === query.plan) &&
       (!query.status || r.status === query.status) &&
-      (!query.role || r.role === query.role) &&
       (!q || [r.name, r.email, r.slug, r.headline].some((field) => field.toLowerCase().includes(q))),
   );
 }
@@ -315,7 +329,7 @@ export function describeItem(
     case "projects":
       return {
         title: str("title") || "Untitled project",
-        detail: clip([str("role"), str("scope")].filter(Boolean).join(" · ")),
+        detail: clip([str("role"), str("scope")].filter(Boolean).join(", ")),
       };
     case "experiences":
       return {
@@ -325,7 +339,7 @@ export function describeItem(
     case "certifications":
       return {
         title: str("title") || "Certification",
-        detail: clip([str("issuer"), String(item.year ?? "")].filter(Boolean).join(" · ")),
+        detail: clip([str("issuer"), String(item.year ?? "")].filter(Boolean).join(", ")),
       };
     case "education":
       return { title: str("qualification") || "Education", detail: clip(str("institution")) };
@@ -334,7 +348,7 @@ export function describeItem(
     case "referees":
       return {
         title: str("name") || "Referee",
-        detail: clip([str("role"), str("organisation")].filter(Boolean).join(" · ")),
+        detail: clip([str("role"), str("organisation")].filter(Boolean).join(", ")),
       };
   }
 }
@@ -373,8 +387,29 @@ export async function listContent(query: ContentQuery): Promise<ContentRow[]> {
 
 // ── Changes (each one is logged with the admin who made it) ─────────────────
 
-const audit = (actor: string, detail: string, slug?: string) =>
-  recordActivity({ type: "admin", actor, detail, ...(slug && { slug }) });
+type Change =
+  | "suspend"
+  | "restore"
+  | "plan"
+  | "sign_out"
+  | "allowance"
+  | "delete_account"
+  | "remove"
+  | "close"
+  | "payment"
+  | "system";
+
+/** Admin history comes first and is allowed to fail loudly: a change nobody can trace must not look like a success. */
+export async function audit(
+  actor: Actor,
+  action: Change,
+  detail: string,
+  slug?: string,
+  target = slug ? `/${slug}` : "",
+) {
+  await adminAccounts().record(actor, { action, detail, target }, new Date());
+  await recordActivity({ type: "admin", actor: actor.name, detail, ...(slug && { slug }) });
+}
 
 const expirePage = (slug: string) => {
   revalidateTag(siteTag(slug), { expire: 0 });
@@ -385,7 +420,7 @@ const expirePage = (slug: string) => {
  * Suspends (or restores) a site: both documents change status without touching `updatedAt`,
  * and the public cache is purged so the page 404s immediately (PRD §8.1).
  */
-export async function setSuspended(slug: string, suspended: boolean, actor?: string): Promise<void> {
+export async function setSuspended(slug: string, suspended: boolean, actor?: Actor): Promise<void> {
   const [draft, published] = await Promise.all([getDraft(slug), getPublishedFresh(slug)]);
   if (!draft) throw new SiteError("NOT_FOUND", `No site ${slug}`);
   await sites().put(slug, {
@@ -398,22 +433,23 @@ export async function setSuspended(slug: string, suspended: boolean, actor?: str
     }),
   });
   expirePage(slug);
-  if (actor) await audit(actor, suspended ? "Suspended the page" : "Restored the page", slug);
+  if (actor)
+    await audit(actor, suspended ? "suspend" : "restore", suspended ? "Suspended the page" : "Restored the page", slug);
 }
 
-export async function setPlan(slug: string, plan: UserPlan, actor: string): Promise<void> {
+export async function setPlan(slug: string, plan: UserPlan, actor: Actor): Promise<void> {
   const account = await users().getBySlug(slug);
   if (!account) throw new SiteError("NOT_FOUND", `No account for ${slug}`);
   if (!(await users().setPlan(account.email, plan))) throw new SiteError("NOT_FOUND", `No account for ${slug}`);
-  await audit(actor, `Moved the account to the ${plan} plan`, slug);
+  await audit(actor, "plan", `Moved the account to the ${plan === "pro" ? "Pro" : "Free"} plan`, slug);
 }
 
 /** Ends every sign-in of the account: its sessions stop working at their next request. */
-export async function signOutEverywhere(slug: string, actor: string): Promise<void> {
+export async function signOutEverywhere(slug: string, actor: Actor): Promise<void> {
   const account = await users().getBySlug(slug);
   if (!account) throw new SiteError("NOT_FOUND", `No account for ${slug}`);
   await credentialStore().bumpEpoch(account.email);
-  await audit(actor, "Signed the account out everywhere", slug);
+  await audit(actor, "sign_out", "Signed the account out everywhere", slug);
 }
 
 async function scanKeys(match: string, max = 5000): Promise<{ found: string[]; capped: boolean }> {
@@ -433,26 +469,24 @@ async function deleteKeys(redisKeys: string[]): Promise<void> {
 }
 
 /** Gives the account its tailoring allowance back (both engines) by clearing its counters in Redis. */
-export async function resetAllowances(slug: string, actor: string): Promise<number> {
+export async function resetAllowances(slug: string, actor: Actor): Promise<number> {
   const { found } = await scanKeys(`ratelimit:tailor:*:account:${slug}:*`, 200);
   await deleteKeys(found);
-  await audit(actor, "Reset the tailoring allowance", slug);
+  await audit(actor, "allowance", "Reset the AI allowance", slug);
   return found.length;
 }
 
-export type DeleteResult = { ok: true } | { ok: false; reason: "NOT_FOUND" | "ADMIN" | "SELF" };
+export type DeleteResult = { ok: true } | { ok: false; reason: "NOT_FOUND" | "ADMIN" };
 
 /**
  * Removes an account and everything it owns: Postgres in one transaction, then its counters, index entry and activity in
- * Redis. Admins, and the admin doing it, are never removed here. Files in Cloudinary are left; the page that pointed at
+ * Redis. A member who is also an admin is never removed here. Files in Cloudinary are left; the page that pointed at
  * them is gone.
  */
-export async function deleteAccount(slug: string, actor: string): Promise<DeleteResult> {
+export async function deleteAccount(slug: string, actor: Actor): Promise<DeleteResult> {
   const account = await users().getBySlug(slug);
   if (!account) return { ok: false, reason: "NOT_FOUND" };
-  if (account.email === actor.toLowerCase()) return { ok: false, reason: "SELF" };
-  if (account.record.role === "admin" || env().ADMIN_EMAILS.includes(account.email))
-    return { ok: false, reason: "ADMIN" };
+  if (await adminAccounts().byEmail(account.email)) return { ok: false, reason: "ADMIN" };
 
   await adminStoreOf().purgeAccount({ email: account.email, slug });
   try {
@@ -474,17 +508,12 @@ export async function deleteAccount(slug: string, actor: string): Promise<Delete
     console.error("[admin] account removed, Redis clean-up failed:", err instanceof Error ? err.message : err);
   }
   expirePage(slug);
-  await audit(actor, `Deleted the account /${slug}`);
+  await audit(actor, "delete_account", `Deleted the account /${slug}`, undefined, `/${slug}`);
   return { ok: true };
 }
 
 /** Takes one item off a page, from the draft and from the live copy, so it disappears from the public page at once. */
-export async function removeItem(
-  slug: string,
-  collection: CollectionName,
-  id: string,
-  actor: string,
-): Promise<boolean> {
+export async function removeItem(slug: string, collection: CollectionName, id: string, actor: Actor): Promise<boolean> {
   const [draft, published] = await Promise.all([getDraft(slug), getPublishedFresh(slug)]);
   if (!draft) throw new SiteError("NOT_FOUND", `No site ${slug}`);
   const without = (site: Site): Site => {
@@ -495,13 +524,13 @@ export async function removeItem(
   if (!had) return false;
   await sites().put(slug, { draft: without(draft), ...(published && { published: without(published) }) });
   expirePage(slug);
-  await audit(actor, `Removed a ${collections[collection].label.toLowerCase()} item`, slug);
+  await audit(actor, "remove", `Removed a ${collections[collection].label.toLowerCase()} item`, slug);
   return true;
 }
 
-export async function deleteLead(slug: string, id: string, actor: string): Promise<boolean> {
+export async function deleteLead(slug: string, id: string, actor: Actor): Promise<boolean> {
   const removed = await leadStore().remove(slug, id);
-  if (removed) await audit(actor, "Deleted an enquiry", slug);
+  if (removed) await audit(actor, "remove", "Deleted an enquiry", slug);
   return removed;
 }
 
@@ -560,8 +589,8 @@ export async function getSystemStatus(): Promise<SystemStatus> {
 }
 
 /** Makes the Redis page index name every page Postgres has. */
-export async function reindexPages(actor: string): Promise<{ added: number; total: number }> {
+export async function reindexPages(actor: Actor): Promise<{ added: number; total: number }> {
   const result = await reindexSites(redis(), sites());
-  await audit(actor, `Rebuilt the page index (${result.added} added)`);
+  await audit(actor, "system", `Rebuilt the page index (${result.added} added)`);
   return result;
 }

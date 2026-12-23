@@ -36,7 +36,7 @@ pnpm dev                                       # http://localhost:3000
 | `AUTH_SECRET`                                        | Sessions. Generate with `npx auth secret` (≥ 32 chars).                                                 |
 | `AUTH_RESEND_KEY`, `RESEND_FROM`                     | Magic-link email. Optional in development: without a key the link is printed to the dev server.         |
 | `NEXT_PUBLIC_SITE_URL`                               | Absolute links (e.g. `http://localhost:3000`).                                                          |
-| `ADMIN_EMAILS`                                       | Comma-separated emails that get the `admin` role at onboarding.                                         |
+| `ADMIN_ENCRYPTION_KEY`                               | Admin console. 32+ random characters (`openssl rand -base64 48`). Blank = the console is off.           |
 | `BLOB_READ_WRITE_TOKEN`                              | Image uploads, and the copies of project website pictures (see Project previews).                       |
 | `GROQ_API_KEY`                                       | Optional. Switches on Tailor to a job for everyone (standard AI, Groq's free plan).                     |
 | `GROQ_MODEL`                                         | Optional. Default `openai/gpt-oss-120b`; must support strict structured output.                         |
@@ -80,7 +80,7 @@ Set these in Vercel → Project → Settings → Environment Variables for **Pro
 | `AUTH_RESEND_KEY`                                    | **Required in production**: the app refuses to serve without it                           |
 | `RESEND_FROM`                                        | e.g. `Dosinex <no-reply@your-verified-domain>` (the domain must be verified in Resend)    |
 | `NEXT_PUBLIC_SITE_URL`                               | the production URL, `https://dosinex.com` (links, sitemap, canonical and OG, email links) |
-| `ADMIN_EMAILS`                                       | who can open `/admin`                                                                     |
+| `ADMIN_ENCRYPTION_KEY`                               | switches on `/admin`; different per environment, never changed afterwards                 |
 | `BLOB_READ_WRITE_TOKEN`                              | added automatically when you connect a Vercel Blob store                                  |
 
 Production deploys come from pushes to `main`. `vercel` from the CLI creates a Preview; use `vercel --prod` for production.
@@ -187,20 +187,44 @@ private details, referees and photos are never sent to either provider.
 
 ## Admin console
 
-`/admin` is the platform console. Who gets in: an address in `ADMIN_EMAILS`, or an account whose role is `admin`. Anyone else
-gets a plain 404 on every admin address. Pages: **Overview** (totals and recent activity), **Users** (search by name, email or
-address; filter by plan, page status and role), one account (change plan, suspend or restore its page, sign it out everywhere,
-reset its tailoring allowance, delete it), **Content** (every project, experience, certification, education, testimonial and
-referee across all pages, with removal), **Enquiries** (every message, with deletion) and **System** (Upstash and Postgres
-sizes, which services are on, and a rebuild of the page index).
+`/admin` is the platform console. **Admins are separate accounts**, not members: their own table (`admins`, migration `0012`),
+sign-in page (`/admin/login`), cookie and sessions. There is no sign-up. Being a member, or having once been in
+`ADMIN_EMAILS`, gives no access.
+
+- **Getting in:** an emailed invitation (works once, 24 hours) to choose a password, then an authenticator app and ten one-use
+  backup codes. Sessions end after 8 hours, and at once when an admin is disabled. Risky actions ask for a fresh code.
+- **Roles** (`packages/shared/src/admin.ts`, checked on the server for every page and action):
+
+  | Role    | Can do                                                                                            |
+  | ------- | ------------------------------------------------------------------------------------------------- |
+  | Owner   | Everything, including the admin team, Admin history, plan changes, deleting accounts, System      |
+  | Manager | Users, recruiters and assessments (view, suspend, close), remove content, enquiries, activity     |
+  | Support | Find users and recruiters, sign them out everywhere, reset a user's AI allowance                  |
+  | Finance | Payments (and checking one with Paystack), names and plans of users. Emails removed on the server |
+
+  The last active Owner cannot be removed or given another role, even by two Owners at the same moment.
+
+- **Admin history** (`admin_history`) keeps every admin sign-in and change. The database refuses edits and deletes.
+
+**First Owner, once per environment:** set `ADMIN_ENCRYPTION_KEY`, apply the migrations, then run
+`pnpm --filter @dosinex/web admin:owner --email <email> --name "<name>"` with that environment's settings. It prints a one-time
+link. If an Owner loses both phone and backup codes, the same script with `--reset-two-step` lets them connect a new app.
+Changing `ADMIN_ENCRYPTION_KEY` later makes every admin's authenticator and backup codes unreadable.
+
+Pages: **Overview** (what needs attention, payments, newest users), **Users** and one account, **Content**, **Enquiries**,
+**Recruiters** and one recruiter, **Assessments** and one assessment, **Payments**, **Team**, **Activity**, **Admin history** and **System**.
 
 Accounts, pages and enquiries are read from Postgres; the **activity log** is in Upstash Redis (`activity:feed`, newest 2,000
 events, and `activity:user:{slug}`, newest 200, both dropped after 90 days without a new event). It records sign-ups,
 sign-ins, publishes, enquiries received, tailorings and every admin change with the admin who made it, never a password, a
 message or an IP address (`lib/activity.ts`). Every admin Server Action in `app/(platform)/admin/actions.ts` calls
 `requireAdmin` first, validates its input, then makes one audited change (`lib/admin.ts`). Deleting an account removes its rows
-in one transaction and its Redis counters; files in Cloudinary stay. Admins cannot be deleted from the console, and nobody can
-delete their own account there.
+in one transaction and its Redis counters; files in Cloudinary stay.
+
+The hiring side and payments live in `lib/admin-hiring.ts` and `lib/store/admin-hiring.ts`, which leave demo rows out. A suspended
+recruiter (`recruiters.suspended_at`, migration `0013`) is stopped in `requireRecruiter`, so no recruiter page or action works.
+Candidates' answers, recordings and camera pictures are never read there. **Check** asks the API to settle the
+payment; an admin cannot mark a payment as paid.
 
 ## Marketing pages
 

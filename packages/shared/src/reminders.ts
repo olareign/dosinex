@@ -1,4 +1,5 @@
 import { iso, type Db } from "./db.js";
+import { button, escapeHtml, h1, layout, p, type EmailContent } from "./email-layout.js";
 
 /*
  * The "your assessment closes soon" reminder. The web app's cron route and the API's hourly job both use this, so the
@@ -72,14 +73,23 @@ export function formatWhen(isoTime: string): string {
   return `${date}, ${time} WAT`;
 }
 
-export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** The reminder email itself. `link` is where the person opens their assessments. */
-export function reminderEmail(d: ReminderDue, link: string): { subject: string; text: string; html: string } {
+export function reminderEmail(d: ReminderDue, link: string): EmailContent {
   const closes = formatWhen(d.closesAt);
   return {
     subject: `Reminder: ${d.title} closes soon`,
     text: `${d.recruiterName} at ${d.company} is waiting for you to take ${d.title}. It closes ${closes}.\n\nOpen it here:\n${link}\n\nYou choose whether to take it.`,
-    html: `<p>${escapeHtml(d.recruiterName)} at ${escapeHtml(d.company)} is waiting for you to take <b>${escapeHtml(d.title)}</b>. It closes ${escapeHtml(closes)}.</p><p><a href="${link}">Open it on Dosinex</a>. You choose whether to take it.</p>`,
+    html: layout({
+      origin: new URL(link).origin,
+      preheader: `It closes ${closes}.`,
+      body: [
+        h1("Your assessment closes soon"),
+        p(
+          `${escapeHtml(d.recruiterName)} at ${escapeHtml(d.company)} is waiting for you to take <strong>${escapeHtml(d.title)}</strong>. It closes ${escapeHtml(closes)}.`,
+        ),
+        `<div style="margin:24px 0;">${button(link, "Open the assessment")}</div>`,
+      ].join(""),
+      footer: "You choose whether to take it. This is the only reminder you will get for it.",
+    }),
   };
 }

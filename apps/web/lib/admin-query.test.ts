@@ -12,18 +12,16 @@ describe("pageOf", () => {
 
 describe("usersQuery", () => {
   it("keeps valid filters and drops invalid ones", () => {
-    expect(usersQuery({ q: " ada ", plan: "pro", status: "live", role: "admin", page: "2" })).toEqual({
+    expect(usersQuery({ q: " ada ", plan: "pro", status: "live", page: "2" })).toEqual({
       q: "ada",
       plan: "pro",
       status: "live",
-      role: "admin",
       page: 1,
     });
-    expect(usersQuery({ plan: "gold", status: "deleted", role: "root", q: "" })).toEqual({
+    expect(usersQuery({ plan: "gold", status: "deleted", q: "" })).toEqual({
       q: undefined,
       plan: undefined,
       status: undefined,
-      role: undefined,
       page: 0,
     });
   });

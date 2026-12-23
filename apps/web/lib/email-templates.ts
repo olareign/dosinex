@@ -1,68 +1,10 @@
 import type { Lead } from "@/content/schemas";
-import { BRAND_TOKENS as T } from "./brand-tokens";
+import { BRAND_TOKENS as T, button, escapeHtml, h1, label, layout, MONO, p, type EmailContent } from "@dosinex/shared";
 
 /*
- * Transactional email content. Pure functions: subject + HTML + plain text, unit-tested.
- * HTML uses tables and inline styles because email clients ignore stylesheets and CSS variables;
- * colours come from the brand-token mirror (kept in sync with tokens.css by a test).
+ * Transactional email content. Pure functions: subject + HTML + plain text, unit-tested. The frame, button and colours
+ * are shared with the API (packages/shared/src/email-layout.ts), so every email looks the same whoever sends it.
  */
-
-export type EmailContent = { subject: string; html: string; text: string };
-
-const SANS = "Helvetica, Arial, sans-serif";
-const MONO = "'Courier New', Courier, monospace";
-
-/** Escapes a value for HTML text or a double-quoted attribute. */
-export function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
-  );
-}
-
-const label = (text: string) =>
-  `<span style="font-family:${MONO};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${T.inkMuted};">${escapeHtml(text)}</span>`;
-
-function button(href: string, text: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${T.blueprint};">
-<a href="${escapeHtml(href)}" style="display:inline-block;padding:13px 22px;font-family:${SANS};font-size:15px;font-weight:bold;color:${T.onBlueprint};text-decoration:none;">${escapeHtml(text)}</a>
-</td></tr></table>`;
-}
-
-/**
- * Frame shared by every email: header strip, body, footer. `origin` is where the logo file is served from; the alt
- * text stands in for it in mail apps that block images.
- */
-function layout({
-  origin,
-  preheader,
-  body,
-  footer,
-}: {
-  origin: string;
-  preheader: string;
-  body: string;
-  footer: string;
-}) {
-  const home = escapeHtml(origin.replace(/\/$/, ""));
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Dosinex</title></head>
-<body style="margin:0;padding:0;background:${T.page};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${T.page};"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:${T.paper};border:1px solid ${T.rule};">
-<tr><td style="padding:12px 24px;border-bottom:1px solid ${T.rule};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td><a href="${home}" style="text-decoration:none;"><img src="${home}/brand/dosinex-logo-email.png" alt="Dosinex" width="122" height="26" style="display:block;border:0;font-family:${SANS};font-size:15px;font-weight:bold;color:${T.ink};"></a></td>
-</tr></table></td></tr>
-<tr><td style="padding:32px 24px;font-family:${SANS};font-size:16px;line-height:1.6;color:${T.ink};">${body}</td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid ${T.hairline};font-family:${SANS};font-size:12px;line-height:1.5;color:${T.inkMuted};">${footer}</td></tr>
-</table></td></tr></table></body></html>`;
-}
-
-const h1 = (text: string) =>
-  `<h1 style="margin:0 0 16px;font-family:${SANS};font-size:28px;line-height:1.15;font-weight:bold;color:${T.ink};">${escapeHtml(text)}</h1>`;
-const p = (html: string, extra = "") => `<p style="margin:0 0 16px;${extra}">${html}</p>`;
 
 // ── Password reset ──────────────────────────────────────────────────────────
 
@@ -209,4 +151,156 @@ export function enquiryEmail({
     `Reply to this email to answer ${lead.name}. It's also in your Leads inbox: ${inbox}`,
   ].join("\n");
   return { subject, html, text };
+}
+
+// ── Admin accounts ──────────────────────────────────────────────────────────
+
+export function adminInviteEmail({
+  url,
+  name,
+  role,
+  invitedBy,
+}: {
+  url: string;
+  name: string;
+  role: string;
+  invitedBy: string;
+}): EmailContent {
+  const subject = "You're invited to help run Dosinex";
+  const html = layout({
+    origin: new URL(url).origin,
+    preheader: `Set up your ${role} account. The link expires in 24 hours.`,
+    body: [
+      h1("Set up your admin account"),
+      p(
+        `Hi ${escapeHtml(name)}, ${escapeHtml(invitedBy)} invited you to the Dosinex admin console as <strong>${escapeHtml(role)}</strong>.`,
+      ),
+      p("You will choose a password and connect an authenticator app on your phone. It takes about three minutes."),
+      `<div style="margin:24px 0;">${button(url, "Set up my account")}</div>`,
+      p(
+        `If the button doesn't work, copy this link into your browser:<br><a href="${escapeHtml(url)}" style="color:${T.blueprint};word-break:break-all;font-family:${MONO};font-size:13px;">${escapeHtml(url)}</a>`,
+        `font-size:14px;color:${T.inkMuted};`,
+      ),
+    ].join(""),
+    footer: "The link works once and expires in 24 hours. Not expecting this? Ignore it and nothing happens.",
+  });
+  const text = [
+    "Set up your admin account",
+    "",
+    `Hi ${name}, ${invitedBy} invited you to the Dosinex admin console as ${role}.`,
+    "You will choose a password and connect an authenticator app on your phone. Open this link to start:",
+    url,
+    "",
+    "The link works once and expires in 24 hours. Not expecting this? Ignore it and nothing happens.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function adminResetEmail({ url }: { url: string }): EmailContent {
+  const subject = "Reset your Dosinex admin password";
+  const html = layout({
+    origin: new URL(url).origin,
+    preheader: "Choose a new admin password. The link expires in 1 hour.",
+    body: [
+      h1("Reset your admin password"),
+      p(
+        "Someone asked to reset the password for your Dosinex admin account. You will still need your authenticator code.",
+      ),
+      `<div style="margin:24px 0;">${button(url, "Choose a new password")}</div>`,
+      p(
+        `If the button doesn't work, copy this link into your browser:<br><a href="${escapeHtml(url)}" style="color:${T.blueprint};word-break:break-all;font-family:${MONO};font-size:13px;">${escapeHtml(url)}</a>`,
+        `font-size:14px;color:${T.inkMuted};`,
+      ),
+    ].join(""),
+    footer: "Didn't ask for this? Ignore it and tell an Owner. Your password stays the same until the link is used.",
+  });
+  const text = [
+    "Reset your Dosinex admin password",
+    "",
+    "Someone asked to reset the password for your admin account. Open this link to choose a new one. It works once, for one hour:",
+    url,
+    "",
+    "You will still need your authenticator code.",
+    "Didn't ask for this? Ignore it and tell an Owner. Your password stays the same until the link is used.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ── Assessments ─────────────────────────────────────────────────────────────
+
+export function assessmentInviteEmail({
+  link,
+  recruiter,
+  company,
+  title,
+  minutes,
+  closes,
+  note,
+}: {
+  link: string;
+  recruiter: string;
+  company: string;
+  title: string;
+  minutes: number;
+  /** Already formatted, e.g. "8 Jan 2027, 5:00 PM WAT"; empty when there is no closing time. */
+  closes: string;
+  /** What the recruiter wrote, if anything. */
+  note?: string;
+}): EmailContent {
+  const before = closes ? ` before ${closes}` : "";
+  const privacy = "You choose whether to take it. Your phone and email are never shared with them.";
+  const html = layout({
+    origin: new URL(link).origin,
+    preheader: `${title}, ${minutes} minutes. Accept or decline${before}.`,
+    body: [
+      h1("You're invited to an assessment"),
+      p(
+        `${escapeHtml(recruiter)} at ${escapeHtml(company)} invited you to take <strong>${escapeHtml(title)}</strong> (${minutes} minutes).`,
+      ),
+      note
+        ? `<div style="margin:0 0 16px;padding:16px;border-left:3px solid ${T.blueprint};background:${T.page};white-space:pre-wrap;font-size:15px;line-height:1.6;">${escapeHtml(note)}</div>`
+        : "",
+      p(`Open it${escapeHtml(before)} to accept or decline.`),
+      `<div style="margin:24px 0;">${button(link, "See the assessment")}</div>`,
+    ].join(""),
+    footer: privacy,
+  });
+  const text = [
+    `${recruiter} at ${company} invited you to an assessment: ${title} (${minutes} minutes).`,
+    ...(note ? ["", `${recruiter} wrote:`, note] : []),
+    "",
+    `Open it${before} to accept or decline:`,
+    link,
+    "",
+    privacy,
+  ].join("\n");
+  return { subject: `${company} invited you to an assessment`, html, text };
+}
+
+/** To the recruiter: enough happened during one attempt to be worth a look. It never says who, or that they cheated. */
+export function integrityAlertEmail({
+  link,
+  title,
+  count,
+}: {
+  link: string;
+  title: string;
+  count: number;
+}): EmailContent {
+  const html = layout({
+    origin: new URL(link).origin,
+    preheader: `${count} events were recorded during ${title}.`,
+    body: [
+      h1("Something to look at"),
+      p(`${count} events have been recorded for one person taking <strong>${escapeHtml(title)}</strong>.`),
+      p("This is not an automatic fail. See what happened, and when, before you decide."),
+      `<div style="margin:24px 0;">${button(link, "See the timeline")}</div>`,
+    ].join(""),
+    footer: "Sent once per person, after the third recorded event.",
+  });
+  const text = [
+    `${count} events have been recorded for one person taking ${title}. This is not an automatic fail; see the timeline before deciding:`,
+    link,
+  ].join("\n");
+  return { subject: `Integrity notes on ${title}`, html, text };
 }

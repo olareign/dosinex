@@ -90,11 +90,12 @@ export function SignupForm({ siteHost }: { siteHost: string }) {
           className="sp-input"
           type="email"
           autoComplete="email"
+          placeholder="you@example.com"
           defaultValue={state.values?.email}
         />
       </Field>
       <Field id="password" label="Password" required hint={HINTS.password} error={err("password")}>
-        <PasswordInput {...props("password")} autoComplete="new-password" />
+        <PasswordInput {...props("password")} placeholder="Choose a password" autoComplete="new-password" />
       </Field>
       <div className="sp-field">
         <label className="sp-check" htmlFor="agree">
@@ -125,8 +126,8 @@ export function SignupForm({ siteHost }: { siteHost: string }) {
           </span>
         )}
       </div>
+      <Turnstile siteKey={TURNSTILE_SITE_KEY} action="signup" resetKey={state} />
       <div>
-        <Turnstile siteKey={TURNSTILE_SITE_KEY} resetKey={state} />
         <SubmitButton pendingLabel="Creating your page…">Create your page</SubmitButton>
       </div>
     </form>

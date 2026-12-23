@@ -10,8 +10,6 @@ import {
   HomeTwoSides,
   HomeExamples,
 } from "@/components/home/HomeSections";
-import { DemoButtons } from "@/components/site/DemoButtons";
-import { demoEnabled } from "@/lib/demo";
 import { publicSiteUrl } from "@/lib/env";
 import { jsonLd } from "@/lib/seo";
 
@@ -59,21 +57,6 @@ export default function HomePage() {
         <HomeBento />
         <HomeHiring />
         <HomePricing />
-        {demoEnabled() && (
-          <section className="hm-sec" aria-labelledby="demo-title" style={{ paddingTop: 0 }}>
-            <div className="hm-wrap hm-center" style={{ gap: 32 }}>
-              <span className="hm-eyebrow">
-                <i />
-                Try it first
-              </span>
-              <h2 id="demo-title" className="hm-h2" style={{ maxWidth: 760 }}>
-                Explore both sides with demo accounts
-              </h2>
-              <p className="hm-lead">Sample people and data. Nothing you do there is sent or charged.</p>
-              <DemoButtons />
-            </div>
-          </section>
-        )}
       </div>
     </>
   );
