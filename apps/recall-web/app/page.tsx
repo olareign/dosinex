@@ -1,0 +1,78 @@
+import { ArrowRight, Info } from "lucide-react";
+import Image from "next/image";
+import { redirect } from "next/navigation";
+import { DemoButton } from "@/components/demo-button";
+import { Logo } from "@/components/shell";
+import { ThemeButton } from "@/components/ui";
+import { continueWithDosinex } from "@/lib/actions";
+import { env } from "@/lib/env";
+import { currentPerson } from "@/lib/session";
+
+const NOTICE: Record<string, string> = {
+  ended: "You are signed out. Sign in to carry on.",
+  closed: "Recall is in a private test, and this account is not on the list yet. You can still try the demo.",
+  again: "That sign-in link was already used or too old. Please sign in again.",
+  away: "Recall did not answer. Try again in a minute.",
+  deleted: "Your Recall account and everything in it are deleted. Your Dosinex account has not changed.",
+};
+
+export default async function FrontDoor({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  const notice = Object.keys(NOTICE).find((k) => query[k] !== undefined);
+  // The front door opens even when the API is away.
+  if (!notice && (await currentPerson().catch(() => null))) redirect("/home");
+  return (
+    <main className="door">
+      <div className="in">
+        <div className="row">
+          <Logo href="/" />
+          <ThemeButton />
+        </div>
+        <div className="mid">
+          <h1>Remember your best work when it counts</h1>
+          <p className="mut" style={{ fontSize: 17 }}>
+            Practise out loud with questions about your own stories, then keep short cues beside you.
+          </p>
+          {notice && (
+            <p className={`note ${notice === "deleted" ? "okn" : "warnn"}`} role="status">
+              <Info size={18} aria-hidden />
+              {NOTICE[notice]}
+            </p>
+          )}
+          <form action={continueWithDosinex}>
+            <button className="btn primary" type="submit" style={{ width: "100%", minHeight: 52 }}>
+              Continue with Dosinex <ArrowRight size={18} aria-hidden />
+            </button>
+          </form>
+          {env().DEMO_ENABLED && (
+            <section className="stack tight" aria-labelledby="explore">
+              <h2 id="explore">Explore Recall</h2>
+              <p className="mut">Look around as a made-up engineer called Tobi. No sign-up.</p>
+              <DemoButton />
+            </section>
+          )}
+        </div>
+        <p className="mut small">Private test. What you add is private to you, and you can delete it any time.</p>
+      </div>
+      <div className="pic">
+        <Image
+          src="/people/practice.jpg"
+          alt="A woman smiling at her laptop while she practises"
+          fill
+          sizes="50vw"
+          priority
+        />
+        <div className="over">
+          <p className="small" style={{ color: "#5c5e78" }}>
+            Question 2 of 5
+          </p>
+          <p style={{ fontSize: 19, fontWeight: 500 }}>Tell me about a time something broke and you had to fix it.</p>
+        </div>
+      </div>
+    </main>
+  );
+}
