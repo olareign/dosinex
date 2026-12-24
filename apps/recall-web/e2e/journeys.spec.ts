@@ -5,7 +5,7 @@ const ANSWER =
 const demo = async (page: Page) => {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
 };
 /** Nothing sticks out sideways, whatever the screen. */
 const fits = async (page: Page) =>
@@ -24,7 +24,7 @@ test("the demo opens in one tap, and every page fits and works in both colours",
   for (const colour of ["light", "dark"]) {
     await page.evaluate((c) => localStorage.setItem("recall-theme", c), colour);
     for (const [path, title] of [
-      ["/home", "You are doing well, Tobi"],
+      ["/home", "Welcome back, Tobi"],
       ["/practice", "Set up your practice"],
       ["/cues", "Your cues"],
       ["/memory", "Keep only what is true"],
@@ -157,4 +157,39 @@ test("signed-out people meet the front door, and unknown pages say so", async ({
   await page.context().clearCookies();
   await page.goto("/auth/callback?token=made-up");
   await expect(page.getByText("already used or too old")).toBeVisible();
+});
+
+test("the menu folds away, comes back, and marks where you are", async ({ page }) => {
+  await demo(page);
+  const wide = page.viewportSize()!.width >= 1100;
+  const menu = page.getByRole("complementary", { name: "Menu" });
+  if (wide) {
+    await page.getByRole("button", { name: "Make the menu smaller" }).click();
+    await page.reload();
+    // The choice is remembered, and the icons still say where they go.
+    await expect(page.locator("html")).toHaveAttribute("data-menu", "small");
+    await menu.getByRole("link", { name: "My stories" }).click();
+    await expect(menu.getByRole("link", { name: "My stories" })).toHaveAttribute("aria-current", "page");
+    await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
+    await page.getByRole("button", { name: "Open the menu" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-menu", "full");
+  } else {
+    await expect(menu).toBeHidden();
+    await page.getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("button", { name: "Make the menu smaller" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await page.getByRole("button", { name: "More" }).click();
+    await menu.getByRole("link", { name: "CVs" }).click();
+    await expect(page.getByRole("heading", { name: "Which CVs should Recall use?" })).toBeVisible();
+    await expect(menu).toBeHidden();
+  }
+});
+
+test("home shows progress, and a point on the line opens its practice", async ({ page }) => {
+  await demo(page);
+  await expect(page.getByRole("region", { name: "Stories ready to tell" })).toContainText("2 of 3");
+  await expect(page.getByRole("region", { name: "What your answers cover" })).toContainText("What you learned");
+  await page.getByRole("link", { name: "Backend engineer: 1 of 4" }).click();
+  await expect(page).toHaveURL(/\/practice\//);
 });

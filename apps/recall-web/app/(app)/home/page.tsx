@@ -1,98 +1,133 @@
-import type { Home } from "@dosinex/recall";
-import { Check, Copy, Mic, NotebookText, Pencil, Star, TriangleAlert } from "lucide-react";
+import { type Home, type Part, PARTS } from "@dosinex/recall";
+import { ChevronRight, Mic, NotebookText, Star, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PracticeDays, Trend } from "@/components/home";
 import { Day } from "@/components/ui";
 import { load, requirePerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Home" };
 const ICON = { check: TriangleAlert, cue: NotebookText, again: Mic, start: Star };
+const SHORT: Record<Part, string> = {
+  problem: "The problem",
+  did: "What you did",
+  result: "The result",
+  after: "What you learned",
+};
+const ADVICE: Record<Part, string> = {
+  problem: "Your answers often skip the problem. Open with what was going wrong.",
+  did: "Your answers often skip your own part. Say what you did, not only the team.",
+  result: "Your answers often skip the result. Say what was different afterwards.",
+  after: "Your answers often stop at the result. Add what you learned or changed.",
+};
 
 export default async function HomePage() {
   const [me, home] = await Promise.all([requirePerson(), load<Home>("/v1/home")]);
   const first = me.name.split(" ")[0];
   const fresh = home.practices === 0;
-  const stats = [
-    { text: "Practices done", n: home.practices, Icon: Mic, tone: "", href: "/practice" },
-    { text: "Stories ready", n: home.stories, Icon: Star, tone: "okt", href: "/memory?state=kept&kind=story" },
-    { text: "Answers saved", n: home.saved, Icon: Check, tone: "okt", href: "/cues" },
-    { text: "Items to check", n: home.toCheck, Icon: Pencil, tone: "warnt", href: "/memory?state=waiting" },
-  ];
+  // The practice left open has its own card, so it is not said twice.
+  const open = home.attention.find((a) => a.kind === "again");
+  const attention = home.attention.filter((a) => a.kind !== "again");
+  const { answers } = home.covered;
+  const weakest = answers ? PARTS.reduce((a, b) => (home.covered[b] < home.covered[a] ? b : a)) : null;
+  const ready = home.stories ? home.storiesWithCues / home.stories : 0;
   return (
-    <div className="stack wide">
-      <section className="hero">
-        <div className="stack tight" style={{ gap: 6 }}>
-          <h1>{fresh ? `Welcome, ${first}` : `You are doing well, ${first}`}</h1>
-          <p>
-            {fresh
-              ? "Add what you have done, then practise with it. The first practice takes about ten minutes."
-              : home.saved
-                ? `You have ${home.saved} ${home.saved === 1 ? "answer" : "answers"} ready to use. One more practice today?`
-                : "Save an answer you like and its cues are kept for you."}
-          </p>
-        </div>
-        <Link className="btn primary" href="/practice">
-          <Mic size={18} aria-hidden /> Start a practice
-        </Link>
-      </section>
-      <section className="stats" aria-label="Your numbers">
-        {stats.map(({ text, n, Icon, tone, href }) => (
-          <Link key={text} className="card stat" href={href}>
-            <span className={`tile ${tone}`}>
-              <Icon size={20} aria-hidden />
-            </span>
-            <span>
-              <span className="mut small">{text}</span>
-              <b>{n}</b>
-            </span>
-          </Link>
-        ))}
-      </section>
-      <div className="two">
-        <section className="card" aria-labelledby="recent">
-          <h2 id="recent" style={{ marginBottom: 14 }}>
-            Recent answers
-          </h2>
-          {home.recent.length ? (
-            <ul className="rows">
-              {home.recent.map((r, i) => (
-                <li key={i} className="row">
-                  <div>
-                    <h3>
-                      <Link href={`/practice/${r.practiceId}`} style={{ textDecoration: "none" }}>
-                        {r.question}
-                      </Link>
-                    </h3>
-                    <p className="mut small">
-                      <Day at={r.createdAt} />. Covered {r.covered} of 4
-                    </p>
-                  </div>
-                  <span className={`chip ${r.saved ? "okc" : ""}`}>{r.saved ? "Saved" : "Try again"}</span>
+    <div className="dash">
+      <header className="hello">
+        <h1>{fresh ? `Welcome, ${first}` : `Welcome back, ${first}`}</h1>
+        <p className="mut">
+          {fresh
+            ? "Add what you have done, then practise with it. The first practice takes about ten minutes."
+            : home.saved
+              ? `You have ${home.saved} ${home.saved === 1 ? "answer" : "answers"} ready to use. One more practice today?`
+              : "Save an answer you like and its cues are kept for you."}
+        </p>
+      </header>
+
+      <div className="left">
+        <div className="pair">
+          <section className="card d-ready" aria-labelledby="ready">
+            <h2 id="ready">Stories ready to tell</h2>
+            <div className="gauge">
+              <svg viewBox="0 0 200 108" aria-hidden>
+                <path d="M14,100 A86,86 0 0 1 186,100" pathLength={100} />
+                {ready > 0 && (
+                  <path
+                    className="v"
+                    d="M14,100 A86,86 0 0 1 186,100"
+                    pathLength={100}
+                    strokeDasharray={`${ready * 100} 200`}
+                  />
+                )}
+              </svg>
+              <p>
+                <b>
+                  {home.storiesWithCues}
+                  <span> of {home.stories}</span>
+                </b>
+                <span className="mut small">have cues</span>
+              </p>
+            </div>
+            <dl className="figs">
+              <div>
+                <dt>Practices done</dt>
+                <dd>{home.practices}</dd>
+              </div>
+              <div>
+                <dt>Answers saved</dt>
+                <dd>{home.saved}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="card d-parts" aria-labelledby="covered">
+            <h2 id="covered">What your answers cover</h2>
+            <p className="mut small">
+              {answers
+                ? `Out of ${answers} ${answers === 1 ? "answer" : "answers"}, counting your latest try.`
+                : "Answer a question to see which parts of a story you tell well."}
+            </p>
+            <ul className="meters">
+              {PARTS.map((p) => (
+                <li key={p} className={weakest === p && home.covered[p] < answers ? "low" : ""}>
+                  <span>{SHORT[p]}</span>
+                  <span className="n">{answers ? `${home.covered[p]} of ${answers}` : ""}</span>
+                  <span className="meter">
+                    <i style={{ width: `${answers ? (home.covered[p] / answers) * 100 : 0}%` }} />
+                  </span>
                 </li>
               ))}
             </ul>
+          </section>
+        </div>
+
+        <section className="card d-trend" aria-labelledby="trend">
+          <h2 id="trend">Your progress</h2>
+          <p className="mut small">Parts of the story covered, out of 4. Average for each practice.</p>
+          {home.parts.length ? (
+            <Trend points={home.parts} />
           ) : (
-            <p className="mut">Your answers show here after your first practice.</p>
+            <p className="none mut">Your line starts when you finish a practice.</p>
           )}
         </section>
-        <section className="card" aria-labelledby="attention">
-          <h2 id="attention" style={{ marginBottom: 14 }}>
-            Needs your attention
-          </h2>
-          {home.attention.length ? (
-            <ul className="stack">
-              {home.attention.map((a) => {
+
+        <section className="card d-todo" aria-labelledby="attention">
+          <h2 id="attention">Needs your attention</h2>
+          {attention.length ? (
+            <ul>
+              {attention.map((a) => {
                 const Icon = ICON[a.kind];
                 return (
                   <li key={a.kind}>
-                    <Link href={a.href} style={{ display: "flex", gap: 13, textDecoration: "none" }}>
+                    <Link href={a.href}>
                       <span className={`tile ${a.kind === "check" ? "warnt" : ""}`}>
                         <Icon size={19} aria-hidden />
                       </span>
-                      <span style={{ minWidth: 0 }}>
+                      <span className="t">
                         <h3>{a.title}</h3>
                         <span className="mut small">{a.detail}</span>
                       </span>
+                      <ChevronRight size={18} className="mut" aria-hidden />
                     </Link>
                   </li>
                 );
@@ -103,45 +138,53 @@ export default async function HomePage() {
           )}
         </section>
       </div>
-      <div className="two">
-        <section className="card" aria-labelledby="parts">
-          <h2 id="parts">Parts of the story you covered</h2>
-          <p className="mut small" style={{ marginBottom: 14 }}>
-            Out of 4, average for each practice. Newest on the right.
+      <div className="right">
+        <section className="d-start" aria-labelledby="start">
+          <h2 id="start">
+            {open ? "Carry on with your practice" : fresh ? "Start your first practice" : "Start your next practice"}
+          </h2>
+          <p>
+            {open
+              ? open.detail
+              : weakest && home.covered[weakest] < answers
+                ? ADVICE[weakest]
+                : "Pick a job, answer out loud and see what to say better."}
           </p>
-          {home.parts.length ? (
-            <ol className="bars">
-              {home.parts.map((p) => (
-                <li key={p.practiceId}>
-                  <span className="bar">
-                    <i style={{ height: `${(p.average / 4) * 100}%` }} />
-                  </span>
-                  <span className="small">{p.average}</span>
+          <div>
+            <Link className="btn" href={open ? open.href : "/practice"}>
+              <Mic size={18} aria-hidden /> {open ? "Carry on" : "Start a practice"}
+            </Link>
+            {open && (
+              <Link className="btn ghost" href="/practice">
+                Start a new one
+              </Link>
+            )}
+          </div>
+        </section>
+
+        <section className="card d-days">
+          <PracticeDays at={home.practisedAt} />
+        </section>
+
+        <section className="card d-recent" aria-labelledby="recent">
+          <h2 id="recent">Recent answers</h2>
+          {home.recent.length ? (
+            <ul>
+              {home.recent.map((r, i) => (
+                <li key={i} className={r.saved ? "saved" : ""}>
+                  <Link href={`/practice/${r.practiceId}`}>
+                    <h3>{r.question}</h3>
+                    <span className="mut small">
+                      <Day at={r.createdAt} />. Covered {r.covered} of 4
+                    </span>
+                    <span className={`chip ${r.saved ? "okc" : ""}`}>{r.saved ? "Saved" : "Try again"}</span>
+                  </Link>
                 </li>
               ))}
-            </ol>
+            </ul>
           ) : (
-            <p className="mut">Answer a question to see your first bar.</p>
+            <p className="mut">Your answers show here after your first practice.</p>
           )}
-        </section>
-        <section className="card" aria-labelledby="quick">
-          <h2 id="quick" style={{ marginBottom: 14 }}>
-            Quick access
-          </h2>
-          <div className="quick">
-            <Link className="btn" href="/memory/add">
-              <Copy size={17} aria-hidden /> Add history
-            </Link>
-            <Link className="btn" href="/memory?state=waiting">
-              <Check size={17} aria-hidden /> Check items
-            </Link>
-            <Link className="btn" href="/memory?state=kept&kind=story">
-              <Star size={17} aria-hidden /> My stories
-            </Link>
-            <Link className="btn" href="/cues">
-              <NotebookText size={17} aria-hidden /> Open cues
-            </Link>
-          </div>
         </section>
       </div>
     </div>

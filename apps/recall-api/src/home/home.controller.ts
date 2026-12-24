@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, Inject } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
-import type { Home, Me as MeView } from "@dosinex/recall";
+import { type Home, type Me as MeView, PARTS } from "@dosinex/recall";
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
 import { ConnectService } from "../connect/connect.service.js";
@@ -55,27 +55,42 @@ export class HomeController {
         waiting: number;
         doubts: number;
         kept: number;
+        cued: number;
       }>(
         `select (select count(*)::int from practices where account_id = $1 and finished_at is not null) as practices,
                 (select count(*)::int from items where account_id = $1 and state = 'kept' and kind = 'story') as stories,
                 (select count(*)::int from answers where account_id = $1 and saved_at is not null) as saved,
                 (select count(*)::int from items where account_id = $1 and state = 'waiting') as waiting,
                 (select count(*)::int from items where account_id = $1 and state = 'waiting' and check_reason is not null) as doubts,
-                (select count(*)::int from items where account_id = $1 and state = 'kept') as kept`,
+                (select count(*)::int from items where account_id = $1 and state = 'kept') as kept,
+                (select count(*)::int from items i where account_id = $1 and state = 'kept' and kind = 'story' and exists (select 1 from cues c where c.item_id = i.id)) as cued`,
         [me.id],
       );
       // The latest try at each question.
       const recent = await q.query(
         `select * from (select distinct on (a.question_id) q.practice_id, q.text, a.saved_at, a.created_at, a.feedback
            from answers a join questions q on q.id = a.question_id where a.account_id = $1 order by a.question_id, a.attempt desc) t
-         order by created_at desc limit 5`,
+         order by created_at desc limit 4`,
         [me.id],
       );
-      const parts = await q.query<{ id: string; average: number }>(
-        `select * from (select p.id, p.created_at, round(avg(t.n), 1)::float as average from practices p join (
+      const parts = await q.query<{ id: string; job_title: string; created_at: unknown; average: number }>(
+        `select * from (select p.id, p.job_title, p.created_at, round(avg(t.n), 1)::float as average from practices p join (
             select distinct on (a.question_id) q.practice_id, jsonb_array_length(a.feedback->'covered') as n
             from answers a join questions q on q.id = a.question_id where a.account_id = $1 order by a.question_id, a.attempt desc) t on t.practice_id = p.id
-          group by p.id order by p.created_at desc limit 6) r order by created_at`,
+          where p.finished_at is not null
+          group by p.id order by p.created_at desc limit 12) r order by created_at`,
+        [me.id],
+      );
+      const [covered] = await q.query<Home["covered"]>(
+        `select count(*)::int as answers, ${PARTS.map((p) => `count(*) filter (where covered ? '${p}')::int as ${p}`).join(", ")}
+           from (select distinct on (question_id) feedback->'covered' as covered from answers
+                 where account_id = $1 and feedback is not null order by question_id, attempt desc) t`,
+        [me.id],
+      );
+      const practised = await q.query<{ at: unknown }>(
+        `select max(a.created_at) as at from answers a join questions q on q.id = a.question_id
+          where a.account_id = $1 and a.created_at > now() - interval '45 days'
+          group by q.practice_id, date_trunc('hour', a.created_at) order by at`,
         [me.id],
       );
       const [open] = await q.query<{ id: string; job_title: string }>(
@@ -122,7 +137,15 @@ export class HomeController {
         stories: n!.stories,
         saved: n!.saved,
         toCheck: n!.waiting,
-        parts: parts.map((p) => ({ practiceId: p.id, average: p.average })),
+        parts: parts.map((p) => ({
+          practiceId: p.id,
+          average: p.average,
+          jobTitle: p.job_title,
+          createdAt: iso(p.created_at),
+        })),
+        storiesWithCues: n!.cued,
+        covered: covered!,
+        practisedAt: practised.map((r) => iso(r.at)),
         recent: recent.map((r) => ({
           practiceId: r.practice_id as string,
           question: r.text as string,

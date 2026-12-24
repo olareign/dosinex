@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
 import { Feedback } from "@/components/feedback";
+import { MENU_START } from "@/lib/menu";
 import "./globals.css";
 
 const font = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font" });
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={font.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME + MENU_START }} />
       </head>
       <body>
         <Feedback>{children}</Feedback>
