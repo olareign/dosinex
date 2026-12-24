@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, Moon, Sun } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
 import type { Result } from "@/lib/result";
 import { useFeedback } from "./feedback";
@@ -51,8 +51,13 @@ export function Field(p: {
   max?: number;
   area?: boolean;
   rows?: number;
+  type?: "text" | "email" | "password";
+  autoComplete?: string;
+  onLeave?: () => void;
 }) {
   const id = useId();
+  const [seen, setSeen] = useState(false);
+  const secret = p.type === "password";
   const common = {
     id,
     name: p.name,
@@ -60,6 +65,7 @@ export function Field(p: {
     placeholder: p.placeholder,
     value: p.value,
     maxLength: p.max,
+    onBlur: p.onLeave,
     "aria-invalid": p.error ? true : undefined,
     "aria-describedby": p.error ? `${id}-e` : p.hint ? `${id}-h` : undefined,
   };
@@ -69,7 +75,25 @@ export function Field(p: {
       {p.area ? (
         <textarea {...common} rows={p.rows} onChange={(e) => p.onChange(e.target.value)} />
       ) : (
-        <input {...common} onChange={(e) => p.onChange(e.target.value)} />
+        <span className={secret ? "secret" : undefined}>
+          <input
+            {...common}
+            type={secret && seen ? "text" : p.type}
+            autoComplete={p.autoComplete}
+            {...((secret || p.type === "email") && { autoCapitalize: "none", spellCheck: false })}
+            onChange={(e) => p.onChange(e.target.value)}
+          />
+          {secret && (
+            <button
+              type="button"
+              aria-label={seen ? "Hide the password" : "Show the password"}
+              aria-pressed={seen}
+              onClick={() => setSeen(!seen)}
+            >
+              {seen ? <EyeOff size={19} aria-hidden /> : <Eye size={19} aria-hidden />}
+            </button>
+          )}
+        </span>
       )}
       {p.error ? (
         <p className="err" id={`${id}-e`}>

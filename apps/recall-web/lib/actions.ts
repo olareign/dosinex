@@ -1,8 +1,11 @@
 "use server";
 
 import type {
+  Call,
+  CallInput,
   Cue,
   DosinexCvs,
+  EndCallInput,
   ImportRecord,
   ImportResult,
   Item,
@@ -43,6 +46,39 @@ export async function continueWithDosinex(): Promise<void> {
   const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
   (await cookies()).set(STATE, state, cookieOptions(600));
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
+}
+/** Both doors end the same way: a session, or the page that says why not yet. */
+async function enter(path: string, body: unknown): Promise<Result> {
+  const jar = await cookies();
+  let to = "/home";
+  try {
+    const s = await post<SessionStart>(path, body);
+    const seconds = Math.floor((Date.parse(s.expiresAt) - Date.now()) / 1000);
+    jar.set(SESSION, s.token, cookieOptions(Math.max(60, seconds)));
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    const { code, ask } = err.problem;
+    if (code === "ASKED") to = "/sign-in?asked=1";
+    else if (code !== "NOT_OPEN") return { ok: false, ...err.problem };
+    else if (!ask) to = "/sign-in?shut=1";
+    else {
+      jar.set(ASK, ask, cookieOptions(900));
+      to = "/sign-in?closed=1";
+    }
+  }
+  redirect(to);
+}
+/** With a Dosinex email and password typed here. Dosinex checks it; nothing of it is kept or logged on the way. */
+export async function signInHere(input: { email: string; password: string }): Promise<Result> {
+  return enter("/v1/auth/sign-in", input);
+}
+export async function createAccount(input: {
+  name: string;
+  email: string;
+  password: string;
+  agree: boolean;
+}): Promise<Result> {
+  return enter("/v1/auth/sign-up", input);
 }
 /** Puts the person Dosinex just vouched for on the waiting list. */
 export async function askForAccess(): Promise<void> {
@@ -158,4 +194,20 @@ export async function editCue(cueId: string, input: unknown): Promise<Result<Cue
 }
 export async function deleteCue(cueId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/cues/${id(cueId)}`, { method: "DELETE" }));
+}
+
+// ── Calls ───────────────────────────────────────────────────────────────────
+
+export async function startCall(input: CallInput): Promise<Result<Call>> {
+  return run(() => post("/v1/calls", input), false);
+}
+/** Ends the call and writes the remarks. The words go along once and are not kept. */
+export async function endCall(callId: string, input: EndCallInput): Promise<Result<Call>> {
+  return run(() => post(`/v1/calls/${id(callId)}/end`, input));
+}
+export async function practiseCall(callId: string): Promise<Result<Practice>> {
+  return run(() => post(`/v1/calls/${id(callId)}/practice`));
+}
+export async function deleteCall(callId: string): Promise<Result<undefined>> {
+  return run(() => api<undefined>(`/v1/calls/${id(callId)}`, { method: "DELETE" }));
 }

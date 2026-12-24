@@ -1,0 +1,467 @@
+"use client";
+
+import {
+  BASIS_LABEL,
+  type Call,
+  type CallHelp,
+  type CallLine,
+  type CallMoment,
+  mayBeQuestion,
+  type Speaker,
+} from "@dosinex/recall";
+import { AppWindow, CircleHelp, Mic, Pause, Play, Radio, Square } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { endCall } from "@/lib/actions";
+import { canHearTabs, forget, type Hear, useCallListener } from "@/lib/call";
+import { helpLive } from "@/lib/live";
+import { clock } from "@/lib/words";
+import { useFeedback } from "./feedback";
+import { Remarks } from "./remarks";
+import { Field, Spinner, useJob } from "./ui";
+
+const SAID: Record<Speaker, string> = { them: "Other side", me: "You", room: "Heard" };
+/** People pause in the middle of a question. Help waits this long for the rest of it. */
+const SETTLE = 900;
+
+export function LiveCall({ first, voice, sample }: { first: Call; voice: boolean; sample: boolean }) {
+  const [call, setCall] = useState(first);
+  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} sample={sample} ended={setCall} />;
+}
+
+function OnCall({
+  call,
+  voice,
+  sample,
+  ended,
+}: {
+  call: Call;
+  voice: boolean;
+  sample: boolean;
+  ended: (c: Call) => void;
+}) {
+  const router = useRouter();
+  const { confirm } = useFeedback();
+  const [moments, setMoments] = useState<CallMoment[]>(call.moments);
+  /** Help that is being written right now. */
+  const [writing, setWriting] = useState<Partial<CallHelp> | null>(null);
+  const [failed, setFailed] = useState("");
+  const [typed, setTyped] = useState("");
+  const { busy: ending, run } = useJob();
+  const going = useRef(false);
+  const again = useRef<{ asked: boolean } | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const said = useRef<CallLine[]>([]);
+  const helpRef = useRef<(asked: boolean) => void>(() => undefined);
+
+  const help = useCallback(
+    async (asked: boolean) => {
+      clearTimeout(settle.current);
+      const lines = said.current.slice(-10);
+      if (!lines.length) return;
+      // One at a time. A question asked meanwhile is next.
+      if (going.current) {
+        again.current = { asked: asked || !!again.current?.asked };
+        return;
+      }
+      going.current = true;
+      setFailed("");
+      if (asked) setWriting({});
+      const r = await helpLive(call.id, { key: crypto.randomUUID(), asked, lines }, (part) => setWriting(part));
+      going.current = false;
+      setWriting(null);
+      if (r.ok) {
+        const made = r.data;
+        if (made) setMoments((m) => [...m, made]);
+        else if (asked) setFailed("Nothing was asked yet. Press it again after a question.");
+      } else if (r.code === "SIGN_IN") return router.push("/sign-in?ended=1");
+      else setFailed(r.message);
+      const next = again.current;
+      again.current = null;
+      if (next) helpRef.current(next.asked);
+    },
+    [call.id, router],
+  );
+  useEffect(() => {
+    helpRef.current = (asked) => void help(asked);
+  }, [help]);
+  useEffect(() => () => clearTimeout(settle.current), []);
+
+  const [hints] = useState(call.hints);
+  const asking = useRef(false);
+  const onLine = useCallback((line: CallLine, all: CallLine[]) => {
+    said.current = all;
+    if (line.who === "me") return;
+    asking.current ||= mayBeQuestion(line.text);
+    if (!asking.current) return;
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      asking.current = false;
+      helpRef.current(false);
+    }, SETTLE);
+  }, []);
+  const ear = useCallListener(call.id, hints, onLine);
+  useEffect(() => {
+    said.current = ear.lines;
+  }, [ear.lines]);
+
+  const on = ear.state === "on" || ear.state === "paused";
+  const float = useFloat();
+  const end = async () => {
+    if (!sample) {
+      const yes = await confirm({
+        title: "End this call?",
+        body: "Recall stops listening and writes your remarks: what went well and what to work on.",
+        yes: "End and see remarks",
+      });
+      if (!yes) return;
+    }
+    ear.stop();
+    float.close();
+    run(
+      () => endCall(call.id, { seconds: ear.seconds, lines: ear.lines.slice(-3000) }),
+      (c) => {
+        forget(call.id);
+        ended(c);
+        // The remarks replace this screen, so start them from the top.
+        window.scrollTo(0, 0);
+      },
+      (r) => setFailed(`${r.message} Your words are still here, so press End again.`),
+    );
+  };
+  useEffect(() => {
+    if (!on) return;
+    // On a phone the start button is far down. Help appears at the top.
+    window.scrollTo(0, 0);
+    // Leaving by accident would stop the listening.
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [on]);
+
+  const shown = writing ?? moments.at(-1);
+  const earlier = writing ? moments : moments.slice(0, -1);
+  const now = <HelpCard help={shown} writing={writing !== null} listening={on} />;
+  return (
+    <div className="stack">
+      <div className="callbar">
+        <div className="cb-t">
+          <h1 className="wrap">{call.title}</h1>
+          <p className="mut small" role="status">
+            <span className={`dot ${ear.state === "on" ? "on" : ""}`} aria-hidden />{" "}
+            {ear.state === "starting"
+              ? ear.progress > 0 && ear.progress < 1
+                ? `Getting the listener ready, ${Math.round(ear.progress * 100)}%`
+                : "Starting to listen"
+              : ear.state === "on"
+                ? `Listening, ${clock(ear.seconds)}`
+                : ear.state === "paused"
+                  ? `Paused, ${clock(ear.seconds)}`
+                  : "Not listening"}
+          </p>
+        </div>
+        <div className="btns">
+          {on && (
+            <button type="button" className="btn primary" onClick={() => void help(true)}>
+              <CircleHelp size={18} aria-hidden /> Help me now
+            </button>
+          )}
+          {on && (
+            <button type="button" className="btn" onClick={() => ear.pause(ear.state === "on")}>
+              {ear.state === "on" ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
+              {ear.state === "on" ? "Pause" : "Carry on"}
+            </button>
+          )}
+          {on && float.can && (
+            <button type="button" className="btn" aria-pressed={float.at !== null} onClick={() => void float.toggle()}>
+              <AppWindow size={17} aria-hidden /> {float.at ? "Close small window" : "Small window"}
+            </button>
+          )}
+          {(on || ear.lines.length > 0) && (
+            <button type="button" className="btn endb" disabled={ending} onClick={() => void end()}>
+              {ending ? <Spinner /> : <Square size={15} aria-hidden />} {ending ? "Writing your remarks" : "End"}
+            </button>
+          )}
+        </div>
+      </div>
+      {(failed || ear.problem) && (
+        <p className="note warnn" role="alert">
+          {failed || ear.problem}
+        </p>
+      )}
+      {float.at &&
+        createPortal(
+          <main className="floaty">
+            {now}
+            <button type="button" className="btn primary" onClick={() => void help(true)}>
+              <CircleHelp size={18} aria-hidden /> Help me now
+            </button>
+          </main>,
+          float.at.document.body,
+        )}
+      <div className="two">
+        <div className="stack">
+          {on || shown ? now : <Ways voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} />}
+          {shown && !on && !ending && (
+            <Ways voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} again />
+          )}
+          {earlier.length > 0 && (
+            <section className="card" aria-labelledby="earlier">
+              <h2 id="earlier" style={{ marginBottom: 12 }}>
+                Earlier on this call
+              </h2>
+              <ul className="rows">
+                {[...earlier].reverse().map((m) => (
+                  <li key={m.id}>
+                    <details>
+                      <summary className="wrap">{m.question}</summary>
+                      <Points help={m} />
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        <aside className="card sideby" aria-label="What was said">
+          <h2>What was said</h2>
+          <Talk lines={ear.lines} now={ear.now} />
+          {on && (
+            <form
+              className="stack tight"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!typed.trim()) return;
+                ear.add({ who: "them", text: typed.trim() });
+                setTyped("");
+                void help(true);
+              }}
+            >
+              <Field
+                label="Missed something? Type the question"
+                name="typed"
+                placeholder="How do you handle a tight deadline?"
+                value={typed}
+                max={500}
+                onChange={setTyped}
+              />
+              <button className="btn" type="submit" disabled={!typed.trim()}>
+                Get help with it
+              </button>
+            </form>
+          )}
+          <p className="mut small">What was said is used for your help and remarks, and is not kept after the call.</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Talk({ lines, now }: { lines: CallLine[]; now: Partial<Record<Speaker, string>> }) {
+  const box = useRef<HTMLDivElement>(null);
+  const live = (["them", "room", "me"] as const).filter((w) => now[w]).map((who) => ({ who, text: now[who]! }));
+  const all = [...lines.slice(-40), ...live];
+  const size = all.reduce((n, l) => n + l.text.length, 0);
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [size]);
+  return (
+    <div className="talk calltalk" ref={box} role="log" aria-label="What was said" tabIndex={0}>
+      {all.length ? (
+        all.map((l, i) => (
+          <div key={i}>
+            {l.who !== all[i - 1]?.who && <p className="mut small">{SAID[l.who]}</p>}
+            <p className={`said wrap ${l.who === "me" ? "me" : ""}`}>{l.text}</p>
+          </div>
+        ))
+      ) : (
+        <p className="mut">The words show up here as people talk.</p>
+      )}
+    </div>
+  );
+}
+
+const Points = ({ help }: { help: Partial<CallHelp> }) => (
+  <div className="stack tight" style={{ paddingTop: 10 }}>
+    <ul className="stack tight" style={{ gap: 5 }}>
+      {help.points?.map((p) => (
+        <li key={p}>{p}</li>
+      ))}
+    </ul>
+    {help.say && <p className="mut wrap">{help.say}</p>}
+  </div>
+);
+
+/** What to glance at: large words first, then one way to say it. */
+function HelpCard({
+  help,
+  writing,
+  listening,
+}: {
+  help: Partial<CallHelp> | undefined;
+  writing: boolean;
+  listening: boolean;
+}) {
+  if (!help)
+    return (
+      <section className="card nowcard empty" aria-label="Help">
+        <Radio size={30} aria-hidden className="mut" />
+        <h2>{listening ? "Listening for a question" : "Ready when you are"}</h2>
+        <p className="mut">
+          When someone asks you something, reminders from your own memory show here. You choose what to say.
+        </p>
+      </section>
+    );
+  const soon = (n: number) => (
+    <div className="sk-lines" aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className="sk" />
+      ))}
+    </div>
+  );
+  return (
+    <section className="card nowcard" aria-label="Help" aria-busy={writing} aria-live="polite">
+      <p className="mut wrap">{help.question || "Working out what was asked"}</p>
+      {help.basis && (
+        <p>
+          <span className={`chip ${help.basis === "memory" ? "okc" : "warnc"}`}>{BASIS_LABEL[help.basis]}</span>
+          {help.item && <span className="mut small"> {help.item.title}</span>}
+        </p>
+      )}
+      {help.points ? (
+        <ul className={`glance ${help.basis === "none" ? "long" : ""}`}>
+          {help.points.map((p) => (
+            <li key={p} className="arrive">
+              {p}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        soon(3)
+      )}
+      {help.say ? (
+        <div className="better arrive">
+          <p className="mut small">One way to begin</p>
+          <p className="wrap">{help.say}</p>
+        </div>
+      ) : (
+        writing && help.say === undefined && soon(2)
+      )}
+    </section>
+  );
+}
+
+const never = () => () => undefined;
+function Ways({
+  voice,
+  sample,
+  busy,
+  start,
+  again,
+}: {
+  voice: boolean;
+  sample: boolean;
+  busy: boolean;
+  start: (hear: Hear) => Promise<void>;
+  again?: boolean;
+}) {
+  const tabs = useSyncExternalStore(never, canHearTabs, () => false);
+  if (sample)
+    return (
+      <section className="card stack" aria-labelledby="ways">
+        <h2 id="ways">{again ? "Carry on with the sample" : "Try it with a made-up interviewer"}</h2>
+        <p className="mut">
+          Both voices are written, not spoken, so nothing is listened to. The help comes from your own memory.
+        </p>
+        <div>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void start("sample")}>
+            <Play size={17} aria-hidden /> {again ? "Play it again" : "Play the sample call"}
+          </button>
+        </div>
+      </section>
+    );
+  const tab = tabs && voice;
+  return (
+    <section className="card stack" aria-labelledby="ways">
+      <h2 id="ways">{again ? "Listen again" : "How will Recall hear the call?"}</h2>
+      <div className="ways">
+        {tabs && (
+          <div className="way1">
+            <AppWindow size={24} aria-hidden />
+            <h3>The call is in a browser tab</h3>
+            <p className="mut">
+              {voice
+                ? "Works with headphones. Pick the tab with your call and switch on “Also share tab audio”."
+                : "Not available right now. Use the microphone instead."}
+            </p>
+            <button
+              type="button"
+              className={`btn ${tab ? "primary" : ""}`}
+              disabled={!tab || busy}
+              onClick={() => void start("tab")}
+            >
+              Choose the tab
+            </button>
+          </div>
+        )}
+        <div className="way1">
+          <Mic size={24} aria-hidden />
+          <h3>The call is anywhere else</h3>
+          <p className="mut">An app or a phone: put the call on speaker near this device, so both voices are heard.</p>
+          <button
+            type="button"
+            className={`btn ${tab ? "" : "primary"}`}
+            disabled={busy}
+            onClick={() => void start("mic")}
+          >
+            {busy && <Spinner />} Use the microphone
+          </button>
+        </div>
+      </div>
+      <p className="mut small">
+        {voice
+          ? "The sound goes to ElevenLabs, the service that turns it into words. Recall does not keep the sound."
+          : "The sound is turned into words on this device. The first time downloads about 170 MB, so use Wi-Fi if you can."}
+      </p>
+    </section>
+  );
+}
+
+type PipWindow = Window & {
+  documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> };
+};
+/** A small window that stays above other apps, in browsers that have one. Anyone who sees the screen sees it too. */
+function useFloat() {
+  const [at, setAt] = useState<Window | null>(null);
+  const can = useSyncExternalStore(
+    never,
+    () => "documentPictureInPicture" in window,
+    () => false,
+  );
+  const open = useRef<Window | null>(null);
+  const close = useCallback(() => {
+    open.current?.close();
+    open.current = null;
+    setAt(null);
+  }, []);
+  useEffect(() => close, [close]);
+  const toggle = async () => {
+    if (open.current) return close();
+    const w = await (window as PipWindow).documentPictureInPicture!.requestWindow({ width: 420, height: 460 });
+    const from = document.documentElement;
+    w.document.documentElement.className = from.className;
+    w.document.documentElement.dataset.theme = from.dataset.theme;
+    w.document.title = "Recall";
+    document
+      .querySelectorAll('link[rel="stylesheet"], style')
+      .forEach((n) => w.document.head.append(w.document.importNode(n, true)));
+    w.addEventListener("pagehide", () => {
+      open.current = null;
+      setAt(null);
+    });
+    open.current = w;
+    setAt(w);
+  };
+  return { can, at, toggle, close };
+}

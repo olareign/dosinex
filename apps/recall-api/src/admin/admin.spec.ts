@@ -212,10 +212,13 @@ describe("limits and switches", () => {
     const answered = (await feedbackTo(ada, practice)).body;
     const item = (await ada.post("/v1/memory/items", { kind: "story", title: "Payouts", body: "They ran twice." }))
       .body;
-    await save({ features: { ...SHIPPED.features, practice: false, cues: false, cvs: false, speaking: false } });
+    await save({
+      features: { ...SHIPPED.features, practice: false, live: true, cues: false, cvs: false, speaking: false },
+    });
 
     expect((await ada.get("/v1/me")).body.features).toEqual({
       practice: false,
+      live: true,
       cues: false,
       cvs: false,
       speaking: false,
@@ -270,7 +273,14 @@ describe("what Claude costs", () => {
     await h.drain();
 
     const s = (await admin.get("/v1/admin/summary?days=7")).body;
-    expect(s.cost.byTask).toEqual({ questions: 300_000, feedback: 300_000, sort: 300_000, cues: 0 });
+    expect(s.cost.byTask).toEqual({
+      questions: 300_000,
+      help: 0,
+      remarks: 0,
+      feedback: 300_000,
+      sort: 300_000,
+      cues: 0,
+    });
     expect(s.cost.byDay).toEqual([0, 0, 0, 0, 0, 0, 900_000]);
     expect(s.answers.byDay.at(-1)).toBe(1);
     expect(s).toMatchObject({

@@ -71,6 +71,13 @@ const CVS: Record<string, CvFacts> = {
 const day = "2026-12-01T09:00:00.000Z";
 
 export class DemoDosinex implements DosinexPort {
+  /** Nobody signs in to the demo with a password. */
+  async signIn() {
+    return null;
+  }
+  async signUp() {
+    return null;
+  }
   async list(): Promise<CvList> {
     return {
       page: { slug: "tobi-demo", name: "Tobi Adeyemi" },

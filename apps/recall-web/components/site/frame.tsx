@@ -48,7 +48,7 @@ export function Frame({
             <Link className="b si" href="/sign-in">
               Sign in
             </Link>
-            <Link className="b p" href="/sign-in">
+            <Link className="b p" href="/sign-up">
               Start free
             </Link>
           </nav>
@@ -64,7 +64,7 @@ export function Frame({
               <div>
                 <h2>Your next interview could be your best one</h2>
                 <p>Add your history today and try your first two practices free.</p>
-                <Link className="b" href="/sign-in">
+                <Link className="b" href="/sign-up">
                   Start free
                 </Link>
               </div>
@@ -190,7 +190,7 @@ export const Prices = ({ passes, title }: { passes: Passes_; title?: boolean }) 
           <br />
           <span className="m">Your memory, 2 practices and cue words for 3 stories. No card needed.</span>
         </div>
-        <Link className="b" href="/sign-in">
+        <Link className="b" href="/sign-up">
           Start free
         </Link>
       </div>

@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
           key: "Content-Security-Policy",
           value: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' ${SIGN_IN}`,
         },
-        { key: "Permissions-Policy", value: "microphone=(self), camera=(self), geolocation=()" },
+        { key: "Permissions-Policy", value: "microphone=(self), camera=(self), display-capture=(self), geolocation=()" },
         // A private test: keep every page out of search engines.
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],

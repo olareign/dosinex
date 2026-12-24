@@ -27,6 +27,21 @@ export class StubDosinex implements DosinexPort {
   facts: Record<string, Record<string, CvFacts>> = {};
   pages: Record<string, CvFacts> = {};
   down = false;
+  /** Email to password, and who gave which name. */
+  passwords: Record<string, string> = {};
+  private pass(email: string, state: string, name = "") {
+    return signToken({ aud: "recall-handoff", sub: email, name, state, secret: SECRETS.shared });
+  }
+  async signIn(email: string, input: { password: string; state: string }) {
+    this.up();
+    return this.passwords[email] === input.password ? this.pass(email, input.state) : null;
+  }
+  async signUp(email: string, input: { name: string; password: string; state: string }) {
+    this.up();
+    if (this.passwords[email]) return null;
+    this.passwords[email] = input.password;
+    return this.pass(email, input.state, input.name);
+  }
   reads: string[] = [];
   private up() {
     if (this.down) throw new Error("down");

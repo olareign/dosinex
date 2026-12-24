@@ -23,6 +23,10 @@
       "types": "./dist/recall-token.d.ts",
       "default": "./dist/recall-token.js"
     },
+    "./password": {
+      "types": "./dist/password.d.ts",
+      "default": "./dist/password.js"
+    },
     "./billing": {
       "types": "./dist/billing.d.ts",
       "default": "./dist/billing.js"
@@ -52,6 +56,6 @@
     "vitest": "^5.0.2"
   },
   "dependencies": {
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   }
 }

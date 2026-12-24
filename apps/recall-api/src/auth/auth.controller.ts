@@ -1,7 +1,8 @@
 import type { OpenDoor } from "@dosinex/recall";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Post } from "@nestjs/common";
 import { DemoService } from "../demo/demo.service.js";
 import { SettingsService } from "../settings.js";
+import { PasswordDoor } from "./password-door.js";
 import { type Account, AuthService, BeforeSignIn, Me, Token } from "./auth.js";
 
 @Controller("v1")
@@ -9,10 +10,17 @@ export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(DemoService) private readonly demo: DemoService,
+    @Inject(PasswordDoor) private readonly passwords: PasswordDoor,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
   @BeforeSignIn() @Post("auth/handoff") handoff(@Body() body: { token?: unknown; state?: unknown }) {
     return this.auth.handoff(body?.token, body?.state);
+  }
+  @BeforeSignIn() @Post("auth/sign-in") signIn(@Body() body: unknown, @Headers("x-client-ip") ip?: string) {
+    return this.passwords.signIn(body, ip);
+  }
+  @BeforeSignIn() @Post("auth/sign-up") signUp(@Body() body: unknown, @Headers("x-client-ip") ip?: string) {
+    return this.passwords.signUp(body, ip);
   }
   @BeforeSignIn() @Post("auth/ask") ask(@Body() body: { token?: unknown }) {
     return this.auth.ask(body?.token);

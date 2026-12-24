@@ -7,10 +7,13 @@ import { AdminController } from "./admin/admin.controller.js";
 import { AdminService } from "./admin/admin.service.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthService, DoorGuard, OPEN, RateGuard } from "./auth/auth.js";
+import { PasswordDoor } from "./auth/password-door.js";
 import { BRAIN, type Brain } from "./brain/brain.js";
 import { ClaudeBrain } from "./brain/claude-brain.js";
 import { RulesBrain } from "./brain/rules-brain.js";
 import { ENV, type Env, loadEnv } from "./config/config.js";
+import { CallsController } from "./calls/calls.controller.js";
+import { CallsService } from "./calls/calls.service.js";
 import { CuesController } from "./cues/cues.controller.js";
 import { CuesService } from "./cues/cues.service.js";
 import { Database } from "./database/database.js";
@@ -57,6 +60,7 @@ class AppModule {
         MemoryController,
         SharesController,
         PracticeController,
+        CallsController,
         VoiceController,
         CuesController,
         AdminController,
@@ -81,11 +85,13 @@ class AppModule {
         AdminService,
         Providers,
         AuthService,
+        PasswordDoor,
         SortWorker,
         MemoryService,
         SharesService,
         CuesService,
         PracticeService,
+        CallsService,
         VoiceService,
         DemoService,
       ],

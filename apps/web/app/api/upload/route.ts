@@ -12,7 +12,10 @@ const Payload = z.object({
   kind: z.enum(["image", "document"]),
 });
 
-const FORMATS = { image: ["jpg", "png", "webp"], document: ["jpg", "png", "webp", "pdf"] } as const;
+const FORMATS = {
+  image: ["jpg", "png", "webp", "heic", "heif"],
+  document: ["jpg", "png", "webp", "heic", "heif", "pdf"],
+} as const;
 
 /**
  * Signs a browser → Cloudinary upload. Only a signed-in owner gets a signature, and only for a folder under their

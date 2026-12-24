@@ -3,6 +3,7 @@ import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShut
 import type { SessionStart } from "@dosinex/recall";
 import { type Account, AuthService } from "../auth/auth.js";
 import { ENV, type Env } from "../config/config.js";
+import { CallsService } from "../calls/calls.service.js";
 import { CuesService } from "../cues/cues.service.js";
 import { Database } from "../database/database.js";
 import { SharesService } from "../dosinex/shares.service.js";
@@ -11,7 +12,7 @@ import { SortWorker } from "../memory/sort-worker.js";
 import { PracticeService } from "../practice/practice.service.js";
 import { notFound } from "../problem.js";
 import { SettingsService } from "../settings.js";
-import { DEMO_ANSWERS, DEMO_HISTORY, DEMO_JOBS, DEMO_PASTE_LATER } from "./seed.js";
+import { DEMO_ANSWERS, DEMO_CALLS, DEMO_HISTORY, DEMO_JOBS, DEMO_PASTE_LATER } from "./seed.js";
 
 /**
  * A demo is a real account flagged `is_demo`, filled through the same services everyone uses. Each visitor gets their
@@ -29,6 +30,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(SharesService) private readonly shares: SharesService,
     @Inject(PracticeService) private readonly practices: PracticeService,
     @Inject(CuesService) private readonly cues: CuesService,
+    @Inject(CallsService) private readonly calls: CallsService,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
@@ -70,7 +72,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
   async reset(me: Account): Promise<{ ok: true }> {
     if (!this.env.DEMO_ENABLED || !me.isDemo) throw notFound();
     await this.db.as(me.id, async (q) => {
-      for (const t of ["imports", "cues", "practices", "items", "shares", "usage_days"])
+      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "usage_days"])
         await q.query(`delete from ${t} where account_id = $1`, [me.id]);
     });
     await this.fill(me);
@@ -124,6 +126,22 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
         await q.query(
           "update answers set created_at = created_at - make_interval(days => $3) where account_id = $2 and question_id in (select id from questions where practice_id = $1)",
           [p.id, me.id, ages[n] ?? 0],
+        );
+      });
+    }
+    for (const { daysAgo, seconds, lines, ...about } of DEMO_CALLS) {
+      const c = await this.calls.start(me, { key: `seed-${randomUUID()}`, allowed: true, ...about });
+      for (const [n, l] of lines.entries())
+        if (l.who === "them")
+          await this.calls.help(me, c.id, {
+            key: `seed-${randomUUID()}`,
+            lines: lines.slice(Math.max(0, n - 5), n + 1),
+          });
+      await this.calls.end(me, c.id, { seconds, lines });
+      await this.db.as(me.id, async (q) => {
+        await q.query(
+          "update calls set created_at = now() - make_interval(days => $3) where id = $1 and account_id = $2",
+          [c.id, me.id, daysAgo],
         );
       });
     }

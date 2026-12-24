@@ -12,6 +12,17 @@ export async function takeVoice(q: Q, me: Pick<Account, "id">, what: "listen" | 
   const { limits } = (await readSettings(q)).settings;
   return count(q, me, what, limits.answer * 2);
 }
+/** Help within calls: far more than anyone needs in the calls they may have, and a stop to anything that runs away. */
+export async function takeHelp(q: Q, me: Pick<Account, "id">): Promise<void> {
+  const { limits } = (await readSettings(q)).settings;
+  if (!(await count(q, me, "help", limits.call * 50))) throw usedUp();
+}
+const usedUp = () =>
+  new ApiProblem(
+    429,
+    "DAILY_LIMIT",
+    "You have reached today's limit. It opens again tomorrow, and everything you saved is still here.",
+  );
 async function count(q: Q, me: Pick<Account, "id">, what: string, most: number): Promise<boolean> {
   const rows = await q.query(
     `insert into usage_days (account_id, day, what, used) values ($1, (now() at time zone 'utc')::date, $2, 1)
@@ -24,10 +35,5 @@ async function count(q: Q, me: Pick<Account, "id">, what: string, most: number):
 /** Takes one from today's allowance, or says it is used up. An admin sets how much one person can do in a day. */
 export async function take(q: Q, me: Pick<Account, "id" | "isDemo">, what: LimitKey): Promise<void> {
   const { limits } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await readSettings(q)).settings;
-  if (!(await count(q, me, what, limits[what])))
-    throw new ApiProblem(
-      429,
-      "DAILY_LIMIT",
-      "You have reached today's limit. It opens again tomorrow, and everything you saved is still here.",
-    );
+  if (!(await count(q, me, what, limits[what]))) throw usedUp();
 }
