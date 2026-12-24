@@ -3,8 +3,18 @@ import { signToken } from "@dosinex/recall/tokens";
 import { z } from "zod";
 
 const Pass = z.object({ pass: z.string().nullable() });
+const Opened = z.union([z.object({ url: z.url({ protocol: /^https$/ }) }), z.object({ refused: z.enum(["off", "provider"]) })]);
+const Said = z.object({
+  status: z.enum(["success", "failed", "abandoned", "other"]),
+  amountKobo: z.number().int(),
+  currency: z.string(),
+  reference: z.string(),
+  providerId: z.string(),
+});
+export type PayOpened = z.infer<typeof Opened>;
+export type PaySaid = z.infer<typeof Said>;
 
-/** What Recall may ask Dosinex, always about one person. It reads, and opens a new account; it changes nothing else. */
+/** What Recall may ask Dosinex. It reads, opens a new account, and carries payments: Dosinex holds the Paystack key. */
 export interface DosinexPort {
   list(email: string): Promise<CvList>;
   /** null: that CV is not there, or is not theirs. */
@@ -15,6 +25,10 @@ export interface DosinexPort {
   signIn(email: string, input: { password: string; state: string }): Promise<string | null>;
   /** A one-use pass for a new account, or null: that email already has one. */
   signUp(email: string, input: { name: string; password: string; state: string }): Promise<string | null>;
+  /** Paystack's page for this payment, or why it was not opened. A throw means nobody knows. */
+  payStart(email: string, input: { reference: string; amountKobo: number; back: string }): Promise<PayOpened>;
+  /** What Paystack says about a payment. A throw means nobody knows. */
+  payCheck(reference: string): Promise<PaySaid>;
 }
 export const DOSINEX = Symbol("DOSINEX");
 
@@ -33,7 +47,7 @@ export class HttpDosinex implements DosinexPort {
     if (!res.ok) throw new Error(`Dosinex answered ${res.status}`);
     return res.json();
   }
-  private async post(email: string, path: string, body: object): Promise<string | null> {
+  private async post(email: string, path: string, body: object): Promise<unknown> {
     const res = await fetch(new URL(path, this.base), {
       method: "POST",
       headers: {
@@ -47,13 +61,23 @@ export class HttpDosinex implements DosinexPort {
     });
     if (res.status === 409) return null;
     if (!res.ok) throw new Error(`Dosinex answered ${res.status}`);
-    return Pass.parse(await res.json()).pass;
+    return res.json();
+  }
+  private async door(email: string, path: string, input: object): Promise<string | null> {
+    const r = await this.post(email, path, input);
+    return r === null ? null : Pass.parse(r).pass;
   }
   signIn(email: string, input: object) {
-    return this.post(email, "/v1/recall/accounts/sign-in", input);
+    return this.door(email, "/v1/recall/accounts/sign-in", input);
   }
   signUp(email: string, input: object) {
-    return this.post(email, "/v1/recall/accounts/sign-up", input);
+    return this.door(email, "/v1/recall/accounts/sign-up", input);
+  }
+  async payStart(email: string, input: object) {
+    return Opened.parse(await this.post(email, "/v1/recall/payments", input));
+  }
+  async payCheck(reference: string) {
+    return Said.parse(await this.post("payments@recall.invalid", "/v1/recall/payments/check", { reference }));
   }
   async list(email: string) {
     return CvList.parse(await this.get(email, "/v1/recall/me/cvs"));

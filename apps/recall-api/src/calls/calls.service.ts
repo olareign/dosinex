@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  BeatInput,
+  type BeatReply,
   type Call,
   type CallHelp,
   CallInput,
@@ -15,6 +17,7 @@ import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { hintWords, PracticeService } from "../practice/practice.service.js";
+import { countTime, spend } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
 import { need } from "../settings.js";
@@ -42,6 +45,8 @@ const toMoment = (r: Row): CallMoment => ({
   writtenBy: r.written_by as CallMoment["writtenBy"],
   createdAt: iso(r.created_at),
 });
+/** The sample asks three questions; a few more can be typed. */
+const SAMPLE_HELP = 8;
 /** Enough was said to have an opinion about. */
 const ENOUGH = 60;
 
@@ -73,10 +78,12 @@ export class CallsService {
       await need(q, me, "live");
       await take(q, me, "call");
       const [made] = await q.query<{ id: string }>(
-        `insert into calls (account_id, request_key, kind, title, company, about) values ($1, $2, $3, $4, $5, $6)
+        `insert into calls (account_id, request_key, kind, title, company, about, sample) values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (account_id, request_key) do nothing returning id`,
-        [me.id, input.key, input.kind, input.title, input.company, input.about],
+        [me.id, input.key, input.kind, input.title, input.company, input.about, input.sample],
       );
+      // The sample call is made up and listens to nothing, so it is free.
+      if (made && !input.sample) await spend(q, me, "call", made.id);
       return made?.id ?? (await had())!;
     });
     return this.get(me, id);
@@ -110,6 +117,7 @@ export class CallsService {
       return {
         ...toSummary(c),
         about: c.about as string,
+        sample: c.sample as boolean,
         moments: moments.map(toMoment),
         remarks: c.remarks as Remarks | null,
         remarksBy: c.remarks_by as Call["remarksBy"],
@@ -154,7 +162,17 @@ export class CallsService {
         const call = await this.one(q, me, id);
         const [had] = await moment(q);
         if (!had && call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
-        if (!had) await takeHelp(q, me);
+        if (!had) {
+          await takeHelp(q, me);
+          if (call.sample ? Number(call.helped) >= SAMPLE_HELP : (await countTime(q, me, id, 0)) === 0)
+            throw new ApiProblem(
+              403,
+              "NEED_PASS",
+              call.sample
+                ? "That is all for the sample call. End it to see your remarks."
+                : "Your live time is used up. End the call to see your remarks, or get another pass.",
+            );
+        }
         return { had, call, items: had ? [] : await this.items(q, me) };
       });
       if (had) return toMoment(had);
@@ -196,6 +214,21 @@ export class CallsService {
     });
   }
 
+  /** While listening, the browser says every half minute how long it has listened. */
+  async beat(me: Account, id: string, body: unknown): Promise<BeatReply> {
+    const { seconds } = read(BeatInput, body);
+    return this.db.as(me.id, async (q) => {
+      const call = await this.one(q, me, id);
+      if (call.sample || call.ended_at) return { secondsLeft: null };
+      await q.query("update calls set seconds = greatest(seconds, $3) where id = $1 and account_id = $2", [
+        id,
+        me.id,
+        seconds,
+      ]);
+      return { secondsLeft: await countTime(q, me, id, seconds) };
+    });
+  }
+
   /** Ends the call and writes the remarks. The words are read here once and not stored. */
   async end(me: Account, id: string, body: unknown): Promise<Call> {
     const input = read(EndCallInput, body);
@@ -218,13 +251,14 @@ export class CallsService {
             }),
           )
         : null;
-      await this.db.as(me.id, (q) =>
-        q.query(
-          `update calls set ended_at = now(), seconds = $3, remarks = $4::jsonb, remarks_by = $5
+      await this.db.as(me.id, async (q) => {
+        await q.query(
+          `update calls set ended_at = now(), seconds = greatest(seconds, $3), remarks = $4::jsonb, remarks_by = $5
             where id = $1 and account_id = $2 and ended_at is null`,
           [id, me.id, input.seconds, made ? JSON.stringify(made.result) : null, made?.by ?? null],
-        ),
-      );
+        );
+        if (!call.sample) await countTime(q, me, id, input.seconds);
+      });
       return this.get(me, id);
     });
   }

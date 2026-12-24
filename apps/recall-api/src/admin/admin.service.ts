@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { Page } from "@dosinex/recall";
+import { type Page, PASS_DAYS, type PassDays, type PaymentStatus, SettleInput, type SettleState } from "@dosinex/recall";
 import {
   AccessInput,
   AI_TASKS,
@@ -7,10 +7,13 @@ import {
   InviteInput,
   LIMIT_KEYS,
   type LimitKey,
+  PaymentsQuery,
   PeopleQuery,
   PERSON_STATUS,
   type PersonStatus,
   RangeQuery,
+  type RecallIncome,
+  type RecallPayment,
   type RecallPerson,
   type RecallPersonDetail,
   type RecallSummary,
@@ -18,6 +21,7 @@ import {
   SaveSettingsInput,
 } from "@dosinex/recall/admin";
 import { Database, iso, type Q, type Row } from "../database/database.js";
+import { PassesService } from "../passes/passes.service.js";
 import { notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
 import { readSettings, SettingsService } from "../settings.js";
@@ -49,6 +53,7 @@ export class AdminService {
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
     @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(PassesService) private readonly passes: PassesService,
   ) {}
 
   async people(query: unknown): Promise<Page<RecallPerson>> {
@@ -83,10 +88,11 @@ export class AdminService {
   }
   private async detail(q: Q, id: string): Promise<RecallPersonDetail> {
     const r = await this.find(q, id);
-    const [n] = await q.query<{ items: number; cues: number; failed: boolean; cost: number }>(
+    const [n] = await q.query<{ items: number; cues: number; failed: boolean; cost: number; pass: unknown }>(
       `select (select count(*)::int from items where account_id = $1 and state <> 'removed') as items,
               (select count(*)::int from cues where account_id = $1) as cues,
               exists (select 1 from imports where account_id = $1 and status = 'failed') as failed,
+              (select max(ends_at) from passes where account_id = $1 and status = 'paid' and ends_at > now()) as pass,
               (select coalesce(sum(cost_micros), 0)::float8 from ai_days
                 where account_id = $1 and day >= date_trunc('month', now() at time zone 'utc')::date) as cost`,
       [r.account_id ?? null],
@@ -102,6 +108,7 @@ export class AdminService {
       memoryItems: n!.items,
       cueCards: n!.cues,
       sortingFailed: n!.failed,
+      passEndsAt: when(n!.pass),
       costThisMonth: Number(n!.cost),
       usedToday: Object.fromEntries(
         LIMIT_KEYS.map((k) => [k, Number(used.find((u) => u.what === k)?.used ?? 0)]),
@@ -249,5 +256,80 @@ export class AdminService {
         cvs: { on: settings.features.cvs, lastAt: when(one!.cvs) },
       };
     });
+  }
+
+  /** Only real, paid passes: no demo, nothing unfinished, and nothing a person still has to look at. */
+  income(query: unknown): Promise<RecallIncome> {
+    const { days } = read(RangeQuery, query);
+    return this.db.system(async (q) => {
+      const { settings } = await readSettings(q);
+      const sold = "status = 'paid' and reference like 'rcl\\_%'";
+      const day = "(settled_at at time zone 'utc')::date";
+      const rows = await q.query<{ ago: number; days: PassDays; n: number; kobo: number }>(
+        `select (${TODAY} - ${day})::int as ago, days, count(*)::int as n, sum(amount_kobo)::float8 as kobo
+           from passes where ${sold} and ${day} > ${TODAY} - $1::int group by 1, 2`,
+        [days * 2],
+      );
+      const [one] = await q.query<{ today: string; buyers: number; active: number }>(
+        `select ${TODAY}::text as today,
+                (select count(distinct account_id)::int from passes where ${sold} and ${day} > ${TODAY} - $1::int) as buyers,
+                (select count(distinct account_id)::int from passes where ${sold} and ends_at > now()) as active`,
+        [days],
+      );
+      const byDay = Array.from({ length: days }, () => 0);
+      const byPass = Object.fromEntries(PASS_DAYS.map((d) => [d, { sold: 0, kobo: 0 }])) as RecallIncome["byPass"];
+      let before = 0;
+      for (const r of rows) {
+        if (r.ago < days) {
+          byDay[days - 1 - Math.max(0, r.ago)]! += Number(r.kobo);
+          byPass[r.days].sold += r.n;
+          byPass[r.days].kobo += Number(r.kobo);
+        } else before += Number(r.kobo);
+      }
+      return {
+        days,
+        today: one!.today,
+        byDay,
+        before,
+        byPass,
+        buyers: one!.buyers,
+        activePasses: one!.active,
+        selling: settings.features.passes,
+      };
+    });
+  }
+
+  payments(query: unknown): Promise<Page<RecallPayment>> {
+    const { search, status, days, page, pageSize } = read(PaymentsQuery, query);
+    const from = `passes x left join accounts a on a.id = x.account_id left join people p on p.email = a.email
+      where x.reference like 'rcl\\_%' and ($1 = '' or a.name ilike $2 or a.email ilike $2 or x.reference ilike $2)
+        and ($3::text is null or x.status = $3) and ($4::int is null or x.days = $4)`;
+    const params = [search, like(search), status ?? null, days ?? null];
+    return this.db.system(async (q) => {
+      const [c] = await q.query<{ n: number }>(`select count(*)::int as n from ${from}`, params);
+      const rows = await q.query(
+        `select x.*, p.id as person, a.name, a.email from ${from} order by x.created_at desc, x.id limit $5 offset $6`,
+        [...params, pageSize, (page - 1) * pageSize],
+      );
+      return {
+        items: rows.map((r) => ({
+          reference: r.reference as string,
+          days: r.days as PassDays,
+          amountKobo: Number(r.amount_kobo),
+          status: r.status as PaymentStatus,
+          createdAt: iso(r.created_at),
+          person: r.person ? { id: r.person as string, name: r.name as string, email: r.email as string } : null,
+        })),
+        total: c!.n,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(c!.n / pageSize)),
+      };
+    });
+  }
+  async checkPayment(body: unknown): Promise<SettleState> {
+    const said = await this.passes.settle(read(SettleInput, body).reference);
+    if (!said) throw notFound("That payment");
+    return said;
   }
 }

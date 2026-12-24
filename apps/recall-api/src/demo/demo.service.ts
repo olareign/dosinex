@@ -9,6 +9,7 @@ import { Database } from "../database/database.js";
 import { SharesService } from "../dosinex/shares.service.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { SortWorker } from "../memory/sort-worker.js";
+import { PassesService } from "../passes/passes.service.js";
 import { PracticeService } from "../practice/practice.service.js";
 import { notFound } from "../problem.js";
 import { SettingsService } from "../settings.js";
@@ -31,6 +32,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(PracticeService) private readonly practices: PracticeService,
     @Inject(CuesService) private readonly cues: CuesService,
     @Inject(CallsService) private readonly calls: CallsService,
+    @Inject(PassesService) private readonly passes: PassesService,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
@@ -43,9 +45,10 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     clearInterval(this.timer);
   }
   async sweep() {
-    await this.db.system((q) =>
-      q.query("delete from accounts where is_demo and created_at < now() - interval '1 day'"),
-    );
+    await this.db.system(async (q) => {
+      await q.query("delete from accounts where is_demo and created_at < now() - interval '1 day'");
+      await q.query("delete from passes where account_id is null and reference like 'demo\\_%'");
+    });
   }
 
   async isOpen(): Promise<boolean> {
@@ -59,7 +62,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
         [`demo-${randomUUID()}@recall.invalid`],
       ),
     );
-    const account: Account = { ...row!, isDemo: true };
+    const account: Account = { ...row!, isDemo: true, tester: false };
     try {
       await this.fill(account);
     } catch (err) {
@@ -80,6 +83,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   private async fill(me: Account) {
+    await this.passes.startDemo(me);
     const sorted = async (text: string, source: string) => {
       const r = await this.memory.paste(me, { text, source });
       await this.worker.drain();
@@ -143,6 +147,11 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
           "update calls set created_at = now() - make_interval(days => $3) where id = $1 and account_id = $2",
           [c.id, me.id, daysAgo],
         );
+        await q.query("update pass_uses set seconds = $3 where account_id = $1 and what = 'call' and ref = $2", [
+          me.id,
+          c.id,
+          seconds,
+        ]);
       });
     }
     await this.db.as(me.id, (q) => q.query("delete from usage_days where account_id = $1", [me.id]));

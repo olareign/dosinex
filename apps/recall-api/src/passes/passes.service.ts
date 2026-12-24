@@ -1,0 +1,327 @@
+import { randomUUID } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  BuyInput,
+  FREE_PRACTICES,
+  PASS_GIVES,
+  type PassDays,
+  type PassNow,
+  type PassPayment,
+  type PaymentStatus,
+  type Plan,
+  type PlanAccess,
+  SettleInput,
+  type SettleState,
+} from "@dosinex/recall";
+import type { PassSold } from "@dosinex/recall/admin";
+import type { Account } from "../auth/auth.js";
+import { Database, iso, type Q, type Row } from "../database/database.js";
+import { ApiProblem, notFound, read } from "../problem.js";
+import { Providers } from "../providers.js";
+import { readSettings } from "../settings.js";
+
+type Who = Pick<Account, "id" | "isDemo" | "tester">;
+/** Less than this is not worth starting a call for. */
+const LEAST_CALL = 60;
+
+/** One change to a person's allowance at a time, so two presses at once cannot both take the last one. */
+const oneAtATime = (q: Q, accountId: string) =>
+  q.query("select pg_advisory_xact_lock(hashtextextended('recall-pass:' || $1, 0))", [accountId]);
+
+/** Whether this person's use is counted. A demo always is, so it shows the whole product. */
+async function counted(q: Q, me: Who): Promise<boolean> {
+  return me.isDemo || (!me.tester && (await readSettings(q)).settings.features.passes);
+}
+
+type Active = { id: string; ends_at: unknown; practices: number; live: number; did: number; talked: number };
+/** The passes that run now, the one that ends first at the front, with what was used from each. */
+async function active(q: Q, accountId: string): Promise<Active[]> {
+  const rows = await q.query<Active>(
+    `select p.id, p.ends_at, p.practices, p.live_seconds as live,
+            (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds), 0)::int as talked
+       from passes p left join pass_uses u on u.pass_id = p.id
+      where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now() and p.ends_at > now()
+      group by p.id order by p.ends_at, p.id`,
+    [accountId],
+  );
+  return rows;
+}
+function together(list: Active[]): PassNow | null {
+  if (!list.length) return null;
+  const sum = (f: (a: Active) => number) => list.reduce((n, a) => n + Number(f(a)), 0);
+  const practices = sum((a) => a.practices);
+  const live = sum((a) => a.live);
+  return {
+    endsAt: iso(list.at(-1)!.ends_at),
+    practices,
+    practicesLeft: Math.max(0, practices - sum((a) => a.did)),
+    liveSeconds: live,
+    liveSecondsLeft: Math.max(0, live - sum((a) => a.talked)),
+  };
+}
+async function freeLeft(q: Q, accountId: string): Promise<number> {
+  const [r] = await q.query<{ n: number }>(
+    "select count(*)::int as n from pass_uses where account_id = $1 and pass_id is null",
+    [accountId],
+  );
+  return Math.max(0, FREE_PRACTICES - r!.n);
+}
+
+const needPass = (message: string) => new ApiProblem(403, "NEED_PASS", message);
+
+/** Takes one practice, or opens a call, from what the person has. The same `ref` is only ever taken once. */
+export async function spend(q: Q, me: Who, what: "practice" | "call", ref: string): Promise<void> {
+  if (!(await counted(q, me))) return;
+  await oneAtATime(q, me.id);
+  const had = await q.query("select 1 from pass_uses where account_id = $1 and what = $2 and ref = $3", [
+    me.id,
+    what,
+    ref,
+  ]);
+  if (had.length) return;
+  const list = await active(q, me.id);
+  const now = together(list);
+  let from: string | null = null;
+  if (what === "practice") {
+    if (now?.practicesLeft) from = (list.find((a) => a.practices > a.did) ?? list.at(-1)!).id;
+    else if (!(await freeLeft(q, me.id)))
+      throw needPass(
+        now
+          ? "You have used the practices in your pass. Another pass adds more."
+          : "You have used your free practices. Get a pass to carry on.",
+      );
+  } else {
+    if (!now) throw needPass("Live calls need a pass. The sample call is free, so you can see how it works.");
+    if (now.liveSecondsLeft < LEAST_CALL)
+      throw needPass("You have used the live time in your pass. Another pass adds more.");
+    from = (list.find((a) => a.live > a.talked) ?? list.at(-1)!).id;
+  }
+  await q.query("insert into pass_uses (account_id, pass_id, what, ref) values ($1, $2, $3, $4)", [
+    me.id,
+    from,
+    what,
+    ref,
+  ]);
+}
+
+/**
+ * Writes down how long a call has been listened to, and says how much time is left; null when nothing is counted. The
+ * count only goes up, and never past the time since the call began, whatever the browser says.
+ */
+export async function countTime(q: Q, me: Who, callId: string, seconds: number): Promise<number | null> {
+  if (!(await counted(q, me))) return null;
+  await oneAtATime(q, me.id);
+  await q.query(
+    `update pass_uses u set seconds = greatest(u.seconds, least($3::int, ceil(extract(epoch from now() - c.created_at))::int))
+       from calls c where c.id = $2::uuid and u.account_id = $1 and u.what = 'call' and u.ref = $2::text`,
+    [me.id, callId, seconds],
+  );
+  return together(await active(q, me.id))?.liveSecondsLeft ?? 0;
+}
+
+const toPayment = (r: Row): PassPayment => ({
+  reference: r.reference as string,
+  days: r.days as PassDays,
+  amountKobo: Number(r.amount_kobo),
+  status: r.status as PaymentStatus,
+  createdAt: iso(r.created_at),
+});
+
+/**
+ * Buying a pass. The money side stays with Dosinex, which holds the one Paystack key: it opens the checkout and says
+ * what Paystack says. A pass starts only after that answer is success, in naira, for exactly the amount we asked for.
+ */
+@Injectable()
+export class PassesService {
+  constructor(
+    @Inject(Database) private readonly db: Database,
+    @Inject(Providers) private readonly providers: Providers,
+  ) {}
+
+  async plan(me: Account): Promise<Plan> {
+    await this.catchUp(me);
+    return this.db.as(me.id, async (q) => {
+      const { settings } = await readSettings(q);
+      const pass = together(await active(q, me.id));
+      const access: PlanAccess = me.isDemo
+        ? "pass"
+        : me.tester
+          ? "tester"
+          : !settings.features.passes
+            ? "open"
+            : pass
+              ? "pass"
+              : "free";
+      const payments = await q.query(
+        "select * from passes where account_id = $1 order by created_at desc, id limit 10",
+        [me.id],
+      );
+      return {
+        access,
+        selling: settings.features.passes || me.isDemo,
+        pass,
+        freePracticesLeft: await freeLeft(q, me.id),
+        passes: settings.passes,
+        payments: payments.map(toPayment),
+      };
+    });
+  }
+  /** Someone who paid and closed the page still gets their pass, even if Paystack's own message never arrives. */
+  private async catchUp(me: Account) {
+    if (me.isDemo) return;
+    const open = await this.db.as(me.id, (q) =>
+      q.query<{ reference: string }>(
+        `select reference from passes where account_id = $1 and status = 'pending' and checkout_url is not null
+          and created_at between now() - interval '2 days' and now() - interval '1 minute' order by created_at desc limit 2`,
+        [me.id],
+      ),
+    );
+    await Promise.all(open.map((p) => this.settle(p.reference)));
+  }
+
+  /** Opens a checkout and answers with Paystack's page. Pressing twice opens the same one. */
+  async buy(me: Account, body: unknown): Promise<{ url: string }> {
+    const input = read(BuyInput, body);
+    if (me.isDemo) throw new ApiProblem(403, "DEMO", "This is a demo, so nothing can be bought here.");
+    const row = await this.db.system(async (q) => {
+      const { settings } = await readSettings(q);
+      if (!settings.features.passes)
+        throw new ApiProblem(403, "NOT_SELLING", "Passes are not on sale yet. You can use Recall without one for now.");
+      const price = settings.passes.find((p) => p.days === input.days)!;
+      const gives = PASS_GIVES[input.days];
+      await q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds)
+         values ($1, $2, $3, $4, $5, $6, $7) on conflict (account_id, request_key) do nothing`,
+        [
+          me.id,
+          input.key,
+          `rcl_${randomUUID().replaceAll("-", "")}`,
+          input.days,
+          // Fixed here: a price changed while someone is paying does not change what they were asked for.
+          price.ngnKobo,
+          gives.practices,
+          gives.liveHours * 3600,
+        ],
+      );
+      const [r] = await q.query("select * from passes where account_id = $1 and request_key = $2", [me.id, input.key]);
+      return r!;
+    });
+    if (row.status !== "pending") throw new ApiProblem(409, "DONE", "That checkout is finished. Refresh the page.");
+    if (row.checkout_url) return { url: row.checkout_url as string };
+    const reference = row.reference as string;
+    const back = new URL("/plan", input.site);
+    back.searchParams.set("reference", reference);
+    const away = new ApiProblem(503, "PAY_AWAY", "We could not open the payment page. Try again in a minute.");
+    let opened: Awaited<ReturnType<ReturnType<Providers["dosinex"]>["payStart"]>>;
+    try {
+      opened = await this.providers
+        .dosinex(me)
+        .payStart(me.email, { reference, amountKobo: Number(row.amount_kobo), back: back.toString() });
+    } catch (err) {
+      // It may have opened, so the row stays open: if money was taken, it is still found and counted.
+      console.error("[passes] checkout is unconfirmed:", err instanceof Error ? err.message.slice(0, 120) : "unknown");
+      throw away;
+    }
+    if (!("url" in opened)) {
+      await this.close(reference, "failed");
+      throw opened.refused === "off"
+        ? new ApiProblem(503, "PAY_OFF", "Payments are not switched on yet. Try again later.")
+        : away;
+    }
+    const { url } = opened;
+    await this.db.system((q) => q.query("update passes set checkout_url = $2 where reference = $1", [reference, url]));
+    return { url };
+  }
+
+  private close(reference: string, status: "failed" | "review") {
+    return this.db.system((q) =>
+      q.query("update passes set status = $2, settled_at = now() where reference = $1 and status = 'pending'", [
+        reference,
+        status,
+      ]),
+    );
+  }
+
+  /** After Paystack sends the person back. Someone else's reference looks the same as a missing one. */
+  async settleMine(me: Account, body: unknown): Promise<SettleState> {
+    const { reference } = read(SettleInput, body);
+    const mine = await this.db.as(me.id, (q) =>
+      q.query("select 1 from passes where reference = $1 and account_id = $2", [reference, me.id]),
+    );
+    if (!mine.length) throw notFound("That payment");
+    return (await this.settle(reference))!;
+  }
+
+  /** Asks what Paystack says and acts on it. Safe to call any number of times, from anywhere, at once. */
+  async settle(reference: string): Promise<SettleState | null> {
+    const find = async () =>
+      (await this.db.system((q) => q.query("select * from passes where reference = $1", [reference])))[0];
+    const row = await find();
+    if (!row) return null;
+    const days = row.days as PassDays;
+    if (row.status !== "pending" || !reference.startsWith("rcl_"))
+      return { state: row.status as PaymentStatus, days };
+    let said;
+    try {
+      said = await this.providers.dosinex({ isDemo: false }).payCheck(reference);
+    } catch (err) {
+      // Not knowing is not a no. It stays open, and the next look asks again.
+      console.error("[passes] could not check:", err instanceof Error ? err.message.slice(0, 120) : "unknown");
+      return { state: "pending", days };
+    }
+    if (said.status === "failed" || said.status === "abandoned") await this.close(reference, "failed");
+    else if (said.status === "success") {
+      if (said.reference !== reference || said.currency !== row.currency || said.amountKobo !== Number(row.amount_kobo)) {
+        await this.close(reference, "review");
+        console.error(`[passes] ${reference} paid a different amount or currency; needs a person to look`);
+      } else await this.start(reference, row.account_id as string | null, days, said.providerId);
+    }
+    return { state: (await find())!.status as PaymentStatus, days };
+  }
+
+  /** The pass starts now. Time still left on another pass is added to its end, and both allowances can be used. */
+  private start(reference: string, accountId: string | null, days: number, providerId: string) {
+    return this.db.system(async (q) => {
+      if (accountId) await oneAtATime(q, accountId);
+      await q.query(
+        `update passes set status = 'paid', settled_at = now(), provider_id = $2, starts_at = now(),
+                ends_at = greatest(now(), coalesce((select max(x.ends_at) from passes x
+                  where x.account_id = $4 and x.status = 'paid'), now())) + make_interval(days => $3)
+          where reference = $1 and status = 'pending'`,
+        [reference, providerId, days, accountId],
+      );
+    });
+  }
+
+  /** A made-up pass for the demo's made-up person. Its reference keeps it out of every sum. */
+  async startDemo(me: Account): Promise<void> {
+    await this.db.system(async (q) => {
+      await q.query("delete from passes where account_id = $1", [me.id]);
+      await q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status, starts_at, ends_at, settled_at, created_at)
+         values ($1, 'demo', $2, 30, 2300000, $3, $4, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days')`,
+        [me.id, `demo_${randomUUID()}`, PASS_GIVES[30].practices, PASS_GIVES[30].liveHours * 3600],
+      );
+    });
+  }
+
+  /** Passes sold in the last few days that nobody was told about, each handed out once. */
+  async untold(): Promise<PassSold[]> {
+    const rows = await this.db.system((q) =>
+      q.query(
+        `with told as (
+           update passes set told_at = now() where status = 'paid' and told_at is null and reference like 'rcl\\_%'
+             and settled_at > now() - interval '2 days' returning *)
+         select t.*, coalesce(nullif(a.name, ''), 'Someone') as payer from told t left join accounts a on a.id = t.account_id
+          order by t.settled_at`,
+      ),
+    );
+    return rows.map((r) => ({
+      reference: r.reference as string,
+      payer: r.payer as string,
+      days: r.days as PassDays,
+      amountKobo: Number(r.amount_kobo),
+      paidAt: iso(r.settled_at),
+    }));
+  }
+}

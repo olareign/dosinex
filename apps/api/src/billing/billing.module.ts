@@ -103,7 +103,10 @@ export class PaystackWebhookController {
     }
     const charge = ChargeSuccess.safeParse(event);
     if (!charge.success) return { state: "ignored" };
-    const result = await this.billing.settle(charge.data.data.reference);
+    const { reference } = charge.data.data;
+    // A Recall pass is kept in Recall's own database. The web app takes it there.
+    if (reference.startsWith("rcl_")) return { state: "recall", reference };
+    const result = await this.billing.settle(reference);
     if (result.state === "pending") throw new HttpException(result, 503);
     return result;
   }

@@ -308,7 +308,7 @@ export type Me = {
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */
-export type OpenDoor = { demo: boolean; passes: RecallSettings["passes"] };
+export type OpenDoor = { demo: boolean; passes: RecallSettings["passes"]; selling: boolean };
 export type SessionStart = { token: string; expiresAt: string };
 
 const Email = z

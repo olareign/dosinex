@@ -11,7 +11,9 @@ import {
   Injectable,
   Module,
   NotFoundException,
+  Optional,
   Param,
+  ServiceUnavailableException,
   Post,
   UnauthorizedException,
   UseGuards,
@@ -21,7 +23,8 @@ import { signRecallHandoff, verifyRecallRequest } from "@dosinex/shared/recall-t
 import type { Request } from "express";
 import { z } from "zod";
 import { CurrentCaller, type Caller } from "../auth/service-auth.js";
-import { AppConfig } from "../config/app-config.js";
+import { initializeTransaction, PaystackError, verifyTransaction, type Verification } from "../billing/paystack.js";
+import { AppConfig, usablePaystackKey } from "../config/app-config.js";
 import { DB } from "../database/database.module.js";
 import { RecallAccounts } from "./accounts.service.js";
 import { RecallService } from "./recall.service.js";
@@ -109,5 +112,60 @@ function checked<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
   return r.data;
 }
 
-@Module({ controllers: [RecallController, RecallAccountsController], providers: [RecallGuard] })
+/** Recall's payments. Its own database keeps them; this only carries them to Paystack, so there is one key to look after. */
+export const RECALL_REFERENCE = /^rcl_[a-z0-9]{32}$/;
+const PayInput = z.object({
+  reference: z.string().regex(RECALL_REFERENCE),
+  amountKobo: z.number().int().min(10_000).max(100_000_000),
+  back: z.url({ protocol: /^https?$/ }).max(500),
+});
+const CheckInput = PayInput.pick({ reference: true });
+export const PAYSTACK_FETCH = Symbol("PAYSTACK_FETCH");
+
+@Controller("v1/recall/payments")
+@UseGuards(RecallGuard)
+export class RecallPaymentsController {
+  private readonly secret: string | undefined;
+  private readonly deps: { fetch?: typeof fetch };
+  constructor(
+    @Inject(AppConfig) { env }: AppConfig,
+    @Optional() @Inject(PAYSTACK_FETCH) send?: typeof fetch,
+  ) {
+    this.secret = usablePaystackKey(env.NODE_ENV, env.PAYSTACK_SECRET_KEY, env.PAYSTACK_ALLOW_TEST_KEY);
+    this.deps = send ? { fetch: send } : {};
+  }
+  /** Opens Paystack's page. Any answer but these two means nobody knows, and Recall keeps the payment open. */
+  @Post() @HttpCode(200) async start(
+    @CurrentCaller() me: Caller,
+    @Body() body: unknown,
+  ): Promise<{ url: string } | { refused: "off" | "provider" }> {
+    const { reference, amountKobo, back } = checked(PayInput, body);
+    if (!this.secret) return { refused: "off" };
+    try {
+      const url = await initializeTransaction(
+        this.secret,
+        { email: me.email, amountKobo, reference, callbackUrl: back, metadata: { product: "recall" } },
+        this.deps,
+      );
+      return { url };
+    } catch (err) {
+      console.error("[recall] checkout could not start:", err instanceof Error ? err.message : err);
+      if (err instanceof PaystackError && err.kind === "rejected") return { refused: "provider" };
+      throw new ServiceUnavailableException();
+    }
+  }
+  @Post("check") @HttpCode(200) async check(@Body() body: unknown): Promise<Verification> {
+    const { reference } = checked(CheckInput, body);
+    if (!this.secret) throw new ServiceUnavailableException();
+    try {
+      return await verifyTransaction(this.secret, reference, this.deps);
+    } catch (err) {
+      // Paystack says "not found" for a page that was opened and left. That is not a no: it may still be paid.
+      console.error("[recall] check failed:", err instanceof Error ? err.message : err);
+      throw new ServiceUnavailableException();
+    }
+  }
+}
+
+@Module({ controllers: [RecallController, RecallAccountsController, RecallPaymentsController], providers: [RecallGuard] })
 export class RecallModule {}

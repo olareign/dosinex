@@ -1,0 +1,66 @@
+import { z } from "zod";
+import type { RecallSettings } from "./admin.js";
+
+/* Passes: what each one gives, and what a person has now. Prices are set in the admin dashboard. */
+
+export const PASS_DAYS = [1, 7, 30, 90] as const;
+export type PassDays = (typeof PASS_DAYS)[number];
+export const PASS_GIVES: Record<PassDays, { liveHours: number; practices: number }> = {
+  1: { liveHours: 3, practices: 3 },
+  7: { liveHours: 12, practices: 8 },
+  30: { liveHours: 45, practices: 25 },
+  90: { liveHours: 120, practices: 70 },
+};
+export const FREE_PRACTICES = 2;
+export const passName = (days: number) => `${days}-day pass`;
+
+/** Our references at Paystack start with this, so Dosinex knows which product a payment is for. */
+export const PASS_REFERENCE = /^rcl_[a-z0-9]{32}$/;
+
+export const BuyInput = z.object({
+  key: z.string().min(8).max(80),
+  days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)], "Choose one of the passes"),
+  /** Where our web app lives, so the person comes back to it after paying. */
+  site: z.url({ protocol: /^https?$/ }).max(300),
+});
+export type BuyInput = z.infer<typeof BuyInput>;
+export const SettleInput = z.object({ reference: z.string().regex(PASS_REFERENCE) });
+
+export const PAYMENT_STATUS = ["pending", "paid", "failed", "review"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUS)[number];
+export type PassPayment = {
+  reference: string;
+  days: PassDays;
+  amountKobo: number;
+  status: PaymentStatus;
+  createdAt: string;
+};
+export type PassNow = {
+  endsAt: string;
+  practicesLeft: number;
+  practices: number;
+  liveSecondsLeft: number;
+  liveSeconds: number;
+};
+/**
+ * tester: an admin let them in, so nothing is counted. open: passes are not on sale, so nobody needs one.
+ * pass, free: counted.
+ */
+export type PlanAccess = "tester" | "open" | "pass" | "free";
+export type Plan = {
+  access: PlanAccess;
+  /** Passes can be bought now. */
+  selling: boolean;
+  pass: PassNow | null;
+  freePracticesLeft: number;
+  passes: RecallSettings["passes"];
+  payments: PassPayment[];
+};
+export type SettleState = { state: PaymentStatus; days: PassDays };
+
+/** "2 h 10 min", "45 min". Rounded down, so nobody is promised a minute they do not have. */
+export function sayTime(seconds: number): string {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  const h = Math.floor(m / 60);
+  return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
+}

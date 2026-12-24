@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { sendReminders } from "@/lib/hiring";
 import { sendPaidNotices, sendPlanReminders } from "@/lib/billing-notices";
+import { tellAboutPasses } from "@/lib/recall-paid";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,7 +26,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Not configured" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${CRON_SECRET}`))
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
-  const jobs = { sent: sendReminders, plans: sendPlanReminders, paid: sendPaidNotices };
+  const jobs = { sent: sendReminders, plans: sendPlanReminders, paid: sendPaidNotices, passes: tellAboutPasses };
   const done: Record<string, number> = {};
   let ok = true;
   for (const [name, job] of Object.entries(jobs)) {

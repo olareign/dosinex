@@ -3,7 +3,7 @@ import type { CvFacts, CvList, SessionStart } from "@dosinex/recall";
 import { signToken } from "@dosinex/recall/tokens";
 import { createApp } from "../create-app.js";
 import { Database } from "../database/database.js";
-import type { DosinexPort } from "../dosinex/dosinex.port.js";
+import type { DosinexPort, PaySaid } from "../dosinex/dosinex.port.js";
 import type { Brain } from "../brain/brain.js";
 import { SortWorker } from "../memory/sort-worker.js";
 import type { Voice } from "../voice/voice.port.js";
@@ -41,6 +41,20 @@ export class StubDosinex implements DosinexPort {
     if (this.passwords[email]) return null;
     this.passwords[email] = input.password;
     return this.pass(email, input.state, input.name);
+  }
+  /** What Paystack would say, by reference. Tests change it. */
+  said: Record<string, PaySaid> = {};
+  opened: { email: string; reference: string; amountKobo: number; back: string }[] = [];
+  payOff = false;
+  async payStart(email: string, input: { reference: string; amountKobo: number; back: string }) {
+    this.up();
+    if (this.payOff) return { refused: "off" as const };
+    this.opened.push({ email, ...input });
+    return { url: `https://checkout.paystack.test/${input.reference}` };
+  }
+  async payCheck(reference: string) {
+    this.up();
+    return this.said[reference] ?? { status: "other" as const, amountKobo: 0, currency: "NGN", reference, providerId: "" };
   }
   reads: string[] = [];
   private up() {

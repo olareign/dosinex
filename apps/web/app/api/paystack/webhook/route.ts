@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { recordPaid } from "@/lib/billing-api";
+import { settleRecallPass } from "@/lib/recall-paid";
 import { PRODUCT_IDS, type ProductId } from "@/content/billing";
 
 /*
@@ -33,7 +34,15 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(null, { status: 503 });
   }
   if (res.ok) {
-    const result = (await res.json().catch(() => null)) as { state?: string; email?: string; product?: string } | null;
+    const result = (await res.json().catch(() => null)) as {
+      state?: string;
+      email?: string;
+      product?: string;
+      reference?: string;
+    } | null;
+    // Recall is its own product with its own records. Until it has an answer, Paystack is asked to send this again.
+    if (result?.state === "recall")
+      return new Response(null, { status: (await settleRecallPass(result.reference ?? "")) ? 200 : 503 });
     if (result?.state === "paid" && result.email && PRODUCT_IDS.includes(result.product as ProductId))
       await recordPaid(result.email, result.product as ProductId);
   }

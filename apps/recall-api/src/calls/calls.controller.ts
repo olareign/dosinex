@@ -25,6 +25,9 @@ export class CallsController {
       done: await this.calls.help(me, readId(id), body, (part) => send({ part })),
     }));
   }
+  @Post(":id/beat") @HttpCode(200) beat(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
+    return this.calls.beat(me, readId(id), body);
+  }
   @Post(":id/end") end(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
     return this.calls.end(me, readId(id), body);
   }

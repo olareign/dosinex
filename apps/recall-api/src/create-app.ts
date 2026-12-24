@@ -25,6 +25,8 @@ import { HomeController } from "./home/home.controller.js";
 import { MemoryController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
 import { SortWorker } from "./memory/sort-worker.js";
+import { PassesController } from "./passes/passes.controller.js";
+import { PassesService } from "./passes/passes.service.js";
 import { PracticeController } from "./practice/practice.controller.js";
 import { PracticeService } from "./practice/practice.service.js";
 import { ProblemFilter } from "./problem.js";
@@ -63,6 +65,7 @@ class AppModule {
         CallsController,
         VoiceController,
         CuesController,
+        PassesController,
         AdminController,
       ],
       providers: [
@@ -93,6 +96,7 @@ class AppModule {
         PracticeService,
         CallsService,
         VoiceService,
+        PassesService,
         DemoService,
       ],
     };

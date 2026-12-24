@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from "@nestjs/common";
 import { AdminOnly } from "../auth/auth.js";
+import { PassesService } from "../passes/passes.service.js";
 import { readId } from "../problem.js";
 import { AdminService } from "./admin.service.js";
 
@@ -10,7 +11,10 @@ import { AdminService } from "./admin.service.js";
 @AdminOnly()
 @Controller("v1/admin")
 export class AdminController {
-  constructor(@Inject(AdminService) private readonly admin: AdminService) {}
+  constructor(
+    @Inject(AdminService) private readonly admin: AdminService,
+    @Inject(PassesService) private readonly passes: PassesService,
+  ) {}
   @Get("summary") summary(@Query() query: unknown) {
     return this.admin.summary(query);
   }
@@ -31,6 +35,19 @@ export class AdminController {
   }
   @Post("people/:id/refill") @HttpCode(200) refill(@Param("id") id: string) {
     return this.admin.refill(readId(id));
+  }
+  @Get("income") income(@Query() query: unknown) {
+    return this.admin.income(query);
+  }
+  @Get("payments") payments(@Query() query: unknown) {
+    return this.admin.payments(query);
+  }
+  /** Asks Paystack again. Also how Paystack's own message, which goes to Dosinex, reaches the pass. */
+  @Post("payments/check") @HttpCode(200) check(@Body() body: unknown) {
+    return this.admin.checkPayment(body);
+  }
+  @Post("payments/untold") @HttpCode(200) untold() {
+    return this.passes.untold();
   }
   @Get("settings") settings() {
     return this.admin.readSettings();

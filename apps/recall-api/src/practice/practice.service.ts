@@ -14,6 +14,7 @@ import type { KnownItem, NewQuestion, QuestionInput } from "../brain/brain.js";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { CuesService } from "../cues/cues.service.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
+import { spend } from "../passes/passes.service.js";
 import { notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
 import { need, readSettings } from "../settings.js";
@@ -85,6 +86,7 @@ export class PracticeService {
       const items = await this.db.as(me.id, async (q) => {
         await need(q, me, "practice");
         await take(q, me, "practice");
+        await spend(q, me, "practice", input.key);
         return q.query<KnownItem>(
           `select ${ITEM} from items where account_id = $1 and state = 'kept' order by length(body) desc, created_at desc limit 80`,
           [me.id],

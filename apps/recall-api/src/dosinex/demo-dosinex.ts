@@ -78,6 +78,13 @@ export class DemoDosinex implements DosinexPort {
   async signUp() {
     return null;
   }
+  /** Nothing is ever bought in the demo; the service refuses before it gets here. */
+  async payStart() {
+    return { refused: "off" as const };
+  }
+  async payCheck(): Promise<never> {
+    throw new Error("The demo has no payments");
+  }
   async list(): Promise<CvList> {
     return {
       page: { slug: "tobi-demo", name: "Tobi Adeyemi" },

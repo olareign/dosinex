@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type PassDays, PASS_DAYS, PAYMENT_STATUS, type PassPayment } from "./pass.js";
 
 /*
  * The one description of what passes between the Dosinex admin dashboard and Recall's API. Admins see names, status
@@ -15,7 +16,7 @@ export const LIMIT_LABEL: Record<LimitKey, string> = {
   call: "Live calls",
 };
 
-export const RECALL_FEATURES = ["claude", "practice", "live", "cues", "cvs", "speaking", "demo"] as const;
+export const RECALL_FEATURES = ["claude", "practice", "live", "cues", "cvs", "speaking", "demo", "passes"] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
 export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
   claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
@@ -25,6 +26,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
+  passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
 };
 
 const whole = (min: number, max: number) => {
@@ -68,6 +70,8 @@ export const RecallSettings = z.object({
     cvs: z.boolean(),
     speaking: z.boolean(),
     demo: z.boolean(),
+    // Off until a test payment has passed.
+    passes: z.boolean().default(false),
   }),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
@@ -88,7 +92,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },
-  features: { claude: true, practice: true, live: true, cues: true, cvs: true, speaking: true, demo: true },
+  features: { claude: true, practice: true, live: true, cues: true, cvs: true, speaking: true, demo: true, passes: false },
   monthlyCapCents: 2000,
 };
 
@@ -155,6 +159,8 @@ export type RecallPersonDetail = RecallPerson & {
   limits: Record<LimitKey, number>;
   /** Millionths of a dollar. */
   costThisMonth: number;
+  /** When their pass ends, if they have one now. */
+  passEndsAt: string | null;
   /** Something they pasted or uploaded could not be sorted. */
   sortingFailed: boolean;
 };
@@ -194,3 +200,32 @@ export type RecallSummary = {
   claude: { state: "on" | "off" | "limit" | "no_key"; lastAt: string | null };
   cvs: { on: boolean; lastAt: string | null };
 };
+
+// ── Passes sold ─────────────────────────────────────────────────────────────
+/** Money is in kobo. Days are UTC, oldest first, and the last one is `today`. */
+export type RecallIncome = {
+  days: Range;
+  today: string;
+  byDay: number[];
+  before: number;
+  buyers: number;
+  /** People with a pass that has not run out. */
+  activePasses: number;
+  byPass: Record<PassDays, { sold: number; kobo: number }>;
+  selling: boolean;
+};
+export const PaymentsQuery = z.object({
+  search: z.string().trim().max(100).default("").catch(""),
+  status: z.enum(PAYMENT_STATUS).optional().catch(undefined),
+  days: z.coerce
+    .number()
+    .refine((n) => (PASS_DAYS as readonly number[]).includes(n))
+    .optional()
+    .catch(undefined),
+  page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10).catch(10),
+});
+/** `person` is null once the account is closed. */
+export type RecallPayment = PassPayment & { person: { id: string; name: string; email: string } | null };
+/** A payment the Owners have not heard of yet. */
+export type PassSold = { reference: string; payer: string; days: PassDays; amountKobo: number; paidAt: string };

@@ -21,7 +21,8 @@ import { Database, iso, type Q } from "../database/database.js";
 import { ApiProblem } from "../problem.js";
 import { readSettings } from "../settings.js";
 
-export type Account = { id: string; email: string; name: string; isDemo: boolean };
+/** `tester`: an admin let them in, so they use everything without a pass. */
+export type Account = { id: string; email: string; name: string; isDemo: boolean; tester: boolean };
 type WithAccount = Request & { account?: Account; sessionHash?: string };
 export const SESSION_DAYS = 30;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -144,7 +145,7 @@ export class AuthService implements OnApplicationBootstrap {
       // Checked every time, so removing someone, or closing Recall to a test again, works at once.
       if (!r.is_demo && !mayEnter((await readSettings(q)).settings.who, r.status)) return null;
       if (r.stale) await q.query("update accounts set last_seen_at = now() where id = $1", [r.id]);
-      return { id: r.id, email: r.email, name: r.name, isDemo: r.is_demo };
+      return { id: r.id, email: r.email, name: r.name, isDemo: r.is_demo, tester: r.status === "free" };
     });
   }
 

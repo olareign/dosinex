@@ -24,6 +24,8 @@ export const CallInput = z.object({
   company: text(160).default(""),
   about: text(20_000).default(""),
   allowed: z.literal(true, "Tick this once you have checked"),
+  /** The made-up call on the start screen. */
+  sample: z.boolean().default(false),
 });
 export type CallInput = z.infer<typeof CallInput>;
 
@@ -56,6 +58,10 @@ export const EndCallInput = z.object({
   lines: z.array(CallLine).max(CALL_MOST_LINES),
 });
 export type EndCallInput = z.infer<typeof EndCallInput>;
+/** Sent every half minute while listening, so the time is counted even if the page is closed. */
+export const BeatInput = EndCallInput.pick({ seconds: true });
+/** null: nothing is being counted. */
+export type BeatReply = { secondsLeft: number | null };
 
 const Point = z.object({ title: z.string(), detail: z.string() });
 export const Remarks = z.object({
@@ -80,6 +86,7 @@ export type CallSummary = {
 };
 export type Call = CallSummary & {
   about: string;
+  sample: boolean;
   moments: CallMoment[];
   remarks: Remarks | null;
   remarksBy: Writer | null;

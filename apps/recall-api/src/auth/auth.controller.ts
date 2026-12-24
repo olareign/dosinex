@@ -27,7 +27,7 @@ export class AuthController {
   }
   @BeforeSignIn() @Get("open") async open(): Promise<OpenDoor> {
     const [demo, saved] = await Promise.all([this.demo.isOpen(), this.settings.read()]);
-    return { demo, passes: saved.settings.passes };
+    return { demo, passes: saved.settings.passes, selling: saved.settings.features.passes };
   }
   @BeforeSignIn() @Post("auth/demo") enterDemo() {
     return this.demo.enter();
