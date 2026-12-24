@@ -81,6 +81,10 @@ export function AddHistory({ prompt }: { prompt: string }) {
               </span>
               <h2 id="s2">Bring the answer back</h2>
             </div>
+            <p className="mut">
+              The answer comes in one box. Press <b>Copy</b> at the top of that box, then paste it here. If there is no
+              box, ask it: “Put that in one code block.”
+            </p>
             <div className="field">
               <label htmlFor="source">Where is it from?</label>
               <select
@@ -95,11 +99,11 @@ export function AddHistory({ prompt }: { prompt: string }) {
               </select>
             </div>
             <Field
-              label="The whole answer"
+              label="What you copied"
               name="text"
               area
               rows={8}
-              placeholder="Paste everything it wrote"
+              placeholder="Paste it here"
               value={text}
               max={PASTE_MAX}
               onChange={(v) => {

@@ -53,6 +53,15 @@ describe("pasting what an AI app wrote", () => {
     });
   });
 
+  it("reads the same history when the marks around the copy box come along", async () => {
+    await paste(ada);
+    const plain = (await items(ada)).items.map((i) => [i.kind, i.title, i.body]).sort();
+    await paste(ben, `Press Copy on this box, then paste it into Recall.\n\n\`\`\`markdown\r\n${HISTORY}\n\`\`\``);
+    const boxed = (await items(ben)).items.map((i) => [i.kind, i.title, i.body]).sort();
+    expect(boxed).toEqual(plain);
+    expect(JSON.stringify(boxed)).not.toMatch(/`{3}|Press Copy/);
+  });
+
   it("marks what the AI guessed as something to check", async () => {
     await paste(ada);
     const { items: list } = await items(ada);

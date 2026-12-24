@@ -87,7 +87,7 @@ test("history is sorted, and only what is kept is used", async ({ page }) => {
   await page.getByRole("button", { name: "Sort my history" }).click();
   await expect(page.getByText("This is too short to use")).toBeVisible();
   await page
-    .getByLabel("The whole answer")
+    .getByLabel("What you copied")
     .fill(
       "## 4. Decisions and problems\n### The warehouse label printer kept failing\nThe label printer failed every Monday. I found the paper size was wrong and fixed the setting. It has worked since.\nSource: I told you\n",
     );

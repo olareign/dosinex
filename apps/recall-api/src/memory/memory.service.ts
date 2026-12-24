@@ -34,6 +34,9 @@ const toImport = (r: Row): ImportRecord => ({
 });
 const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 
+/** Someone who selects by hand may bring along the marks that draw the AI app's copy box. They are not their history. */
+const withoutBox = (text: string) => text.replace(/^[ \t]*(`{3,}|~{3,})[ \t]*[\w-]*[ \t]*\r?\n?/gm, "");
+
 @Injectable()
 export class MemoryService {
   constructor(
@@ -45,7 +48,7 @@ export class MemoryService {
 
   async paste(me: Account, body: unknown): Promise<ImportResult> {
     const { text, source } = read(PasteInput, body);
-    return this.queue(me, "paste", source, text.replaceAll("\0", ""));
+    return this.queue(me, "paste", source, withoutBox(text.replaceAll("\0", "")));
   }
   async file(me: Account, body: unknown): Promise<ImportResult> {
     const parsed = FileInput.safeParse(body);
