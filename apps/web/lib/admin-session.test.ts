@@ -111,6 +111,36 @@ describe("getting in", () => {
     expect(await currentAdmin()).toBeNull();
   });
 
+  it("remembers a browser through signing out, and asks a different browser for the code", async () => {
+    const codes = (await join()).backupCodes!;
+    const password = () => access.passwordAction({}, form({ email: "ada@example.com", password: PASSWORD }));
+    jar.clear();
+    expect(await goesTo(password())).toBe("/admin/code");
+    expect(await goesTo(access.codeAction({}, form({ backup: codes[0]!, remember: "on" })))).toBe("/admin");
+    const cookie = jar.get("dosinex-admin-device")!;
+    expect(cookie.options).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
+
+    await goesTo(access.signOutAdminAction());
+    expect(await currentAdmin()).toBeNull();
+    expect(await access.passwordAction({}, form({ email: "ada@example.com", password: "nope" }))).toHaveProperty(
+      "error",
+    );
+    expect(await currentAdmin()).toBeNull();
+    expect(await goesTo(password())).toBe("/admin");
+    expect(await currentAdmin()).toMatchObject({ email: "ada@example.com" });
+
+    jar.clear();
+    expect(await goesTo(password())).toBe("/admin/code");
+  });
+
+  it("does not remember a browser when the box is unticked", async () => {
+    const codes = (await join()).backupCodes!;
+    jar.clear();
+    await goesTo(access.passwordAction({}, form({ email: "ada@example.com", password: PASSWORD })));
+    await goesTo(access.codeAction({}, form({ backup: codes[0]! })));
+    expect(jar.has("dosinex-admin-device")).toBe(false);
+  });
+
   it("does not count the password alone as signed in", async () => {
     await join();
     jar.clear();

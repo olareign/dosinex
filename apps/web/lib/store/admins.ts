@@ -122,6 +122,9 @@ export function adminAccountStore(db: () => Db) {
        ), ended as (
          update admin_sessions s set ended_at = ${p(2)}::timestamptz from changed c
          where ${opts.endSessions} and s.admin_id = c.id and s.ended_at is null returning 1
+       ), forgotten as (
+         update admin_devices d set ended_at = ${p(2)}::timestamptz from changed c
+         where ${opts.endSessions} and d.admin_id = c.id and d.ended_at is null returning 1
        ), dropped as (
          update admin_challenges h set used_at = ${p(2)}::timestamptz from changed c
          where ${opts.endSessions} and h.admin_id = c.id and h.used_at is null returning 1
@@ -241,7 +244,7 @@ export function adminAccountStore(db: () => Db) {
       return rows[0] ? toRecord(rows[0]) : null;
     },
     /**
-     * Uses a link to set a password. Every session, half-finished sign-in and other link of that admin ends with it.
+     * Uses a link to set a password. Every session, remembered browser, half-finished sign-in and other link of that admin ends with it.
      * Null when the link was already used, has expired, or the account is disabled.
      */
     async redeemLink(
@@ -262,6 +265,9 @@ export function adminAccountStore(db: () => Db) {
          ), ended as (
            update admin_sessions s set ended_at = $4::timestamptz from used u
            where s.admin_id = u.admin_id and s.ended_at is null returning 1
+         ), forgotten as (
+           update admin_devices d set ended_at = $4::timestamptz from used u
+           where d.admin_id = u.admin_id and d.ended_at is null returning 1
          ), dropped as (
            update admin_challenges h set used_at = $4::timestamptz from used u
            where h.admin_id = u.admin_id and h.used_at is null returning 1
@@ -338,6 +344,10 @@ export function adminAccountStore(db: () => Db) {
           params: [now.toISOString()],
         },
         {
+          text: "delete from admin_devices where expires_at < $1::timestamptz",
+          params: [now.toISOString()],
+        },
+        {
           text: "delete from admin_attempts where last_at < $1::timestamptz - interval '1 day'",
           params: [now.toISOString()],
         },
@@ -368,17 +378,41 @@ export function adminAccountStore(db: () => Db) {
     /**
      * The last step of signing in: spends the challenge and the code, opens the session and writes history, all or
      * nothing. False when the code (or this challenge) was already used, or the account was disabled meanwhile.
+     * A remembered browser (`deviceHash`) stands in for the code, never for the password that made the challenge.
+     * `remember` adds this browser to the remembered ones.
      */
     async finishSignIn(
-      s: { challengeHash: string; sessionHash: string; expiresAt: Date; by: { step: number } | { backupHash: string } },
+      s: {
+        challengeHash: string;
+        sessionHash: string;
+        expiresAt: Date;
+        by: { step: number } | { backupHash: string } | { deviceHash: string };
+        remember?: { deviceHash: string; expiresAt: Date };
+      },
       now: Date,
     ): Promise<boolean> {
-      const withStep = "step" in s.by;
+      const { by } = s;
+      const withStep = "step" in by;
+      const proof = withStep
+        ? { sql: "", value: by.step, detail: "Signed in" }
+        : "backupHash" in by
+          ? {
+              sql: `code as (update admin_backup_codes b set used_at = $4::timestamptz from h
+                    where b.admin_id = h.admin_id and b.code_hash = $5 and b.used_at is null returning b.admin_id),`,
+              value: by.backupHash,
+              detail: "Signed in with a backup code",
+            }
+          : {
+              sql: `code as (select d.admin_id from admin_devices d join h on h.admin_id = d.admin_id
+                    where d.token_hash = $5 and d.ended_at is null and d.expires_at > $4::timestamptz),`,
+              value: by.deviceHash,
+              detail: "Signed in on a remembered browser",
+            };
       const rows = await db().query(
         `with h as (
            select admin_id from admin_challenges
            where token_hash = $1 and purpose = 'code' and used_at is null and expires_at > $4::timestamptz for update
-         ), ${withStep ? "" : "code as (update admin_backup_codes b set used_at = $4::timestamptz from h where b.admin_id = h.admin_id and b.code_hash = $5 and b.used_at is null returning b.admin_id),"}
+         ), ${proof.sql}
          a as (
            update admins a set last_sign_in_at = $4::timestamptz ${withStep ? ", totp_last_step = $5::bigint" : ""}
            from ${withStep ? "h" : "code h"}
@@ -389,9 +423,15 @@ export function adminAccountStore(db: () => Db) {
          ), opened as (
            insert into admin_sessions (token_hash, admin_id, created_at, expires_at)
            select $2, a.id, $4::timestamptz, $3::timestamptz from a returning 1
-         ), logged as (
-           ${LOG} select $4::timestamptz, a.id, a.name, a.email, 'sign_in',
-                  '${withStep ? "Signed in" : "Signed in with a backup code"}', '' from a returning 1
+         ), ${
+           s.remember
+             ? `remembered as (
+           insert into admin_devices (token_hash, admin_id, created_at, expires_at)
+           select $6, a.id, $4::timestamptz, $7::timestamptz from a returning 1
+         ),`
+             : ""
+         } logged as (
+           ${LOG} select $4::timestamptz, a.id, a.name, a.email, 'sign_in', '${proof.detail}', '' from a returning 1
          )
          select 1 from opened`,
         [
@@ -399,7 +439,8 @@ export function adminAccountStore(db: () => Db) {
           s.sessionHash,
           s.expiresAt.toISOString(),
           now.toISOString(),
-          "step" in s.by ? s.by.step : s.by.backupHash,
+          proof.value,
+          ...(s.remember ? [s.remember.deviceHash, s.remember.expiresAt.toISOString()] : []),
         ],
       );
       return rows.length > 0;
@@ -522,8 +563,8 @@ export function adminAccountStore(db: () => Db) {
     // ── History ───────────────────────────────────────────────────────────
 
     /**
-     * Swaps the password hash only if it is still the one that was checked, ends every other session, voids unused
-     * sign-in steps and email links, and writes history, all in one statement.
+     * Swaps the password hash only if it is still the one that was checked, ends every other session, forgets
+     * every remembered browser, voids unused sign-in steps and email links, and writes history, all in one statement.
      */
     async changePassword(
       p: { id: string; from: string; to: string },
@@ -537,6 +578,9 @@ export function adminAccountStore(db: () => Db) {
          ), ended as (
            update admin_sessions s set ended_at = $5::timestamptz from changed c
            where s.admin_id = c.id and s.token_hash <> $4 and s.ended_at is null returning 1
+         ), forgotten as (
+           update admin_devices d set ended_at = $5::timestamptz from changed c
+           where d.admin_id = c.id and d.ended_at is null returning 1
          ), dropped as (
            update admin_challenges h set used_at = $5::timestamptz from changed c
            where h.admin_id = c.id and h.used_at is null returning 1
