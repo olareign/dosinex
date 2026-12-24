@@ -165,7 +165,16 @@ describe("answering", () => {
       practices: 1,
       toCheck: 4,
       recent: [{ covered: 4 }],
-      parts: [{ average: 4 }],
+      parts: [{ average: 4, practiceId: p.id }],
+      covered: { answers: 1, problem: 1, did: 1, result: 1, after: 1 },
+      storiesWithCues: 0,
+    });
+    expect((await ada.get("/v1/home")).body.practisedAt).toHaveLength(1);
+    // Another person's page knows nothing of it.
+    expect((await ben.get("/v1/home")).body).toMatchObject({
+      practisedAt: [],
+      parts: [],
+      covered: { answers: 0, problem: 0, did: 0, result: 0, after: 0 },
     });
   });
 });

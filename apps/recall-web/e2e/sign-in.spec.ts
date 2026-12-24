@@ -31,7 +31,7 @@ test("an invited person signs in through Dosinex, shares a CV, stops and leaves"
   await page.getByLabel("Also delete what came from it").check();
   await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
   await expect(page.getByRole("button", { name: "Stop sharing" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Sign out" }).click();
   await page.goto("/home");
   await expect(page.getByText("You are signed out")).toBeVisible();
 

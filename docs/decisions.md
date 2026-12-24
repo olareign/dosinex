@@ -228,3 +228,6 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Public pages | `/` and `/pricing` are the landing pages and `/sign-in` is the way in. Someone already signed in goes straight to the app | Owner asked for its own landing page |
 | Sample quotes | Shown with a "Sample" label on staging, never when `DOSINEX_URL` is dosinex.com | No invented testimonials |
 | Prices on the pages | Read from the admin settings, kept for five minutes, with the shipped prices while the API wakes up | One place to change a price |
+| Recall home | Uses the whole width. Shows stories with cues, the story parts answers cover, a progress line, practice days and recent answers, all from the person's own records | Owner asked for a fuller dashboard, with two reference designs |
+| Progress line | Counts finished practices only, up to twelve | One weak answer in a practice still open made the line fall |
+| Side menu | Grouped, with the number of items to check. On a laptop it folds to icons and the choice is kept on that device; on a tablet and phone it opens over the page | Owner asked for it to follow the Dosinex menu |

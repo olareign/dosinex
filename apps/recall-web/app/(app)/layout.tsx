@@ -1,10 +1,11 @@
+import type { MemoryCounts } from "@dosinex/recall";
 import { Shell } from "@/components/shell";
-import { requirePerson } from "@/lib/session";
+import { load, requirePerson } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await requirePerson();
+  const [me, counts] = await Promise.all([requirePerson(), load<MemoryCounts>("/v1/memory/counts")]);
   return (
-    <Shell name={me.name} isDemo={me.isDemo}>
+    <Shell name={me.name} isDemo={me.isDemo} toCheck={counts.waiting}>
       {children}
     </Shell>
   );

@@ -94,7 +94,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     const stories = await this.memory.items(me, { state: "kept", kind: "story", pageSize: 50 });
     for (const s of stories.items.slice(0, 2)) await this.cues.fromItem(me, { itemId: s.id });
 
-    const ages = [9, 4, 0];
+    const ages = [18, 13, 9, 4, 0];
     for (const [n, job] of DEMO_JOBS.entries()) {
       const p = await this.practices.create(me, { key: `seed-${randomUUID()}`, ...job });
       const answers = DEMO_ANSWERS[n] ?? [];
