@@ -4,7 +4,15 @@ import { ADMIN_PASSWORD_MIN, AdminCode, AdminEmail, AdminPassword } from "@dosin
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { auth, endSession, openSession, rememberStep, stepToken } from "@/lib/admin-session";
+import {
+  auth,
+  deviceToken,
+  endSession,
+  openSession,
+  rememberDevice,
+  rememberStep,
+  stepToken,
+} from "@/lib/admin-session";
 import { allowLoginAttempt, allowResetRequest, clientIp } from "@/lib/ratelimit";
 import type { TurnstileAction } from "@/lib/turnstile-actions";
 import { turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
@@ -46,6 +54,12 @@ export async function passwordAction(_prev: AccessState, form: FormData): Promis
     return result.reason === "paused"
       ? { pausedUntil: result.until, email: typed }
       : { error: "That email and password don't match. Check both and try again.", email: typed };
+  const device = result.purpose === "code" ? await deviceToken() : null;
+  const known = device ? await service.knownBrowser(result.challengeToken, device) : null;
+  if (known) {
+    await openSession(known.sessionToken, known.expiresAt);
+    redirect("/admin");
+  }
   await rememberStep(result.challengeToken);
   redirect(result.purpose === "setup" ? "/admin/setup" : "/admin/code");
 }
@@ -64,6 +78,7 @@ export async function codeAction(_prev: AccessState, form: FormData): Promise<Ac
   const result = await service.code(
     token,
     backup ? { backup: text(form, "backup").slice(0, 40) } : { app: app.success ? app.data : "" },
+    form.get("remember") === "on",
   );
   if (!result.ok) {
     if (result.reason === "paused") return { pausedUntil: result.until };
@@ -76,6 +91,7 @@ export async function codeAction(_prev: AccessState, form: FormData): Promise<Ac
     };
   }
   await openSession(result.sessionToken, result.expiresAt);
+  if (result.device) await rememberDevice(result.device);
   redirect("/admin");
 }
 

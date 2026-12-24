@@ -193,6 +193,8 @@ sign-in page (`/admin/login`), cookie and sessions. There is no sign-up. Being a
 
 - **Getting in:** an emailed invitation (works once, 24 hours) to choose a password, then an authenticator app and ten one-use
   backup codes. Sessions end after 8 hours, and at once when an admin is disabled. Risky actions ask for a fresh code.
+- **Remembered browsers** (`admin_devices`, migration `0017`): after a correct code, a browser can skip the code for 30 days. The
+  password is still asked for. A new password, disabling the admin or resetting their two-step sign-in forgets every browser.
 - **Roles** (`packages/shared/src/admin.ts`, checked on the server for every page and action):
 
   | Role    | Can do                                                                                            |

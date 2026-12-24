@@ -135,6 +135,7 @@ export function CodeStep() {
   const [state, action] = useActionState<AccessState, FormData>(codeAction, {});
   const [backup, setBackup] = useState(false);
   const [code, setCode] = useState("");
+  const [remember, setRemember] = useState(true);
   const [seen, setSeen] = useState(state);
   // A wrong code is cleared, so the next one can be typed straight away.
   if (seen !== state) {
@@ -176,6 +177,21 @@ export function CodeStep() {
         </>
       )}
       <Problem>{state.error}</Problem>
+      <div>
+        <label className="aa-check">
+          <input
+            type="checkbox"
+            name="remember"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            aria-describedby="remember-note"
+          />
+          Don’t ask for a code here for 30 days
+        </label>
+        <p id="remember-note" className="aa-small">
+          Untick this on a shared computer. You’ll still need your password.
+        </p>
+      </div>
       <Turnstile siteKey={TURNSTILE_SITE_KEY} action="admin-code" resetKey={state} />
       <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       {backup && <p className="aa-small">Lost those too? Ask an Owner to reset your two-step sign-in.</p>}

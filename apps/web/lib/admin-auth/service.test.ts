@@ -3,7 +3,7 @@ import { db } from "../db";
 import { adminAccounts } from "../store";
 import type { Actor } from "../store/admins";
 import { adminKeys, hashToken, newBackupCodes, normaliseBackupCode, open, seal } from "./secrets";
-import { adminAuth, SESSION_MS } from "./service";
+import { adminAuth, DEVICE_MS, SESSION_MS } from "./service";
 import { codeAt, stepAt } from "./totp";
 
 const keys = adminKeys("k".repeat(40));
@@ -226,6 +226,116 @@ describe("signing in", () => {
     expect(await use("nonsense")).toEqual({ ok: false, reason: "wrong" });
     expect(await use(backupCodes[1]!)).toMatchObject({ ok: true });
     expect(await details()).toContain("Signed in with a backup code");
+  });
+});
+
+describe("a remembered browser", () => {
+  const password = async (email: string, typed = PASSWORD) => {
+    const first = await auth.password(email, typed);
+    if (!first.ok) throw new Error(`password: ${first.reason}`);
+    return first.challengeToken;
+  };
+  /** Signs in with a code and asks for this browser to be remembered. */
+  async function remember(email: string) {
+    const done = await auth.code(await password(email), { app: await appCode(email) }, true);
+    if (!done.ok || !done.device) throw new Error("not remembered");
+    pass(MIN);
+    return done.device.token;
+  }
+
+  it("skips the code for 30 days, then asks again, however often it was used", async () => {
+    await join("ada@example.com");
+    const device = await remember("ada@example.com");
+    pass(DEVICE_MS - 2 * MIN);
+    const known = await auth.knownBrowser(await password("ada@example.com"), device);
+    expect(known).toMatchObject({ ok: true });
+    expect(await live(known!.sessionToken)).toBe(true);
+    expect(await details()).toContain("Signed in on a remembered browser");
+    pass(MIN);
+    expect(await auth.knownBrowser(await password("ada@example.com"), device)).toBeNull();
+  });
+
+  it("is only remembered when asked", async () => {
+    await join("ada@example.com");
+    expect(await signIn("ada@example.com")).not.toHaveProperty("device");
+    expect(await db().query("select 1 from admin_devices")).toHaveLength(0);
+  });
+
+  it("never replaces the password: a challenge is needed, and each works once", async () => {
+    await join("ada@example.com");
+    const device = await remember("ada@example.com");
+    expect(await auth.knownBrowser("made-up", device)).toBeNull();
+    const challenge = await password("ada@example.com");
+    const both = await Promise.all([auth.knownBrowser(challenge, device), auth.knownBrowser(challenge, device)]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("belongs to one admin, and leaves the code step open when it does not match", async () => {
+    await join("ada@example.com");
+    await join("bisi@example.com", "manager");
+    const device = await remember("ada@example.com");
+    const challenge = await password("bisi@example.com");
+    expect(await auth.knownBrowser(challenge, device)).toBeNull();
+    expect(await auth.code(challenge, { app: await appCode("bisi@example.com") })).toMatchObject({ ok: true });
+  });
+
+  it("stores only a hash", async () => {
+    await join("ada@example.com");
+    const device = await remember("ada@example.com");
+    const rows = await db().query<{ token_hash: string }>("select * from admin_devices");
+    expect(JSON.stringify(rows)).not.toContain(device);
+    expect(rows[0]!.token_hash).toBe(hashToken(device));
+  });
+
+  const log = { action: "test", detail: "Changed something" };
+  it("is forgotten when the password is changed or reset", async () => {
+    const { admin, sessionToken } = await join("ada@example.com");
+    const first = await remember("ada@example.com");
+    const changed = await auth.changePassword(admin, {
+      current: PASSWORD,
+      next: "a second long password",
+      code: await appCode("ada@example.com"),
+      keepSessionHash: hashToken(sessionToken),
+    });
+    expect(changed).toEqual({ ok: true });
+    expect(await auth.knownBrowser(await password("ada@example.com", "a second long password"), first)).toBeNull();
+
+    pass(MIN);
+    const again = await auth.code(
+      await password("ada@example.com", "a second long password"),
+      { app: await appCode("ada@example.com") },
+      true,
+    );
+    if (!again.ok || !again.device) throw new Error("not remembered");
+    await auth.forgot("ada@example.com");
+    await auth.choosePassword(lastToken(), "reset", "a third long password");
+    const after = await password("ada@example.com", "a third long password");
+    expect(await auth.knownBrowser(after, again.device.token)).toBeNull();
+  });
+
+  it("is forgotten when an Owner disables the admin or resets their two-step sign-in", async () => {
+    const owner = await join("owner@example.com");
+    const bisi = await join("bisi@example.com", "manager");
+    const first = await remember("bisi@example.com");
+    await store.disable(bisi.admin.id, owner.admin, log, clock);
+    await store.enable(bisi.admin.id, owner.admin, log, clock);
+    expect(await auth.knownBrowser(await password("bisi@example.com"), first)).toBeNull();
+
+    const second = await remember("bisi@example.com");
+    await store.resetTwoStep(bisi.admin.id, owner.admin, log, clock);
+    expect(await auth.knownBrowser(await password("bisi@example.com"), second)).toBeNull();
+    const devices = await db().query("select 1 from admin_devices where admin_id = $1 and ended_at is null", [
+      bisi.admin.id,
+    ]);
+    expect(devices).toHaveLength(0);
+  });
+
+  it("survives a role change", async () => {
+    const owner = await join("owner@example.com");
+    const bisi = await join("bisi@example.com", "manager");
+    const device = await remember("bisi@example.com");
+    await store.setRole(bisi.admin.id, "support", owner.admin, log, clock);
+    expect(await auth.knownBrowser(await password("bisi@example.com"), device)).toMatchObject({ ok: true });
   });
 });
 
