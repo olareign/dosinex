@@ -190,6 +190,7 @@ test("the menu folds away, comes back, and marks where you are", async ({ page }
 
 test("home shows progress, and a point on the line opens its practice", async ({ page }) => {
   await demo(page);
+  await page.goto("/practice");
   await expect(page.getByRole("region", { name: "Stories ready to tell" })).toContainText("2 of 3");
   await expect(page.getByRole("region", { name: "What your answers cover" })).toContainText("What you learned");
   await page.getByRole("link", { name: "Backend engineer: 1 of 4" }).click();

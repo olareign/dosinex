@@ -3,7 +3,9 @@ import { SkipThrottle } from "@nestjs/throttler";
 import { type Home, type Me as MeView, PARTS, type Remarks } from "@dosinex/recall";
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
+import { CallsService } from "../calls/calls.service.js";
 import { Database, iso } from "../database/database.js";
+import { planNow } from "../passes/passes.service.js";
 import { Providers } from "../providers.js";
 import { SettingsService } from "../settings.js";
 
@@ -13,6 +15,7 @@ export class HomeController {
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
     @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(CallsService) private readonly calls: CallsService,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
@@ -24,6 +27,7 @@ export class HomeController {
     const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
     return {
       name: me.name,
+      plan: await this.db.as(me.id, (q) => planNow(q, me)),
       email: me.isDemo ? "" : me.email,
       isDemo: me.isDemo,
       ai: (await this.providers.brain(me)).writer === "ai",
@@ -135,6 +139,7 @@ export class HomeController {
           href: "/memory?state=kept&kind=story",
         });
       return {
+        ...(await this.calls.home(q, me)),
         practices: n!.practices,
         stories: n!.stories,
         saved: n!.saved,

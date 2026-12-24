@@ -19,6 +19,12 @@ export function dollars(micros: number, cents = true): string {
   if (cents && d > 0 && d < 0.01) return "under $0.01";
   return `$${d.toLocaleString("en", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`;
 }
+/** "₦4,500", "₦25k", "₦1.2m": short enough for an axis. */
+export function shortNaira(naira: number): string {
+  const short = (n: number, end: string) => `₦${Number(n.toFixed(1))}${end}`;
+  if (naira >= 1_000_000) return short(naira / 1_000_000, "m");
+  return naira >= 10_000 ? short(naira / 1000, "k") : `₦${count(naira)}`;
+}
 export const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 
 export function compared(now: number, before: number, range: Range): { text: string; tone: "up" | "down" | "same" } {

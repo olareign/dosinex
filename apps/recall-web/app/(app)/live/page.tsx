@@ -1,8 +1,10 @@
-import type { CallSummary, MemoryCounts, Page } from "@dosinex/recall";
+import type { CallSummary, MemoryCounts, Page, PlannedCall } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CallSetup } from "@/components/call-setup";
+import { PlanCall } from "@/components/planned";
 import { Pager } from "@/components/pager";
+import { When } from "@/components/stage";
 import { Day } from "@/components/ui";
 import { load, requirePerson } from "@/lib/session";
 
@@ -11,9 +13,10 @@ export const metadata: Metadata = { title: "Live call" };
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const { page } = await searchParams;
   const { features } = await requirePerson();
-  const [past, counts] = await Promise.all([
+  const [past, counts, planned] = await Promise.all([
     load<Page<CallSummary>>(`/v1/calls?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
+    load<PlannedCall[]>("/v1/calls/planned"),
   ]);
   return (
     <>
@@ -60,6 +63,38 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           </section>
         </div>
       </div>
+      {features.live && (
+        <section className="card stack" aria-labelledby="ahead" style={{ marginTop: 18 }}>
+          <div className="row">
+            <h2 id="ahead">Calls coming up</h2>
+            <PlanCall />
+          </div>
+          {planned.length ? (
+            <ul className="rows">
+              {planned.map((c) => (
+                <li key={c.id} className="row">
+                  <div>
+                    <h3 className="wrap">
+                      {c.title}
+                      {c.company && ` with ${c.company}`}
+                    </h3>
+                    <p className="mut small">
+                      <When at={c.plannedFor} />
+                      {c.likely.length > 0 &&
+                        `. A story ready for ${c.likely.filter((q) => q.item).length} of ${c.likely.length} likely questions`}
+                    </p>
+                  </div>
+                  <Link className="btn" href={`/live/${c.id}`}>
+                    Open
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mut">Add your next interview and Recall works out what they are likely to ask.</p>
+          )}
+        </section>
+      )}
       {past.total > 0 && (
         <section className="card stack" aria-labelledby="past" style={{ marginTop: 18 }}>
           <h2 id="past">Your calls</h2>

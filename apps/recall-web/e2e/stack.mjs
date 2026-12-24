@@ -49,6 +49,7 @@ SILENCE.writeUInt32LE(1600, 40);
 
 // Dosinex: signs in whoever the test says (/as, or a "visitor" cookie when tests run side by side), then answers Recall's questions about their CVs.
 let visitor = "ada@example.com";
+const paid = new Map();
 const passwords = new Map([["gina@example.com", "correct horse"]]);
 createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
@@ -83,6 +84,24 @@ createServer((req, res) => {
       if (account === "sign-up") passwords.set(email, password);
       const right = passwords.get(email) === password;
       json(200, { pass: right ? signToken({ aud: "recall-handoff", sub: email, name, state, secret: shared }) : null });
+    });
+  }
+  // Paystack, by way of Dosinex: it opens a page, and the money has arrived the first time anyone asks.
+  if (url.pathname.startsWith("/v1/recall/payments")) {
+    let sent = "";
+    req.on("data", (d) => (sent += d));
+    return req.on("end", () => {
+      const { reference, amountKobo, back } = JSON.parse(sent);
+      if (url.pathname.endsWith("/check"))
+        return json(200, {
+          status: "success",
+          amountKobo: paid.get(reference),
+          currency: "NGN",
+          reference,
+          providerId: "1",
+        });
+      paid.set(reference, amountKobo);
+      json(200, { url: `https://checkout.paystack.test/?back=${encodeURIComponent(back)}` });
     });
   }
   if (url.pathname === "/v1/recall/me/cvs")

@@ -1,5 +1,5 @@
 import type { CallKind, CallLine, HelpLine, Remarks } from "@dosinex/recall";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Brain, HelpAsk } from "../brain/brain.js";
 import { ClaudeBrain, type ClaudeClient } from "../brain/claude-brain.js";
 import { checkHelp, checkRemarks } from "../brain/guard.js";
@@ -131,6 +131,106 @@ describe("a live call", () => {
     expect((await h.admin().put("/v1/admin/settings", { settings: off, version })).status).toBe(200);
     expect((await ada.post("/v1/calls", start())).body.code).toBe("PAUSED");
     expect((await ada.get("/v1/me")).body.features.live).toBe(false);
+  });
+});
+
+describe("a call that is still ahead", () => {
+  const soon = (hours = 24) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const plan = (over: object = {}, who = eve) =>
+    who.post("/v1/calls/planned", { key: key(), kind: "interview", title: "Backend engineer", at: soon(), ...over });
+  let eve: Person;
+  beforeAll(async () => {
+    await h.db.system((q) => q.query("delete from settings"));
+    await h.admin().post("/v1/admin/people", { email: "eve@example.com" });
+    eve = await h.signIn("eve@example.com");
+    await eve.post("/v1/memory/items", {
+      kind: "story",
+      title: STORY,
+      body: "The job ran twice. I stopped the queue.",
+    });
+  });
+  beforeEach(() => h.db.system((q) => q.query("delete from usage_days")));
+
+  it("shows on the home page with what they may ask, and is not a call yet", async () => {
+    const k = key();
+    const [a, b] = await Promise.all([plan({ key: k }), plan({ key: k })]);
+    expect(a.body.id).toBe(b.body.id);
+    expect(a.body.likely.length).toBeGreaterThan(5);
+    const home = (await eve.get("/v1/home")).body;
+    expect(home.next).toMatchObject({ id: a.body.id, title: "Backend engineer" });
+    expect(home.next.likely.filter((q: { item: unknown }) => q.item)).toMatchObject([{ item: { title: STORY } }]);
+    expect(home.gaps.length).toBeGreaterThan(0);
+    expect(home).toMatchObject({ calls: 0, recentCalls: [], open: null });
+    expect((await eve.get("/v1/calls")).body.total).toBe(0);
+  });
+
+  it("closes a gap with the person's own answer, and opens it again when the story goes", async () => {
+    const [question] = (await eve.get("/v1/home")).body.gaps;
+    const answer = { question, title: "Why this job", body: "I have looked after payments for four years." };
+    const item = (await eve.post("/v1/calls/gaps", answer)).body;
+    expect(item).toMatchObject({ state: "kept", kind: "story" });
+    expect((await eve.get("/v1/home")).body.gaps).not.toContain(question);
+    expect((await eve.post("/v1/calls/gaps", answer)).body.code).toBe("ALREADY_THERE");
+    await eve.post(`/v1/memory/items/${item.id}/state`, { state: "removed" });
+    expect((await eve.get("/v1/home")).body.gaps).toContain(question);
+    expect(Object.keys((await eve.post("/v1/calls/gaps", { question })).body.fields)).toEqual(["title", "body"]);
+  });
+
+  it("gives no help before it starts, starts once, and then counts as a call", async () => {
+    const { id } = (await plan()).body;
+    expect((await help(eve, id, { lines: [them(ASKED)] })).status).toBe(409);
+    expect((await eve.post(`/v1/calls/${id}/end`, { seconds: 5, lines: [] })).body.code).toBe("NOT_STARTED");
+    expect((await eve.post(`/v1/calls/${id}/beat`, { seconds: 5 })).body.code).toBe("NOT_STARTED");
+    expect((await eve.post(`/v1/calls/${id}/open`, {})).status).toBe(400);
+    const open = () => eve.post(`/v1/calls/${id}/open`, { allowed: true });
+    const both = await Promise.all([open(), open()]);
+    expect(both.map((r) => r.body.plannedFor)).toEqual([null, null]);
+    expect((await eve.get("/v1/home")).body.open).toMatchObject({ id });
+    expect((await help(eve, id, { lines: [them(ASKED)] })).done).toMatchObject({ basis: "memory" });
+    await eve.post(`/v1/calls/${id}/end`, { seconds: 60, lines: [them(ASKED), me("I stopped the queue that night.")] });
+    const home = (await eve.get("/v1/home")).body;
+    expect(home).toMatchObject({ calls: 1, open: null, helped: { questions: 1, known: 1, seconds: 60 } });
+    expect(home.recentCalls).toMatchObject([{ id, marks: [{ known: true }] }]);
+    expect(home.shows).toMatchObject([{ question: ASKED, item: { title: STORY } }]);
+    expect((await eve.patch(`/v1/calls/${id}`, { at: soon() })).body.code).toBe("STARTED");
+  });
+
+  it("can be moved, practised for once, and deleted", async () => {
+    const { id } = (await plan()).body;
+    const at = soon(48);
+    expect((await eve.patch(`/v1/calls/${id}`, { at })).body.plannedFor).toBe(at);
+    const [a, b] = await Promise.all([eve.post(`/v1/calls/${id}/practice`), eve.post(`/v1/calls/${id}/practice`)]);
+    expect(a.body.id).toBe(b.body.id);
+    expect(a.body.questions.some((q: { item: unknown }) => q.item)).toBe(true);
+    expect((await eve.del(`/v1/calls/${id}`)).status).toBe(204);
+    expect((await eve.get("/v1/calls/planned")).body.map((c: { id: string }) => c.id)).not.toContain(id);
+  });
+
+  it("refuses a time that has passed or is no time, and guesses no questions for a meeting", async () => {
+    for (const at of [soon(-2), soon(24 * 400), "", "tomorrow"])
+      expect((await plan({ at })).body.fields).toHaveProperty("at");
+    expect((await plan({ kind: "other", title: "Client update" })).body.likely).toEqual([]);
+  });
+
+  it("belongs to one person", async () => {
+    const { id } = (await plan()).body;
+    expect((await bola.get("/v1/calls/planned")).body).toEqual([]);
+    expect((await bola.patch(`/v1/calls/${id}`, { at: soon() })).status).toBe(404);
+    expect((await bola.post(`/v1/calls/${id}/open`, { allowed: true })).status).toBe(404);
+    expect((await bola.post(`/v1/calls/${id}/practice`)).status).toBe(404);
+    for (const path of ["planned", "try", "gaps"])
+      expect((await h.as(null).post(`/v1/calls/${path}`)).status).toBe(401);
+  });
+
+  it("shows the help for a typed question without keeping it, up to a daily limit", async () => {
+    const ask = (question: string) => eve.post("/v1/calls/try", { question });
+    const before = (await eve.get("/v1/home")).body.helped;
+    expect((await ask(ASKED)).body).toMatchObject({ basis: "memory", item: { title: STORY } });
+    expect((await ask("Have you ever flown a helicopter?")).body.basis).toBe("none");
+    expect((await eve.get("/v1/home")).body.helped).toEqual(before);
+    expect((await ask("")).status).toBe(400);
+    for (let i = 0; i < 18; i++) await ask(ASKED);
+    expect((await ask(ASKED)).status).toBe(429);
   });
 });
 

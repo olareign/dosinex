@@ -1,8 +1,9 @@
-import type { MemoryCounts, Page, PracticeSummary, Share } from "@dosinex/recall";
+import type { Home, MemoryCounts, Page, PracticeSummary, Share } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Pager } from "@/components/pager";
 import { PracticeSetup, SoundCheck } from "@/components/practice-setup";
+import { Progress } from "@/components/progress";
 import { Day } from "@/components/ui";
 import { load, requirePerson } from "@/lib/session";
 
@@ -11,10 +12,11 @@ export const metadata: Metadata = { title: "Practice" };
 export default async function PracticePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const { page } = await searchParams;
   const { features } = await requirePerson();
-  const [past, counts, shares] = await Promise.all([
+  const [past, counts, shares, home] = await Promise.all([
     load<Page<PracticeSummary>>(`/v1/practices?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
     load<Share[]>("/v1/dosinex/shares"),
+    load<Home>("/v1/home"),
   ]);
   const jobs = shares
     .filter((s) => s.kind === "version" && s.jobTitle)
@@ -55,6 +57,14 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
           </section>
         </div>
       </div>
+      {home.covered.answers > 0 && (
+        <section aria-labelledby="progress" style={{ marginTop: 28 }}>
+          <h2 id="progress" className="sr">
+            How your practice is going
+          </h2>
+          <Progress home={home} />
+        </section>
+      )}
       {past.total > 0 && (
         <section className="card stack" aria-labelledby="past" style={{ marginTop: 18 }}>
           <h2 id="past">Your practices</h2>

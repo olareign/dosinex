@@ -12,6 +12,10 @@ export async function takeVoice(q: Q, me: Pick<Account, "id">, what: "listen" | 
   const { limits } = (await readSettings(q)).settings;
   return count(q, me, what, limits.answer * 2);
 }
+/** Trying a question on the home page. Enough to see what it does, and a stop to anything that runs away. */
+export async function takeTry(q: Q, me: Pick<Account, "id">): Promise<void> {
+  if (!(await count(q, me, "try", 20))) throw usedUp();
+}
 /** Help within calls: far more than anyone needs in the calls they may have, and a stop to anything that runs away. */
 export async function takeHelp(q: Q, me: Pick<Account, "id">): Promise<void> {
   const { limits } = (await readSettings(q)).settings;

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const QUESTIONS = [
   [
     "What happens when my pass ends?",
-    "You can still open your stories, cue words and recordings. You’ll need a new pass to practise again.",
+    "You can still open your stories, cue words and recordings. You’ll need a new pass for live calls and more practices.",
   ],
   [
     "Is this included in Dosinex Pro?",
@@ -40,7 +40,7 @@ export default async function PricingPage() {
         </div>
       }
     >
-      <Prices passes={door.passes} />
+      <Prices passes={door.passes} selling={door.selling} />
       <GoodToKnow items={QUESTIONS} />
     </Frame>
   );

@@ -2,6 +2,8 @@ import { signToken } from "@dosinex/recall/tokens";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 
 // Changes settings everyone shares, so it runs by itself, last (see playwright.config.ts).
+// Both change what everyone sees, so one waits for the other.
+test.describe.configure({ mode: "serial" });
 const settings = "http://localhost:3117/v1/admin/settings";
 const headers = () => ({
   Authorization: `Bearer ${signToken({ aud: "dosinex-admin", sub: "owner@example.com", secret: "x".repeat(40) })}`,
@@ -56,4 +58,40 @@ test("switching things off is said in words, and answers can still be typed", as
   await page.goto("/sign-in");
   await expect(page.getByRole("button", { name: "Continue with Dosinex" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try the demo" })).toBeHidden();
+});
+
+test("someone without a pass is told so, buys one, and sees their live time", async ({ page, request }) => {
+  const sell = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.passes = on;
+    now.settings.who = on ? "anyone" : "test";
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  await sell(true);
+  try {
+    // Paystack's own page: it sends the person straight back.
+    await page.route("https://checkout.paystack.test/**", (r) =>
+      r.fulfill({ status: 302, headers: { Location: new URL(r.request().url()).searchParams.get("back")! } }),
+    );
+    await request.get("http://localhost:3118/as?email=member@example.com");
+    await page.goto("/sign-in");
+    await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+    await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
+    await page.goto("/live");
+    await page.getByLabel("Job title").fill("Product designer");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Go to the call screen" }).click();
+    await expect(page.getByText("Live calls need a pass.")).toBeVisible();
+    await page.getByRole("link", { name: "See passes" }).click();
+    await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
+    await page.getByText("30 days", { exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "Pay ₦23,000" }).click();
+    await expect(page.getByText("Payment received. Your 30-day pass has started.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your pass" })).toContainText("45 h");
+    await page.goto("/home");
+    await expect(page.getByText("Live help left")).toBeVisible();
+  } finally {
+    await sell(false);
+  }
 });

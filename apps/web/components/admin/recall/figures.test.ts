@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recallPeopleQuery, recallRange } from "@/lib/admin-query";
-import { buckets, capUse, compared, dollars, scale } from "./figures";
+import { recallPaymentsQuery, recallPeopleQuery, recallRange } from "@/lib/admin-query";
+import { buckets, capUse, compared, dollars, scale, shortNaira } from "./figures";
 
 describe("Recall's figures", () => {
   it("never shows a small cost as free", () => {
@@ -49,5 +49,16 @@ describe("Recall's figures", () => {
       page: 0,
     });
     expect([recallRange({ days: "7" }), recallRange({ days: "9" }), recallRange({})]).toEqual([7, 30, 30]);
+  });
+  it("shortens naira for an axis", () => {
+    expect([0, 4_500, 25_000, 1_200_000].map(shortNaira)).toEqual(["₦0", "₦4,500", "₦25k", "₦1.2m"]);
+  });
+  it("ignores payment filters it does not know", () => {
+    expect(recallPaymentsQuery({ status: "review", pass: "30", page: "2" })).toMatchObject({
+      status: "review",
+      pass: 30,
+      page: 1,
+    });
+    expect(recallPaymentsQuery({ status: "stolen", pass: "31" })).toMatchObject({ status: undefined, pass: undefined });
   });
 });

@@ -245,6 +245,15 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | What is kept of a call | The questions, the help and the remarks. Not the sound, and not what was said | Other people are on the call |
 | Sound and screens | The person confirms help is allowed before every call. Nothing hides Recall from a shared screen, the small window included | RCL-11 and the owner's decision |
 | Live call limits | 8 calls a person a day (admin can change it), and 50 helps for each | A stop for anything that runs away. Paid live hours come with the passes |
+| Passes | Bought in Recall, charged in naira by Dosinex's one Paystack account. Dollar prices are a guide. Recall asks Dosinex over the signed link and never holds the Paystack key | One account and one webhook to look after |
+| When a pass starts | Only after Paystack confirms the exact amount, once for each reference. Buying again adds days and hours to the pass | A repeated or late message from Paystack cannot give two passes |
+| Live time | Counted while the call screen is open, and never faster than the clock. A pass that ends during a call still covers that call | Nobody is cut off in the middle of an interview |
+| Without a pass | Two practices and the sample call. Memory, stories and cues stay open | People see their own work on the screen before they pay |
+| Selling | The "Selling passes" switch in the admin, off at first. While it is off nothing is counted | Released before the first test payment |
+| Home | Leads with the next call, what help looks like and the questions with no story. Practice figures moved to the Practice page | Owner chose design A: Recall sells live calls |
+| Figure on Home | "Time on calls" in place of the drawn "Time to first reminder" | The speed of a reminder is not measured, so it is not shown |
+| Calls ahead | Written down with a time. Interviews get eight likely questions; other calls get none. A pass is used when the call starts, not when it is written down | A guess about a client meeting would be noise |
+| A name in a question | The simple rules (used in the demo and when the AI is off) offer a story for "Have you used Kafka?" only when the story mentions Kafka | The wrong reminder is worse than none |
 | Reading out | Questions are read in a natural voice, by themselves, until the person turns it off | Closer to a real interview |
 | Feedback | Shown piece by piece while it is written; every piece goes through the same checks as the whole | Owner asked for faster notes |
 | Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |

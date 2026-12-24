@@ -8,6 +8,8 @@ vi.mock("@/lib/billing-api", () => ({
   },
 }));
 
+vi.mock("@/lib/recall-paid", () => ({ settleRecallPass: async (r: string) => r === "rcl_known" }));
+
 const { POST } = await import("./route");
 
 const CHARGE = JSON.stringify({ event: "charge.success", data: { reference: "dsx_1" } });
@@ -52,5 +54,14 @@ describe("POST /api/paystack/webhook (forwards to the API)", () => {
     vi.stubGlobal("fetch", f);
     expect((await post("x".repeat(70 * 1024))).status).toBe(413);
     expect(f).not.toHaveBeenCalled();
+  });
+  it("hands a Recall payment to Recall, and asks Paystack to retry until it has an answer", async () => {
+    const answer = (reference: string) =>
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(Response.json({ state: "recall", reference })));
+    answer("rcl_known");
+    expect((await post(CHARGE)).status).toBe(200);
+    answer("rcl_waiting");
+    expect((await post(CHARGE)).status).toBe(503);
+    expect(state.recorded).toEqual([]);
   });
 });

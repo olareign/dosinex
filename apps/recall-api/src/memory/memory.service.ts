@@ -138,22 +138,24 @@ export class MemoryService {
     return this.db.as(me.id, (q) => this.one(q, me, id));
   }
 
-  async add(me: Account, body: unknown): Promise<Item> {
+  add(me: Account, body: unknown): Promise<Item> {
+    return this.db.as(me.id, (q) => this.addWith(q, me, body));
+  }
+  /** Inside someone else's transaction, so the item and what it was added for are saved together. */
+  async addWith(q: Q, me: Account, body: unknown): Promise<Item> {
     const i = read(ItemInput, body);
-    return this.db.as(me.id, async (q) => {
-      const [row] = await q.query<{ id: string }>(
-        `insert into items (account_id, kind, title, body, organisation, period, origin, origin_label, certainty, state, fingerprint)
-         values ($1, $2, $3, $4, $5, $6, 'typed', 'You', 'told', 'kept', $7)
-         on conflict (account_id, fingerprint) do update set state = 'kept', body = excluded.body, origin = 'typed', origin_label = 'You', certainty = 'told', check_reason = null
-         where items.state = 'removed' returning id`,
-        [me.id, i.kind, i.title, i.body, i.organisation, i.period, fingerprint(i)],
-      );
-      if (!row)
-        throw new ApiProblem(409, "ALREADY_THERE", "You already have an item with this title.", {
-          title: "You already have an item with this title",
-        });
-      return this.one(q, me, row.id);
-    });
+    const [row] = await q.query<{ id: string }>(
+      `insert into items (account_id, kind, title, body, organisation, period, origin, origin_label, certainty, state, fingerprint)
+       values ($1, $2, $3, $4, $5, $6, 'typed', 'You', 'told', 'kept', $7)
+       on conflict (account_id, fingerprint) do update set state = 'kept', body = excluded.body, origin = 'typed', origin_label = 'You', certainty = 'told', check_reason = null
+       where items.state = 'removed' returning id`,
+      [me.id, i.kind, i.title, i.body, i.organisation, i.period, fingerprint(i)],
+    );
+    if (!row)
+      throw new ApiProblem(409, "ALREADY_THERE", "You already have an item with this title.", {
+        title: "You already have an item with this title",
+      });
+    return this.one(q, me, row.id);
   }
   /** Putting an item in your own words is also saying it is true, so it is kept. */
   async edit(me: Account, id: string, body: unknown): Promise<Item> {

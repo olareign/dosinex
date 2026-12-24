@@ -1,21 +1,26 @@
 "use server";
 
 import type {
+  BeatReply,
   Call,
+  CallHelp,
   CallInput,
   Cue,
   DosinexCvs,
   EndCallInput,
+  GapInput,
   ImportRecord,
   ImportResult,
   Item,
+  PlanCallInput,
   Practice,
   SessionStart,
+  SettleState,
   ShareResult,
 } from "@dosinex/recall";
 import { FILE_MAX_BYTES } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, ApiError, ASK, cookieOptions, SESSION, STATE } from "./api";
 import { env } from "./env";
@@ -196,10 +201,42 @@ export async function deleteCue(cueId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/cues/${id(cueId)}`, { method: "DELETE" }));
 }
 
+// ── Passes ──────────────────────────────────────────────────
+
+/** Opens Paystack's page. The person comes back to /plan, on the address they are using now. */
+export async function buyPass(key: string, days: number): Promise<Result<{ url: string }>> {
+  const h = await headers();
+  const host = h.get("host") ?? "";
+  const site = `${host.startsWith("localhost") ? "http" : "https"}://${host}`;
+  return run(() => post("/v1/plan/buy", { key, days, site }), false);
+}
+export async function settlePass(reference: string): Promise<Result<SettleState>> {
+  return run(() => post("/v1/plan/settle", { reference }));
+}
+
 // ── Calls ───────────────────────────────────────────────────────────────────
 
 export async function startCall(input: CallInput): Promise<Result<Call>> {
   return run(() => post("/v1/calls", input), false);
+}
+export async function planCall(input: Omit<PlanCallInput, "about"> & { about: string }): Promise<Result<Call>> {
+  return run(() => post("/v1/calls/planned", input));
+}
+export async function moveCall(callId: string, at: string): Promise<Result<Call>> {
+  return run(() => api<Call>(`/v1/calls/${id(callId)}`, { method: "PATCH", body: { at } }));
+}
+export async function openCall(callId: string): Promise<Result<Call>> {
+  return run(() => post(`/v1/calls/${id(callId)}/open`, { allowed: true }), false);
+}
+export async function fillGap(input: GapInput): Promise<Result<Item>> {
+  return run(() => post("/v1/calls/gaps", input));
+}
+export async function tryQuestion(question: string): Promise<Result<CallHelp>> {
+  return run(() => post("/v1/calls/try", { question }), false);
+}
+/** Says how long this call has been listened to. */
+export async function beatCall(callId: string, seconds: number): Promise<Result<BeatReply>> {
+  return run(() => post(`/v1/calls/${id(callId)}/beat`, { seconds }), false);
 }
 /** Ends the call and writes the remarks. The words go along once and are not kept. */
 export async function endCall(callId: string, input: EndCallInput): Promise<Result<Call>> {

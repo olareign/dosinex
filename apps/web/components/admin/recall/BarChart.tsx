@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
-import { buckets, count, dollars, scale } from "./figures";
+import { formatNaira } from "@/content/billing";
+import { buckets, count, dollars, scale, shortNaira } from "./figures";
 
 /**
  * Bars over time. Point at a bar, or focus the chart and use the arrow keys, to read it; the same numbers are in a
@@ -17,7 +18,7 @@ export function BarChart({
   title: string;
   byDay: number[];
   today: string;
-  unit: "count" | "dollars";
+  unit: "count" | "dollars" | "naira";
   empty: string;
 }) {
   const [at, setAt] = useState<number | null>(null);
@@ -25,12 +26,13 @@ export function BarChart({
   const peak = Math.max(...bars.map((b) => b.value));
   if (!peak) return <p className="ad-empty adr-empty">{empty}</p>;
 
-  // Whole things have no halves on the axis; dollars are drawn in dollars.
-  const size = unit === "dollars" ? 1_000_000 : 1;
+  // Whole things have no halves on the axis; money is drawn in dollars or naira.
+  const size = { dollars: 1_000_000, naira: 100, count: 1 }[unit];
   const { top, step } = unit === "count" && peak < 4 ? { top: 4, step: 1 } : scale(peak / size);
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const axis = (v: number) => (unit === "count" ? count(v) : `$${v.toFixed(step < 1 ? 2 : 0)}`);
-  const read = (v: number) => (unit === "count" ? count(v) : dollars(v));
+  const axis = (v: number) =>
+    unit === "count" ? count(v) : unit === "naira" ? shortNaira(v) : `$${v.toFixed(step < 1 ? 2 : 0)}`;
+  const read = (v: number) => (unit === "count" ? count(v) : unit === "naira" ? formatNaira(v) : dollars(v));
   const every = Math.ceil(bars.length / 5);
   const shown = at === null ? null : bars[at];
 

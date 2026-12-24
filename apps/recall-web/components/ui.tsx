@@ -51,7 +51,7 @@ export function Field(p: {
   max?: number;
   area?: boolean;
   rows?: number;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "datetime-local";
   autoComplete?: string;
   onLeave?: () => void;
 }) {

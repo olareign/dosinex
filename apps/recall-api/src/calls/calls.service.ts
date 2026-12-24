@@ -7,23 +7,39 @@ import {
   CallInput,
   type CallMoment,
   type CallSummary,
+  type CueCard,
   EndCallInput,
+  GapInput,
   HelpInput,
+  type Home,
+  type Item,
+  type LikelyQuestion,
+  MoveCallInput,
+  OpenCallInput,
   type Page,
+  PlanCallInput,
+  type PlannedCall,
   type Practice,
   type Remarks,
+  TryInput,
 } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
+import { MemoryService } from "../memory/memory.service.js";
 import { hintWords, PracticeService } from "../practice/practice.service.js";
 import { countTime, spend } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
 import { need } from "../settings.js";
-import { take, takeHelp } from "../usage.js";
+import { take, takeHelp, takeTry } from "../usage.js";
 
-const SUMMARY = `c.*, (select count(*)::int from call_moments m where m.call_id = c.id) as helped`;
+const SUMMARY = `c.*, (select count(*)::int from call_moments m where m.call_id = c.id) as helped,
+  (select coalesce(json_agg(json_build_object('after', extract(epoch from m.created_at - coalesce(c.started_at, c.created_at)),
+     'known', m.basis = 'memory') order by m.created_at), '[]') from call_moments m where m.call_id = c.id) as marks`;
+/** Everything but calls that are still ahead. */
+const BEGUN = "(c.planned_for is null or c.started_at is not null)";
+type Likely = { question: string; itemId: string | null; approach: string[] };
 const toSummary = (r: Row): CallSummary => ({
   id: r.id as string,
   kind: r.kind as CallSummary["kind"],
@@ -33,7 +49,12 @@ const toSummary = (r: Row): CallSummary => ({
   ended: r.ended_at !== null,
   helped: Number(r.helped),
   headline: (r.remarks as Remarks | null)?.headline ?? "",
-  createdAt: iso(r.created_at),
+  createdAt: iso(r.started_at ?? r.created_at),
+  marks: (r.marks as { after: number; known: boolean }[]).map((m) => ({
+    at: Math.min(1, Math.max(0, Number(m.after) / Math.max(1, Number(r.seconds)))),
+    known: m.known,
+  })),
+  plannedFor: r.planned_for && !r.started_at ? iso(r.planned_for) : null,
 });
 const toMoment = (r: Row): CallMoment => ({
   id: r.id as string,
@@ -47,6 +68,14 @@ const toMoment = (r: Row): CallMoment => ({
 });
 /** The sample asks three questions; a few more can be typed. */
 const SAMPLE_HELP = 8;
+const ahead = (r: Row) => r.planned_for !== null && r.started_at === null;
+const notYet = () => new ApiProblem(409, "NOT_STARTED", "Start this call first.");
+/** A story counts only while the person still keeps it. */
+const ready = (r: Row, kept: Map<string, string>): LikelyQuestion[] =>
+  (r.likely as Likely[]).map(({ question, itemId }) => ({
+    question,
+    item: itemId && kept.has(itemId) ? { id: itemId, title: kept.get(itemId)! } : null,
+  }));
 /** Enough was said to have an opinion about. */
 const ENOUGH = 60;
 
@@ -61,6 +90,7 @@ export class CallsService {
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
     @Inject(PracticeService) private readonly practices: PracticeService,
+    @Inject(MemoryService) private readonly memory: MemoryService,
   ) {}
 
   async start(me: Account, body: unknown): Promise<Call> {
@@ -89,11 +119,228 @@ export class CallsService {
     return this.get(me, id);
   }
 
+  /** Writes a call down before it happens and works out what they are likely to ask. */
+  async plan(me: Account, body: unknown): Promise<Call> {
+    const input = read(PlanCallInput, body);
+    return this.once.run(`${me.id}:plan:${input.key}`, async () => {
+      const had = (q: Q) =>
+        q.query<{ id: string }>("select id from calls where account_id = $1 and request_key = $2", [me.id, input.key]);
+      const { before, items } = await this.db.as(me.id, async (q) => {
+        const [before] = await had(q);
+        if (before) return { before, items: [] };
+        await need(q, me, "live");
+        await take(q, me, "call");
+        return { before, items: await this.items(q, me) };
+      });
+      if (before) return this.get(me, before.id);
+      // Only interviews ask much the same things, so only for those are the questions worth guessing.
+      const result =
+        input.kind === "interview"
+          ? (
+              await this.providers.think(me, (b) =>
+                b.questions({
+                  jobTitle: input.title,
+                  company: input.company,
+                  jobText: input.about,
+                  focus: "mixed",
+                  count: 8,
+                  items,
+                }),
+              )
+            ).result
+          : [];
+      const known = new Set(items.map((i) => i.id));
+      const likely = result.slice(0, 8).map((x): Likely => ({
+        question: x.text,
+        itemId: x.itemId && known.has(x.itemId) ? x.itemId : null,
+        approach: x.approach,
+      }));
+      const id = await this.db.as(me.id, async (q) => {
+        await q.query(
+          `insert into calls (account_id, request_key, kind, title, company, about, planned_for, likely)
+           values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) on conflict (account_id, request_key) do nothing`,
+          [me.id, input.key, input.kind, input.title, input.company, input.about, input.at, JSON.stringify(likely)],
+        );
+        return (await had(q))[0]!.id;
+      });
+      return this.get(me, id);
+    });
+  }
+  async move(me: Account, id: string, body: unknown): Promise<Call> {
+    const { at } = read(MoveCallInput, body);
+    await this.db.as(me.id, async (q) => {
+      const c = await this.one(q, me, id, true);
+      if (!ahead(c)) throw new ApiProblem(409, "STARTED", "That call has already started.");
+      await q.query("update calls set planned_for = $3 where id = $1 and account_id = $2", [id, me.id, at]);
+    });
+    return this.get(me, id);
+  }
+  /** The moment listening may begin, and the moment a pass is used. Pressing twice starts it once. */
+  async open(me: Account, id: string, body: unknown): Promise<Call> {
+    read(OpenCallInput, body);
+    await this.db.as(me.id, async (q) => {
+      const c = await this.one(q, me, id, true);
+      if (!ahead(c)) return;
+      await need(q, me, "live");
+      await spend(q, me, "call", id);
+      await q.query("update calls set started_at = now() where id = $1 and account_id = $2", [id, me.id]);
+    });
+    return this.get(me, id);
+  }
+  planned(me: Account): Promise<PlannedCall[]> {
+    return this.db.as(me.id, (q) => this.plannedWith(q, me));
+  }
+  /** Calls still ahead, soonest first. One that was missed stays for a few hours, in case it starts late. */
+  async plannedWith(q: Q, me: Account): Promise<PlannedCall[]> {
+    const rows = await q.query(
+      `select * from calls c where account_id = $1 and not ${BEGUN} and planned_for > now() - interval '3 hours'
+        order by planned_for, id limit 20`,
+      [me.id],
+    );
+    const kept = await this.kept(q, me);
+    return rows.map((r) => ({
+      id: r.id as string,
+      kind: r.kind as PlannedCall["kind"],
+      title: r.title as string,
+      company: r.company as string,
+      plannedFor: iso(r.planned_for),
+      likely: ready(r, kept),
+    }));
+  }
+  private async kept(q: Q, me: Account): Promise<Map<string, string>> {
+    const rows = await q.query<{ id: string; title: string }>(
+      "select id, title from items where account_id = $1 and state = 'kept'",
+      [me.id],
+    );
+    return new Map(rows.map((r) => [r.id, r.title]));
+  }
+
+  /** What the home page shows about calls. The sample call is left out: it says nothing about them. */
+  async home(q: Q, me: Account): Promise<Pick<Home, "next" | "open" | "helped" | "shows" | "recentCalls" | "gaps">> {
+    const [next] = await this.plannedWith(q, me);
+    const mine = "c.account_id = $1 and not c.sample";
+    const [open] = await q.query<{ id: string; title: string }>(
+      `select c.id, c.title from calls c where ${mine} and ${BEGUN} and c.ended_at is null
+          and coalesce(c.started_at, c.created_at) > now() - interval '3 hours'
+        order by coalesce(c.started_at, c.created_at) desc limit 1`,
+      [me.id],
+    );
+    const [n] = await q.query<{ questions: number; known: number; seconds: number }>(
+      `select count(m.id)::int as questions, (count(m.id) filter (where m.basis = 'memory'))::int as known,
+              (select coalesce(sum(c.seconds), 0)::int from calls c where ${mine}) as seconds
+         from call_moments m join calls c on c.id = m.call_id where ${mine}`,
+      [me.id],
+    );
+    const recent = await q.query(
+      `select ${SUMMARY} from calls c where ${mine} and ${BEGUN} and c.ended_at is not null
+        order by coalesce(c.started_at, c.created_at) desc, c.id limit 3`,
+      [me.id],
+    );
+    const moments = await q.query(
+      `select * from (select distinct on (lower(m.question)) m.*, i.title as item_title from call_moments m
+          join calls c on c.id = m.call_id left join items i on i.id = m.item_id
+         where ${mine} and m.basis = 'memory' order by lower(m.question), m.created_at desc) t
+        order by created_at desc limit 3`,
+      [me.id],
+    );
+    const shows = moments.map(toMoment).map(({ question, basis, item, points, say }) => ({
+      question,
+      basis,
+      item,
+      points,
+      say,
+    }));
+    if (!shows.length) {
+      const cues = await q.query(
+        "select title, question, cards from cues where account_id = $1 order by updated_at desc limit 3",
+        [me.id],
+      );
+      for (const c of cues)
+        shows.push({
+          question: (c.question as string) || `Tell me about this: ${c.title as string}`,
+          basis: "memory",
+          item: null,
+          points: (c.cards as CueCard[]).map((x) => x.words).slice(0, 4),
+          say: "",
+        });
+    }
+    const missed = await q.query<{ question: string }>(
+      `select question from (select distinct on (lower(m.question)) m.question, m.created_at from call_moments m join calls c on c.id = m.call_id
+         where ${mine} and m.basis = 'none' and m.item_id is null and m.created_at > now() - interval '60 days'
+         order by lower(m.question), m.created_at desc) t order by created_at desc limit 3`,
+      [me.id],
+    );
+    const gaps = new Map(
+      [...(next?.likely.filter((x) => !x.item) ?? []), ...missed].map((x) => [x.question.toLowerCase(), x.question]),
+    );
+    return {
+      next: next ?? null,
+      open: open ?? null,
+      helped: n!,
+      shows,
+      recentCalls: recent.map(toSummary),
+      gaps: [...gaps.values()].slice(0, 3),
+    };
+  }
+
+  /** Saves the person's own answer to a question, and uses it wherever that question is waiting for one. */
+  fillGap(me: Account, body: unknown): Promise<Item> {
+    const { question, title, body: words } = read(GapInput, body);
+    return this.db.as(me.id, async (q) => {
+      const item = await this.memory.addWith(q, me, { kind: "story", title, body: words });
+      await q.query(
+        `update call_moments set item_id = $2 where account_id = $1 and basis = 'none' and item_id is null
+          and lower(question) = lower($3)`,
+        [me.id, item.id, question],
+      );
+      await q.query(
+        `update calls set likely = (select jsonb_agg(case when lower(x->>'question') = lower($3)
+              then jsonb_set(x, '{itemId}', to_jsonb($2::text)) else x end order by n)
+            from jsonb_array_elements(likely) with ordinality as t(x, n))
+          where account_id = $1 and started_at is null and jsonb_array_length(likely) > 0`,
+        [me.id, item.id, question],
+      );
+      return item;
+    });
+  }
+
+  /** The help they would get for a question, without a call. Nothing about it is stored. */
+  async tryOut(me: Account, body: unknown): Promise<CallHelp> {
+    const { question } = read(TryInput, body);
+    const { items, next } = await this.db.as(me.id, async (q) => {
+      await need(q, me, "live");
+      await takeTry(q, me);
+      const [next] = await q.query(
+        `select kind, title, company, about from calls c where account_id = $1 and not ${BEGUN}
+          and planned_for > now() - interval '3 hours' order by planned_for limit 1`,
+        [me.id],
+      );
+      return { items: await this.items(q, me), next };
+    });
+    const { result } = await this.providers.think(me, (b) =>
+      b.help({
+        kind: (next?.kind as CallSummary["kind"]) ?? "interview",
+        title: (next?.title as string) ?? "Interview",
+        company: (next?.company as string) ?? "",
+        about: (next?.about as string) ?? "",
+        items,
+        lines: [{ who: "them", text: question }],
+        asked: true,
+      }),
+    );
+    if (!result) throw new ApiProblem(400, "NO_QUESTION", "Type it as a question, the way they would ask it.");
+    return result;
+  }
+
   list(me: Account, page: number, pageSize = 10): Promise<Page<CallSummary>> {
     return this.db.as(me.id, async (q) => {
-      const [c] = await q.query<{ n: number }>("select count(*)::int as n from calls where account_id = $1", [me.id]);
+      const [c] = await q.query<{ n: number }>(
+        `select count(*)::int as n from calls c where account_id = $1 and ${BEGUN}`,
+        [me.id],
+      );
       const rows = await q.query(
-        `select ${SUMMARY} from calls c where c.account_id = $1 order by c.created_at desc, c.id limit $2 offset $3`,
+        `select ${SUMMARY} from calls c where c.account_id = $1 and ${BEGUN}
+          order by coalesce(c.started_at, c.created_at) desc, c.id limit $2 offset $3`,
         [me.id, pageSize, (page - 1) * pageSize],
       );
       return {
@@ -118,6 +365,7 @@ export class CallsService {
         ...toSummary(c),
         about: c.about as string,
         sample: c.sample as boolean,
+        likely: ready(c, await this.kept(q, me)),
         moments: moments.map(toMoment),
         remarks: c.remarks as Remarks | null,
         remarksBy: c.remarks_by as Call["remarksBy"],
@@ -161,6 +409,7 @@ export class CallsService {
       const { had, call, items } = await this.db.as(me.id, async (q) => {
         const call = await this.one(q, me, id);
         const [had] = await moment(q);
+        if (!had && ahead(call)) throw notYet();
         if (!had && call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
         if (!had) {
           await takeHelp(q, me);
@@ -219,6 +468,7 @@ export class CallsService {
     const { seconds } = read(BeatInput, body);
     return this.db.as(me.id, async (q) => {
       const call = await this.one(q, me, id);
+      if (ahead(call)) throw notYet();
       if (call.sample || call.ended_at) return { secondsLeft: null };
       await q.query("update calls set seconds = greatest(seconds, $3) where id = $1 and account_id = $2", [
         id,
@@ -237,6 +487,7 @@ export class CallsService {
         call: await this.one(q, me, id),
         items: await this.items(q, me),
       }));
+      if (ahead(call)) throw notYet();
       if (call.ended_at) return this.get(me, id);
       const enough = input.lines.reduce((n, l) => n + l.text.length, 0) >= ENOUGH;
       const made = enough
@@ -265,30 +516,45 @@ export class CallsService {
 
   /** The questions worth another try, as an ordinary practice. Pressing twice opens the same one. */
   async practise(me: Account, id: string): Promise<Practice> {
-    const key = `call:${id}`;
     const practiceId = await this.db.as(me.id, async (q) => {
       const c = await this.one(q, me, id, true);
+      // One before the call and one after it.
+      const key = ahead(c) ? `ready:${id}` : `call:${id}`;
       const [had] = await q.query<{ id: string }>(
         "select id from practices where account_id = $1 and request_key = $2",
         [me.id, key],
       );
       if (had) return had.id;
+      const soon = ahead(c);
       const all = (c.remarks as Remarks | null)?.questions ?? [];
-      const chosen = (all.some((x) => x.again) ? all.filter((x) => x.again) : all).slice(0, 8);
+      const chosen = (
+        soon ? (c.likely as Likely[]) : all.some((x) => x.again) ? all.filter((x) => x.again) : all
+      ).slice(0, 8);
       if (!chosen.length) throw new ApiProblem(400, "NO_QUESTIONS", "No questions were heard on this call.");
       await need(q, me, "practice");
       await take(q, me, "practice");
+      // Going over a call that happened is part of the call. Getting ready for one is a practice like any other.
+      if (soon) await spend(q, me, "practice", key);
       const [p] = await q.query<{ id: string }>(
         `insert into practices (account_id, request_key, job_title, company, job_text, focus, written_by)
          values ($1, $2, $3, $4, $5, 'mixed', $6) returning id`,
-        [me.id, key, c.title, c.company, c.about, c.remarks_by],
+        [me.id, key, c.title, c.company, c.about, c.remarks_by ?? "rules"],
       );
-      const moments = await q.query(
-        "select question, item_id, basis, points from call_moments where call_id = $1 and account_id = $2",
-        [id, me.id],
-      );
+      const kept = await this.kept(q, me);
+      const helpedWith: Likely[] = soon
+        ? (c.likely as Likely[])
+        : (
+            await q.query(
+              "select question, item_id, basis, points from call_moments where call_id = $1 and account_id = $2",
+              [id, me.id],
+            )
+          ).map((m) => ({
+            question: m.question as string,
+            itemId: m.item_id as string | null,
+            approach: m.basis === "none" ? (m.points as string[]).slice(0, 3) : [],
+          }));
       for (const [n, one] of chosen.entries()) {
-        const helped = moments.find((m) => (m.question as string).toLowerCase() === one.question.toLowerCase());
+        const helped = helpedWith.find((m) => m.question.toLowerCase() === one.question.toLowerCase());
         await q.query(
           "insert into questions (account_id, practice_id, position, text, item_id, approach) values ($1, $2, $3, $4, $5, $6::jsonb)",
           [
@@ -296,8 +562,8 @@ export class CallsService {
             p!.id,
             n + 1,
             one.question,
-            helped?.item_id ?? null,
-            JSON.stringify(helped?.basis === "none" ? (helped.points as string[]).slice(0, 3) : []),
+            helped?.itemId && kept.has(helped.itemId) ? helped.itemId : null,
+            JSON.stringify(helped?.approach ?? []),
           ],
         );
       }

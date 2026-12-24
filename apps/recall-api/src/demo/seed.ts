@@ -216,3 +216,11 @@ export const DEMO_CALLS: DemoCall[] = [
     ],
   },
 ];
+
+/** The call Tobi has tomorrow. */
+export const DEMO_NEXT = {
+  kind: "interview" as const,
+  title: "Senior backend engineer",
+  company: "Harbour Pay",
+  about: "You will build payment services with Node.js, PostgreSQL and Kafka, and share on-call.",
+};

@@ -15,8 +15,10 @@ import {
   PanelLeftOpen,
   RotateCcw,
   Star,
+  Ticket,
   UserRound,
 } from "lucide-react";
+import { type PlanNow, sayTime } from "@dosinex/recall";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -30,10 +32,10 @@ type Place = { href: string; text: string; Icon: LucideIcon };
 const GROUPS: { title?: string; places: Place[] }[] = [
   { places: [{ href: "/home", text: "Home", Icon: House }] },
   {
-    title: "Get ready",
+    title: "Your calls",
     places: [
+      { href: "/live", text: "Live calls", Icon: Radio },
       { href: "/practice", text: "Practice", Icon: Mic },
-      { href: "/live", text: "Live call", Icon: Radio },
       { href: "/cues", text: "Cues", Icon: NotebookText },
     ],
   },
@@ -49,8 +51,8 @@ const GROUPS: { title?: string; places: Place[] }[] = [
 ];
 const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
-  { href: "/practice", text: "Practice", Icon: Mic },
   { href: "/live", text: "Live", Icon: Radio },
+  { href: "/practice", text: "Practice", Icon: Mic },
   { href: "/cues", text: "Cues", Icon: NotebookText },
   { href: "/memory", text: "Memory", Icon: BookOpen },
 ];
@@ -146,11 +148,13 @@ export function Shell({
   name,
   isDemo,
   toCheck,
+  plan,
   children,
 }: {
   name: string;
   isDemo: boolean;
   toCheck: number;
+  plan: PlanNow;
   children: React.ReactNode;
 }) {
   const { full, over, toggle } = useMenu();
@@ -190,6 +194,7 @@ export function Shell({
             ))}
           </nav>
           <div className="foot">
+            {plan.selling && <PassLeft plan={plan} />}
             <Links places={[{ href: "/account", text: "Account", Icon: UserRound }]} />
             <form action={signOut}>
               <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
@@ -239,6 +244,32 @@ export function Shell({
         </nav>
       </div>
     </>
+  );
+}
+
+/** How much live help is left, always in sight because it is what the pass is for. */
+function PassLeft({ plan: { pass } }: { plan: PlanNow }) {
+  const here = usePathname() === "/plan";
+  const part = pass ? (pass.liveSecondsLeft / pass.liveSeconds) * 100 : 0;
+  return (
+    <Link href="/plan" className="passleft" title="My pass" aria-current={here ? "page" : undefined}>
+      <Ticket size={20} aria-hidden />
+      <span className="words">
+        {pass ? (
+          <>
+            <b>{sayTime(pass.liveSecondsLeft)}</b> live help
+            <i className="meter" aria-hidden>
+              <i style={{ width: `${part}%` }} />
+            </i>
+          </>
+        ) : (
+          <>
+            <b>Get a pass</b>
+            <span className="mut small"> for live calls</span>
+          </>
+        )}
+      </span>
+    </Link>
   );
 }
 

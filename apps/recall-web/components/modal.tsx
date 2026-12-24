@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -10,7 +11,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     const d = ref.current;
     if (d && !d.open) d.showModal();
   }, []);
-  return (
+  // On the page itself, so it never takes on the colours of the card its button sits in.
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={id}
@@ -26,6 +28,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         </button>
       </div>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

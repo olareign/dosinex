@@ -406,7 +406,13 @@ export class RulesBrain implements Brain {
         fit: overlap(question, `${i.title} ${i.body}`) + (sort?.item.test(`${i.kind} ${i.title} ${i.body}`) ? 0.4 : 0),
       }))
       .sort((a, b) => b.fit - a.fit || b.i.body.length - a.i.body.length)[0];
-    if (!best || best.fit < 0.35) return { question, basis: "none", item: null, points: APPROACH, say: "" };
+    // "Have you worked with Kafka?" is about Kafka. Another story would be the wrong reminder.
+    const names = [...question.matchAll(/(?<=[a-z,] )[A-Z][A-Za-z0-9+#.]*[A-Za-z0-9+#]/g)].map((m) =>
+      m[0].toLowerCase(),
+    );
+    const story = best ? `${best.i.title} ${best.i.body} ${best.i.organisation}`.toLowerCase() : "";
+    const unknown = names.length > 0 && !names.some((n) => story.includes(n));
+    if (!best || best.fit < 0.35 || unknown) return { question, basis: "none", item: null, points: APPROACH, say: "" };
     const cards = await this.cues(best.i.title, best.i.body);
     return {
       question,

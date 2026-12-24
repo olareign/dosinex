@@ -1,0 +1,149 @@
+"use client";
+
+import { type Plan, PASS_GIVES, passName, type SettleState } from "@dosinex/recall";
+import { Check, Info, Ticket } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { buyPass, settlePass } from "@/lib/actions";
+import { say } from "@/lib/money";
+import { Spinner, useJob } from "./ui";
+
+/** Why something did not start. When a pass would solve it, the way to one is right there. */
+export const Refused = ({ message, pass }: { message: string; pass: boolean }) => (
+  <div className={`note ${pass ? "warnn" : "badn"} refused`} role="alert">
+    <span>{message}</span>
+    {pass && (
+      <Link className="btn" href="/plan">
+        See passes
+      </Link>
+    )}
+  </div>
+);
+
+type Days = keyof typeof PASS_GIVES;
+export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: boolean; first?: number }) {
+  const { busy, run } = useJob();
+  const [days, setDays] = useState<Days>((passes.find((p) => p.days === first) ?? passes[1]!).days);
+  const [problem, setProblem] = useState("");
+  // One key for one choice, so pressing twice opens one checkout.
+  const key = useRef("");
+  const price = passes.find((p) => p.days === days)!;
+  return (
+    <form
+      className="stack"
+      aria-label="Buy a pass"
+      onSubmit={(e) => {
+        e.preventDefault();
+        key.current ||= crypto.randomUUID();
+        setProblem("");
+        run(
+          () => buyPass(key.current, days),
+          ({ url }) => window.location.assign(url),
+          (r) => {
+            // That checkout cannot be used again; the next press opens a new one.
+            if (r.code !== "OFFLINE") key.current = "";
+            setProblem(r.message);
+          },
+        );
+      }}
+    >
+      {problem && <Refused message={problem} pass={false} />}
+      <fieldset className="passes">
+        <legend className="sr">How long</legend>
+        {passes.map((p) => {
+          const gives = PASS_GIVES[p.days];
+          return (
+            <label key={p.days}>
+              <input
+                type="radio"
+                name="days"
+                className="sr"
+                value={p.days}
+                checked={p.days === days}
+                onChange={() => {
+                  key.current = "";
+                  setDays(p.days);
+                }}
+              />
+              <span className="len">{p.days === 1 ? "1 day" : `${p.days} days`}</span>
+              <span className="price">{say("ngn", p.ngnKobo)}</span>
+              <span className="mut small">about {say("usd", p.usdCents)}</span>
+              <span className="gives">
+                <b>{gives.liveHours} hours</b> of live help
+              </span>
+              <span className="gives">{gives.practices} practices</span>
+              <Check className="tick" size={16} aria-hidden />
+            </label>
+          );
+        })}
+      </fieldset>
+      <button className="btn primary pay" type="submit" disabled={busy}>
+        {busy ? <Spinner /> : <Ticket size={18} aria-hidden />}
+        {busy ? "Opening Paystack" : `Pay ${say("ngn", price.ngnKobo)}`}
+      </button>
+      <p className="mut small">
+        You pay in naira on Paystack’s page. Nothing renews by itself.
+        {has && " Your days and hours are added to the pass you have."}
+      </p>
+    </form>
+  );
+}
+
+/** After Paystack sends the person back. It asks a few times, because a bank can take a moment. */
+export function Settle({ reference }: { reference: string }) {
+  const router = useRouter();
+  const [now, setNow] = useState<SettleState | null>(null);
+  const [tries, setTries] = useState(0);
+  const over = now && now.state !== "pending";
+  const slow = !over && tries >= 6;
+  useEffect(() => {
+    if (over || slow) return;
+    let gone = false;
+    const t = setTimeout(
+      async () => {
+        const r = await settlePass(reference).catch(() => null);
+        if (gone) return;
+        if (r?.ok) setNow(r.data);
+        else if (r && r.code !== "AWAY") return router.replace("/plan");
+        setTries((n) => n + 1);
+      },
+      tries ? 3000 : 0,
+    );
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [over, reference, router, slow, tries]);
+  if (now?.state === "paid")
+    return (
+      <div className="note okn refused" role="status">
+        <span>Payment received. Your {passName(now.days)} has started.</span>
+        <Link className="btn" href="/live">
+          Start a live call
+        </Link>
+      </div>
+    );
+  if (now?.state === "failed")
+    return (
+      <p className="note warnn" role="status">
+        <Info size={18} aria-hidden />
+        That payment was not completed, so no pass was started. You can try again below.
+      </p>
+    );
+  if (now?.state === "review")
+    return (
+      <p className="note warnn" role="status">
+        <Info size={18} aria-hidden />
+        We received a payment that does not match the price. We are checking it. Your reference is {reference}.
+      </p>
+    );
+  return (
+    <p className="note" role="status">
+      {slow ? <Info size={18} aria-hidden /> : <Spinner />}
+      {slow
+        ? "Your bank has not confirmed the payment yet. If you paid, your pass starts by itself. Come back to this page in a few minutes."
+        : "Checking your payment with Paystack"}
+    </p>
+  );
+}

@@ -1,0 +1,280 @@
+import type { Plan } from "@dosinex/recall";
+import type { RecallSettings } from "@dosinex/recall/admin";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Caller, type Harness, startApp, StubDosinex } from "../testing/harness.js";
+
+let h: Harness;
+let dosinex: StubDosinex;
+let ada: Caller;
+let n = 0;
+const key = () => `some-key-${++n}`;
+const sql = (text: string, params: unknown[] = []) => h.db.system((q) => q.query(text, params));
+const set = async (change: Partial<RecallSettings["features"]>) => {
+  const { settings, version } = (await h.admin().get("/v1/admin/settings")).body;
+  const next = { ...settings, who: "anyone", features: { ...settings.features, ...change } };
+  expect((await h.admin().put("/v1/admin/settings", { settings: next, version })).status).toBe(200);
+};
+const plan = async (who = ada) => (await who.get<Plan>("/v1/plan")).body;
+const buy = (days = 7, over: object = {}, who = ada) =>
+  who.post("/v1/plan/buy", { key: key(), days, site: "https://recall.test", ...over });
+const PRICE = { 1: 450_000, 7: 1_000_000, 30: 2_300_000, 90: 4_600_000 };
+const say = (reference: string, over: object = {}) => {
+  const { amountKobo } = dosinex.opened.find((o) => o.reference === reference)!;
+  dosinex.said[reference] = { status: "success", amountKobo, currency: "NGN", reference, providerId: "77", ...over };
+};
+const settle = async (reference: string, who = ada) => (await who.post("/v1/plan/settle", { reference })).body;
+/** Buys a pass and pays for it. */
+const pay = async (days = 7, who = ada) => {
+  await buy(days, {}, who);
+  const { reference } = dosinex.opened.at(-1)!;
+  say(reference);
+  expect(await settle(reference, who)).toEqual({ state: "paid", days });
+  return reference;
+};
+const practise = (who = ada, k = key()) =>
+  who.post("/v1/practices", { key: k, jobTitle: "Product designer", count: 3 });
+const call = (over: object = {}, who = ada) =>
+  who.post("/v1/calls", { key: key(), kind: "interview", title: "Engineer", allowed: true, ...over });
+const later = (minutes: number) =>
+  sql("update calls set created_at = created_at - make_interval(mins => $1)", [minutes]);
+
+beforeAll(async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  dosinex = new StubDosinex();
+  h = await startApp({ dosinex });
+  await set({ passes: true });
+});
+beforeEach(async () => {
+  await sql("delete from passes");
+  await sql("delete from accounts");
+  Object.assign(dosinex, { said: {}, opened: [], payOff: false, down: false });
+  ada = await h.signIn("member@example.com");
+});
+afterAll(() => h.close());
+
+describe("buying a pass", () => {
+  it("opens one checkout for a key, at today's price, and brings the person back to their plan", async () => {
+    const k = key();
+    const [a, b] = await Promise.all([buy(30, { key: k }), buy(30, { key: k })]);
+    expect(a.body.url).toBe(b.body.url);
+    const { reference, amountKobo, back, email } = dosinex.opened[0]!;
+    expect({ amountKobo, email }).toEqual({ amountKobo: PRICE[30], email: "member@example.com" });
+    expect(back).toBe(`https://recall.test/plan?reference=${reference}`);
+    expect((await sql("select 1 from passes")).length).toBe(1);
+  });
+
+  it("starts the pass only once Paystack says the exact amount was paid, however often it is asked", async () => {
+    await buy(7);
+    const { reference } = dosinex.opened[0]!;
+    expect(await settle(reference)).toEqual({ state: "pending", days: 7 });
+    expect((await plan()).pass).toBeNull();
+    say(reference);
+    const all = await Promise.all([1, 2, 3].map(() => settle(reference)));
+    expect(all.map((x) => x.state)).toEqual(["paid", "paid", "paid"]);
+    const now = await plan();
+    expect(now).toMatchObject({ access: "pass", pass: { practicesLeft: 8, liveSecondsLeft: 12 * 3600 } });
+    expect(Math.round((Date.parse(now.pass!.endsAt) - Date.now()) / 86_400_000)).toBe(7);
+  });
+
+  it.each([
+    ["a smaller amount", { amountKobo: 100 }],
+    ["another currency", { currency: "USD" }],
+    ["another reference", { reference: "rcl_other" }],
+  ])("gives nothing for %s and leaves it for a person to look at", async (_, wrong) => {
+    await buy(7);
+    const { reference } = dosinex.opened[0]!;
+    say(reference, wrong);
+    expect((await settle(reference)).state).toBe("review");
+    expect((await plan()).pass).toBeNull();
+  });
+
+  it("keeps a payment open when nobody knows, and closes one that was not completed", async () => {
+    await buy(7);
+    const { reference } = dosinex.opened[0]!;
+    dosinex.down = true;
+    expect((await settle(reference)).state).toBe("pending");
+    dosinex.down = false;
+    say(reference, { status: "failed" });
+    expect((await settle(reference)).state).toBe("failed");
+  });
+
+  it("finds a payment by itself when the person closed the page after paying", async () => {
+    await buy(1);
+    say(dosinex.opened[0]!.reference);
+    await sql("update passes set created_at = now() - interval '5 minutes'");
+    expect((await plan()).pass).toMatchObject({ practicesLeft: 3 });
+  });
+
+  it("says so when payments are off or away, and sells nothing until an admin allows it", async () => {
+    dosinex.payOff = true;
+    expect((await buy()).body.code).toBe("PAY_OFF");
+    dosinex.payOff = false;
+    dosinex.down = true;
+    expect((await buy()).body.code).toBe("PAY_AWAY");
+    dosinex.down = false;
+    await set({ passes: false });
+    expect((await buy()).body.code).toBe("NOT_SELLING");
+    expect(await plan()).toMatchObject({ access: "open", selling: false });
+    expect((await call()).status).toBe(201);
+    await set({ passes: true });
+  });
+
+  it("refuses a length we do not sell and an address that is not a web page", async () => {
+    expect((await buy(2)).status).toBe(400);
+    expect((await buy(7, { site: "javascript:alert(1)" })).status).toBe(400);
+  });
+
+  it("belongs to one person: to anyone else the payment does not exist", async () => {
+    const reference = await pay(7);
+    const ben = await h.signIn("other@example.com");
+    expect((await ben.post("/v1/plan/settle", { reference })).status).toBe(404);
+    expect(await plan(ben)).toMatchObject({ access: "free", payments: [] });
+    const ids = await sql("select id from accounts order by email");
+    const other = ids[1]!.id as string;
+    expect(await h.db.as(other, (q) => q.query("select * from passes"))).toEqual([]);
+    expect(await h.db.as(other, (q) => q.query("select * from pass_uses"))).toEqual([]);
+    await expect(
+      h.db.as(other, (q) => q.query("update passes set practices = 999 where account_id = $1", [other])),
+    ).rejects.toThrow();
+    expect((await h.as(null).get("/v1/plan")).status).toBe(401);
+  });
+
+  it("adds days and allowance to a pass that still runs", async () => {
+    await pay(7);
+    await pay(30);
+    const { pass } = await plan();
+    expect(pass).toMatchObject({ practices: 33, liveSeconds: 57 * 3600 });
+    expect(Math.round((Date.parse(pass!.endsAt) - Date.now()) / 86_400_000)).toBe(37);
+  });
+});
+
+describe("using a pass", () => {
+  it("gives two free practices, then asks for a pass, even when the last one is pressed twice", async () => {
+    const k = key();
+    expect((await practise(ada, k)).status).toBe(201);
+    expect((await practise(ada, k)).status).toBe(201);
+    const both = await Promise.all([practise(), practise()]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 403]);
+    expect(both.find((r) => r.status === 403)!.body.code).toBe("NEED_PASS");
+    await pay(1);
+    expect((await practise()).status).toBe(201);
+    expect(await plan()).toMatchObject({ pass: { practicesLeft: 2 }, freePracticesLeft: 0 });
+  });
+
+  it("needs a pass for a real call but not for the sample, which stops after a few questions", async () => {
+    expect((await call()).body.code).toBe("NEED_PASS");
+    const c = await call({ sample: true });
+    expect(c.body.sample).toBe(true);
+    expect((await ada.post(`/v1/calls/${c.body.id}/beat`, { seconds: 60 })).body).toEqual({ secondsLeft: null });
+  });
+
+  it("counts listening time, never backwards and never more than has gone by", async () => {
+    await pay(1);
+    const { id } = (await call()).body;
+    const beat = async (seconds: number) => (await ada.post(`/v1/calls/${id}/beat`, { seconds })).body.secondsLeft;
+    expect(await beat(5000)).toBeGreaterThan(3 * 3600 - 10);
+    await later(60);
+    expect(await beat(1800)).toBe(3 * 3600 - 1800);
+    expect(await beat(10)).toBe(3 * 3600 - 1800);
+    await ada.del(`/v1/calls/${id}`);
+    expect((await plan()).pass!.liveSecondsLeft).toBe(3 * 3600 - 1800);
+    const ben = await h.signIn("other@example.com");
+    expect((await ben.post(`/v1/calls/${id}/beat`, { seconds: 1 })).status).toBe(404);
+  });
+
+  it("stops the help when the time is used up, and still writes the remarks", async () => {
+    await pay(1);
+    const { id } = (await call()).body;
+    await later(300);
+    expect((await ada.post(`/v1/calls/${id}/beat`, { seconds: 4 * 3600 })).body.secondsLeft).toBe(0);
+    const lines = [{ who: "them", text: "Tell me about a time something went wrong." }];
+    expect((await ada.post(`/v1/calls/${id}/help`, { key: key(), lines })).body.code).toBe("NEED_PASS");
+    expect((await ada.post(`/v1/calls/${id}/end`, { seconds: 4 * 3600, lines })).body.ended).toBe(true);
+    expect((await call()).body.code).toBe("NEED_PASS");
+  });
+
+  it("carries on through a call when the pass ends in the middle of it", async () => {
+    await pay(1);
+    const { id } = (await call()).body;
+    await later(10);
+    await sql("update passes set starts_at = now() - interval '1 day', ends_at = now() - interval '1 minute'");
+    expect((await ada.post(`/v1/calls/${id}/beat`, { seconds: 300 })).body.secondsLeft).toBe(3 * 3600 - 300);
+    expect((await call()).body.code).toBe("NEED_PASS");
+  });
+
+  it("uses nothing for a call that is only written down, and asks for a pass when it starts", async () => {
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    const c = await ada.post("/v1/calls/planned", { key: key(), kind: "interview", title: "Engineer", at });
+    expect(c.status).toBe(201);
+    const open = () => ada.post(`/v1/calls/${c.body.id}/open`, { allowed: true });
+    expect((await open()).body.code).toBe("NEED_PASS");
+    await pay(1);
+    expect((await open()).body.plannedFor).toBeNull();
+    // The day it was written down does not count as listening.
+    await sql("update calls set created_at = now() - interval '1 day'");
+    await ada.post(`/v1/calls/${c.body.id}/beat`, { seconds: 7200 });
+    expect((await plan()).pass!.liveSecondsLeft).toBeGreaterThan(3 * 3600 - 30);
+  });
+
+  it("counts nothing for people an admin let in", async () => {
+    await h.admin().post("/v1/admin/people", { email: "member@example.com" });
+    expect((await plan()).access).toBe("tester");
+    for (let i = 0; i < 3; i++) expect((await practise()).status).toBe(201);
+    expect((await call()).status).toBe(201);
+    expect((await sql("select 1 from pass_uses")).length).toBe(0);
+  });
+
+  it("shows a made-up pass in the demo and never sells there", async () => {
+    const demo = h.as((await h.as(null).post("/v1/auth/demo")).body.token);
+    const p = await plan(demo);
+    expect(p).toMatchObject({ access: "pass", payments: [{ status: "paid" }] });
+    expect(p.pass!.liveSecondsLeft).toBeLessThan(p.pass!.liveSeconds);
+    expect((await buy(7, {}, demo)).body.code).toBe("DEMO");
+    expect(dosinex.opened).toEqual([]);
+  });
+});
+
+describe("what the admin sees", () => {
+  it("adds up only real, paid passes and lists every checkout", async () => {
+    await h.as(null).post("/v1/auth/demo");
+    const reference = await pay(30);
+    await buy(1);
+    const { body } = await h.admin().get("/v1/admin/income?days=7");
+    expect(body).toMatchObject({ buyers: 1, activePasses: 1, selling: true, before: 0 });
+    expect(body.byDay).toEqual([0, 0, 0, 0, 0, 0, PRICE[30]]);
+    expect(body.byPass["30"]).toEqual({ sold: 1, kobo: PRICE[30] });
+    const list = (await h.admin().get("/v1/admin/payments")).body;
+    expect(list.items.map((p: { status: string }) => p.status)).toEqual(["pending", "paid"]);
+    expect((await h.admin().get("/v1/admin/payments?status=paid&search=member&days=30")).body.items).toMatchObject([
+      { reference, person: { email: "member@example.com" } },
+    ]);
+    expect((await h.admin().get("/v1/admin/payments?search=nobody")).body.total).toBe(0);
+  });
+
+  it("settles from Paystack's message and hands each sale out once", async () => {
+    await buy(7);
+    const { reference } = dosinex.opened[0]!;
+    say(reference);
+    const check = () => h.admin().post("/v1/admin/payments/check", { reference });
+    expect((await Promise.all([check(), check()])).map((r) => r.body.state)).toEqual(["paid", "paid"]);
+    const [a, b] = await Promise.all([1, 2].map(() => h.admin().post("/v1/admin/payments/untold")));
+    expect([...a!.body, ...b!.body]).toMatchObject([{ reference, days: 7, amountKobo: PRICE[7] }]);
+    expect((await h.admin().post("/v1/admin/payments/check", { reference: `rcl_${"0".repeat(32)}` })).status).toBe(404);
+  });
+
+  it("is for Dosinex's admins only", async () => {
+    for (const path of ["income", "payments"]) {
+      expect((await ada.get(`/v1/admin/${path}`)).status).toBe(401);
+      expect((await h.as(null).get(`/v1/admin/${path}`)).status).toBe(401);
+    }
+    for (const path of ["payments/check", "payments/untold"])
+      expect((await ada.post(`/v1/admin/${path}`)).status).toBe(401);
+  });
+
+  it("keeps the sale without the person when they close their account", async () => {
+    await pay(7);
+    expect((await ada.del("/v1/me")).status).toBe(204);
+    const list = (await h.admin().get("/v1/admin/payments")).body;
+    expect(list.items).toMatchObject([{ status: "paid", person: null }]);
+  });
+});

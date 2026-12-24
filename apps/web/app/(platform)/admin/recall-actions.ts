@@ -8,6 +8,7 @@ import {
   RecallSettings,
   type RecallPersonDetail,
 } from "@dosinex/recall/admin";
+import { SettleInput } from "@dosinex/recall";
 import type { AdminCapability } from "@dosinex/shared";
 import { z } from "zod";
 import { recallAdmin, RecallProblem } from "@/lib/recall-admin";
@@ -86,6 +87,25 @@ export async function recallRefillAction(id: unknown): Promise<AdminResult> {
   return change("recall.help", async (api) => {
     const p = await api.refill(person.data);
     return { message: "Today’s amount is back.", detail: "Gave back today’s Recall allowance", target: p.email };
+  });
+}
+
+/** Asks Paystack again about a pass that is still open. */
+export async function checkPassAction(reference: unknown): Promise<AdminResult> {
+  const input = SettleInput.safeParse({ reference });
+  if (!input.success) return INVALID;
+  return change("payments.check", async (api) => {
+    const { state } = await api.checkPayment(input.data.reference);
+    return {
+      message: {
+        paid: "It was paid. The pass has started.",
+        failed: "It was not completed.",
+        review: "The amount paid does not match the price. Look it up in Paystack.",
+        pending: "Paystack has no answer yet.",
+      }[state],
+      detail: "Checked a Recall payment with Paystack",
+      target: input.data.reference,
+    };
   });
 }
 

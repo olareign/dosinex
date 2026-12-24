@@ -13,7 +13,7 @@ import { PassesService } from "../passes/passes.service.js";
 import { PracticeService } from "../practice/practice.service.js";
 import { notFound } from "../problem.js";
 import { SettingsService } from "../settings.js";
-import { DEMO_ANSWERS, DEMO_CALLS, DEMO_HISTORY, DEMO_JOBS, DEMO_PASTE_LATER } from "./seed.js";
+import { DEMO_ANSWERS, DEMO_CALLS, DEMO_HISTORY, DEMO_JOBS, DEMO_NEXT, DEMO_PASTE_LATER } from "./seed.js";
 
 /**
  * A demo is a real account flagged `is_demo`, filled through the same services everyone uses. Each visitor gets their
@@ -147,6 +147,13 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
           "update calls set created_at = now() - make_interval(days => $3) where id = $1 and account_id = $2",
           [c.id, me.id, daysAgo],
         );
+        // The questions came one after another, not all in the second they were seeded.
+        await q.query(
+          `update call_moments m set created_at = now() - make_interval(days => $3, secs => -($4::float * t.n / (t.of + 1)))
+             from (select id, row_number() over (order by created_at, id) as n, count(*) over () as of
+                     from call_moments where call_id = $1 and account_id = $2) t where t.id = m.id`,
+          [c.id, me.id, daysAgo, seconds],
+        );
         await q.query("update pass_uses set seconds = $3 where account_id = $1 and what = 'call' and ref = $2", [
           me.id,
           c.id,
@@ -154,6 +161,9 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
         ]);
       });
     }
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    tomorrow.setUTCHours(10, 0, 0, 0);
+    await this.calls.plan(me, { key: `seed-${randomUUID()}`, at: tomorrow.toISOString(), ...DEMO_NEXT });
     await this.db.as(me.id, (q) => q.query("delete from usage_days where account_id = $1", [me.id]));
   }
 }

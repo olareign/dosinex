@@ -17,6 +17,11 @@ The order puts working features first. **Step 3 is the first version worth using
 | Speech on the device, with hint words | `recall-web/lib/speech.ts` | One recorded clip (`e2e/speech.spec.ts`) |
 | Cues, with a small floating window | `recall-api/src/cues`, `recall-web/components/cues.tsx` | API tests, browser journey |
 | Demo: one tap, a private copy for each visitor, deleted after a day | `recall-api/src/demo` | API tests, browser journeys |
+| Live calls: help while you talk, remarks after, practise what was asked | `recall-api/src/calls`, `recall-web/components/live-call.tsx` | API tests, browser journeys |
+| Calls written down ahead: likely questions, gaps, move, delete | `recall-api/src/calls`, `recall-web/components/planned.tsx` | API tests, browser journeys |
+| Home led by the next call, with any question to try | `recall-web/app/(app)/home`, `components/stage.tsx` | Browser journeys |
+| Passes: buy on Paystack, live time counted, free practices | `recall-api/src/passes`, `apps/api/src/recall`, `recall-web/components/pass.tsx` | API tests with a stand-in for Paystack, one browser journey. No real payment yet |
+| Income in the admin dashboard | `apps/web/app/(platform)/admin/(console)/recall/income` | Unit tests |
 
 Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser,
 step 2b and everything from step 4.
@@ -133,7 +138,7 @@ Then live listening:
 - [ ] Sign-up for Recall alone, with no portfolio address asked for
 - [ ] Product access table, passes, checkout and receipts through Dosinex; prices agreed
 - [x] Landing page and pricing page, in dollars and naira, light and dark (`apps/recall-web/components/site`). Prices come from the admin settings; the buttons say "On sale soon". Sample quotes are hidden on the live site until testers give real ones
-- [x] Admin: people, usage and cost, limits and prices (`apps/recall-api/src/admin`). Income waits for payments
+- [x] Admin: people, usage and cost, limits and prices (`apps/recall-api/src/admin`). Income has its own page
 - [ ] A cap on paid backup speech for each pass, enforced on the server
 - [ ] Product menu, Plan page, privacy notice and terms
 - [ ] Trademark check on the name

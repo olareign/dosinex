@@ -10,6 +10,7 @@ import {
   type PaymentStatus,
   type Plan,
   type PlanAccess,
+  type PlanNow,
   SettleInput,
   type SettleState,
 } from "@dosinex/recall";
@@ -34,15 +35,20 @@ async function counted(q: Q, me: Who): Promise<boolean> {
 }
 
 type Active = { id: string; ends_at: unknown; practices: number; live: number; did: number; talked: number };
-/** The passes that run now, the one that ends first at the front, with what was used from each. */
-async function active(q: Q, accountId: string): Promise<Active[]> {
+/**
+ * The passes that run now, the one that ends first at the front, with what was used from each. A pass that ends in the
+ * middle of a call still covers that call (`callId`): nobody loses their help halfway through an interview.
+ */
+async function active(q: Q, accountId: string, callId?: string): Promise<Active[]> {
   const rows = await q.query<Active>(
     `select p.id, p.ends_at, p.practices, p.live_seconds as live,
             (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds), 0)::int as talked
        from passes p left join pass_uses u on u.pass_id = p.id
-      where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now() and p.ends_at > now()
+      where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now()
+        and (p.ends_at > now() or p.id = (select c.pass_id from pass_uses c where c.account_id = $1 and c.what = 'call'
+               and c.ref = $2 and c.created_at > now() - interval '6 hours'))
       group by p.id order by p.ends_at, p.id`,
-    [accountId],
+    [accountId, callId ?? null],
   );
   return rows;
 }
@@ -65,6 +71,14 @@ async function freeLeft(q: Q, accountId: string): Promise<number> {
     [accountId],
   );
   return Math.max(0, FREE_PRACTICES - r!.n);
+}
+
+/** What this person has now, in the few words every page shows. */
+export async function planNow(q: Q, me: Who): Promise<PlanNow> {
+  const on = (await readSettings(q)).settings.features.passes;
+  const pass = together(await active(q, me.id));
+  const access: PlanAccess = me.isDemo ? "pass" : me.tester ? "tester" : !on ? "open" : pass ? "pass" : "free";
+  return { access, selling: on || me.isDemo, pass };
 }
 
 const needPass = (message: string) => new ApiProblem(403, "NEED_PASS", message);
@@ -111,12 +125,14 @@ export async function spend(q: Q, me: Who, what: "practice" | "call", ref: strin
 export async function countTime(q: Q, me: Who, callId: string, seconds: number): Promise<number | null> {
   if (!(await counted(q, me))) return null;
   await oneAtATime(q, me.id);
-  await q.query(
-    `update pass_uses u set seconds = greatest(u.seconds, least($3::int, ceil(extract(epoch from now() - c.created_at))::int))
-       from calls c where c.id = $2::uuid and u.account_id = $1 and u.what = 'call' and u.ref = $2::text`,
+  const rows = await q.query(
+    `update pass_uses u set seconds = greatest(u.seconds, least($3::int, ceil(extract(epoch from now() - coalesce(c.started_at, c.created_at)))::int))
+       from calls c where c.id = $2::uuid and u.account_id = $1 and u.what = 'call' and u.ref = $2::text returning u.id`,
     [me.id, callId, seconds],
   );
-  return together(await active(q, me.id))?.liveSecondsLeft ?? 0;
+  // It began before passes were on sale, so nobody was told it would be counted.
+  if (!rows.length) return null;
+  return together(await active(q, me.id, callId))?.liveSecondsLeft ?? 0;
 }
 
 const toPayment = (r: Row): PassPayment => ({
@@ -142,24 +158,13 @@ export class PassesService {
     await this.catchUp(me);
     return this.db.as(me.id, async (q) => {
       const { settings } = await readSettings(q);
-      const pass = together(await active(q, me.id));
-      const access: PlanAccess = me.isDemo
-        ? "pass"
-        : me.tester
-          ? "tester"
-          : !settings.features.passes
-            ? "open"
-            : pass
-              ? "pass"
-              : "free";
+      const now = await planNow(q, me);
       const payments = await q.query(
         "select * from passes where account_id = $1 order by created_at desc, id limit 10",
         [me.id],
       );
       return {
-        access,
-        selling: settings.features.passes || me.isDemo,
-        pass,
+        ...now,
         freePracticesLeft: await freeLeft(q, me.id),
         passes: settings.passes,
         payments: payments.map(toPayment),
@@ -259,8 +264,7 @@ export class PassesService {
     const row = await find();
     if (!row) return null;
     const days = row.days as PassDays;
-    if (row.status !== "pending" || !reference.startsWith("rcl_"))
-      return { state: row.status as PaymentStatus, days };
+    if (row.status !== "pending" || !reference.startsWith("rcl_")) return { state: row.status as PaymentStatus, days };
     let said;
     try {
       said = await this.providers.dosinex({ isDemo: false }).payCheck(reference);
@@ -271,7 +275,11 @@ export class PassesService {
     }
     if (said.status === "failed" || said.status === "abandoned") await this.close(reference, "failed");
     else if (said.status === "success") {
-      if (said.reference !== reference || said.currency !== row.currency || said.amountKobo !== Number(row.amount_kobo)) {
+      if (
+        said.reference !== reference ||
+        said.currency !== row.currency ||
+        said.amountKobo !== Number(row.amount_kobo)
+      ) {
         await this.close(reference, "review");
         console.error(`[passes] ${reference} paid a different amount or currency; needs a person to look`);
       } else await this.start(reference, row.account_id as string | null, days, said.providerId);

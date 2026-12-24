@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { startCall } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
+import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
 export function CallSetup() {
@@ -18,6 +19,7 @@ export function CallSetup() {
     about: "",
     allowed: false as boolean,
   });
+  const [pass, setPass] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // One key for one set of answers: pressing twice, or retrying after a lost reply, makes one call.
   const key = useRef("");
@@ -26,15 +28,18 @@ export function CallSetup() {
     setV((x) => ({ ...x, ...part }));
     setErrors({});
   };
-  const open = (input: object, to = "") => {
+  const open = (input: object) => {
     key.current ||= crypto.randomUUID();
     const whole = { ...input, key: key.current };
     const bad = fieldErrors(CallInput, whole);
     if (bad) return setErrors(bad);
     run(
       () => startCall(whole as CallInput),
-      (c) => router.push(`/live/${c.id}${to}`),
-      (r) => setErrors(r.fields ?? { form: r.message }),
+      (c) => router.push(`/live/${c.id}`),
+      (r) => {
+        setPass(r.code === "NEED_PASS");
+        setErrors(r.fields ?? { form: r.message });
+      },
     );
   };
   const interview = v.kind === "interview";
@@ -47,11 +52,7 @@ export function CallSetup() {
         open(v);
       }}
     >
-      {errors.form && (
-        <p className="note badn" role="alert">
-          {errors.form}
-        </p>
-      )}
+      {errors.form && <Refused message={errors.form} pass={pass} />}
       <Segments
         label="What kind of call"
         value={v.kind}
@@ -118,7 +119,7 @@ export function CallSetup() {
           style={{ minHeight: 50 }}
           onClick={() => {
             key.current = "";
-            open({ kind: "interview", title: "Sample call", allowed: true }, "?sample=1");
+            open({ kind: "interview", title: "Sample call", allowed: true, sample: true });
           }}
         >
           Try a sample call

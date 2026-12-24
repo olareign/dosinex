@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Res } from "@nestjs/common";
 import type { HelpLine } from "@dosinex/recall";
 import type { Response } from "express";
 import { type Account, Me } from "../auth/auth.js";
@@ -15,6 +15,24 @@ export class CallsController {
   }
   @Post() start(@Me() me: Account, @Body() body: unknown) {
     return this.calls.start(me, body);
+  }
+  @Get("planned") planned(@Me() me: Account) {
+    return this.calls.planned(me);
+  }
+  @Post("planned") plan(@Me() me: Account, @Body() body: unknown) {
+    return this.calls.plan(me, body);
+  }
+  @Post("gaps") fillGap(@Me() me: Account, @Body() body: unknown) {
+    return this.calls.fillGap(me, body);
+  }
+  @Post("try") @HttpCode(200) tryOut(@Me() me: Account, @Body() body: unknown) {
+    return this.calls.tryOut(me, body);
+  }
+  @Patch(":id") move(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
+    return this.calls.move(me, readId(id), body);
+  }
+  @Post(":id/open") @HttpCode(200) open(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
+    return this.calls.open(me, readId(id), body);
   }
   @Get(":id") get(@Me() me: Account, @Param("id") id: string) {
     return this.calls.get(me, readId(id));

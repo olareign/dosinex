@@ -106,7 +106,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
         </li>
         <li>
           <Ico name="shield-checkmark-48" />
-          <b>Paid through Paystack</b>In US dollars or naira
+          <b>Paid through Paystack</b>You pay in naira
         </li>
       </ul>
       <div className="fg">
@@ -172,7 +172,7 @@ export const Facts = () => (
   </div>
 );
 
-export const Prices = ({ passes, title }: { passes: Passes_; title?: boolean }) => (
+export const Prices = ({ passes, selling, title }: { passes: Passes_; selling: boolean; title?: boolean }) => (
   <section className="sec say" id="prices">
     <Contours />
     <div className="w">
@@ -182,7 +182,7 @@ export const Prices = ({ passes, title }: { passes: Passes_; title?: boolean }) 
           <p className="m">Buy a pass for the time you need. Nothing renews by itself.</p>
         </div>
       )}
-      <Passes passes={passes} />
+      <Passes passes={passes} selling={selling} />
       <div className="fr">
         <Ico name="premium-32" size="big" />
         <div>
@@ -195,7 +195,7 @@ export const Prices = ({ passes, title }: { passes: Passes_; title?: boolean }) 
         </Link>
       </div>
       <p className="m nt">
-        Live hours and the video recorder can be used once they open. Naira prices are for cards issued in Nigeria.
+        You pay in naira on Paystack’s page. The dollar price is a guide. The video recorder comes later.
       </p>
     </div>
   </section>

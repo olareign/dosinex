@@ -7,40 +7,37 @@ import {
   type CallLine,
   type CallMoment,
   mayBeQuestion,
+  sayTime,
   type Speaker,
 } from "@dosinex/recall";
 import { AppWindow, CircleHelp, Mic, Pause, Play, Radio, Square } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { endCall } from "@/lib/actions";
+import { beatCall, endCall } from "@/lib/actions";
 import { canHearTabs, forget, type Hear, useCallListener } from "@/lib/call";
 import { helpLive } from "@/lib/live";
 import { clock } from "@/lib/words";
 import { useFeedback } from "./feedback";
+import { PlannedView } from "./planned";
 import { Remarks } from "./remarks";
 import { Field, Spinner, useJob } from "./ui";
 
 const SAID: Record<Speaker, string> = { them: "Other side", me: "You", room: "Heard" };
 /** People pause in the middle of a question. Help waits this long for the rest of it. */
 const SETTLE = 900;
+const BEAT = 30_000;
 
-export function LiveCall({ first, voice, sample }: { first: Call; voice: boolean; sample: boolean }) {
+export function LiveCall({ first, voice }: { first: Call; voice: boolean }) {
   const [call, setCall] = useState(first);
-  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} sample={sample} ended={setCall} />;
+  // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
+  if (call.plannedFor && first.plannedFor) return <PlannedView call={first} started={setCall} />;
+  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} ended={setCall} />;
 }
 
-function OnCall({
-  call,
-  voice,
-  sample,
-  ended,
-}: {
-  call: Call;
-  voice: boolean;
-  sample: boolean;
-  ended: (c: Call) => void;
-}) {
+function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c: Call) => void }) {
+  const { sample } = call;
   const router = useRouter();
   const { confirm } = useFeedback();
   const [moments, setMoments] = useState<CallMoment[]>(call.moments);
@@ -108,6 +105,24 @@ function OnCall({
 
   const on = ear.state === "on" || ear.state === "paused";
   const float = useFloat();
+  /** Live time left on the pass, once the server has said so. */
+  const [left, setLeft] = useState<number | null>(null);
+  const heard = useRef(0);
+  useEffect(() => {
+    heard.current = ear.seconds;
+  }, [ear.seconds]);
+  const { stop } = ear;
+  useEffect(() => {
+    if (ear.state !== "on" || sample) return;
+    // A lost beat is not a reason to stop: the next one says the whole time again.
+    const t = setInterval(async () => {
+      const r = await beatCall(call.id, heard.current).catch(() => null);
+      if (!r?.ok) return;
+      setLeft(r.data.secondsLeft);
+      if (r.data.secondsLeft === 0) stop();
+    }, BEAT);
+    return () => clearInterval(t);
+  }, [call.id, ear.state, sample, stop]);
   const end = async () => {
     if (!sample) {
       const yes = await confirm({
@@ -188,6 +203,21 @@ function OnCall({
       {(failed || ear.problem) && (
         <p className="note warnn" role="alert">
           {failed || ear.problem}
+        </p>
+      )}
+      {left !== null && left <= 600 && (
+        <p className="note warnn" role="status">
+          {left > 0 ? (
+            `${sayTime(left)} of live time left on your pass.`
+          ) : (
+            <span>
+              Your live time is used up, so Recall stopped listening. Press End to see your remarks, or{" "}
+              <Link href="/plan" target="_blank">
+                add another pass
+              </Link>{" "}
+              and listen again.
+            </span>
+          )}
         </p>
       )}
       {float.at &&

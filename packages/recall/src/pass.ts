@@ -47,11 +47,13 @@ export type PassNow = {
  * pass, free: counted.
  */
 export type PlanAccess = "tester" | "open" | "pass" | "free";
-export type Plan = {
+export type PlanNow = {
   access: PlanAccess;
   /** Passes can be bought now. */
   selling: boolean;
   pass: PassNow | null;
+};
+export type Plan = PlanNow & {
   freePracticesLeft: number;
   passes: RecallSettings["passes"];
   payments: PassPayment[];

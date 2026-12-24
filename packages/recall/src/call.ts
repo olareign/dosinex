@@ -29,6 +29,27 @@ export const CallInput = z.object({
 });
 export type CallInput = z.infer<typeof CallInput>;
 
+const When = z.iso.datetime({ offset: true, error: "Choose the day and time" }).transform((v, ctx) => {
+  const ahead = Date.parse(v) - Date.now();
+  if (ahead < -10 * 60_000) ctx.addIssue({ code: "custom", message: "That time has passed" });
+  if (ahead > 366 * 86_400_000) ctx.addIssue({ code: "custom", message: "Choose a day within a year" });
+  return new Date(v).toISOString();
+});
+/** A call written down before it happens. */
+export const PlanCallInput = CallInput.omit({ allowed: true, sample: true }).extend({ at: When });
+export type PlanCallInput = z.infer<typeof PlanCallInput>;
+export const MoveCallInput = z.object({ at: When });
+export const OpenCallInput = CallInput.pick({ allowed: true });
+/** A question the person has nothing for yet, answered in their own words. */
+export const GapInput = z.object({
+  question: z.string().trim().min(3).max(2000),
+  title: text(200).min(2, "Give it a short name"),
+  body: text(4000).min(15, "Say a little more, so there is something to remind you of"),
+});
+export type GapInput = z.infer<typeof GapInput>;
+/** Trying the help from the home page. */
+export const TryInput = z.object({ question: text(300).min(3, "Type a question") });
+
 export const HelpInput = z.object({
   key: Key,
   /** The person pressed the button, so there is always an answer. Otherwise only a real question gets one. */
@@ -83,8 +104,18 @@ export type CallSummary = {
   helped: number;
   headline: string;
   createdAt: string;
+  /** Each question on the call: how far in it came, from 0 to 1, and whether the help came from their own work. */
+  marks: { at: number; known: boolean }[];
+  /** Set while the call is still ahead. */
+  plannedFor: string | null;
+};
+export type LikelyQuestion = { question: string; item: { id: string; title: string } | null };
+export type PlannedCall = Pick<CallSummary, "id" | "kind" | "title" | "company"> & {
+  plannedFor: string;
+  likely: LikelyQuestion[];
 };
 export type Call = CallSummary & {
+  likely: LikelyQuestion[];
   about: string;
   sample: boolean;
   moments: CallMoment[];

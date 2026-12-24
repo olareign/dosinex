@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { startPractice } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { speechProblem } from "@/lib/speech";
+import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
 export function PracticeSetup({ jobs }: { jobs: { title: string; company: string }[] }) {
@@ -19,6 +20,7 @@ export function PracticeSetup({ jobs }: { jobs: { title: string; company: string
     count: "5" as "3" | "5" | "8",
     focus: "mixed" as keyof typeof FOCUS,
   });
+  const [pass, setPass] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // One key for one set of answers: pressing twice, or retrying after a lost reply, makes one practice.
   const key = useRef("");
@@ -39,15 +41,14 @@ export function PracticeSetup({ jobs }: { jobs: { title: string; company: string
         run(
           () => startPractice(input),
           (p) => router.push(`/practice/${p.id}`),
-          (r) => setErrors(r.fields ?? { form: r.message }),
+          (r) => {
+            setPass(r.code === "NEED_PASS");
+            setErrors(r.fields ?? { form: r.message });
+          },
         );
       }}
     >
-      {errors.form && (
-        <p className="note badn" role="alert">
-          {errors.form}
-        </p>
-      )}
+      {errors.form && <Refused message={errors.form} pass={pass} />}
       {jobs.length > 0 && (
         <div className="field">
           <span className="label">From your CV versions</span>

@@ -1,5 +1,7 @@
 import type { RecallSettings } from "./admin.js";
 import { z } from "zod";
+import type { CallHelp, CallSummary, PlannedCall } from "./call.js";
+import type { PlanNow } from "./pass.js";
 
 /* The one description of every request and answer between Recall's web app and its API. */
 
@@ -303,6 +305,7 @@ export type Me = {
   ai: boolean;
   /** Speech is turned into words online and questions are read in a natural voice. Otherwise both happen on the device. */
   voice: boolean;
+  plan: PlanNow;
   /** What is switched on right now. The API refuses the rest. */
   features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean };
 };
@@ -331,6 +334,17 @@ export const PasswordSignUp = z.object({
 });
 export type PasswordSignUp = z.infer<typeof PasswordSignUp>;
 export type Home = {
+  /** The next call they wrote down. */
+  next: PlannedCall | null;
+  /** A call they started a short while ago and have not ended. */
+  open: { id: string; title: string } | null;
+  /** Questions on real calls, and how many were answered from their own work. */
+  helped: { questions: number; known: number; seconds: number };
+  /** Help they got before, or their own cues, to show what a call looks like. */
+  shows: CallHelp[];
+  recentCalls: CallSummary[];
+  /** Questions they have nothing for yet. */
+  gaps: string[];
   practices: number;
   stories: number;
   saved: number;

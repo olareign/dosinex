@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Users,
   type LucideIcon,
+  Wallet,
 } from "lucide-react";
 
 type NavItem = {
@@ -48,6 +49,7 @@ export const RECALL_HOME = "/admin/recall";
 export const RECALL_NAV: NavItem[] = [
   { href: RECALL_HOME, label: "Overview", icon: LayoutDashboard, needs: "recall.view" },
   { href: "/admin/recall/people", label: "Subscribers", icon: Users, needs: "recall.view", group: true },
+  { href: "/admin/recall/income", label: "Income", icon: Wallet, needs: "payments.view" },
   { href: "/admin/recall/usage", label: "Usage & cost", icon: ChartColumn, needs: "recall.usage" },
   { href: "/admin/recall/settings", label: "Plans & features", icon: SlidersHorizontal, needs: "recall.manage" },
   ...ADMIN_NAV.filter((n) => n.shared),

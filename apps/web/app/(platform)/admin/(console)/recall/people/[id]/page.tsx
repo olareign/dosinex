@@ -64,6 +64,18 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               <dt>Last used</dt>
               <dd>{p.lastSeenAt ? <LocalTime iso={p.lastSeenAt} format="datetime" /> : "Not yet"}</dd>
             </div>
+            <div>
+              <dt>Pass</dt>
+              <dd>
+                {p.passEndsAt ? (
+                  <>
+                    Ends <LocalTime iso={p.passEndsAt} format="date" />
+                  </>
+                ) : (
+                  "None now"
+                )}
+              </dd>
+            </div>
             {can(admin.role, "recall.usage") && (
               <div>
                 <dt>Claude cost this month</dt>

@@ -19,7 +19,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await demo(page);
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "home", info.project.name);
-  await page.getByRole("link", { name: "Start a live call" }).click();
+  await page.goto("/live");
   await expect(page.getByRole("heading", { name: "Help during a live call" })).toBeVisible();
   await shot(page, "setup", info.project.name);
 
@@ -62,6 +62,80 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.goto("/home");
   await expect(page.getByRole("region", { name: "Your last call" })).toContainText("Sample call");
   expect(outside).toEqual([]);
+});
+
+test("the home page leads with the next call, and a gap can be closed from it", async ({ page }, info) => {
+  await demo(page);
+  const next = page.getByRole("region", { name: "Your next call" });
+  await expect(next).toContainText("Your next call is tomorrow at");
+  await expect(next).toContainText("Senior backend engineer with Harbour Pay");
+  // Any question can be tried on the spot.
+  await next.getByLabel("Type a question they might ask").fill("How do you help a junior engineer who is stuck?");
+  await next.getByRole("button", { name: "Show me" }).click();
+  await expect(next.getByText("From your story “Helped a junior engineer find their feet”")).toBeVisible();
+  await next.getByLabel("Type a question they might ask").fill("Have you ever flown a helicopter?");
+  await next.getByRole("button", { name: "Show me" }).click();
+  await expect(next.getByText("Not in your memory or CV")).toBeVisible();
+
+  const gaps = page.getByRole("region", { name: "They may ask, and you have no story" });
+  const count = await gaps.getByRole("listitem").count();
+  await gaps
+    .getByRole("button", { name: /^Add a story/ })
+    .first()
+    .click();
+  const form = page.getByRole("form", { name: "Add a story" });
+  await form.getByRole("button", { name: "Save the story" }).click();
+  await expect(form.getByText("Give it a short name")).toBeVisible();
+  const asked = await page.getByRole("dialog").getByRole("heading").innerText();
+  await form
+    .getByLabel("Your answer, in your own words")
+    .fill("I want to look after payments that people depend on every day.");
+  await form.getByLabel("A short name for it").fill("Why payments");
+  await form.getByRole("button", { name: "Save the story" }).click();
+  await expect(page.getByText("Saved to your stories")).toBeVisible();
+  await expect(gaps.getByText(asked)).toBeHidden();
+  expect(count).toBeGreaterThan(0);
+  await fits(page);
+
+  await next.getByRole("link", { name: "Get ready for it" }).click();
+  await expect(page.getByText("Your story “Why payments”")).toBeVisible();
+  await fits(page);
+  await shot(page, "planned", info.project.name);
+  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  await expect(page.getByText("Tick the box once you have checked.")).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  await expect(page.getByRole("heading", { name: "How will Recall hear the call?" })).toBeVisible();
+  await page.goto("/home");
+  await expect(next).toContainText("You are on a call");
+});
+
+test("a call can be added ahead of time, moved and deleted", async ({ page }) => {
+  await demo(page);
+  await page.goto("/live");
+  const ahead = page.getByRole("region", { name: "Calls coming up" });
+  await ahead.getByRole("button", { name: "Add a call" }).click();
+  const form = page.getByRole("form", { name: "Add a call" });
+  await form.getByRole("button", { name: "Add the call" }).click();
+  await expect(form.getByText("Say what the call is about")).toBeVisible();
+  await expect(form.getByText("Choose the day and time")).toBeVisible();
+  const box = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 16);
+  await form.getByLabel("Job title").fill("Platform engineer");
+  await form.getByLabel("Day and time").fill(box(-2));
+  await form.getByRole("button", { name: "Add the call" }).click();
+  await expect(form.getByText("That time has passed")).toBeVisible();
+  await form.getByLabel("Day and time").fill(box(5));
+  await form.getByRole("button", { name: "Add the call" }).click();
+  await expect(page.getByRole("heading", { name: "Platform engineer", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What they are likely to ask" })).toBeVisible();
+  await page.getByRole("button", { name: "Change the time" }).click();
+  await page.getByRole("form", { name: "Change the time" }).getByLabel("Day and time").fill(box(9));
+  await page.getByRole("button", { name: "Save the time" }).click();
+  await expect(page.getByText("Time changed")).toBeVisible();
+  await page.getByRole("button", { name: "Delete this call" }).click();
+  await page.getByRole("button", { name: "Delete call", exact: true }).click();
+  await expect(page.getByText("Call deleted")).toBeVisible();
+  await expect(ahead.getByText("Platform engineer")).toBeHidden();
 });
 
 test("a refused microphone says what to do, and a call can be deleted", async ({ page }) => {
