@@ -22,7 +22,7 @@ import { DOSINEX, type DosinexPort, HttpDosinex } from "./dosinex/dosinex.port.j
 import { SharesController } from "./dosinex/shares.controller.js";
 import { SharesService } from "./dosinex/shares.service.js";
 import { HomeController } from "./home/home.controller.js";
-import { MemoryController } from "./memory/memory.controller.js";
+import { MemoryController, ScriptsController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
 import { SortWorker } from "./memory/sort-worker.js";
 import { PassesController } from "./passes/passes.controller.js";
@@ -60,6 +60,7 @@ class AppModule {
         AuthController,
         HomeController,
         MemoryController,
+        ScriptsController,
         SharesController,
         PracticeController,
         CallsController,

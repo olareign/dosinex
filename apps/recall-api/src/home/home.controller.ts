@@ -26,6 +26,7 @@ export class HomeController {
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
     const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
     return {
+      id: me.id,
       name: me.name,
       plan: await this.db.as(me.id, (q) => planNow(q, me)),
       email: me.isDemo ? "" : me.email,
@@ -38,6 +39,7 @@ export class HomeController {
         cues: features.cues,
         cvs: features.cvs,
         speaking: features.speaking,
+        recorder: features.recorder,
       },
     };
   }

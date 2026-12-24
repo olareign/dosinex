@@ -14,6 +14,7 @@ import type {
   Item,
   PlanCallInput,
   Practice,
+  ScriptText,
   SessionStart,
   SettleState,
   ShareResult,
@@ -126,6 +127,16 @@ export async function deleteAccount(): Promise<Result> {
 
 export async function pasteHistory(input: { text: string; source: string }): Promise<Result<ImportResult>> {
   return run(() => post("/v1/memory/imports/paste", input));
+}
+/** The words of a script file. The file is read and let go. */
+export async function readScriptFile(form: FormData): Promise<Result<ScriptText>> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, code: "CHECK_FILE", message: "Choose a file first." };
+  if (file.size > FILE_MAX_BYTES)
+    return { ok: false, code: "CHECK_FILE", message: "That file is bigger than 3 MB. Send a smaller one." };
+  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+  return run(() => post("/v1/scripts/file", { name: file.name, data }), false);
 }
 export async function sendFile(form: FormData): Promise<Result<ImportResult>> {
   const file = form.get("file");

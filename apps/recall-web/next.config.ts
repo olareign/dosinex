@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   // A CV of up to 3 MB, sent to our own server action.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   headers: async () => [
+    // Asked for afresh each time, so a new release is never held back by an old copy.
+    { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     {
       source: "/:path*",
       headers: [
@@ -22,7 +24,10 @@ const nextConfig: NextConfig = {
           key: "Content-Security-Policy",
           value: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' ${SIGN_IN}`,
         },
-        { key: "Permissions-Policy", value: "microphone=(self), camera=(self), display-capture=(self), geolocation=()" },
+        {
+          key: "Permissions-Policy",
+          value: "microphone=(self), camera=(self), display-capture=(self), geolocation=()",
+        },
         // A private test: keep every page out of search engines.
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],

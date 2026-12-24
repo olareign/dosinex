@@ -2,6 +2,7 @@ import type { Share } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CloseAccount, SharedCv } from "@/components/account";
+import { InstallCard } from "@/components/install";
 import { signOut } from "@/lib/actions";
 import { load, requirePerson } from "@/lib/session";
 
@@ -46,6 +47,7 @@ export default async function AccountPage() {
             </button>
           </form>
         </section>
+        <InstallCard />
         <section className="card stack" aria-labelledby="apps">
           <h2 id="apps">AI apps</h2>
           <p className="mut">For now, copy the prompt into your AI app and paste its answer into Recall.</p>
@@ -68,7 +70,7 @@ export default async function AccountPage() {
               ? "Claude, an AI made by Anthropic. It gets the question, your answer and the item it is about. It never gets your email, sound or video."
               : "Simple built-in checks on this server. Nothing you write is sent to an AI."}
           </p>
-          <CloseAccount isDemo={me.isDemo} />
+          <CloseAccount isDemo={me.isDemo} owner={me.id} />
         </section>
       </div>
     </>

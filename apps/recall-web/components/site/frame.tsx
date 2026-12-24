@@ -194,9 +194,7 @@ export const Prices = ({ passes, selling, title }: { passes: Passes_; selling: b
           Start free
         </Link>
       </div>
-      <p className="m nt">
-        You pay in naira on Paystack’s page. The dollar price is a guide. The video recorder comes later.
-      </p>
+      <p className="m nt">You pay in naira on Paystack’s page. The dollar price is a guide.</p>
     </div>
   </section>
 );

@@ -17,6 +17,7 @@ import {
   Star,
   Ticket,
   UserRound,
+  Video,
 } from "lucide-react";
 import { type PlanNow, sayTime } from "@dosinex/recall";
 import Image from "next/image";
@@ -37,6 +38,7 @@ const GROUPS: { title?: string; places: Place[] }[] = [
       { href: "/live", text: "Live calls", Icon: Radio },
       { href: "/practice", text: "Practice", Icon: Mic },
       { href: "/cues", text: "Cues", Icon: NotebookText },
+      { href: "/record", text: "Record a video", Icon: Video },
     ],
   },
   {

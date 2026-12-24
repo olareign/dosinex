@@ -62,6 +62,11 @@ export const FileInput = z.object({
     .max(Math.ceil((FILE_MAX_BYTES * 4) / 3) + 8, "That file is bigger than 3 MB"),
   as: z.enum(["history", "cv"]),
 });
+/** A script to read aloud. Its words come back; nothing is kept. */
+export const ScriptFileInput = FileInput.omit({ as: true });
+export type ScriptText = { text: string };
+/** About seven minutes of reading, a little more than the longest video. */
+export const SCRIPT_MAX = 6000;
 export const ItemInput = z.object({
   kind: ItemKind,
   title: trimmed(1, 200, "Add a title"),
@@ -299,6 +304,8 @@ export type Cue = {
 // ── Account and home ────────────────────────────────────────────────────────
 
 export type Me = {
+  /** Their own Recall account, so the browser can keep their videos apart from someone else’s. */
+  id: string;
   name: string;
   email: string;
   isDemo: boolean;
@@ -307,7 +314,7 @@ export type Me = {
   voice: boolean;
   plan: PlanNow;
   /** What is switched on right now. The API refuses the rest. */
-  features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean };
+  features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean; recorder: boolean };
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */

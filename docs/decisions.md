@@ -254,6 +254,11 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Figure on Home | "Time on calls" in place of the drawn "Time to first reminder" | The speed of a reminder is not measured, so it is not shown |
 | Calls ahead | Written down with a time. Interviews get eight likely questions; other calls get none. A pass is used when the call starts, not when it is written down | A guess about a client meeting would be noise |
 | A name in a question | The simple rules (used in the demo and when the AI is off) offer a story for "Have you used Kafka?" only when the story mentions Kafka | The wrong reminder is worse than none |
+| Saved videos | Kept by the browser on the person's device, apart for each account. Download or share is the only way out | RCL-12. No storage bill and nobody else's server. The cost: clearing the browser or changing device loses them, and the page says so |
+| Doing a part again | Each stop makes a piece; going back cuts the last piece to where the part began. Pieces are joined on the device with Mediabunny (MPL-2.0), copying sound and picture without making them again | Fast on a phone, no loss of quality, and the file gets a proper length, which browsers leave out |
+| Following the voice | The listener on the device only, never the paid one. Until it is ready, or on an iPhone, the script keeps a steady pace | RCL-12 and RCL-13. An iPhone gives the microphone to one listener at a time |
+| Recorder and passes | Part of a pass once passes are on sale. Saved videos open without one | The pricing page already promised it that way |
+| Installed app | A service worker keeps one offline page and nothing else | Stories must never stay on a shared phone |
 | Reading out | Questions are read in a natural voice, by themselves, until the person turns it off | Closer to a real interview |
 | Feedback | Shown piece by piece while it is written; every piece goes through the same checks as the whole | Owner asked for faster notes |
 | Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |

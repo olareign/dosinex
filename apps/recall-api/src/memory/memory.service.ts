@@ -1,6 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   FileInput,
+  SCRIPT_MAX,
+  ScriptFileInput,
+  type ScriptText,
   type ImportRecord,
   type ImportResult,
   type Item,
@@ -52,6 +55,16 @@ export class MemoryService {
     }
     const { name, data, as } = parsed.data;
     return this.queue(me, as === "cv" ? "cv" : "file", name, await readFile(name, data));
+  }
+
+  /** The words of a script, for the video recorder. Read and let go: nothing is saved. */
+  async script(body: unknown): Promise<ScriptText> {
+    const parsed = ScriptFileInput.safeParse(body);
+    if (!parsed.success) throw new ApiProblem(400, "CHECK_FILE", parsed.error.issues[0]?.message ?? "Choose a file");
+    const text = await readFile(parsed.data.name, parsed.data.data);
+    if (text.length > SCRIPT_MAX)
+      throw new ApiProblem(400, "CHECK_FILE", "That script is longer than the longest video. Send a shorter one.");
+    return { text };
   }
 
   private async queue(me: Account, kind: "paste" | "file" | "cv", label: string, text: string): Promise<ImportResult> {

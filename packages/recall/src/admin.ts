@@ -16,7 +16,17 @@ export const LIMIT_LABEL: Record<LimitKey, string> = {
   call: "Live calls",
 };
 
-export const RECALL_FEATURES = ["claude", "practice", "live", "cues", "cvs", "speaking", "demo", "passes"] as const;
+export const RECALL_FEATURES = [
+  "claude",
+  "practice",
+  "live",
+  "cues",
+  "cvs",
+  "speaking",
+  "recorder",
+  "demo",
+  "passes",
+] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
 export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
   claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
@@ -25,6 +35,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   cues: { label: "Cue cards", off: "Saved cards stay, and no new ones are made" },
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
+  recorder: { label: "Video recorder", off: "People can open saved videos but not record one" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
   passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
 };
@@ -69,6 +80,7 @@ export const RecallSettings = z.object({
     cues: z.boolean(),
     cvs: z.boolean(),
     speaking: z.boolean(),
+    recorder: z.boolean().default(true),
     demo: z.boolean(),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
@@ -92,7 +104,17 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },
-  features: { claude: true, practice: true, live: true, cues: true, cvs: true, speaking: true, demo: true, passes: false },
+  features: {
+    claude: true,
+    practice: true,
+    live: true,
+    cues: true,
+    cvs: true,
+    speaking: true,
+    recorder: true,
+    demo: true,
+    passes: false,
+  },
   monthlyCapCents: 2000,
 };
 

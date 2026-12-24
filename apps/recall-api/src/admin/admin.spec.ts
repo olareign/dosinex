@@ -219,6 +219,7 @@ describe("limits and switches", () => {
     expect((await ada.get("/v1/me")).body.features).toEqual({
       practice: false,
       live: true,
+      recorder: true,
       cues: false,
       cvs: false,
       speaking: false,

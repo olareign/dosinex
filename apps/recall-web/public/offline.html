@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>You are offline | Dosinex Recall</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f5fe;
+        --ink: #17172b;
+        --mut: #5c5e78;
+        --ac: #5a31f4;
+        --on: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1024;
+          --ink: #f2f1fd;
+          --mut: #b5b4cf;
+          --ac: #b7a5ff;
+          --on: #17172b;
+        }
+      }
+      body {
+        display: grid;
+        place-content: center;
+        gap: 14px;
+        min-height: 100dvh;
+        max-width: 30rem;
+        margin: 0 auto;
+        padding: 24px;
+        box-sizing: border-box;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      h1,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.15;
+        font-weight: 600;
+      }
+      p {
+        color: var(--mut);
+      }
+      button {
+        justify-self: start;
+        min-height: 48px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 12px;
+        font: inherit;
+        font-weight: 500;
+        color: var(--on);
+        background: var(--ac);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>You are offline</h1>
+    <p>Recall needs the internet to open your calls and stories. Nothing you saved is lost.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

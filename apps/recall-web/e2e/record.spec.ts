@@ -1,0 +1,169 @@
+import { readFile, stat } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+
+// The browser's own test camera and microphone stand in for a person.
+const demo = async (page: Page) => {
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
+  await page.goto("/record");
+  await expect(page.locator('main [aria-busy="false"]')).toBeVisible();
+};
+const fits = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+const SCRIPT = `Hello, I am Tobi, and I build payment systems for small shops.
+
+Last year our refunds ran twice in one night. I stopped the queue, found the cause and paid everyone the right amount by morning.
+
+I would love to bring that care to your team. Thank you for watching.`;
+const write = async (page: Page) => {
+  await page.getByLabel("What is the video").fill("Hello to Harbour Pay");
+  await page.getByLabel("Your script", { exact: true }).fill(SCRIPT);
+  await page.getByRole("radio", { name: "Steady pace" }).click();
+};
+/** How long the file really is, and whether it can be moved through. */
+const look = (page: Page) =>
+  page.locator("li.isnew video").evaluate(async (v: HTMLVideoElement) => {
+    if (v.readyState < 1) await new Promise((r) => v.addEventListener("loadedmetadata", r, { once: true }));
+    v.currentTime = 1;
+    await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
+    return { seconds: v.duration, width: v.videoWidth };
+  });
+
+test("records a video in parts, does one again, and downloads it", async ({ page }, info) => {
+  const sent: string[] = [];
+  page.on("request", (r) => r.method() !== "GET" && sent.push(`${r.url()} ${r.postDataBuffer()?.length ?? 0}`));
+  await demo(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  await expect(page.getByText("Write or paste your script first")).toBeVisible();
+  await write(page);
+  await expect(page.getByLabel("Short ending")).toHaveValue(
+    "I would love to bring that care to your team. Thank you for watching.",
+  );
+  await fits(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await fits(page);
+  await page.waitForTimeout(2500);
+  await booth.getByRole("button", { name: "Pause" }).click();
+  await expect(booth.getByText("Paused", { exact: true })).toBeVisible();
+  await booth.getByRole("button", { name: "Carry on" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  // At a steady pace the script reaches the second part by itself. Then that part again.
+  await expect(booth.locator(".cur")).toContainText("Last year our refunds");
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `test-results/booth-${info.project.name}.png` });
+  await booth.getByRole("button", { name: "This part again" }).click();
+  await expect(booth.locator(".cur")).toContainText("Last year our refunds");
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await page.waitForTimeout(2000);
+  await booth.getByRole("button", { name: "Finish" }).click();
+
+  await expect(page.getByRole("heading", { name: "Hello to Harbour Pay is ready" })).toBeVisible();
+  const film = await look(page);
+  // About five seconds of the first part and two of the second. The three that were done again are gone.
+  expect(film.seconds).toBeGreaterThan(6);
+  expect(film.seconds).toBeLessThan(9);
+  expect(film.width).toBeGreaterThan(0);
+  await fits(page);
+  await page.screenshot({ path: `test-results/filmed-${info.project.name}.png`, fullPage: true });
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download" }).click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/^hello-to-harbour-pay\.(mp4|webm)$/);
+  const path = await file.path();
+  expect((await stat(path)).size).toBeGreaterThan(20_000);
+  const head = (await readFile(path)).subarray(0, 12);
+  expect(head.includes("ftyp") || head[0] === 0x1a).toBe(true);
+  // RCL-12: no request was big enough to hold a video.
+  expect(sent.filter((s) => Number(s.split(" ").at(-1)) > 20_000)).toEqual([]);
+
+  // Still there after coming back, until it is deleted.
+  await page.reload();
+  const saved = page.getByRole("region", { name: "Saved on this device" });
+  await expect(saved.getByText("Hello to Harbour Pay")).toBeVisible();
+  await saved.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete video" }).click();
+  await expect(page.getByText("Video deleted")).toBeVisible();
+  await expect(saved).toBeHidden();
+});
+
+test("the short ending takes over, and recording stops at the limit", async ({ page }) => {
+  // It really records for thirty seconds.
+  test.setTimeout(90_000);
+  await demo(page);
+  await write(page);
+  await page.getByLabel("Your script", { exact: true }).fill(`${SCRIPT}\n\n${SCRIPT}`);
+  await page.getByRole("radio", { name: "30 s", exact: true }).click();
+  await expect(page.getByText(/over your 0:30 limit/)).toBeVisible();
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Short ending")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole("heading", { name: "Hello to Harbour Pay is ready" })).toBeVisible({ timeout: 25_000 });
+  expect((await look(page)).seconds).toBeGreaterThan(28);
+});
+
+test("a refused camera is explained, and leaving never loses the script", async ({ page }) => {
+  await demo(page);
+  await write(page);
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  await expect(page.getByText(/Your browser is blocking the camera/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.getByRole("button", { name: "Close the camera" }).click();
+  await page.reload();
+  await expect(page.getByLabel("Your script", { exact: true })).toHaveValue(SCRIPT);
+});
+
+test("losing the voice never stops the recording", async ({ page }) => {
+  // RCL-13: the listener cannot load.
+  await page.route("**/speech/**", (r) => r.abort());
+  await demo(page);
+  await write(page);
+  await page.getByRole("radio", { name: "With my voice" }).click();
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await expect(booth.getByText(/moves at a steady pace/)).toBeVisible();
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  // The space bar moves the script on.
+  const line = await booth.locator(".cur").innerText();
+  await booth.press(" ");
+  await expect(booth.locator(".cur")).not.toHaveText(line);
+  await booth.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByRole("heading", { name: "Hello to Harbour Pay is ready" })).toBeVisible();
+});
+
+test("a script comes from a file or a story", async ({ page }) => {
+  await demo(page);
+  await page
+    .getByLabel("Script file")
+    .setInputFiles({ name: "s.txt", mimeType: "text/plain", buffer: Buffer.from(SCRIPT) });
+  await expect(page.getByLabel("Your script", { exact: true })).toHaveValue(SCRIPT);
+  await page.getByLabel("Start from a story").selectOption({ label: "Said no to a Friday launch" });
+  await page.getByRole("button", { name: "Replace it" }).click();
+  await expect(page.getByLabel("Your script", { exact: true })).toHaveValue(/refunds on a Friday/);
+});
+
+test("the recorder fits a computer screen", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  await demo(page);
+  await write(page);
+  await fits(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await expect(booth.getByRole("button", { name: "Start recording" })).toBeVisible();
+  // The script sits at the top, in the middle, under the camera.
+  const box = (await booth.locator(".lines").boundingBox())!;
+  expect(box.y).toBeLessThan(40);
+  expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThan(4);
+  await page.screenshot({ path: "test-results/booth-desktop.png" });
+  await page.close();
+});

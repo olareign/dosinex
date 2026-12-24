@@ -214,9 +214,7 @@ export const Features = () => (
         <div>
           <h2>Record a video without losing your place</h2>
           <p className="m lead">Your script sits by the camera, follows your voice and keeps the time.</p>
-          <p className="soon">
-            <span className="t">Coming later</span>
-          </p>
+          <p className="m">The video stays on your device until you download it or share it.</p>
         </div>
       </div>
     </div>

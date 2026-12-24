@@ -4,6 +4,7 @@ import type { Share } from "@dosinex/recall";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { deleteAccount, refreshShare, stopShare } from "@/lib/actions";
+import { removeVideos } from "@/lib/shelf";
 import { useFeedback } from "./feedback";
 import { Modal } from "./modal";
 import { Day, Spinner, useJob } from "./ui";
@@ -73,7 +74,7 @@ export function SharedCv({ share }: { share: Share }) {
   );
 }
 
-export function CloseAccount({ isDemo }: { isDemo: boolean }) {
+export function CloseAccount({ isDemo, owner }: { isDemo: boolean; owner: string }) {
   const { busy, run } = useJob();
   const { confirm } = useFeedback();
   return (
@@ -86,12 +87,16 @@ export function CloseAccount({ isDemo }: { isDemo: boolean }) {
         if (
           await confirm({
             title: isDemo ? "Delete this demo?" : "Delete your Recall account?",
-            body: "Your memory, practices, answers and cues go for good. Your Dosinex account does not change.",
+            body: "Your memory, practices, answers, cues and the videos saved in this browser go for good. Your Dosinex account does not change.",
             yes: "Delete everything",
             danger: true,
           })
         )
-          run(deleteAccount);
+          run(async () => {
+            // Videos live only in this browser, so they go from here.
+            await removeVideos(owner).catch(() => undefined);
+            return deleteAccount();
+          });
       }}
     >
       {busy ? <Spinner /> : <Trash2 size={17} aria-hidden />} Delete my Recall account

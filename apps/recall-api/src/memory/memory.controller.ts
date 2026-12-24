@@ -44,3 +44,12 @@ export class MemoryController {
     return this.memory.forget(me);
   }
 }
+
+@Controller("v1/scripts")
+export class ScriptsController {
+  constructor(@Inject(MemoryService) private readonly memory: MemoryService) {}
+
+  @Post("file") @HttpCode(200) file(@Body() body: unknown) {
+    return this.memory.script(body);
+  }
+}

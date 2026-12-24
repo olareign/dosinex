@@ -21,10 +21,11 @@ The order puts working features first. **Step 3 is the first version worth using
 | Calls written down ahead: likely questions, gaps, move, delete | `recall-api/src/calls`, `recall-web/components/planned.tsx` | API tests, browser journeys |
 | Home led by the next call, with any question to try | `recall-web/app/(app)/home`, `components/stage.tsx` | Browser journeys |
 | Passes: buy on Paystack, live time counted, free practices | `recall-api/src/passes`, `apps/api/src/recall`, `recall-web/components/pass.tsx` | API tests with a stand-in for Paystack, one browser journey. No real payment yet |
+| Video recorder with a script, and videos saved in the browser | `recall-web/components/recorder.tsx`, `lib/{script,film,shelf}.ts`, `recall-api/src/memory` (script files) | Unit tests, browser journeys with a stand-in camera. No real phone yet |
+| Installing Recall as an app, with an offline page | `recall-web/app/manifest.ts`, `public/sw.js`, `components/install.tsx` | Browser journeys. No real phone yet |
 | Income in the admin dashboard | `apps/web/app/(platform)/admin/(console)/recall/income` | Unit tests |
 
-Left out of this build: hosted speech backup, recordings given for accuracy, installing from the browser,
-step 2b and everything from step 4.
+Left out of this build: hosted speech backup, recordings given for accuracy, and everything from step 4 except live calls on the web app.
 
 ## Before any code
 

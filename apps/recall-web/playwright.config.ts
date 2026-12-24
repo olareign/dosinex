@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
  * The whole product, front to back: a real API with its own throwaway database, the real web app, and a stand-in for
  * Dosinex (e2e/stack.mjs). Nothing leaves this computer.
  */
+const APART = ["switches.spec.ts", "record.spec.ts"];
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -28,15 +29,23 @@ export default defineConfig({
   projects: [
     {
       name: "phone",
-      testIgnore: "switches.spec.ts",
+      testIgnore: APART,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
-    { name: "desktop", testIgnore: "switches.spec.ts", use: { viewport: { width: 1280, height: 820 } } },
+    { name: "desktop", testIgnore: APART, use: { viewport: { width: 1280, height: 820 } } },
+    // Making video is heavy work, so these run one at a time, when the rest is done.
+    {
+      name: "film",
+      testMatch: "record.spec.ts",
+      workers: 1,
+      dependencies: ["phone", "desktop"],
+      use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
     // Turns features off for everyone, so it waits for the others.
     {
       name: "switches",
       testMatch: "switches.spec.ts",
-      dependencies: ["phone", "desktop"],
+      dependencies: ["film"],
       use: { viewport: { width: 390, height: 844 } },
     },
   ],

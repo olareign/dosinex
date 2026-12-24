@@ -2411,3 +2411,208 @@ dialog[open]::backdrop {
 .whis .from {
   animation-delay: 90ms;
 }
+
+/* Recording a video */
+.story {
+  max-width: 100%;
+}
+.booth {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  color: #fff;
+  background: #0d0a24;
+  outline: 0;
+}
+.booth > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scale: -1 1;
+}
+.booth > :not(video) {
+  position: relative;
+}
+.booth .btn {
+  min-height: 48px;
+  border-color: transparent;
+  color: #fff;
+  background: rgb(16 10 46 / 72%);
+}
+.booth .btn:hover {
+  background: rgb(16 10 46 / 90%);
+}
+.booth .btn.lead {
+  color: #2b1694;
+  background: #fff;
+}
+.booth .btn.lead:hover {
+  background: #ece7ff;
+}
+.booth :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.btop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.btop > span {
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgb(16 10 46 / 72%);
+}
+.btop .remain {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.btop .low {
+  color: #17172b;
+  background: #ffd27a;
+}
+.rec.on::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ff4d5e;
+}
+.lines {
+  display: grid;
+  gap: 8px;
+  width: min(760px, 100%);
+  margin: 0 auto auto;
+  padding: 16px 22px 18px;
+  border: 0;
+  border-radius: 20px;
+  font: inherit;
+  color: #fff;
+  text-align: center;
+  background: rgb(16 10 46 / 78%);
+  cursor: pointer;
+}
+.lines .cur {
+  font-size: clamp(25px, 3.1vw, 38px);
+  line-height: 1.24;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.lines .said {
+  color: #a99cf0;
+}
+.lines .nxt {
+  min-height: 1.4em;
+  font-size: clamp(16px, 1.5vw, 20px);
+  color: #cfc8f3;
+}
+.lines .tag {
+  justify-self: center;
+  padding: 3px 12px;
+  border-radius: 99px;
+  color: #17172b;
+  background: #ffd27a;
+}
+.count3 {
+  position: absolute !important;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 128px;
+  font-weight: 500;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 55%);
+  pointer-events: none;
+}
+.count3.small3 {
+  font-size: 22px;
+}
+.bend {
+  margin-top: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.bnote,
+.bmove {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 620px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 16px;
+  background: rgb(16 10 46 / 78%);
+}
+.bnote {
+  padding: 12px 16px;
+}
+.bmove label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bmove input {
+  width: 130px;
+  min-height: 44px;
+  accent-color: #a99cf0;
+}
+.bbtns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.video {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.video video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #0d0a24;
+}
+@media (min-width: 1200px) {
+  .btop {
+    position: absolute !important;
+    z-index: 1;
+    inset: 14px 16px auto;
+    pointer-events: none;
+  }
+  .btop > * {
+    pointer-events: auto;
+  }
+}
+@media (min-width: 900px) {
+  .video.isnew {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+  }
+}
+@media (max-width: 699px) {
+  .story,
+  .bbtns {
+    width: 100%;
+  }
+  .bbtns .btn {
+    flex: 1 1 40%;
+  }
+}

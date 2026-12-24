@@ -177,6 +177,21 @@ describe("files", () => {
     ).toBe(201);
     expect((await items(ada)).total).toBe(4);
   });
+  it("gives back the words of a script and keeps nothing of it", async () => {
+    const read = (name: string, text: string, who = ada) =>
+      who.post("/v1/scripts/file", { name, data: Buffer.from(text).toString("base64") });
+    const text = "Hello, I am Ada. I build payment systems for small shops.";
+    const before = (await items(ada)).total;
+    expect((await read("script.txt", text)).body).toEqual({ text });
+    expect((await items(ada)).total).toBe(before);
+    expect((await ada.get("/v1/memory/imports")).body.map((i: { label: string }) => i.label)).not.toContain(
+      "script.txt",
+    );
+    expect((await read("script.txt", "word ".repeat(1500))).body.code).toBe("CHECK_FILE");
+    expect((await read("script.png", text)).status).toBe(400);
+    expect((await ada.post("/v1/scripts/file", {})).status).toBe(400);
+    expect((await read("script.txt", text, h.as(null) as typeof ada)).status).toBe(401);
+  });
   it("reads a Word CV", async () => {
     const p = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
     const xml = `<w:document><w:body>${["Ada Obi", "EXPERIENCE", "Backend Engineer, Kudi Pay", "2021 - 2025", "Looked after payouts for 400 sellers &amp; two banks", "SKILLS", "Go, PostgreSQL, Redis"].map(p).join("")}</w:body></w:document>`;
