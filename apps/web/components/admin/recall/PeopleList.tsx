@@ -1,5 +1,5 @@
 import { PERSON_STATUS } from "@dosinex/recall/admin";
-import { can } from "@dosinex/shared";
+import { type AdminRole, can } from "@dosinex/shared";
 import Link from "next/link";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { Pager } from "@/components/admin/Pager";
@@ -9,15 +9,21 @@ import { Head, PersonTag, RecallAway } from "@/components/admin/recall/parts";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { recallAccessAction } from "@/app/(platform)/admin/recall-actions";
 import { PAGE_SIZE, pageHref, recallPeopleQuery, type SearchParams } from "@/lib/admin-query";
-import { requireAdmin } from "@/lib/admin-session";
 import { fromRecall, recallAdmin } from "@/lib/recall-admin";
 
 const PEOPLE = "/admin/recall/people";
 const WAITING = "/admin/recall/waiting";
 
-/** Everyone in Recall, or only those who asked to come in. */
-export async function PeopleList({ waiting, search }: { waiting?: true; search: Promise<SearchParams> }) {
-  const { role, email } = await requireAdmin("recall.view");
+/** Everyone in Recall, or only those who asked to come in. The page has already checked that this admin may look. */
+export async function PeopleList({
+  admin: { role, email },
+  waiting,
+  search,
+}: {
+  admin: { role: AdminRole; email: string };
+  waiting?: true;
+  search: Promise<SearchParams>;
+}) {
   const asked = recallPeopleQuery(await search);
   const q = waiting ? { ...asked, status: "waiting" as const } : asked;
   const HERE = waiting ? WAITING : PEOPLE;

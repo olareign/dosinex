@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AdminRole } from "@dosinex/shared";
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 
 const people = vi.fn();
-const role = { now: "owner" };
-vi.mock("@/lib/admin-session", () => ({ requireAdmin: async () => ({ role: role.now, email: "owner@example.com" }) }));
+const role: { now: AdminRole } = { now: "owner" };
 vi.mock("@/lib/recall-admin", () => ({
   recallAdmin: () => ({ people }),
   fromRecall: async (job: Promise<unknown>) => ({ data: await job }),
@@ -29,7 +29,13 @@ const person = {
 };
 const page = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 10, totalPages: 1 });
 const show = async (props: { waiting?: true }, search = {}) =>
-  renderToStaticMarkup(await PeopleList({ ...props, search: Promise.resolve(search) }));
+  renderToStaticMarkup(
+    await PeopleList({
+      admin: { role: role.now, email: "owner@example.com" },
+      ...props,
+      search: Promise.resolve(search),
+    }),
+  );
 
 beforeEach(() => {
   people.mockReset();
