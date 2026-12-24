@@ -1,4 +1,4 @@
-import type { PersonStatus, Range } from "@dosinex/recall/admin";
+import type { EmailState, EmailWhy, PersonStatus, Range } from "@dosinex/recall/admin";
 import type { Tone } from "@/lib/admin-dashboard";
 
 /* Words and figures the Recall pages share. Pure, so the server pages, the chart and the tests all use the same ones. */
@@ -8,6 +8,16 @@ export const PERSON_LABEL: Record<PersonStatus, { label: string; tone: Tone }> =
   free: { label: "Free access", tone: "blue" },
   member: { label: "No pass yet", tone: "grey" },
   removed: { label: "Access removed", tone: "grey" },
+};
+export const EMAIL_LABEL: Record<EmailState, { label: string; tone: Tone }> = {
+  waiting: { label: "Going out", tone: "grey" },
+  sent: { label: "Sent", tone: "green" },
+  failed: { label: "Did not go out", tone: "red" },
+};
+export const EMAIL_WHY: Record<EmailWhy, string> = {
+  refused: "The email service refused this address",
+  off: "Email is switched off on the Dosinex server",
+  unsure: "The email service never answered, so it may have arrived",
 };
 export const RANGE_LABEL: Record<Range, string> = { 7: "7 days", 30: "30 days", 84: "12 weeks" };
 

@@ -104,6 +104,21 @@ export async function recallClearVideosAction(id: unknown): Promise<AdminResult>
   });
 }
 
+/** Sends an email that did not go out again. */
+export async function sendRecallEmailAction(id: unknown): Promise<AdminResult> {
+  const email = PersonId.safeParse(id);
+  if (!email.success) return INVALID;
+  return change("recall.help", async (api) => {
+    const { state } = await api.sendAgain(email.data);
+    if (state === "failed") return "It did not go out this time either. Reload the page to see why.";
+    return {
+      message: state === "sent" ? "Sent." : "No answer yet. Recall keeps trying by itself.",
+      detail: "Sent a Recall email again",
+      target: email.data,
+    };
+  });
+}
+
 /** Asks Paystack again about a pass that is still open. */
 export async function checkPassAction(reference: unknown): Promise<AdminResult> {
   const input = SettleInput.safeParse({ reference });

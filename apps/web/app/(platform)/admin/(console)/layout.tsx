@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
-import { getAttention, greeting, recallWaiting } from "@/lib/admin-dashboard";
+import { getAttention, greeting, recallCounts } from "@/lib/admin-dashboard";
 import { requireAdmin } from "@/lib/admin-session";
 import { adminAccounts } from "@/lib/store";
 import "@/styles/cms.css";
@@ -23,15 +23,16 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const admin = await requireAdmin();
   const now = new Date();
   const owner = can(admin.role, "team.manage");
-  const [attention, team, waiting] = await Promise.all([
+  const [attention, team, recall] = await Promise.all([
     getAttention(admin),
     owner ? adminAccounts().list() : null,
-    recallWaiting(can(admin.role, "recall.access"), admin.email),
+    recallCounts(admin.role, admin.email),
   ]);
   const people = team?.filter((a) => a.status !== "disabled");
   const counts = {
     "/admin/team": attention.filter((a) => a.kind === "Team" && a.tone === "red").length,
-    "/admin/recall/waiting": waiting,
+    "/admin/recall/waiting": recall.waiting,
+    "/admin/recall/emails": recall.failedEmails,
   };
 
   return (

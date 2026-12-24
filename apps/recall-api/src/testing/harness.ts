@@ -3,8 +3,9 @@ import type { CvFacts, CvList, SessionStart } from "@dosinex/recall";
 import { signToken } from "@dosinex/recall/tokens";
 import { createApp } from "../create-app.js";
 import { Database } from "../database/database.js";
-import type { DosinexPort, PaySaid } from "../dosinex/dosinex.port.js";
+import type { DosinexPort, LetterOut, LetterSaid, PaySaid } from "../dosinex/dosinex.port.js";
 import type { Brain } from "../brain/brain.js";
+import { LettersService } from "../letters/letters.service.js";
 import { SortWorker } from "../memory/sort-worker.js";
 import type { VideoStore } from "../videos/store.js";
 import type { Voice } from "../voice/voice.port.js";
@@ -59,6 +60,15 @@ export class StubDosinex implements DosinexPort {
       this.said[reference] ?? { status: "other" as const, amountKobo: 0, currency: "NGN", reference, providerId: "" }
     );
   }
+  /** Emails sent, and how the next ones go. */
+  letters: ({ to: string } & LetterOut)[] = [];
+  letterSays: LetterSaid | "nothing" = "sent";
+  async letter(to: string, letter: LetterOut) {
+    this.up();
+    if (this.letterSays === "nothing") throw new Error("no answer");
+    if (this.letterSays === "sent") this.letters.push({ to, ...letter });
+    return this.letterSays;
+  }
   reads: string[] = [];
   private up() {
     if (this.down) throw new Error("down");
@@ -103,7 +113,7 @@ export async function startApp(
       RATE_LIMIT: "100000",
       ...over.env,
     },
-    { brain: over.brain, dosinex: over.dosinex, voice: over.voice, videos: over.videos },
+    { brain: over.brain, dosinex: over.dosinex ?? new StubDosinex(), voice: over.voice, videos: over.videos },
   );
   await app.listen(over.port ?? 0, "127.0.0.1");
   // A test that is busy for a few seconds would otherwise reuse a connection the server has just closed.
@@ -159,6 +169,8 @@ export async function startApp(
     signIn,
     base,
     db: app.get(Database),
+    /** Sends every email that is due, and waits for it. */
+    post: () => app.get(LettersService).sendDue(),
     drain: () => app.get(SortWorker).drain(),
     close: () => app.close(),
   };

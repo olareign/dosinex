@@ -403,3 +403,8 @@
     min-height: 44px;
   }
 }
+
+/* A long address wraps, so the button at the end of the row stays in view on a tablet. */
+.rc-email {
+  overflow-wrap: anywhere;
+}

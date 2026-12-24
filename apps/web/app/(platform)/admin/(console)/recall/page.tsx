@@ -98,6 +98,18 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
           },
         ]
       : []),
+    ...(s.failedEmails
+      ? [
+          {
+            key: "emails",
+            title: s.failedEmails === 1 ? "1 email did not go out" : `${s.failedEmails} emails did not go out`,
+            note: "See why, then send it again",
+            tone: "red" as const,
+            label: "Failed",
+            href: opens ? "/admin/recall/emails?state=failed" : undefined,
+          },
+        ]
+      : []),
     ...s.sortingFailed.map((p) => ({
       key: `sort-${p.id}`,
       title: `${(opens && (p.name || p.email)) || p.name || "Someone"}’s memory could not be sorted`,

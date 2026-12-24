@@ -62,7 +62,7 @@ The "Ignored Build Step" must let both branches through:
 
 ## 5. Dosinex
 
-On Dosinex web: `RECALL_URL` (the address from step 4), `RECALL_API_URL` (the address from step 3) and `RECALL_SHARED_SECRET`. On the Dosinex API: `RECALL_SHARED_SECRET`.
+On Dosinex web: `RECALL_URL` (the address from step 4), `RECALL_API_URL` (the address from step 3) and `RECALL_SHARED_SECRET`. On the Dosinex API: `RECALL_SHARED_SECRET`. Recall's emails go out from there too, with the Dosinex email settings (`EMAIL_TYPE`, `RESEND_API_KEY`, `RESEND_FROM`). Set `RECALL_URL` there only when Recall is not at `https://recall.dosinex.com`: the links and the logo in the emails use it.
 Without them Dosinex behaves exactly as before and its Recall addresses answer "not found". Without `RECALL_API_URL` only the
 Recall side of the admin dashboard is off, and it says so.
 

@@ -43,6 +43,9 @@ export function button(href: string, text: string): string {
 </td></tr></table>`;
 }
 
+export type EmailLogo = { name: string; file: string; width: number; height: number };
+const DOSINEX_LOGO: EmailLogo = { name: "Dosinex", file: "dosinex-logo-email.png", width: 123, height: 26 };
+
 /**
  * Frame shared by every email: header strip, body, footer. `origin` is where the logo file is served from; the alt
  * text stands in for it in mail apps that block images.
@@ -52,22 +55,25 @@ export function layout({
   preheader,
   body,
   footer,
+  logo = DOSINEX_LOGO,
 }: {
   origin: string;
   preheader: string;
   body: string;
   footer: string;
+  /** Another product's own logo, served from the same `origin`. */
+  logo?: EmailLogo;
 }) {
   const home = escapeHtml(origin.replace(/\/$/, ""));
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Dosinex</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(logo.name)}</title></head>
 <body style="margin:0;padding:0;background:${T.page};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${T.page};"><tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:${T.paper};border:1px solid ${T.rule};">
 <tr><td style="padding:12px 24px;border-bottom:1px solid ${T.rule};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td><a href="${home}" style="text-decoration:none;"><img src="${home}/brand/dosinex-logo-email.png" alt="Dosinex" width="123" height="26" style="display:block;border:0;font-family:${SANS};font-size:15px;font-weight:bold;color:${T.ink};"></a></td>
+<td><a href="${home}" style="text-decoration:none;"><img src="${home}/brand/${logo.file}" alt="${escapeHtml(logo.name)}" width="${logo.width}" height="${logo.height}" style="display:block;border:0;font-family:${SANS};font-size:15px;font-weight:bold;color:${T.ink};"></a></td>
 </tr></table></td></tr>
 <tr><td style="padding:32px 24px;font-family:${SANS};font-size:16px;line-height:1.6;color:${T.ink};">${body}</td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid ${T.hairline};font-family:${SANS};font-size:12px;line-height:1.5;color:${T.inkMuted};">${footer}</td></tr>

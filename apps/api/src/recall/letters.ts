@@ -1,0 +1,140 @@
+import { BRAND_TOKENS as T, button, type EmailContent, escapeHtml, h1, layout, p } from "@dosinex/shared";
+import { z } from "zod";
+
+/*
+ * The emails Recall's people get: welcome, receipt, and "your pass ends soon". Recall sends figures and dates, and the
+ * words are written here, in the same frame as every other Dosinex email.
+ */
+
+const base = { id: z.uuid(), name: z.string().trim().max(120) };
+const days = z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]);
+export const Letter = z.discriminatedUnion("kind", [
+  z.object({ ...base, kind: z.literal("welcome") }),
+  z.object({
+    ...base,
+    kind: z.literal("receipt"),
+    reference: z.string().regex(/^rcl_[a-z0-9]{32}$/),
+    days,
+    amountKobo: z.number().int().positive(),
+    paidAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    practices: z.number().int().min(0),
+    liveHours: z.number().int().min(0),
+  }),
+  z.object({ ...base, kind: z.literal("ending"), endsAt: z.iso.datetime() }),
+]);
+export type Letter = z.infer<typeof Letter>;
+
+const LOGO = { name: "Dosinex Recall", file: "recall-email.png", width: 91, height: 40 };
+
+/** People use Recall from anywhere, and an email cannot know their time zone, so it says UTC. */
+export function utc(iso: string): string {
+  const d = new Date(iso);
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(d);
+  const day = part({ day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep");
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(d);
+  return `${day}, ${time.replace(/\s/g, " ")} UTC`;
+}
+const naira = (kobo: number) =>
+  `₦${(kobo / 100).toLocaleString("en", { minimumFractionDigits: kobo % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+/** One is "1 practice"; more are "3 practices". */
+const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+type Parts = {
+  subject: string;
+  preheader: string;
+  title: string;
+  /** Plain sentences, one for each paragraph. */
+  say: string[];
+  rows?: [string, string][];
+  action: { label: string; path: string };
+  footer: string;
+};
+
+function parts(l: Letter): Parts {
+  switch (l.kind) {
+    case "welcome":
+      return {
+        subject: "Welcome to Recall",
+        preheader: "Add what you have done, practise once, then take Recall into the real call.",
+        title: "Welcome to Recall",
+        say: [
+          "Recall helps you talk about your own work when it counts. Three things to do first:",
+          "1. Add what you have done. Bring in your CV, or paste what your AI app already knows about you.",
+          "2. Practise once. Answer a few questions out loud and see what to improve.",
+          "3. Open Recall on your next call. It hears the question and shows you what to say.",
+        ],
+        action: { label: "Start with your work", path: "/memory/add" },
+        footer: "You get this once, because this email was used to open Recall. Not you? Ignore it.",
+      };
+    case "receipt":
+      return {
+        subject: `Your receipt for the ${l.days}-day pass`,
+        preheader: `${naira(l.amountKobo)} paid. Your pass is on until ${utc(l.endsAt)}.`,
+        title: "Your pass is on",
+        say: ["Thank you. We received your payment, and you can use your pass now. This email is your receipt."],
+        rows: [
+          ["Pass", `Recall, ${l.days}-day pass`],
+          ["Paid", naira(l.amountKobo)],
+          ["Paid on", utc(l.paidAt)],
+          ["Runs until", utc(l.endsAt)],
+          ["Includes", `${some(l.liveHours, "hour")} of live calls and ${some(l.practices, "practice")}`],
+          ["Reference", l.reference],
+        ],
+        action: { label: "Open Recall", path: "/home" },
+        footer: "The pass does not renew by itself. Nothing more is charged unless you buy another one.",
+      };
+    case "ending":
+      return {
+        subject: `Your Recall pass ends on ${utc(l.endsAt)}`,
+        preheader: "Get another pass now and its days are added to the time you have left.",
+        title: "Your pass ends soon",
+        say: [
+          `Your Recall pass ends on ${utc(l.endsAt)}.`,
+          "If you have more calls coming up, get another pass now. Its days are added to the time you have left.",
+          "What you saved stays yours either way.",
+        ],
+        action: { label: "See passes", path: "/plan" },
+        footer: "The pass does not renew by itself, so nothing is charged unless you buy another one.",
+      };
+  }
+}
+
+const table = (rows: [string, string][]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border:1px solid ${T.hairline};">${rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="width:32%;padding:10px 12px;border-bottom:1px solid ${T.hairline};background:${T.paperSunken};vertical-align:top;font-size:14px;color:${T.inkMuted};">${escapeHtml(k)}</td><td style="padding:10px 12px;border-bottom:1px solid ${T.hairline};font-size:15px;word-break:break-word;">${escapeHtml(v)}</td></tr>`,
+    )
+    .join("")}</table>`;
+
+export function recallEmail(letter: Letter, home: string): EmailContent {
+  const { subject, preheader, title, say, rows, action, footer } = parts(letter);
+  const link = new URL(action.path, home).toString();
+  const hello = letter.name ? `Hello ${letter.name.split(/\s+/)[0]},` : "Hello,";
+  return {
+    subject,
+    html: layout({
+      origin: new URL(home).origin,
+      preheader,
+      logo: LOGO,
+      body: [
+        h1(title),
+        p(escapeHtml(hello)),
+        ...say.map((s) => p(escapeHtml(s))),
+        rows ? table(rows) : "",
+        `<div style="margin:24px 0 8px;">${button(link, action.label)}</div>`,
+      ].join(""),
+      footer: escapeHtml(footer),
+    }),
+    text: [
+      hello,
+      "",
+      ...say.flatMap((s) => [s, ""]),
+      ...(rows ? [...rows.map(([k, v]) => `${k}: ${v}`), ""] : []),
+      `${action.label}: ${link}`,
+      "",
+      footer,
+    ].join("\n"),
+  };
+}

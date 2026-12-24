@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from "@nestjs/common";
 import { AdminOnly } from "../auth/auth.js";
+import { LettersService } from "../letters/letters.service.js";
 import { PassesService } from "../passes/passes.service.js";
 import { readId } from "../problem.js";
 import { AdminService } from "./admin.service.js";
@@ -14,7 +15,21 @@ export class AdminController {
   constructor(
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(PassesService) private readonly passes: PassesService,
+    @Inject(LettersService) private readonly letters: LettersService,
   ) {}
+  @Get("counts") counts() {
+    return this.admin.counts();
+  }
+  @Get("emails") emails(@Query() query: unknown) {
+    return this.letters.list(query);
+  }
+  @Post("emails/:id/again") @HttpCode(200) again(@Param("id") id: string) {
+    return this.letters.again(readId(id));
+  }
+  /** The daily job asks for this, so reminders go out even when nobody has opened Recall all day. */
+  @Post("emails/send-due") @HttpCode(200) sendDue() {
+    return this.letters.sendDue();
+  }
   @Get("summary") summary(@Query() query: unknown) {
     return this.admin.summary(query);
   }

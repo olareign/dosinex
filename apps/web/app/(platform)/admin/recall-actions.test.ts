@@ -36,11 +36,13 @@ beforeEach(() => {
   state.env = { RECALL_API_URL: "https://recall-api.example.test", RECALL_SHARED_SECRET: SECRET };
   state.confirm.mockReset().mockResolvedValue({ ok: true });
   answer = (path) =>
-    path.endsWith("/sign-out")
-      ? { status: 200, body: { ended: 2 } }
-      : path.endsWith("/settings")
-        ? { status: 200, body: { settings: SHIPPED, version: 3 } }
-        : { status: 200, body: person };
+    path.endsWith("/again")
+      ? { status: 200, body: { state: "sent" } }
+      : path.endsWith("/sign-out")
+        ? { status: 200, body: { ended: 2 } }
+        : path.endsWith("/settings")
+          ? { status: 200, body: { settings: SHIPPED, version: 3 } }
+          : { status: 200, body: person };
   vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
     const method = init.method ?? "GET";
     asked.push({
@@ -64,6 +66,7 @@ describe("who may change Recall", () => {
     ["delete online videos", () => actions.recallClearVideosAction(ID), ["owner", "manager"]],
     ["sign out", () => actions.recallSignOutAction(ID), ["owner", "manager", "support"]],
     ["give back today's amount", () => actions.recallRefillAction(ID), ["owner", "manager", "support"]],
+    ["send an email again", () => actions.sendRecallEmailAction(ID), ["owner", "manager", "support"]],
     ["change settings", () => actions.saveRecallSettingsAction(cheaper, 3, "123456"), ["owner"]],
   ];
   it.each(can_)("%s", async (_, run, allowed) => {
@@ -106,6 +109,13 @@ describe("asking Recall", () => {
     expect(await actions.recallRefillAction(ID)).toMatchObject({ error: expect.stringContaining("did not answer") });
     state.env = {};
     expect(await actions.recallRefillAction(ID)).toMatchObject({ error: expect.stringContaining("not connected") });
+  });
+
+  it("does not call an email sent when it failed again", async () => {
+    answer = () => ({ status: 200, body: { state: "failed" } });
+    expect(await actions.sendRecallEmailAction(ID)).toMatchObject({ ok: false });
+    answer = () => ({ status: 200, body: { state: "waiting" } });
+    expect(await actions.sendRecallEmailAction(ID)).toMatchObject({ message: expect.stringContaining("keeps trying") });
   });
 
   it("refuses made-up ids and bad emails before asking anyone", async () => {

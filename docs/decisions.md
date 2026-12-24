@@ -301,3 +301,18 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Removing or signing out a person in admin | Also ends their extensions | "Sign out everywhere" must mean it |
 | Fixed id for the unpacked build | A public key in the manifest; its private half was thrown away | Recall can tell our extension from others. A store build leaves it out |
 | Landing page | Still says "Coming later" | Owner |
+
+## Recall emails (24 Dec 2026)
+
+Welcome, receipt, and "your pass ends soon".
+
+| Decision | Choice | Why / who |
+|---|---|---|
+| Who sends | Recall decides who is due and keeps the record. The Dosinex API writes the words and sends | One email key and one sending address, already set up there |
+| What Recall may ask for | Three kinds, with figures and dates only, to someone with a Dosinex account | It cannot be used to send anything else to anyone else |
+| When they are written | In the same transaction as the sign-in or the payment, and sent after it is saved | A failed email never undoes a payment, and a crash loses none |
+| No answer from the email service | Asked again with the same id for 20 hours, then shown to the admin as "may have arrived" | The service takes an id once a day, so nobody gets two |
+| Ending reminder | Three days before for 30 and 90 days, one day before for 7 days, none for a 1-day pass, whose receipt has just arrived | Default. Buying more time moves it |
+| Who gets none | The demo, people let in for free (no reminder), accounts older than 30 days (no welcome), and nobody to remind while passes are not on sale | Nothing useful to tell them |
+| Times in emails | UTC, and named as such | People use Recall from anywhere, and an email cannot know their time zone |
+| Admin | Recall, Emails: every email, why one failed, and Send again. A switch, "Emails to people", stops them all. Failures count in the menu and in Needs attention | Owner: everything is managed from the admin |

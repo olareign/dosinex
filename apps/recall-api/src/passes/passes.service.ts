@@ -17,6 +17,7 @@ import {
 import type { PassSold } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
+import { LettersService } from "../letters/letters.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
 import { readSettings } from "../settings.js";
@@ -152,6 +153,7 @@ export class PassesService {
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
+    @Inject(LettersService) private readonly letters: LettersService,
   ) {}
 
   async plan(me: Account): Promise<Plan> {
@@ -288,17 +290,28 @@ export class PassesService {
   }
 
   /** The pass starts now. Time still left on another pass is added to its end, and both allowances can be used. */
-  private start(reference: string, accountId: string | null, days: number, providerId: string) {
-    return this.db.system(async (q) => {
+  private async start(reference: string, accountId: string | null, days: number, providerId: string) {
+    await this.db.system(async (q) => {
       if (accountId) await oneAtATime(q, accountId);
-      await q.query(
+      const [paid] = await q.query(
         `update passes set status = 'paid', settled_at = now(), provider_id = $2, starts_at = now(),
                 ends_at = greatest(now(), coalesce((select max(x.ends_at) from passes x
                   where x.account_id = $4 and x.status = 'paid'), now())) + make_interval(days => $3)
-          where reference = $1 and status = 'pending'`,
+          where reference = $1 and status = 'pending' returning *`,
         [reference, providerId, days, accountId],
       );
+      if (paid && accountId)
+        await this.letters.write(q, accountId, "receipt", reference, {
+          reference,
+          days,
+          amountKobo: Number(paid.amount_kobo),
+          paidAt: iso(paid.settled_at),
+          endsAt: iso(paid.ends_at),
+          practices: Number(paid.practices),
+          liveHours: Number(paid.live_seconds) / 3600,
+        });
     });
+    this.letters.sendSoon();
   }
 
   /** A made-up pass for the demo's made-up person. Its reference keeps it out of every sum. */

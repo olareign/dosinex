@@ -85,6 +85,10 @@ export class DemoDosinex implements DosinexPort {
   async payCheck(): Promise<never> {
     throw new Error("The demo has no payments");
   }
+  /** Nobody is behind the demo, so nothing is ever sent. */
+  async letter() {
+    return "off" as const;
+  }
   async list(): Promise<CvList> {
     return {
       page: { slug: "tobi-demo", name: "Tobi Adeyemi" },

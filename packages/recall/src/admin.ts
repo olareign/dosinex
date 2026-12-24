@@ -28,6 +28,7 @@ export const RECALL_FEATURES = [
   "extension",
   "connect",
   "demo",
+  "emails",
   "passes",
 ] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
@@ -43,6 +44,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   extension: { label: "Browser extension", off: "Nobody can connect it, and connected ones show no cues" },
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
+  emails: { label: "Emails to people", off: "Nobody gets a welcome, a receipt or a reminder that a pass is ending" },
   passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
 };
 
@@ -93,6 +95,8 @@ export const RecallSettings = z.object({
     /** Off when missing, so an older dashboard that does not know it can still save. */
     connect: z.boolean().default(false),
     demo: z.boolean(),
+    /** On when missing, so an older dashboard that does not know it can still save. */
+    emails: z.boolean().default(true),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
   }),
@@ -129,6 +133,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     extension: false,
     connect: false,
     demo: true,
+    emails: true,
     passes: false,
   },
   onlineVideos: 20,
@@ -243,7 +248,11 @@ export type RecallSummary = {
   cvs: { on: boolean; lastAt: string | null };
   /** Everyone's online videos together. `ready` is false until storage is connected. */
   storage: { ready: boolean; videos: number; bytes: number };
+  /** Emails that did not go out and wait for someone to look. */
+  failedEmails: number;
 };
+/** The numbers in the dashboard's menu. */
+export type RecallCounts = { waiting: number; failedEmails: number };
 
 // ── Passes sold ─────────────────────────────────────────────────────────────
 /** Money is in kobo. Days are UTC, oldest first, and the last one is `today`. */
@@ -273,3 +282,33 @@ export const PaymentsQuery = z.object({
 export type RecallPayment = PassPayment & { person: { id: string; name: string; email: string } | null };
 /** A payment the Owners have not heard of yet. */
 export type PassSold = { reference: string; payer: string; days: PassDays; amountKobo: number; paidAt: string };
+
+// ── Emails to people ────────────────────────────────────────────────────────
+export const EMAIL_KINDS = ["welcome", "receipt", "ending"] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
+export const EMAIL_KIND_LABEL: Record<EmailKind, string> = {
+  welcome: "Welcome",
+  receipt: "Receipt",
+  ending: "Pass ending soon",
+};
+export const EMAIL_STATES = ["waiting", "sent", "failed"] as const;
+export type EmailState = (typeof EMAIL_STATES)[number];
+/** refused: the email service said no. off: email is switched off. unsure: no answer, so it may have arrived. */
+export type EmailWhy = "refused" | "off" | "unsure";
+export const EmailsQuery = z.object({
+  search: z.string().trim().max(100).default("").catch(""),
+  state: z.enum(EMAIL_STATES).optional().catch(undefined),
+  kind: z.enum(EMAIL_KINDS).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10).catch(10),
+});
+export type RecallEmail = {
+  id: string;
+  kind: EmailKind;
+  state: EmailState;
+  why: EmailWhy | null;
+  createdAt: string;
+  /** When it went out, or when we stopped trying. */
+  doneAt: string | null;
+  person: { id: string; name: string; email: string };
+};

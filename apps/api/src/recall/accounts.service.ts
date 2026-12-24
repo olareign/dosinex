@@ -39,6 +39,17 @@ export class RecallAccounts {
     return rows.length > 0;
   }
 
+  /** Whether this is a real person's account. Demo ones are never emailed. */
+  async known(email: string): Promise<boolean> {
+    if (email.endsWith(DEMO_DOMAIN)) return false;
+    const rows = await this.db.query(
+      `select 1 from credentials where email = $1 union all select 1 from users where email = $1
+       union all select 1 from recruiters where email = $1 limit 1`,
+      [email],
+    );
+    return rows.length > 0;
+  }
+
   private async nameOf(email: string): Promise<string> {
     const [row] = await this.db.query<{ name: string }>(
       "select name from users where email = $1 union all select name from recruiters where email = $1 limit 1",

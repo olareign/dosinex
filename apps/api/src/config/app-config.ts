@@ -17,6 +17,8 @@ export const envSchema = z
     // The web app's address: allowed by CORS, and used to build links in emails.
     WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
     PUBLIC_WEB_URL: z.string().url().default("http://localhost:3000"),
+    /** Where Recall's own pages live, for the links and the logo in its emails. */
+    RECALL_URL: z.url({ protocol: /^https?$/ }).default("https://recall.dosinex.com"),
     // Neon: the pooled string for the server, the direct one for migrations (the advisory lock needs a real session).
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required (the Neon pooled connection string)"),
     MIGRATION_DATABASE_URL: z.string().optional(),

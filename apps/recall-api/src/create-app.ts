@@ -28,6 +28,7 @@ import { SharesService } from "./dosinex/shares.service.js";
 import { ExtensionController, ExtensionLinksController } from "./extension/extension.controller.js";
 import { ExtensionService } from "./extension/extension.service.js";
 import { HomeController } from "./home/home.controller.js";
+import { LettersService } from "./letters/letters.service.js";
 import { MemoryController, ScriptsController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
 import { SortWorker } from "./memory/sort-worker.js";
@@ -108,6 +109,7 @@ class AppModule {
         { provide: APP_GUARD, useClass: RateGuard },
         { provide: APP_GUARD, useClass: DoorGuard },
         SettingsService,
+        LettersService,
         AdminService,
         Providers,
         AuthService,

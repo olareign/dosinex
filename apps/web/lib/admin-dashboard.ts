@@ -1,5 +1,6 @@
 import "server-only";
-import { can, formatNaira } from "@dosinex/shared";
+import type { RecallCounts } from "@dosinex/recall/admin";
+import { type AdminRole, can, formatNaira } from "@dosinex/shared";
 import { cache } from "react";
 import { listAccounts, viewsBySlug, type AccountRow } from "./admin";
 import { fromRecall, recallAdmin } from "./recall-admin";
@@ -27,6 +28,8 @@ export type Attention = {
   href?: string;
 };
 
+const NO_COUNTS: RecallCounts = { waiting: 0, failedEmails: 0 };
+
 /** Dosinex runs on Nigerian time, which has no summer change: always one hour ahead of UTC. */
 const LAGOS_MS = 60 * 60_000;
 export function monthStart(now: Date): Date {
@@ -53,8 +56,9 @@ export function attentionFrom(
   payments: PaymentSummary | null,
   team: AdminRecord[] | null,
   now: Date,
-  waiting = 0,
+  recall: RecallCounts = NO_COUNTS,
 ): Attention[] {
+  const { waiting, failedEmails } = recall;
   const items: Attention[] = [];
   for (const p of payments?.review ?? [])
     items.push({
@@ -89,6 +93,17 @@ export function attentionFrom(
       tone: "amber",
       href: "/admin/recall/waiting",
     });
+  if (failedEmails)
+    items.push({
+      id: "recall-emails",
+      kind: "Recall",
+      at: now.toISOString(),
+      title: failedEmails === 1 ? "1 Recall email did not go out" : `${failedEmails} Recall emails did not go out`,
+      note: "Someone is missing a welcome, a receipt or a reminder. See why, then send it again.",
+      label: "Failed",
+      tone: "red",
+      href: "/admin/recall/emails?state=failed",
+    });
   for (const a of team ?? []) {
     const s = teamStatus(a, now);
     if (a.status !== "invited" || (s.tone !== "red" && s.tone !== "amber")) continue;
@@ -121,28 +136,28 @@ const teamFor = cache(async (allowed: boolean): Promise<AdminRecord[] | null> =>
 
 /** The shell is on every page, so a sleeping Recall may only hold it up for a moment. No answer means no number. */
 const RECALL_WAIT_MS = 1500;
-export const recallWaiting = cache(async (allowed: boolean, email: string): Promise<number> => {
-  if (!allowed) return 0;
-  const answer = fromRecall(recallAdmin({ email }).people({ status: "waiting", page: 1, pageSize: 1 })).catch(
-    () => null,
-  );
+export const recallCounts = cache(async (role: AdminRole, email: string): Promise<RecallCounts> => {
+  if (!can(role, "recall.open")) return NO_COUNTS;
+  const answer = fromRecall(recallAdmin({ email }).counts()).catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((done) => {
     timer = setTimeout(() => done(null), RECALL_WAIT_MS);
   });
   const first = await Promise.race([answer, late]);
   clearTimeout(timer);
-  return first && "data" in first ? first.data.total : 0;
+  if (!first || !("data" in first)) return NO_COUNTS;
+  // Only for those who can act on it.
+  return { ...first.data, waiting: can(role, "recall.access") ? first.data.waiting : 0 };
 });
 
 /** What needs this person, for the header's bell, the menu's counts and the overview. Read once per request. */
 export async function getAttention(admin: AdminRecord): Promise<Attention[]> {
-  const [payments, team, waiting] = await Promise.all([
+  const [payments, team, recall] = await Promise.all([
     paymentsFor(can(admin.role, "payments.view")),
     teamFor(can(admin.role, "team.manage")),
-    recallWaiting(can(admin.role, "recall.access"), admin.email),
+    recallCounts(admin.role, admin.email),
   ]);
-  return attentionFrom(payments, team, new Date(), waiting);
+  return attentionFrom(payments, team, new Date(), recall);
 }
 
 export type Trend = { label: string; days: number[]; total: number; before: number };

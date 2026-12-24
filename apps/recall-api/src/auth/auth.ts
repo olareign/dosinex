@@ -18,6 +18,7 @@ import { signToken, verifyToken } from "@dosinex/recall/tokens";
 import type { Request } from "express";
 import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q } from "../database/database.js";
+import { LettersService } from "../letters/letters.service.js";
 import { ApiProblem } from "../problem.js";
 import { readSettings } from "../settings.js";
 
@@ -37,6 +38,7 @@ export class AuthService implements OnApplicationBootstrap {
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
+    @Inject(LettersService) private readonly letters: LettersService,
   ) {}
 
   /** The setup list gives Recall its first people. After that the admin dashboard decides, so a removal stays a removal. */
@@ -57,7 +59,7 @@ export class AuthService implements OnApplicationBootstrap {
     // The state ties the hand-over to the browser that asked for it, so nobody can be signed in to someone else's account.
     if (!claims || !claims.state || claims.state !== state) throw new UnauthorizedException();
     const name = (claims.name ?? "").trim().slice(0, 120);
-    return this.db.system(async (q) => {
+    const session = await this.db.system(async (q) => {
       const { who } = (await readSettings(q)).settings;
       const [person] = await q.query<{ status: PersonStatus }>("select status from people where email = $1", [
         claims.sub,
@@ -81,8 +83,11 @@ export class AuthService implements OnApplicationBootstrap {
            status = case when people.status = 'waiting' then 'member' else people.status end`,
         [claims.sub, name],
       );
+      await this.letters.write(q, account.id, "welcome");
       return this.open(q, account.id);
     });
+    this.letters.sendSoon();
+    return session;
   }
 
   private notOpen(email: string, name: string, status: PersonStatus | undefined): ApiProblem {

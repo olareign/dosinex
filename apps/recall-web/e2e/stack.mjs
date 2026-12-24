@@ -116,6 +116,8 @@ createServer((req, res) => {
       json(200, { pass: right ? signToken({ aud: "recall-handoff", sub: email, name, state, secret: shared }) : null });
     });
   }
+  // Dosinex writes and sends the emails. Here it only says it did.
+  if (url.pathname === "/v1/recall/letters") return json(200, { state: "sent" });
   // Paystack, by way of Dosinex: it opens a page, and the money has arrived the first time anyone asks.
   if (url.pathname.startsWith("/v1/recall/payments")) {
     let sent = "";

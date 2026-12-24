@@ -1,9 +1,13 @@
 import { CvFacts, CvList } from "@dosinex/recall";
+import type { EmailKind } from "@dosinex/recall/admin";
 import { signToken } from "@dosinex/recall/tokens";
 import { z } from "zod";
 
 const Pass = z.object({ pass: z.string().nullable() });
-const Opened = z.union([z.object({ url: z.url({ protocol: /^https$/ }) }), z.object({ refused: z.enum(["off", "provider"]) })]);
+const Opened = z.union([
+  z.object({ url: z.url({ protocol: /^https$/ }) }),
+  z.object({ refused: z.enum(["off", "provider"]) }),
+]);
 const Said = z.object({
   status: z.enum(["success", "failed", "abandoned", "other"]),
   amountKobo: z.number().int(),
@@ -11,10 +15,14 @@ const Said = z.object({
   reference: z.string(),
   providerId: z.string(),
 });
+const Sent = z.object({ state: z.enum(["sent", "off", "refused"]) });
+/** An email to someone: what it is, and the figures in it. Dosinex writes the words. `id` is taken once. */
+export type LetterOut = { id: string; kind: EmailKind; name: string } & Record<string, unknown>;
+export type LetterSaid = z.infer<typeof Sent>["state"];
 export type PayOpened = z.infer<typeof Opened>;
 export type PaySaid = z.infer<typeof Said>;
 
-/** What Recall may ask Dosinex. It reads, opens a new account, and carries payments: Dosinex holds the Paystack key. */
+/** What Recall may ask Dosinex. It reads, opens accounts, and carries payments and emails: Dosinex holds those keys. */
 export interface DosinexPort {
   list(email: string): Promise<CvList>;
   /** null: that CV is not there, or is not theirs. */
@@ -29,6 +37,8 @@ export interface DosinexPort {
   payStart(email: string, input: { reference: string; amountKobo: number; back: string }): Promise<PayOpened>;
   /** What Paystack says about a payment. A throw means nobody knows. */
   payCheck(reference: string): Promise<PaySaid>;
+  /** Emails the person. A throw means nobody knows; asking again with the same id never sends it twice. */
+  letter(email: string, letter: LetterOut): Promise<LetterSaid>;
 }
 export const DOSINEX = Symbol("DOSINEX");
 
@@ -78,6 +88,9 @@ export class HttpDosinex implements DosinexPort {
   }
   async payCheck(reference: string) {
     return Said.parse(await this.post("payments@recall.invalid", "/v1/recall/payments/check", { reference }));
+  }
+  async letter(email: string, letter: LetterOut) {
+    return Sent.parse(await this.post(email, "/v1/recall/letters", letter)).state;
   }
   async list(email: string) {
     return CvList.parse(await this.get(email, "/v1/recall/me/cvs"));

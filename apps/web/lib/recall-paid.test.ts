@@ -10,7 +10,7 @@ vi.stubEnv("RECALL_API_URL", "https://recall-api.test");
 vi.stubEnv("RECALL_SHARED_SECRET", "s".repeat(40));
 
 const { db } = await import("./db");
-const { settleRecallPass, tellAboutPasses } = await import("./recall-paid");
+const { sendRecallEmails, settleRecallPass, tellAboutPasses } = await import("./recall-paid");
 
 const reference = `rcl_${"a".repeat(32)}`;
 const sale = { reference, payer: "Ada", days: 30, amountKobo: 2_300_000, paidAt: "2026-12-24T12:00:00.000Z" };
@@ -60,6 +60,12 @@ describe("a Recall pass paid through Paystack", () => {
   it("counts as settled even when the email cannot be written", async () => {
     recall({ "payments/check": [200, { state: "paid", days: 30 }], "payments/untold": [500, {}] });
     expect(await settleRecallPass(reference)).toBe(true);
+  });
+  it("asks Recall once a day to send what is due, and says so when Recall is away", async () => {
+    recall({ "emails/send-due": [200, { sent: 4 }] });
+    expect(await sendRecallEmails()).toBe(4);
+    recall({ "emails/send-due": [500, {}] });
+    await expect(sendRecallEmails()).rejects.toThrow("Recall had a problem");
   });
   it("sends nothing when nothing new was sold", async () => {
     recall({ "payments/untold": [200, []] });

@@ -29,6 +29,13 @@ export async function settleRecallPass(reference: string): Promise<boolean> {
   return true;
 }
 
+/** The daily nudge for Recall to send what is due: reminders that a pass is ending, and anything that did not go out. */
+export async function sendRecallEmails(): Promise<number> {
+  const { RECALL_API_URL, RECALL_SHARED_SECRET } = env();
+  if (!RECALL_API_URL || !RECALL_SHARED_SECRET) return 0;
+  return (await recallAdmin(US).sendDue()).sent;
+}
+
 /** Tells every Owner about passes they have not heard of. Recall hands each one out once, so nobody is told twice. */
 export async function tellAboutPasses(): Promise<number> {
   const { RECALL_API_URL, RECALL_SHARED_SECRET } = env();

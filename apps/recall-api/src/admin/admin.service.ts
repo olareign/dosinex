@@ -19,6 +19,7 @@ import {
   PERSON_STATUS,
   type PersonStatus,
   RangeQuery,
+  type RecallCounts,
   type RecallIncome,
   type RecallPayment,
   type RecallPerson,
@@ -84,6 +85,16 @@ export class AdminService {
         pageSize,
         totalPages: Math.max(1, Math.ceil(c!.n / pageSize)),
       };
+    });
+  }
+
+  counts(): Promise<RecallCounts> {
+    return this.db.system(async (q) => {
+      const [c] = await q.query<{ waiting: number; failed: number }>(
+        `select (select count(*)::int from people where status = 'waiting') as waiting,
+                (select count(*)::int from letters where state = 'failed') as failed`,
+      );
+      return { waiting: c!.waiting, failedEmails: c!.failed };
     });
   }
 
@@ -247,6 +258,7 @@ export class AdminService {
         ai: unknown;
         cvs: unknown;
         videos: number;
+        failed_emails: number;
         bytes: number;
       }>(
         `select (select count(distinct x.account_id)::int from (
@@ -255,6 +267,7 @@ export class AdminService {
                 ${TODAY}::text as today,
                 (select max(last_at) from ai_days) as ai,
                 (select count(*)::int from videos where state = 'kept') as videos,
+                (select count(*)::int from letters where state = 'failed') as failed_emails,
                 (select coalesce(sum(bytes), 0)::float8 from videos where state = 'kept') as bytes,
                 (select max(x.synced_at) from shares x ${real}) as cvs`,
         [days],
@@ -299,6 +312,7 @@ export class AdminService {
           videos: one!.videos,
           bytes: Number(one!.bytes),
         },
+        failedEmails: one!.failed_emails,
       };
     });
   }

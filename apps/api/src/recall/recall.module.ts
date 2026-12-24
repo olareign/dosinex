@@ -26,7 +26,9 @@ import { CurrentCaller, type Caller } from "../auth/service-auth.js";
 import { initializeTransaction, PaystackError, verifyTransaction, type Verification } from "../billing/paystack.js";
 import { AppConfig, usablePaystackKey } from "../config/app-config.js";
 import { DB } from "../database/database.module.js";
+import { MailError, type Mailer, MailerService } from "../email/mailer.js";
 import { RecallAccounts } from "./accounts.service.js";
+import { Letter, recallEmail } from "./letters.js";
 import { RecallService } from "./recall.service.js";
 
 /** Lets in Dosinex Recall's servers only, asking for one signed-in person. Without the shared secret this is a 404. */
@@ -127,10 +129,7 @@ export const PAYSTACK_FETCH = Symbol("PAYSTACK_FETCH");
 export class RecallPaymentsController {
   private readonly secret: string | undefined;
   private readonly deps: { fetch?: typeof fetch };
-  constructor(
-    @Inject(AppConfig) { env }: AppConfig,
-    @Optional() @Inject(PAYSTACK_FETCH) send?: typeof fetch,
-  ) {
+  constructor(@Inject(AppConfig) { env }: AppConfig, @Optional() @Inject(PAYSTACK_FETCH) send?: typeof fetch) {
     this.secret = usablePaystackKey(env.NODE_ENV, env.PAYSTACK_SECRET_KEY, env.PAYSTACK_ALLOW_TEST_KEY);
     this.deps = send ? { fetch: send } : {};
   }
@@ -167,5 +166,42 @@ export class RecallPaymentsController {
   }
 }
 
-@Module({ controllers: [RecallController, RecallAccountsController, RecallPaymentsController], providers: [RecallGuard] })
+/**
+ * Recall's emails to its people. Recall decides who is due what and remembers it; this writes the words and sends them.
+ * It only takes figures and dates, never text, and only for someone with a Dosinex account, so it cannot be used to
+ * send anything else to anyone else.
+ */
+@Controller("v1/recall/letters")
+@UseGuards(RecallGuard)
+export class RecallLettersController {
+  private readonly accounts: RecallAccounts;
+  constructor(
+    @Inject(DB) db: Db,
+    @Inject(AppConfig) private readonly config: AppConfig,
+    @Inject(MailerService) private readonly mailer: Mailer,
+  ) {
+    this.accounts = new RecallAccounts(db);
+  }
+  /** Any answer but these means nobody knows, and Recall asks again with the same id. */
+  @Post() @HttpCode(200) async send(
+    @CurrentCaller() me: Caller,
+    @Body() body: unknown,
+  ): Promise<{ state: "sent" | "off" | "refused" }> {
+    const letter = checked(Letter, body);
+    if (!(await this.accounts.known(me.email))) return { state: "refused" };
+    const content = recallEmail(letter, this.config.env.RECALL_URL);
+    try {
+      return { state: await this.mailer.send({ to: me.email, key: `recall-${letter.id}`, ...content }) };
+    } catch (err) {
+      console.error(`[recall] ${letter.kind} email failed:`, err instanceof Error ? err.message : "unknown");
+      if (err instanceof MailError && err.refused) return { state: "refused" };
+      throw new ServiceUnavailableException();
+    }
+  }
+}
+
+@Module({
+  controllers: [RecallController, RecallAccountsController, RecallPaymentsController, RecallLettersController],
+  providers: [RecallGuard, MailerService],
+})
 export class RecallModule {}

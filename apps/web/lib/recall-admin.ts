@@ -2,8 +2,11 @@ import "server-only";
 import type { Page, Problem, SettleState } from "@dosinex/recall";
 import type {
   AccessTo,
+  EmailState,
   PassSold,
   Range,
+  RecallCounts,
+  RecallEmail,
   RecallIncome,
   RecallPayment,
   RecallPerson,
@@ -82,6 +85,11 @@ export const recallAdmin = (admin: { email: string }) => ({
   payments: (q: { search?: string; status?: string; days?: number; page: number; pageSize: number }) =>
     ask<Page<RecallPayment>>(admin, "GET", `payments?${query(q)}`),
   checkPayment: (reference: string) => ask<SettleState>(admin, "POST", "payments/check", { reference }),
+  counts: () => ask<RecallCounts>(admin, "GET", "counts"),
+  emails: (q: { search?: string; state?: string; kind?: string; page: number; pageSize: number }) =>
+    ask<Page<RecallEmail>>(admin, "GET", `emails?${query(q)}`),
+  sendAgain: (id: string) => ask<{ state: EmailState }>(admin, "POST", `emails/${encodeURIComponent(id)}/again`, {}),
+  sendDue: () => ask<{ sent: number }>(admin, "POST", "emails/send-due", {}),
   untold: () => ask<PassSold[]>(admin, "POST", "payments/untold", {}),
   settings: () => ask<SavedSettings>(admin, "GET", "settings"),
   saveSettings: (settings: RecallSettings, version: number) =>
