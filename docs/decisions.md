@@ -235,6 +235,9 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Listening | Online with ElevenLabs Scribe v3 Live for signed-in people, with the job's and CV's names sent along. The device's own listener stays for the demo and as the fallback | Owner found recognition of accents poor and the first download too slow |
 | Voice key | The browser gets an address with a token that works once and ends after ten minutes. The key stays on the API | A key in a browser is a public key |
 | Sound | Goes from the browser to ElevenLabs and is not kept by Recall. The practice screen says so before the microphone is used | Changes the earlier rule that sound never leaves the device; that rule still holds in the demo |
+| Recall sign-up and sign-in | On Recall's own pages, with the Dosinex email and password. recall-web asks recall-api, which asks dosinex-api over the signed link; the answer is the same one-use pass as "Continue with Dosinex" | Owner asked for it. One account for both products, and who may come in is still decided in one place. Recall never stores or logs a password |
+| Guessing passwords | 8 tries an account and 30 an address in 15 minutes; 10 new accounts an address in an hour. Only hashes are kept, for an hour | Counted in the database, so restarts and a second server do not reset it |
+| Known limits of sign-up | The email is not verified, and when the terms were agreed to is not stored | Same as Dosinex today; do both together |
 | Reading out | Questions are read in a natural voice, by themselves, until the person turns it off | Closer to a real interview |
 | Feedback | Shown piece by piece while it is written; every piece goes through the same checks as the whole | Owner asked for faster notes |
 | Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |

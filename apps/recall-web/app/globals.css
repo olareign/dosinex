@@ -230,6 +230,25 @@ textarea.input {
 .input[aria-invalid="true"] {
   border-color: var(--bad);
 }
+.secret {
+  position: relative;
+  display: block;
+}
+.secret .input {
+  padding-right: 52px;
+}
+.secret button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r2);
+  background: none;
+  color: var(--mut);
+  cursor: pointer;
+}
 .err {
   color: var(--bad);
   font-size: 13.5px;

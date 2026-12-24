@@ -49,6 +49,7 @@ SILENCE.writeUInt32LE(1600, 40);
 
 // Dosinex: signs in whoever the test says (/as, or a "visitor" cookie when tests run side by side), then answers Recall's questions about their CVs.
 let visitor = "ada@example.com";
+const passwords = new Map([["gina@example.com", "correct horse"]]);
 createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
   const json = (status, body) =>
@@ -71,6 +72,19 @@ createServer((req, res) => {
   if (url.pathname === "/v1/single-use-token/realtime_scribe") return json(200, { token: "sutkn_test" });
   if (url.pathname.startsWith("/v1/text-to-speech/"))
     return res.writeHead(200, { "Content-Type": "audio/wav" }).end(SILENCE);
+  const account = /^\/v1\/recall\/accounts\/(sign-in|sign-up)$/.exec(url.pathname)?.[1];
+  if (account) {
+    const email = JSON.parse(Buffer.from(req.headers.authorization.slice(7).split(".")[0], "base64url")).sub;
+    let sent = "";
+    req.on("data", (d) => (sent += d));
+    return req.on("end", () => {
+      const { name = "", password, state } = JSON.parse(sent);
+      if (account === "sign-up" && passwords.has(email)) return json(409, {});
+      if (account === "sign-up") passwords.set(email, password);
+      const right = passwords.get(email) === password;
+      json(200, { pass: right ? signToken({ aud: "recall-handoff", sub: email, name, state, secret: shared }) : null });
+    });
+  }
   if (url.pathname === "/v1/recall/me/cvs")
     return json(200, { page: { slug: "ada-obi", name: "Ada Obi" }, cvs: CVS.map((c) => c.list) });
   const one = CVS.find((c) => url.pathname === `/v1/recall/me/cvs/${c.list.id}`);
@@ -94,7 +108,8 @@ const running = [
     RECALL_WEB_SECRET: secret,
     DOSINEX_SHARED_SECRET: shared,
     DOSINEX_API_URL: `http://localhost:${DOSINEX}`,
-    RECALL_TESTERS: "ada@example.com,ben@example.com,cara@example.com,dan@example.com,efe@example.com,femi@example.com",
+    RECALL_TESTERS:
+      "ada@example.com,ben@example.com,cara@example.com,dan@example.com,efe@example.com,femi@example.com,gina@example.com,hana@example.com",
     DEMO_ENABLED: "true",
     ELEVENLABS_API_KEY: "test-voice-key",
     ELEVENLABS_API_URL: `http://localhost:${DOSINEX}`,

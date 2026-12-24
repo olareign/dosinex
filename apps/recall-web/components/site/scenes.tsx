@@ -21,7 +21,7 @@ export const Welcome = ({ demo }: { demo: boolean }) => (
         call.
       </p>
       <div className="go">
-        <Link className="b p" href="/sign-in">
+        <Link className="b p" href="/sign-up">
           Start free
         </Link>
         {demo && <DemoButton className="b" />}
