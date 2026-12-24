@@ -1498,6 +1498,7 @@ dialog::backdrop {
   }
   .d-start,
   .d-todo,
+  .d-call,
   .d-trend {
     grid-column: 1 / -1;
   }
@@ -1742,6 +1743,9 @@ select.input {
   padding: 12px 0;
   background: var(--bg);
 }
+.demo + .shell .callbar {
+  top: 52px;
+}
 .cb-t {
   min-width: 0;
   flex: 1 1 220px;
@@ -1843,8 +1847,13 @@ details summary {
   padding: 16px;
 }
 @media (max-width: 699px) {
+  /* The page already has a bar at the top here. */
   .callbar {
-    top: 0;
+    position: static;
+    padding: 0;
+  }
+  .callbar .btns {
+    width: 100%;
   }
   .glance li {
     font-size: 20px;

@@ -57,7 +57,7 @@ export function Remarks({ call }: { call: Call }) {
             }
           >
             {busy ? <Spinner /> : <Mic size={18} aria-hidden />}{" "}
-            {weak ? `Practise ${weak === 1 ? "the weak one" : `the ${Math.min(weak, 8)} weak ones`}` : "Practise them"}
+            {weak ? `Practise ${weak === 1 ? "it" : Math.min(weak, 8)} again` : "Practise them"}
           </button>
         ) : (
           <Link className="btn primary" href="/live">

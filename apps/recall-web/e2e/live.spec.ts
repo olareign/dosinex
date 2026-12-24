@@ -17,6 +17,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   const outside: string[] = [];
   page.on("request", (r) => new URL(r.url()).hostname !== "localhost" && outside.push(r.url()));
   await demo(page);
+  await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "home", info.project.name);
   await page.getByRole("link", { name: "Start a live call" }).click();
   await expect(page.getByRole("heading", { name: "Help during a live call" })).toBeVisible();
@@ -49,6 +50,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await expect(page.getByRole("heading", { name: "What went well" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What you were asked" })).toBeVisible();
   await fits(page);
+  await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "remarks", info.project.name);
   await page.getByRole("button", { name: /^Practise/ }).click();
   await expect(page.getByText("Question 1 of")).toBeVisible();

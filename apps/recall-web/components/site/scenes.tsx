@@ -17,7 +17,7 @@ export const Welcome = ({ demo }: { demo: boolean }) => (
       </span>
       <h1>Be ready for every interview question</h1>
       <p className="m">
-        Recall remembers what you’ve done at work, helps you practise saying it, and keeps a few cue words beside your
+        Recall remembers what you’ve done at work, helps you practise saying it, and reminds you of it during the real
         call.
       </p>
       <div className="go">
@@ -228,8 +228,11 @@ export const CueWords = () => (
     <Waves />
     <div className="w">
       <div className="sh">
-        <h2>A few words, not a speech</h2>
-        <p className="m">Large cue words you can read at a glance, beside your call.</p>
+        <h2>Asked a question? Your own story comes back</h2>
+        <p className="m">
+          On a live call, Recall listens for the question and shows a few words from your own work. Afterwards it tells
+          you what went well and what to work on.
+        </p>
       </div>
       <div className="fan">
         <div>

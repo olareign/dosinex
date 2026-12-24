@@ -201,6 +201,13 @@ of interviews would slow every page, and each release of the app would cut live 
 
 ### Turning speech into text
 
+**Live calls (built 24 Dec 2026).** `/live` starts a call, `/live/[id]` listens and shows help, and the same page shows the
+remarks once the call ends. Code: `apps/recall-api/src/calls`, `apps/recall-web/lib/call.ts`, `components/live-call.tsx`,
+`components/remarks.tsx`, contract in `packages/recall/src/call.ts`, tables in migration `0007_calls.sql`. Hearing a tab needs Chrome
+or Edge on a computer and online listening switched on; the microphone works everywhere. Not verified yet: a real call, the real
+listening service on a tab, and help written by Claude. `apps/recall-live` was not needed, because the sound goes from the
+browser straight to the listening service.
+
 **Since 24 Dec 2026, people who sign in are heard online** (ElevenLabs Scribe v3 Live), because the device's own listener was slow to
 start and poor on accents. The browser sends the sound straight to the service with a token that works once; Recall never holds the
 sound, and the practice screen says where it goes before the microphone is used. Questions are read in a natural voice by the same
