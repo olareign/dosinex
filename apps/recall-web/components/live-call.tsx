@@ -314,7 +314,7 @@ function Talk({ lines, now }: { lines: CallLine[]; now: Partial<Record<Speaker, 
 
 const Points = ({ help }: { help: Partial<CallHelp> }) => (
   <div className="stack tight" style={{ paddingTop: 10 }}>
-    <ul className="stack tight" style={{ gap: 5 }}>
+    <ul className="bullets">
       {help.points?.map((p) => (
         <li key={p}>{p}</li>
       ))}

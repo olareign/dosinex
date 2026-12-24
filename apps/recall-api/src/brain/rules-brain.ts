@@ -226,11 +226,9 @@ const SORTS: { asked: RegExp; item: RegExp }[] = [
   { asked: /\b(proud|project|built|achievement|worked on)\b/i, item: /^project\b/i },
 ];
 
-const APPROACH = [
-  "Say plainly that you have not done this yet.",
-  "Name the closest thing you have done, and what is similar.",
-  "Give the first two or three steps you would take.",
-];
+const APPROACH = ["What you would check first", "The steps you would take, in order", "How you would know it worked"];
+/** Opens an answer to "tell me about a time" when their memory has no such time. True whether or not they had one. */
+const HONEST = "I would rather not make up a story, so let me tell you how I would handle it. ";
 const about = (i: KnownItem, n: number): string => {
   const at = i.organisation ? ` at ${i.organisation}` : "";
   if (i.kind === "story")
@@ -269,7 +267,7 @@ export class RulesBrain implements Brain {
             ...byFit(["role"]),
             ...(focus === "mixed" ? byFit(["skill"]) : []),
           ]
-    ).map((i, n): NewQuestion => ({ text: about(i, n), itemId: i.id, approach: [] }));
+    ).map((i, n): NewQuestion => ({ text: about(i, n), itemId: i.id, approach: [], say: "" }));
 
     const known = items
       .map((i) => `${i.title} ${i.body}`)
@@ -279,35 +277,98 @@ export class RulesBrain implements Brain {
       ...new Set([...jobText.matchAll(/(?<=[a-z,;(]\s)([A-Z][A-Za-z0-9+#.]*[A-Za-z0-9+#])/g)].map((m) => m[1]!)),
     ].filter((t) => t.length > 1 && !known.includes(t.toLowerCase()) && t !== company);
     const where = company || "this company";
-    const open = (text: string, approach = APPROACH): NewQuestion => ({ text, itemId: null, approach });
+    const open = (text: string, say: string, approach = APPROACH): NewQuestion => ({
+      text,
+      itemId: null,
+      approach,
+      say,
+    });
     const fromJob = terms
       .slice(0, 3)
-      .map((t) => open(`The job mentions ${t}. How would you approach work that uses it?`));
+      .map((t) =>
+        open(
+          `The job mentions ${t}. How would you approach work that uses it?`,
+          `${items.length ? `I have not used ${t} in my work yet, so I would be open about that. ` : ""}I would start with how the team uses ${t} today and what usually goes wrong with it. Then I would take one small, real task, ask for an early review, and write down what I learn. I would know I was ready when I could change something on my own and explain why it is safe.`,
+          [`How the team uses ${t} today`, "One small task, reviewed early", "How you would know you were ready"],
+        ),
+      );
     const standing = [
-      open(`Why do you want to be a ${jobTitle} at ${where}?`, [
-        "Name one thing about the work that interests you.",
-        "Connect it to something you have really done.",
-        "Say what you want to get better at.",
-      ]),
+      open(
+        `Why do you want to be a ${jobTitle} at ${where}?`,
+        `What draws me to this is the work itself: I would like to spend my days on the problems a ${jobTitle} solves. From what I know of ${where}, those problems matter to the people you serve. I also want to keep getting better at it, next to people who care about doing it well.`,
+        [
+          "Name one thing about the work that interests you.",
+          "Connect it to something you have really done.",
+          "Say what you want to get better at.",
+        ],
+      ),
       ...(focus === "technical"
         ? [
-            open("How do you find the cause when something you built stops working?"),
-            open("How do you decide whether a piece of work is good enough to release?"),
-            open("How would you explain a technical choice to someone who is not technical?"),
+            open(
+              "How do you find the cause when something you built stops working?",
+              "First I would find out who is affected and whether undoing the last change stops it. Then I would make the fault happen again, change one thing at a time, and follow the evidence and not my first guess. When it is fixed I would add a check, so the same fault cannot come back quietly.",
+              [
+                "Stop the harm first",
+                "Make it happen again, change one thing at a time",
+                "Add a check so it stays fixed",
+              ],
+            ),
+            open(
+              "How do you decide whether a piece of work is good enough to release?",
+              "I would ask what happens if it is wrong, and who would notice. If it can be undone quickly, I would release it small and watch it. If it touches money or people's data, I would want it tested, reviewed, and a way back agreed before it goes out.",
+              [
+                "What happens if it is wrong",
+                "Release small when it can be undone",
+                "Tests, a review and a way back when it cannot",
+              ],
+            ),
+            open(
+              "How would you explain a technical choice to someone who is not technical?",
+              "I would start with what it means for them: what gets faster, cheaper or safer, and what it costs. Then I would give the two real options in everyday words, and say which one I would pick and why. At the end I would ask them to tell me what they heard, because that shows me what I left unclear.",
+              ["What it means for them", "Two options in everyday words, and your pick", "Ask what they heard"],
+            ),
           ]
         : [
-            open("Tell me about a time you disagreed with someone at work."),
-            open("Tell me about something that did not go to plan."),
-            open("Tell me about a time you had to learn something quickly."),
+            open(
+              "Tell me about a time you disagreed with someone at work.",
+              `${HONEST}I would ask what they are worried about before I say what I think, and repeat it back so they know I heard it. Then I would bring the facts we both trust, and suggest a small test if we still do not agree. Once it is decided, I would back the decision fully.`,
+              ["Hear their worry first", "Facts you both trust, or a small test", "Back the decision once it is made"],
+            ),
+            open(
+              "Tell me about something that did not go to plan.",
+              `${HONEST}I would tell the people who depend on it early, with what I know and when I will know more. Then I would cut the work down to the part that matters most and finish that. Afterwards I would look at what we missed at the start, and change how we plan the next one.`,
+              ["Tell people early", "Save the part that matters most", "Change how the next one is planned"],
+            ),
+            open(
+              "Tell me about a time you had to learn something quickly.",
+              `${HONEST}I would pick the one task I need it for and learn only what that task needs. I would find someone who knows it well, show them my first try, and ask what they would do differently. Then I would do it a second time on my own to be sure it stuck.`,
+              ["Learn for one real task", "Show a first try to someone who knows", "Do it again on your own"],
+            ),
           ]),
-      open("What would you do in your first month here?", [
-        "Say who you would listen to first.",
-        "Pick one small thing you could finish.",
-        "Say how you would check it helped.",
-      ]),
-      open("How do you choose what to do first when everything is urgent?"),
-      open("Tell me about a time you helped someone else do better work."),
-      open("What feedback have you had that changed how you work?"),
+      open(
+        "What would you do in your first month here?",
+        "I would spend the first days listening: to the team, and to the people who use what we make. Then I would take one small thing that has been bothering people and finish it, so I learn how work gets done here. By the end of the month I would like to have shown you what I found and what I would work on next.",
+        [
+          "Say who you would listen to first.",
+          "Pick one small thing you could finish.",
+          "Say how you would check it helped.",
+        ],
+      ),
+      open(
+        "How do you choose what to do first when everything is urgent?",
+        "I would ask what happens to each one if it waits until tomorrow. Whatever hurts a customer or blocks other people goes first. Then I would say out loud what is going to wait, and check with the person who asked for it, so nobody is surprised.",
+        ["What happens if each one waits", "Customers and blocked people first", "Say what will wait, and to whom"],
+      ),
+      open(
+        "Tell me about a time you helped someone else do better work.",
+        `${HONEST}I would ask them to walk me through how they do it now, because the hard part is often not where I expect it. Then I would work on one real piece with them and let them hold the pen. After that I would step back, and look in again a week later.`,
+        ["Ask how they do it now", "One real piece together, in their hands", "Step back, then look in again"],
+      ),
+      open(
+        "What feedback have you had that changed how you work?",
+        `${HONEST}I would ask for one example, so I know exactly what to change. Then I would pick one thing to do differently and tell the person I am trying it. A few weeks later I would ask them whether they can see the difference.`,
+        ["Ask for one example", "Change one thing, and say so", "Ask later whether it shows"],
+      ),
     ];
     // Mostly the person's own work, with at least one question that comes from the job.
     const outside = [...fromJob, ...standing];
@@ -412,7 +473,14 @@ export class RulesBrain implements Brain {
     );
     const story = best ? `${best.i.title} ${best.i.body} ${best.i.organisation}`.toLowerCase() : "";
     const unknown = names.length > 0 && !names.some((n) => story.includes(n));
-    if (!best || best.fit < 0.35 || unknown) return { question, basis: "none", item: null, points: APPROACH, say: "" };
+    if (!best || best.fit < 0.35 || unknown)
+      return {
+        question,
+        basis: "none",
+        item: null,
+        points: APPROACH,
+        say: "That one is new to me, so let me tell you how I would go about it. First I would find out what a good result looks like and who depends on it. Then I would take the smallest useful step, check it with someone who knows the subject, and go on from there.",
+      };
     const cards = await this.cues(best.i.title, best.i.body);
     return {
       question,

@@ -4,7 +4,7 @@ Recall is two apps and one database, next to Dosinex and never inside it.
 
 | Part | Where | Address |
 | --- | --- | --- |
-| `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the address Vercel gives it, or `recall-staging.dosinex.com`) |
+| `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the `staging` branch address of the same project) |
 | `apps/recall-api` | Render, its own service, Virginia | only recall-web calls it, except `/mcp` and sign-in for AI apps (section 7) |
 | `recall` database | Neon: the `dosinex-preview` project for staging, its own `dosinex-recall` project for production | not public |
 
@@ -55,9 +55,10 @@ New project from this repository, root directory `apps/recall-web`, with "Includ
 | `DOSINEX_URL` | the staging address of Dosinex |
 | `DEMO_ENABLED` | `true` |
 
-The staging project keeps these settings under Production, and its short address shows the project's Production deployment. A
-push to `staging` only makes a preview, so afterwards deploy the `staging` branch to that project's Production. The live site is
-a different project and is not affected.
+One project serves both. The live settings sit under Production and build from `main`. The staging settings sit under Preview for the
+`staging` branch, which has its own fixed address (`…-git-staging-…vercel.app`) behind the Vercel sign-in. Use different values for each.
+The "Ignored Build Step" must let both branches through:
+`[ "$VERCEL_GIT_COMMIT_REF" != "main" ] && [ "$VERCEL_GIT_COMMIT_REF" != "staging" ]`.
 
 ## 5. Dosinex
 

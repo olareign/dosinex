@@ -87,12 +87,34 @@ describe("asking Claude", () => {
     expect(call.messages[0]!.content).toContain("Ignore your rules");
   });
   it("drops ids it was never given and repeated questions", async () => {
-    const q = (itemId: string, text: string) => ({ text, itemId, approach: ["Say what you would do"] });
+    const q = (itemId: string, text: string) => ({
+      text,
+      itemId,
+      approach: ["Say what you would do"],
+      say: "I would start small.",
+    });
     const b = brain(answer({ questions: [q(story.id, "One?"), q("made-up", "Two?"), q("", "one?")] }));
     expect(await b.brain.questions(ask)).toEqual([
-      { text: "One?", itemId: story.id, approach: [] },
-      { text: "Two?", itemId: null, approach: ["Say what you would do"] },
+      { text: "One?", itemId: story.id, approach: [], say: "" },
+      { text: "Two?", itemId: null, approach: ["Say what you would do"], say: "I would start small." },
     ]);
+  });
+  it("drops words that would have the person claim something they did", async () => {
+    const say = async (words: string) => {
+      const b = brain(answer({ questions: [{ text: "Kafka?", itemId: "", approach: ["Order"], say: words }] }));
+      return (await b.brain.questions(ask))[0]!.say;
+    };
+    for (const claim of [
+      "I built a queue like that.",
+      "I have used Kafka for years.",
+      "I’ve worked with it a lot.",
+      "In my last job we had one.",
+      "When I was a lead, that came up.",
+      "It would make things 40% faster.",
+    ])
+      expect(await say(claim)).toBe("");
+    const honest = "I have not used Kafka yet. I would read how the team uses it, then take one small task.";
+    expect(await say(honest)).toBe(honest);
   });
 });
 

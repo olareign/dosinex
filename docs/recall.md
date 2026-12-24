@@ -116,10 +116,11 @@ still help, but it must never look like their own history. Every cue carries one
 | Label | Where it comes from | How it is worded |
 | --- | --- | --- |
 | **From your memory** | Items the person kept | Their own story, with a link to the item |
-| **Not in your memory or CV** | General knowledge from the AI | "I have not done this before. Here is how I would approach it", then two or three points |
+| **Not in your memory or CV** | General knowledge from the AI | A full answer they can say aloud, then two or three points to cover. A question about experience opens by saying they have not done it yet; a question about knowledge is answered straight away |
 
 - Recall looks in kept items first, then for close experience the person can truthfully connect to the question. It suggests
   an approach only when neither fits.
+- The label never stands in for the answer. "Say you have not done it" is not help: the words to say always come with it.
 - If the person says they have done it, they add it to their memory in their own words. Recall never adds it for them.
 - Practice uses the same labels, so people learn to answer honestly when they lack the experience.
 

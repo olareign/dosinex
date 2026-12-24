@@ -1797,13 +1797,18 @@ span.ov-avatar {
   background: color-mix(in srgb, var(--kpi) 14%, transparent);
   color: var(--kpi);
 }
+/* The arrow comes before the label, so the labels line up whether or not a card is a link. */
 .ov-kpi-go {
+  margin-left: auto;
   color: var(--ink-muted);
   opacity: 0;
   transform: translate(-3px, 3px);
   transition:
     opacity 0.2s,
     transform 0.2s;
+}
+.ov-kpi-go + .ov-chip {
+  margin-left: 0;
 }
 .ov-kpi--link:hover .ov-kpi-go,
 .ov-kpi--link:focus-visible .ov-kpi-go {

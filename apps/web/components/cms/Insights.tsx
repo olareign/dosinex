@@ -108,8 +108,8 @@ function Kpi({
         <span className="ov-kpi-icon" aria-hidden="true">
           {icon}
         </span>
-        {chip}
         {href && <ArrowUpRight className="ov-kpi-go" size={16} strokeWidth={1.75} aria-hidden="true" />}
+        {chip}
       </div>
       <b className="ov-kpi-value">{number.format(value)}</b>
       <span className="ov-kpi-label">{label}</span>

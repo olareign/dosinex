@@ -32,7 +32,9 @@ const Sorted = z.object({
   ),
 });
 const Questions = z.object({
-  questions: z.array(z.object({ text: z.string(), itemId: z.string(), approach: z.array(z.string()) })),
+  questions: z.array(
+    z.object({ text: z.string(), itemId: z.string(), approach: z.array(z.string()), say: z.string() }),
+  ),
 });
 const Said = z.object({
   headline: z.string(),
@@ -189,10 +191,17 @@ Every question must:
 The order: one easy opening question about work they know well, then the heart of the job, then the hardest situation the job brings.
 ${
   own
-    ? `About two thirds are about the person's own items. Choose the items that matter most for this job, name the item in the question so they know which one you mean, put its id in itemId and leave approach empty.
+    ? `About two thirds are about the person's own items. Choose the items that matter most for this job, name the item in the question so they know which one you mean, put its id in itemId and leave approach and say empty.
 The rest are about what the job needs and their items do not show: itemId ""`
     : `You know nothing about this person yet, so never suggest you have seen their CV. Every itemId is ""`
-}, and approach has 2 or 3 short points on how someone could answer honestly even if they have not done it. Word them as what they would do, never as something they did.
+}, and:
+- approach: 2 or 3 points of at most 12 words, the ground a good answer covers. They name real steps, checks or trade-offs of this work, never advice on how to answer, such as "be honest" or "give an example".
+- say: the answer itself, ready to say out loud: 3 to 5 short, natural sentences in the first person that a strong candidate could say as they stand. ${
+        own
+          ? "If the question asks about experience, open with one honest sentence that they have not done exactly that yet, then say how they would handle it."
+          : "You do not know whether they have done it, so do not say that they have or have not: say how they would handle it."
+      } If it asks for knowledge or judgement, answer it properly, straight away. Give real substance from this kind of work. No figures.
+In both, use what they would do, never something they did, used, or saw in an earlier job.
 Focus: ${input.focus === "stories" ? "things that happened to them, and working with other people" : input.focus === "technical" ? "skill and knowledge in depth: how they would do it, what can go wrong, and how they would know" : "a mix of skill, judgement and working with other people"}.
 Never ask about age, family, health, religion, pay history or anything else an employer should not ask.`,
       `<job>\n${JSON.stringify({ title: input.jobTitle, company: input.company, description: input.jobText })}\n</job>\n<items>\n${JSON.stringify(input.items)}\n</items>`,
@@ -252,8 +261,8 @@ Never ask about age, family, health, religion, pay history or anything else an e
 You get the last things said, newest last, from speech recognition: read past small mistakes. <items> is everything the person has saved about their own work.
 - question: the last thing the person was asked and has not answered yet, as one clear sentence. "" if nothing was asked of them, if it was small talk, or if it is about the call itself.
 - itemId: the id of the one item that answers it best. "" when no item truly fits; never stretch one.
-- points: with an item, 3 or 4 reminders of at most 8 words, in the order to say them: what was wrong, what they did, the result. Only facts from <items>. Without an item, 3 short points: the facts that answer a knowledge question, or how someone could answer honestly. Word those as what they would do or think, never as something they did.
-- say: how they could begin, 2 or 3 short spoken sentences in the first person, natural and plain. With an item, use only facts from <items>. Without one, be honest that it is new to them when they are asked about experience.
+- points: with an item, 3 or 4 reminders of at most 8 words, in the order to say them: what was wrong, what they did, the result. Only facts from <items>. Without an item, 3 short points that carry the answer: the facts for a knowledge question, or the real steps they would take. Never advice on how to answer. Word them as what they would do or think, never as something they did.
+- say: how they could begin, 2 or 3 short spoken sentences in the first person, natural and plain. With an item, use only facts from <items>. Without one, answer it all the same: a knowledge question straight away, and a question about experience with one honest sentence that they have not done that yet, then how they would do it. No figures, and nothing they did.
 If question is "", leave everything else empty.`,
       `<said>\n${script(ask.lines)}\n</said>${ask.asked ? '\nThe person pressed "Help me now": work out what they need help with, even if it was not worded as a question.' : ""}`,
       3_000,

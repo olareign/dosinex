@@ -31,6 +31,11 @@ export function newNames(text: string, source: string): string[] {
     .filter((w) => !low.includes(w.toLowerCase()));
 }
 const onlyFrom = (text: string, source: string) => !newFigures(text, source).length && !newNames(text, source).length;
+/** Ways of claiming experience that DID, made for real stories, lets through. */
+const CLAIMS =
+  /\bI(?:['’]ve| have)\s+(?:(?:also|often|always|already|recently|previously)\s+)?(?:[a-z]+ed|built|done|led|run|made|written|been|seen|set|taught)\b|\b(?:in|at|on|from) my (?:last|previous|current|old|first) (?:job|role|company|team|project|work)\b|\bwhen I (?:was|worked)\b/i;
+/** True when words for something outside the person's memory would have them say they did it. */
+const claims = (text: string) => DID.test(text) || CLAIMS.test(text);
 const cut = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
 export function checkSorted(items: SortedItem[], source: string): (SortedItem & { invented: string[] })[] {
@@ -70,6 +75,10 @@ export function checkQuestions(list: NewQuestion[], input: QuestionInput): NewQu
               .map((a) => cut(a, 240))
               .filter(Boolean)
               .slice(0, 3),
+        say:
+          itemId || claims(q.say) || newFigures(q.say, `${text} ${input.jobTitle} ${input.jobText}`).length
+            ? ""
+            : cut(q.say, 900),
       },
     ];
   });
@@ -141,8 +150,8 @@ export function checkHelp(
       question,
       basis: "none",
       item: null,
-      points: list(160, (p) => !DID.test(p)),
-      say: DID.test(h.say) || newFigures(h.say, frame).length ? "" : cut(h.say, 700),
+      points: list(160, (p) => !claims(p)),
+      say: claims(h.say) || newFigures(h.say, frame).length ? "" : cut(h.say, 700),
     };
   const facts = `${ask.items.map(factsOf).join(" ")} ${frame}`;
   const points = list(90, (p) => onlyFrom(p, facts));

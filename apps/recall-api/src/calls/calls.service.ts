@@ -39,7 +39,7 @@ const SUMMARY = `c.*, (select count(*)::int from call_moments m where m.call_id 
      'known', m.basis = 'memory') order by m.created_at), '[]') from call_moments m where m.call_id = c.id) as marks`;
 /** Everything but calls that are still ahead. */
 const BEGUN = "(c.planned_for is null or c.started_at is not null)";
-type Likely = { question: string; itemId: string | null; approach: string[] };
+type Likely = { question: string; itemId: string | null; approach: string[]; say?: string };
 const toSummary = (r: Row): CallSummary => ({
   id: r.id as string,
   kind: r.kind as CallSummary["kind"],
@@ -154,6 +154,7 @@ export class CallsService {
         question: x.text,
         itemId: x.itemId && known.has(x.itemId) ? x.itemId : null,
         approach: x.approach,
+        say: x.say,
       }));
       const id = await this.db.as(me.id, async (q) => {
         await q.query(
@@ -545,18 +546,19 @@ export class CallsService {
         ? (c.likely as Likely[])
         : (
             await q.query(
-              "select question, item_id, basis, points from call_moments where call_id = $1 and account_id = $2",
+              "select question, item_id, basis, points, say from call_moments where call_id = $1 and account_id = $2",
               [id, me.id],
             )
           ).map((m) => ({
             question: m.question as string,
             itemId: m.item_id as string | null,
             approach: m.basis === "none" ? (m.points as string[]).slice(0, 3) : [],
+            say: m.basis === "none" ? (m.say as string) : "",
           }));
       for (const [n, one] of chosen.entries()) {
         const helped = helpedWith.find((m) => m.question.toLowerCase() === one.question.toLowerCase());
         await q.query(
-          "insert into questions (account_id, practice_id, position, text, item_id, approach) values ($1, $2, $3, $4, $5, $6::jsonb)",
+          "insert into questions (account_id, practice_id, position, text, item_id, approach, say) values ($1, $2, $3, $4, $5, $6::jsonb, $7)",
           [
             me.id,
             p!.id,
@@ -564,6 +566,7 @@ export class CallsService {
             one.question,
             helped?.itemId && kept.has(helped.itemId) ? helped.itemId : null,
             JSON.stringify(helped?.approach ?? []),
+            helped?.say ?? "",
           ],
         );
       }

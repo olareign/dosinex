@@ -55,7 +55,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           </section>
           <section className="card stack" aria-labelledby="open">
             <h2 id="open">In the open</h2>
-            <ul className="stack tight">
+            <ul className="bullets">
               <li>If you share your screen, Recall can be seen on it.</li>
               <li>Reminders come from your own work. Anything else is marked “Not in your memory or CV”.</li>
               <li>The sound is not kept, and what was said is let go after your remarks are written.</li>

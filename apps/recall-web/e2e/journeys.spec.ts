@@ -43,6 +43,46 @@ test("the demo opens in one tap, and every page fits and works in both colours",
   expect(errors).toEqual([]);
 });
 
+test("a question outside their memory keeps its tag and comes with an answer to say", async ({ page }, info) => {
+  await demo(page);
+  await page.goto("/practice");
+  await page.getByLabel("Job title").fill("Backend engineer");
+  await page.getByRole("radio", { name: "8", exact: true }).click();
+  await page.getByRole("button", { name: "Start the practice" }).click();
+  // The buttons sit in a small bar inside the panel. Styles meant for Home once stretched it into a white blob.
+  await expect(page.getByText("Question 1 of 8")).toBeVisible();
+  const bar = () =>
+    page.locator(".dock").evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      const b = el.parentElement!.getBoundingClientRect();
+      const centred = Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)) < 2;
+      return { small: a.height < 70 && a.width < 240, centred, inside: a.top > b.top && a.bottom < b.bottom };
+    });
+  await expect.poll(bar).toEqual({ small: true, centred: true, inside: true });
+  await page.getByRole("tab", { name: "My notes" }).click();
+  const tag = page.getByText("Not in your memory or CV");
+  await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  while (!(await tag.isVisible())) {
+    const at = page.getByText(/^Question \d of/);
+    const before = await at.textContent();
+    await page.getByRole("button", { name: "Skip this one" }).click();
+    await expect(at).not.toHaveText(before!);
+    const notes = page.getByRole("tab", { name: "My notes" });
+    if ((await notes.getAttribute("aria-selected")) !== "true") await notes.click();
+  }
+  const card = page.locator(".sideby");
+  await expect(card.getByText("One way to say it")).toBeVisible();
+  expect((await card.locator(".better p").last().textContent())!.length).toBeGreaterThan(80);
+  await expect(card).not.toContainText("Say honestly");
+  const points = card.locator("ul.bullets");
+  await expect(points.locator("li")).not.toHaveCount(0);
+  expect(await points.evaluate((el) => getComputedStyle(el).listStyleType)).toBe("disc");
+  for (const colour of ["light", "dark"]) {
+    await page.evaluate((c) => (document.documentElement.dataset.theme = c), colour);
+    await fits(page);
+    await page.screenshot({ path: info.outputPath(`outside-${colour}.png`), fullPage: true });
+  }
+});
 test("a practice from the job to saved cues", async ({ page }) => {
   await demo(page);
   await page.goto("/practice");

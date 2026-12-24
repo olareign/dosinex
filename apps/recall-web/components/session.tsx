@@ -340,7 +340,7 @@ function Ask(p: {
               <p className="mut">
                 This question is about something you kept. Tell it in your own words, in this order:
               </p>
-              <ol className="stack tight" style={{ gap: 4 }}>
+              <ol className="bullets">
                 {PARTS.map((x) => (
                   <li key={x}>{PART_LABEL[x]}</li>
                 ))}
@@ -351,12 +351,26 @@ function Ask(p: {
               <span className="chip warnc" style={{ justifySelf: "start" }}>
                 Not in your memory or CV
               </span>
-              <p className="mut">Say honestly that you have not done it, then how you would go about it.</p>
-              <ul className="stack tight">
-                {q.approach.map((a) => (
-                  <li key={a}>{a}</li>
-                ))}
-              </ul>
+              {q.approach.length > 0 || q.say ? (
+                <>
+                  <div className="better">
+                    <p className="mut small">One way to say it</p>
+                    <p className="wrap">
+                      {q.say || "I have not done that yet, so let me tell you how I would go about it."}
+                    </p>
+                  </div>
+                  <h3>Points to cover</h3>
+                  <ul className="bullets">
+                    {q.approach.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="mut">
+                  This follows on from your answer. Add one detail: what you would do, and how you would know it worked.
+                </p>
+              )}
             </div>
           )}
           <div className="last">
@@ -408,7 +422,7 @@ function Stage({
   const loading = speech.state === "loading";
   const paused = speech.state === "paused";
   return (
-    <section className="stage" aria-label="Your answer">
+    <section className="answerpanel" aria-label="Your answer">
       {camera ? (
         <video ref={video} autoPlay muted playsInline />
       ) : (
@@ -654,7 +668,7 @@ function FeedbackCard({
       {f.leftOut && f.leftOut.length > 0 && (
         <div className="arrive">
           <p className="mut small">Left out, from your memory</p>
-          <ul className="stack tight" style={{ gap: 5 }}>
+          <ul className="bullets">
             {f.leftOut.map((l) => (
               <li key={l}>{l}</li>
             ))}

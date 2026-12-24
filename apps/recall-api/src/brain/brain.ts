@@ -37,7 +37,7 @@ export type QuestionInput = {
   count: number;
   items: KnownItem[];
 };
-export type NewQuestion = { text: string; itemId: string | null; approach: string[] };
+export type NewQuestion = { text: string; itemId: string | null; approach: string[]; say: string };
 export type FeedbackInput = {
   jobTitle: string;
   question: string;

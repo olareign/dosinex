@@ -109,7 +109,7 @@ export class PracticeService {
         );
         for (const [n, one] of questions.entries())
           await q.query(
-            "insert into questions (account_id, practice_id, position, text, item_id, approach) values ($1, $2, $3, $4, $5, $6::jsonb)",
+            "insert into questions (account_id, practice_id, position, text, item_id, approach, say) values ($1, $2, $3, $4, $5, $6::jsonb, $7)",
             [
               me.id,
               p.id,
@@ -117,6 +117,7 @@ export class PracticeService {
               one.text,
               one.itemId && still.has(one.itemId) ? one.itemId : null,
               JSON.stringify(one.approach),
+              one.say,
             ],
           );
         return p.id;
@@ -159,7 +160,7 @@ export class PracticeService {
       );
       if (!p) throw notFound("That practice");
       const questions = await q.query(
-        `select q.id, q.text, q.follows_id, q.approach, i.id as item_id, i.title as item_title
+        `select q.id, q.text, q.follows_id, q.approach, q.say, i.id as item_id, i.title as item_title
          from questions q left join items i on i.id = q.item_id and i.state = 'kept' where q.practice_id = $1 and q.account_id = $2 order by q.position`,
         [id, me.id],
       );
@@ -182,6 +183,7 @@ export class PracticeService {
           followUp: r.follows_id !== null,
           item: r.item_id ? { id: r.item_id as string, title: r.item_title as string } : null,
           approach: r.approach as string[],
+          say: r.say as string,
           answers: answers
             .filter((a) => a.question_id === r.id)
             .map((a): Answer => ({

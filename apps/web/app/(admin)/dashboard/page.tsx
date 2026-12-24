@@ -69,7 +69,7 @@ export default async function OverviewPage() {
     ? "Your page is not live yet. Publish it when you are ready to share your link."
     : month.current === 0
       ? "Your page is live. Share your link to start seeing visits."
-      : `Your page was opened ${month.current.toLocaleString("en")} times in the last 30 days.`;
+      : `Your page was opened ${month.current === 1 ? "once" : `${month.current.toLocaleString("en")} times`} in the last 30 days.`;
   return (
     <main className="cms-content cms-content--wide">
       <Insights

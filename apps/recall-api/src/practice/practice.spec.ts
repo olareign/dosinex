@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { Item, Page, Practice } from "@dosinex/recall";
+import { DID, type Item, type Page, type Practice } from "@dosinex/recall";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { HISTORY, startApp, type Caller, type Harness } from "../testing/harness.js";
 
@@ -53,7 +53,10 @@ describe("setting up a practice", () => {
     const outside = questions.filter((q) => q.item === null);
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.every((q) => q.approach.length >= 2)).toBe(true);
-    expect(questions.filter((q) => q.item).every((q) => q.approach.length === 0)).toBe(true);
+    // Words to say, not advice, and nothing the person did.
+    expect(outside.every((q) => q.say.length > 80 && !/say (honestly|plainly)/i.test(q.say + q.approach))).toBe(true);
+    expect(outside.some((q) => DID.test(q.say))).toBe(false);
+    expect(questions.filter((q) => q.item).every((q) => q.approach.length === 0 && q.say === "")).toBe(true);
     expect(new Set(questions.map((q) => q.text)).size).toBe(8);
   });
   it("hands the speech engine the words to listen for", async () => {

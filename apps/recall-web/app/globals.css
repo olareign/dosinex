@@ -369,6 +369,23 @@ textarea.input {
 .stack.tight {
   gap: 10px;
 }
+/* Plain lists of words. Every other list draws its own rows, so markers are off unless asked for. */
+.bullets {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: disc;
+}
+ol.bullets {
+  list-style: decimal;
+}
+.bullets li {
+  padding-left: 2px;
+  overflow-wrap: anywhere;
+}
+.bullets li::marker {
+  color: var(--mut);
+}
 .stack.wide {
   gap: 20px;
 }
@@ -1092,16 +1109,16 @@ textarea.input {
   flex: none;
 }
 
-/* Practice */
-.stage {
+/* Practice: the panel you answer in. Home has its own panel, .stage. */
+.answerpanel {
   position: relative;
   border-radius: var(--r);
   overflow: hidden;
-  background: #26264a;
+  background: radial-gradient(120% 150% at 88% 0, #2a1c7a, #1c1350 62%);
   min-height: 340px;
   display: grid;
 }
-.stage video {
+.answerpanel video {
   width: 100%;
   height: 100%;
   min-height: 340px;
@@ -1110,7 +1127,7 @@ textarea.input {
   transform: scaleX(-1);
   display: block;
 }
-.stage .quietface {
+.answerpanel .quietface {
   place-self: center;
   padding: 70px 24px 110px;
   text-align: center;
@@ -1120,7 +1137,7 @@ textarea.input {
   justify-items: center;
   max-width: 420px;
 }
-.stage .tag {
+.answerpanel .tag {
   position: absolute;
   top: 14px;
   padding: 7px 13px;
@@ -1133,10 +1150,10 @@ textarea.input {
   align-items: center;
   gap: 7px;
 }
-.stage .tag.l {
+.answerpanel .tag.l {
   left: 14px;
 }
-.stage .tag.r {
+.answerpanel .tag.r {
   right: 14px;
 }
 .dot {
@@ -1644,8 +1661,8 @@ dialog::backdrop {
   .cue[aria-pressed="true"] .w {
     font-size: 29px;
   }
-  .stage,
-  .stage video {
+  .answerpanel,
+  .answerpanel video {
     min-height: 300px;
   }
   .toasts {
