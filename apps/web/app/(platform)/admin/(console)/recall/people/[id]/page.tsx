@@ -18,7 +18,7 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
   const answer = await fromRecall(recallAdmin(admin).person(id.data));
   const back = (
     <Link href="/admin/recall/people" className="ad-back">
-      <ArrowLeft size={15} aria-hidden="true" /> Subscribers
+      <ArrowLeft size={15} aria-hidden="true" /> People
     </Link>
   );
   if ("problem" in answer) {

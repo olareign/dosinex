@@ -41,9 +41,7 @@ test("an invited person creates an account, comes back and signs in", async ({ p
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Welcome, Hana" })).toBeVisible();
   } else {
-    // Not on the list: the account is made, and they can ask to be let in.
-    await expect(page.getByText("this account is not on the list yet")).toBeVisible();
-    await page.getByRole("button", { name: "Ask for access" }).click();
+    // Not invited: the account is made, and they are on the list an admin sees without asking again.
     await expect(page.getByText("You are on the waiting list")).toBeVisible();
   }
 });

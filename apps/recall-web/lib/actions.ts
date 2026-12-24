@@ -54,7 +54,7 @@ export async function continueWithDosinex(): Promise<void> {
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
 }
 /** Both doors end the same way: a session, or the page that says why not yet. */
-async function enter(path: string, body: unknown): Promise<Result> {
+async function enter(path: string, body: unknown, joins = false): Promise<Result> {
   const jar = await cookies();
   let to = "/home";
   try {
@@ -67,6 +67,14 @@ async function enter(path: string, body: unknown): Promise<Result> {
     if (code === "ASKED") to = "/sign-in?asked=1";
     else if (code !== "NOT_OPEN") return { ok: false, ...err.problem };
     else if (!ask) to = "/sign-in?shut=1";
+    else if (
+      joins &&
+      (await post("/v1/auth/ask", { token: ask }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      to = "/sign-in?asked=1";
     else {
       jar.set(ASK, ask, cookieOptions(900));
       to = "/sign-in?closed=1";
@@ -84,7 +92,8 @@ export async function createAccount(input: {
   password: string;
   agree: boolean;
 }): Promise<Result> {
-  return enter("/v1/auth/sign-up", input);
+  // Signing up is asking to come in, so an admin always sees a new person.
+  return enter("/v1/auth/sign-up", input, true);
 }
 /** Puts the person Dosinex just vouched for on the waiting list. */
 export async function askForAccess(): Promise<void> {

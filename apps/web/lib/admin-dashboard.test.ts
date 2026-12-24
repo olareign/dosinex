@@ -127,6 +127,12 @@ describe("attentionFrom", () => {
     expect(items.map((i) => i.tone)).toEqual(["red", "red", "amber"]);
     expect(attentionFrom(null, [person()], NOW)).toEqual([]);
   });
+  it("says how many people are waiting for Recall", () => {
+    expect(attentionFrom(null, null, NOW, 1)).toMatchObject([
+      { title: "1 person is waiting for Recall", tone: "amber", href: "/admin/recall/waiting" },
+    ]);
+    expect(attentionFrom(null, null, NOW, 3)[0]!.title).toBe("3 people are waiting for Recall");
+  });
 });
 
 describe("what each role's overview holds", () => {

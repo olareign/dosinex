@@ -2,6 +2,7 @@ import "server-only";
 import { can, formatNaira } from "@dosinex/shared";
 import { cache } from "react";
 import { listAccounts, viewsBySlug, type AccountRow } from "./admin";
+import { fromRecall, recallAdmin } from "./recall-admin";
 import { admin as adminStoreOf, adminAccounts } from "./store";
 import type { PaymentSummary } from "./store/admin";
 import type { AdminRecord, HistoryEntry } from "./store/admins";
@@ -16,7 +17,7 @@ export type Tone = "red" | "amber" | "green" | "blue" | "grey";
 export type Attention = {
   id: string;
   /** What kind of thing it is, in the words of the menu. */
-  kind: "Payments" | "Team";
+  kind: "Payments" | "Team" | "Recall";
   at: string;
   title: string;
   note: string;
@@ -48,7 +49,12 @@ export function teamStatus(a: AdminRecord, now: Date): { label: string; tone: To
   return { label: "Invited", tone: "amber" };
 }
 
-export function attentionFrom(payments: PaymentSummary | null, team: AdminRecord[] | null, now: Date): Attention[] {
+export function attentionFrom(
+  payments: PaymentSummary | null,
+  team: AdminRecord[] | null,
+  now: Date,
+  waiting = 0,
+): Attention[] {
   const items: Attention[] = [];
   for (const p of payments?.review ?? [])
     items.push({
@@ -71,6 +77,17 @@ export function attentionFrom(payments: PaymentSummary | null, team: AdminRecord
       label: "Check soon",
       tone: "amber",
       href: "/admin/payments?status=pending",
+    });
+  if (waiting)
+    items.push({
+      id: "recall-waiting",
+      kind: "Recall",
+      at: now.toISOString(),
+      title: waiting === 1 ? "1 person is waiting for Recall" : `${waiting} people are waiting for Recall`,
+      note: "They signed up or asked to come in. Let them in or turn them down.",
+      label: "Decide",
+      tone: "amber",
+      href: "/admin/recall/waiting",
     });
   for (const a of team ?? []) {
     const s = teamStatus(a, now);
@@ -102,13 +119,30 @@ const teamFor = cache(async (allowed: boolean): Promise<AdminRecord[] | null> =>
   allowed ? adminAccounts().list() : null,
 );
 
+/** The shell is on every page, so a sleeping Recall may only hold it up for a moment. No answer means no number. */
+const RECALL_WAIT_MS = 1500;
+export const recallWaiting = cache(async (allowed: boolean, email: string): Promise<number> => {
+  if (!allowed) return 0;
+  const answer = fromRecall(recallAdmin({ email }).people({ status: "waiting", page: 1, pageSize: 1 })).catch(
+    () => null,
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => {
+    timer = setTimeout(() => done(null), RECALL_WAIT_MS);
+  });
+  const first = await Promise.race([answer, late]);
+  clearTimeout(timer);
+  return first && "data" in first ? first.data.total : 0;
+});
+
 /** What needs this person, for the header's bell, the menu's counts and the overview. Read once per request. */
 export async function getAttention(admin: AdminRecord): Promise<Attention[]> {
-  const [payments, team] = await Promise.all([
+  const [payments, team, waiting] = await Promise.all([
     paymentsFor(can(admin.role, "payments.view")),
     teamFor(can(admin.role, "team.manage")),
+    recallWaiting(can(admin.role, "recall.access"), admin.email),
   ]);
-  return attentionFrom(payments, team, new Date());
+  return attentionFrom(payments, team, new Date(), waiting);
 }
 
 export type Trend = { label: string; days: number[]; total: number; before: number };

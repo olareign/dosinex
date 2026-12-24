@@ -56,7 +56,7 @@ const WHO = [
   [
     "anyone",
     "Anyone with a Dosinex account",
-    "Everyone except the people you removed. Passes are not on sale yet, so it is free for them.",
+    "Everyone except the people you removed. It is free for them unless “Selling passes” is on.",
   ],
 ] as const;
 
@@ -95,6 +95,24 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
     </div>
   );
 
+  const toggle = (name: (typeof RECALL_FEATURES)[number]) => (
+    <li key={name}>
+      <label>
+        <span>
+          <b>{RECALL_FEATURE_LABEL[name].label}</b>
+          <small>When off: {RECALL_FEATURE_LABEL[name].off}</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="ad-switch"
+          checked={draft.features[name]}
+          onChange={(e) => setDraft((d) => ({ ...d, features: { ...d.features, [name]: e.target.checked } }))}
+        />
+      </label>
+    </li>
+  );
+
   return (
     <>
       <form
@@ -128,7 +146,12 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
 
         <section className="ad-card">
           <h2>Passes</h2>
-          <p className="ad-note">Prices are ready for when payments open. Nothing is on sale yet.</p>
+          <p className="ad-note">
+            {saved.features.passes
+              ? "On sale now. A new price applies to the next person who buys."
+              : "Nothing is on sale yet. Turn on the switch below to start."}
+          </p>
+          <ul className="ad-features">{toggle("passes")}</ul>
           <div className="adr-four">
             {saved.passes.map((p, i) => (
               <div key={p.days} className="adr-pass">
@@ -159,23 +182,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
         <section className="ad-card">
           <h2>Features</h2>
           <ul className="ad-features">
-            {RECALL_FEATURES.map((name) => (
-              <li key={name}>
-                <label>
-                  <span>
-                    <b>{RECALL_FEATURE_LABEL[name].label}</b>
-                    <small>When off: {RECALL_FEATURE_LABEL[name].off}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="ad-switch"
-                    checked={draft.features[name]}
-                    onChange={(e) => setDraft((d) => ({ ...d, features: { ...d.features, [name]: e.target.checked } }))}
-                  />
-                </label>
-              </li>
-            ))}
+            {RECALL_FEATURES.filter((name) => name !== "passes").map((name) => toggle(name))}
           </ul>
         </section>
 

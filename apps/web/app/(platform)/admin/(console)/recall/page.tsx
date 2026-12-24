@@ -60,7 +60,7 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
       value: count(s.people.waiting),
       note: s.people.waiting ? "They asked to come in" : "Nobody is waiting",
       tone: s.people.waiting ? "amber" : undefined,
-      href: "/admin/recall/people?status=waiting",
+      href: "/admin/recall/waiting",
     },
     {
       label: "Practices",
@@ -112,7 +112,7 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
       note: <LocalTime iso={p.askedAt} format="date" />,
       tone: "amber" as const,
       label: "Waiting",
-      href: "/admin/recall/people?status=waiting",
+      href: "/admin/recall/waiting",
     })),
   ].sort((a, b) => Number(b.tone === "red") - Number(a.tone === "red"));
 
