@@ -316,6 +316,7 @@ export class RulesBrain implements Brain {
         ? { title: "You were clear on your own part", detail: "You said what you did, not only what the team did." }
         : { title: "You gave it a go", detail: "The first try is the hardest. The next one builds on it." },
       change,
+      better: "",
       leftOut,
       strongest,
       followUp: first ? CHANGE[first].follow : null,

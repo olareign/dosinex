@@ -32,7 +32,22 @@ const CVS = [
   cv("v1", "Platform engineer", "Platform engineer", "Northline", "Built the order service."),
 ];
 
-// Dosinex: signs in whoever the test says (?as=), then answers Recall's questions about their CVs.
+// A tenth of a second of silence.
+const SILENCE = Buffer.alloc(44 + 1600);
+SILENCE.write("RIFF", 0);
+SILENCE.writeUInt32LE(36 + 1600, 4);
+SILENCE.write("WAVEfmt ", 8);
+SILENCE.writeUInt32LE(16, 16);
+SILENCE.writeUInt16LE(1, 20);
+SILENCE.writeUInt16LE(1, 22);
+SILENCE.writeUInt32LE(8000, 24);
+SILENCE.writeUInt32LE(16000, 28);
+SILENCE.writeUInt16LE(2, 32);
+SILENCE.writeUInt16LE(16, 34);
+SILENCE.write("data", 36);
+SILENCE.writeUInt32LE(1600, 40);
+
+// Dosinex: signs in whoever the test says (/as, or a "visitor" cookie when tests run side by side), then answers Recall's questions about their CVs.
 let visitor = "ada@example.com";
 createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
@@ -45,13 +60,17 @@ createServer((req, res) => {
   if (url.pathname === "/api/recall/open") {
     const token = signToken({
       aud: "recall-handoff",
-      sub: visitor,
+      sub: /(?:^|; )visitor=([^;]+)/.exec(req.headers.cookie ?? "")?.[1] ?? visitor,
       name: "Ada Obi",
       state: url.searchParams.get("state") ?? "",
       secret: shared,
     });
     return res.writeHead(302, { Location: `http://localhost:${WEB}/auth/callback?token=${token}` }).end();
   }
+  // ElevenLabs: a pass for the listener, and a short silent sound for a question.
+  if (url.pathname === "/v1/single-use-token/realtime_scribe") return json(200, { token: "sutkn_test" });
+  if (url.pathname.startsWith("/v1/text-to-speech/"))
+    return res.writeHead(200, { "Content-Type": "audio/wav" }).end(SILENCE);
   if (url.pathname === "/v1/recall/me/cvs")
     return json(200, { page: { slug: "ada-obi", name: "Ada Obi" }, cvs: CVS.map((c) => c.list) });
   const one = CVS.find((c) => url.pathname === `/v1/recall/me/cvs/${c.list.id}`);
@@ -75,8 +94,10 @@ const running = [
     RECALL_WEB_SECRET: secret,
     DOSINEX_SHARED_SECRET: shared,
     DOSINEX_API_URL: `http://localhost:${DOSINEX}`,
-    RECALL_TESTERS: "ada@example.com,ben@example.com,cara@example.com,dan@example.com",
+    RECALL_TESTERS: "ada@example.com,ben@example.com,cara@example.com,dan@example.com,efe@example.com,femi@example.com",
     DEMO_ENABLED: "true",
+    ELEVENLABS_API_KEY: "test-voice-key",
+    ELEVENLABS_API_URL: `http://localhost:${DOSINEX}`,
     RATE_LIMIT: "100000",
   }),
 ];

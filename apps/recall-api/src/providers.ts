@@ -8,6 +8,7 @@ import { Database } from "./database/database.js";
 import { DemoDosinex } from "./dosinex/demo-dosinex.js";
 import { DOSINEX, type DosinexPort } from "./dosinex/dosinex.port.js";
 import { readSettings } from "./settings.js";
+import { VOICE, type Voice } from "./voice/voice.port.js";
 
 const MONTH = "date_trunc('month', now() at time zone 'utc')::date";
 export type ClaudeState = "on" | "off" | "limit" | "no_key";
@@ -24,6 +25,7 @@ export class Providers {
     @Inject(BRAIN) private readonly live: Brain,
     @Inject(DOSINEX) private readonly liveDosinex: DosinexPort,
     @Inject(Database) private readonly db: Database,
+    @Inject(VOICE) private readonly liveVoice: Voice | null,
   ) {}
   /** Whether Claude may be asked: there is a key, an admin has it on, and this month's money is not used up. */
   async claude(): Promise<{ state: ClaudeState; monthCost: number }> {
@@ -68,6 +70,11 @@ export class Providers {
           .catch((err) => console.error("[ai] could not count a call:", err instanceof Error ? err.name : "unknown"));
       }) ?? this.live
     );
+  }
+  /** Online listening and the natural voice, or null when the person's own device does both. Always null in the demo. */
+  async voice(account: Pick<Account, "isDemo">): Promise<Voice | null> {
+    if (account.isDemo || !this.liveVoice) return null;
+    return (await this.db.system(readSettings)).settings.features.speaking ? this.liveVoice : null;
   }
   dosinex(account: Pick<Account, "isDemo">): DosinexPort {
     return account.isDemo ? this.demoDosinex : this.liveDosinex;

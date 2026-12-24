@@ -27,6 +27,7 @@ export class HomeController {
       email: me.isDemo ? "" : me.email,
       isDemo: me.isDemo,
       ai: (await this.providers.brain(me)).writer === "ai",
+      voice: (await this.providers.voice(me)) !== null,
       features: {
         practice: features.practice,
         cues: features.cues,

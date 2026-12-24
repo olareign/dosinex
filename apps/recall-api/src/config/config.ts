@@ -39,6 +39,19 @@ export const envSchema = z
       .optional()
       .transform((v) => v || undefined),
     ANTHROPIC_MODEL: z.string().trim().default("claude-sonnet-5-6"),
+    /** Without a key, speech is turned into words on the person's own device and the browser reads questions out. */
+    ELEVENLABS_API_KEY: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v || undefined),
+    /** One of ElevenLabs' ready-made voices. */
+    ELEVENLABS_VOICE_ID: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{10,40}$/, "ELEVENLABS_VOICE_ID must be the id of a voice")
+      .default("JBFqnCBsd6RMkjVDRZzb"),
+    ELEVENLABS_API_URL: z.url().default("https://api.elevenlabs.io"),
     /** Requests a minute for one session. */
     RATE_LIMIT: z.coerce.number().int().min(1).default(120),
   })

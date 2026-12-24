@@ -1,0 +1,211 @@
+/*
+ * Turning speech into words online. The microphone opens and starts keeping sound at once; the connection is made
+ * meanwhile, and what was said before it was ready is sent first. So nobody waits, and no first word is lost.
+ */
+import type { ListenPass } from "@dosinex/recall";
+
+/** Online listening is not on offer now, before a word was heard. The device can take over. */
+export class NotOnline extends Error {
+  override name = "NotOnline";
+}
+export type Heard = {
+  /** The microphone is open: from here on, every word is kept. */
+  onOpen: () => void;
+  /** The words still being worked out. */
+  onText: (text: string) => void;
+  /** A finished stretch of speech. */
+  onLine: (text: string) => void;
+  /** Listening ended by itself. */
+  onLost: () => void;
+};
+export type Listener = { mute: (on: boolean) => void; stop: () => Promise<void>; close: () => void };
+
+const MOST_TERMS = 100;
+const MOST_LETTERS = 1000;
+/** Names from the job and the person's CV, inside what the service accepts. */
+export function terms(hints: string[]): string[] {
+  let letters = 0;
+  return hints
+    .map((h) =>
+      h
+        .replace(/[<>{}[\]\\]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter((h) => h && h.length < 50 && h.split(" ").length <= 5)
+    .slice(0, MOST_TERMS)
+    .filter((h) => (letters += h.length) <= MOST_LETTERS);
+}
+const base64 = (piece: Int16Array): string => {
+  let s = "";
+  for (const b of new Uint8Array(piece.buffer, piece.byteOffset, piece.byteLength)) s += String.fromCharCode(b);
+  return btoa(s);
+};
+type Told = { message_type?: string; text?: string; error?: unknown };
+/** About a minute of sound waiting for a connection. Older sound is let go. */
+const MOST_WAITING = 600;
+const TRIES = 3;
+/** From an open microphone to being heard. After this the device takes over, so nobody is left waiting. */
+const MOST_START = 8000;
+
+async function pass(): Promise<string> {
+  const res = await fetch("/api/voice/listen", { method: "POST", signal: AbortSignal.timeout(8000) }).catch(() => null);
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { pass: ListenPass } | null) : null;
+  if (!body?.pass) throw new NotOnline("no pass");
+  return body.pass.address;
+}
+
+export async function listenOnline(hints: string[], heard: Heard): Promise<Listener> {
+  // Refused or missing: the person is told, and no other listener would do better.
+  const media = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  const sound = new AudioContext();
+  let socket: WebSocket | null = null;
+  let waiting: Int16Array[] = [];
+  let muted = false;
+  let over = false;
+  let failed = 0;
+  let live = "";
+  let ending: (() => void) | null = null;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  let flushed: (() => void) | null = null;
+  let node: AudioWorkletNode | null = null;
+
+  const close = () => {
+    over = true;
+    media.getTracks().forEach((t) => t.stop());
+    socket?.close();
+    socket = null;
+    if (sound.state !== "closed") void sound.close();
+  };
+  const send = (piece: Int16Array | null) =>
+    socket!.send(
+      JSON.stringify({
+        message_type: "input_audio_chunk",
+        audio_base_64: piece ? base64(piece) : "",
+        commit: !piece,
+        sample_rate: 16_000,
+      }),
+    );
+  const take = (piece: Int16Array) => {
+    if (muted || over) return;
+    if (socket) return send(piece);
+    waiting.push(piece);
+    if (waiting.length > MOST_WAITING) waiting.shift();
+  };
+  const line = (text: string) => {
+    live = "";
+    heard.onText("");
+    if (text.trim()) heard.onLine(text.trim());
+  };
+  const connect = async (address?: string): Promise<void> => {
+    const at = new URL(address ?? (await pass()));
+    for (const t of terms(hints)) at.searchParams.append("keyterms", t);
+    const ws = new WebSocket(at);
+    await new Promise<void>((ready, fail) => {
+      const slow = setTimeout(() => (ws.close(), fail(new NotOnline("slow"))), 8000);
+      ws.onmessage = (e) => {
+        const m = JSON.parse(String(e.data)) as Told;
+        if (m.message_type === "session_started") {
+          clearTimeout(slow);
+          if (over) return ws.close();
+          socket = ws;
+          failed = 0;
+          const kept = waiting;
+          waiting = [];
+          kept.forEach(send);
+          ready();
+        } else if (m.message_type === "partial_transcript") {
+          live = m.text ?? "";
+          heard.onText(live);
+        } else if (m.message_type === "committed_transcript") {
+          // At the end an empty reply must not wipe out words the person already saw.
+          line(ending ? m.text || live : (m.text ?? ""));
+          // A stretch finished just before stopping can arrive first, so wait a moment for the last one.
+          if (ending) {
+            clearTimeout(settle);
+            settle = setTimeout(ending, 250);
+          }
+        } else if (m.error !== undefined) {
+          console.error("[speech]", m.message_type);
+          ws.close();
+        }
+      };
+      ws.onclose = () => {
+        clearTimeout(slow);
+        if (socket !== ws) return fail(new NotOnline("closed"));
+        socket = null;
+        if (ending) return ending();
+        if (over) return;
+        // What was still being worked out would be lost with the connection.
+        line(live);
+        void again();
+      };
+    });
+  };
+  const again = async () => {
+    // While paused nothing is lost; the line is picked up again when the person carries on.
+    if (muted) return;
+    while (!over && !socket && failed++ < TRIES)
+      try {
+        return await connect();
+      } catch {
+        await new Promise((r) => setTimeout(r, 400 * failed));
+      }
+    if (!over && !socket) {
+      close();
+      heard.onLost();
+    }
+  };
+
+  const begin = async () => {
+    const address = pass();
+    // Its failure is dealt with below, after the microphone is set up.
+    address.catch(() => undefined);
+    await sound.audioWorklet.addModule("/mic.js");
+    node = new AudioWorkletNode(sound, "mic", { numberOfOutputs: 0 });
+    node.port.onmessage = (e: MessageEvent<Int16Array | "flushed">) =>
+      e.data === "flushed" ? flushed?.() : take(e.data);
+    sound.createMediaStreamSource(media).connect(node);
+    heard.onOpen();
+    void sound.resume();
+    await connect(await address);
+  };
+  let late: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      begin(),
+      new Promise<never>((_, fail) => (late = setTimeout(() => fail(new NotOnline("slow")), MOST_START))),
+    ]);
+  } catch (err) {
+    close();
+    throw err instanceof NotOnline ? err : new NotOnline("could not start", { cause: err });
+  } finally {
+    clearTimeout(late);
+  }
+  return {
+    mute(on) {
+      muted = on;
+      if (!on && !socket) void again();
+    },
+    async stop() {
+      // The last syllables are still in the microphone's hands.
+      await new Promise<void>((done) => {
+        flushed = done;
+        setTimeout(done, 200);
+        node?.port.postMessage("flush");
+      });
+      media.getTracks().forEach((t) => t.stop());
+      if (socket)
+        await new Promise<void>((done) => {
+          ending = done;
+          setTimeout(done, 2500);
+          send(null);
+        });
+      if (live) line(live);
+      close();
+    },
+    close,
+  };
+}

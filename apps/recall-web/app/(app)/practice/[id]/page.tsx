@@ -7,12 +7,13 @@ export const metadata: Metadata = { title: "Practice" };
 
 export default async function PracticeSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { features } = await requirePerson();
+  const { features, voice } = await requirePerson();
   return (
     <Session
       key={id}
       first={await load<Practice>(`/v1/practices/${encodeURIComponent(id)}`)}
       canSpeak={features.speaking}
+      voice={voice}
       makesCues={features.cues}
     />
   );

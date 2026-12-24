@@ -13,10 +13,11 @@ export function newFigures(text: string, source: string): string[] {
   const known = new Set(figures(source));
   return [...new Set(figures(text).filter((f) => !known.has(f)))];
 }
-/** Capitalised words (names of companies, tools, people) after the first word that the source never mentions. */
+/** Capitalised words (names of companies, tools, people) that the source never mentions. The first word of a sentence
+ * always has a capital, so it says nothing. */
 export function newNames(text: string, source: string): string[] {
   const low = source.toLowerCase();
-  return [...text.matchAll(/(?<=\S\s)([A-Z][A-Za-z0-9+#]+)/g)]
+  return [...text.matchAll(/(?<=[^\s.!?:;…"”]\s)([A-Z][A-Za-z0-9+#]+)/g)]
     .map((m) => m[1]!)
     .filter((w) => !low.includes(w.toLowerCase()));
 }
@@ -79,6 +80,7 @@ export function checkFeedback(f: FeedbackResult, input: FeedbackInput): Feedback
       covered: PARTS.filter((p) => f.covered.includes(p)),
       keep: safe(f.keep),
       change: safe(f.change),
+      better: onlyFrom(f.better, source) ? cut(f.better, 900) : "",
       leftOut: memory
         ? f.leftOut
             .map((l) => cut(l, 240))
@@ -92,6 +94,22 @@ export function checkFeedback(f: FeedbackResult, input: FeedbackInput): Feedback
     }),
     followUp: f.followUp ? cut(f.followUp, 300) || null : null,
   };
+}
+
+const EMPTY: FeedbackResult = {
+  headline: "",
+  covered: [],
+  keep: { title: "", detail: "" },
+  change: { title: "", detail: "" },
+  better: "",
+  leftOut: [],
+  strongest: [],
+  followUp: null,
+};
+/** The finished pieces of feedback that is still being written, through the same checks as the whole. */
+export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partial<Feedback> {
+  const checked = checkFeedback({ ...EMPTY, ...part, followUp: null }, input);
+  return Object.fromEntries(Object.entries(checked).filter(([k]) => k in part && k !== "followUp"));
 }
 
 export function checkCues(cards: CueCard[], source: string): CueCard[] {

@@ -27,8 +27,11 @@ import { PracticeService } from "./practice/practice.service.js";
 import { ProblemFilter } from "./problem.js";
 import { Providers } from "./providers.js";
 import { SettingsService } from "./settings.js";
+import { VoiceController } from "./voice/voice.controller.js";
+import { ElevenLabsVoice, VOICE, type Voice } from "./voice/voice.port.js";
+import { VoiceService } from "./voice/voice.service.js";
 
-type Overrides = { brain?: Brain | undefined; dosinex?: DosinexPort | undefined };
+type Overrides = { brain?: Brain | undefined; dosinex?: DosinexPort | undefined; voice?: Voice | undefined };
 
 @Module({})
 class AppModule {
@@ -54,6 +57,7 @@ class AppModule {
         MemoryController,
         SharesController,
         PracticeController,
+        VoiceController,
         CuesController,
         AdminController,
       ],
@@ -61,6 +65,14 @@ class AppModule {
         { provide: ENV, useValue: env },
         { provide: Database, useValue: db },
         { provide: BRAIN, useValue: brain },
+        {
+          provide: VOICE,
+          useValue:
+            over.voice ??
+            (env.ELEVENLABS_API_KEY
+              ? new ElevenLabsVoice(env.ELEVENLABS_API_KEY, env.ELEVENLABS_VOICE_ID, env.ELEVENLABS_API_URL)
+              : null),
+        },
         { provide: DOSINEX, useValue: over.dosinex ?? new HttpDosinex(env.DOSINEX_API_URL, env.DOSINEX_SHARED_SECRET) },
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateGuard },
@@ -74,6 +86,7 @@ class AppModule {
         SharesService,
         CuesService,
         PracticeService,
+        VoiceService,
         DemoService,
       ],
     };

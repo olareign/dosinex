@@ -215,7 +215,13 @@ export class PracticeService {
     return r;
   }
 
-  async answer(me: Account, questionId: string, body: unknown): Promise<Practice> {
+  /** `onPart` hears each finished piece of feedback while the rest is still being written. */
+  async answer(
+    me: Account,
+    questionId: string,
+    body: unknown,
+    onPart?: (part: Partial<Feedback>) => void,
+  ): Promise<Practice> {
     const input = read(AnswerInput, body);
     return this.once.run(`${me.id}:${input.key}`, async () => {
       const { question, item, had } = await this.db.as(me.id, async (q) => {
@@ -234,13 +240,16 @@ export class PracticeService {
       });
       if (had) return this.get(me, question.practice_id);
       const { result, by } = await this.providers.think(me, (b) =>
-        b.feedback({
-          jobTitle: question.job_title,
-          question: question.text,
-          answer: input.text,
-          seconds: input.seconds,
-          item,
-        }),
+        b.feedback(
+          {
+            jobTitle: question.job_title,
+            question: question.text,
+            answer: input.text,
+            seconds: input.seconds,
+            item,
+          },
+          onPart,
+        ),
       );
       const { followUp, ...feedback } = result;
       await this.db.as(me.id, async (q) => {

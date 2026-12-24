@@ -199,10 +199,17 @@ of interviews would slow every page, and each release of the app would cut live 
 | RCL-8 | A dropped or moved live session never charges the same minute twice, and unused minutes are returned |
 | RCL-9 | Live load cannot slow or stop practice, sign-in or payments |
 
+### Turning speech into text
+
+**Since 24 Dec 2026, people who sign in are heard online** (ElevenLabs Scribe v3 Live), because the device's own listener was slow to
+start and poor on accents. The browser sends the sound straight to the service with a token that works once; Recall never holds the
+sound, and the practice screen says where it goes before the microphone is used. Questions are read in a natural voice by the same
+service. The listener below stays for the demo, for accounts without the service, and as the fallback when it is away.
+
 ### Speech to text on the person's own device
 
 Speech is turned into text in the browser first, with an open-source model (Moonshine Small streaming, MIT licence, about 166 MB, downloaded
-once and kept). The sound does not leave the device, and an extra hour of speech costs nothing. It serves practice, the script
+once and kept). With this listener the sound does not leave the device, and an extra hour of speech costs nothing. It serves practice, the script
 recorder and live help through one narrow `Transcriber` port, so the engine can change without touching the features.
 
 - **Backup, in order:** a hosted service with a free allowance, then a paid one with a cap for each pass. Used when the device is

@@ -1,0 +1,53 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { ListenPass } from "@dosinex/recall";
+import type { Account } from "../auth/auth.js";
+import { Database } from "../database/database.js";
+import { notFound } from "../problem.js";
+import { Providers } from "../providers.js";
+import { takeVoice } from "../usage.js";
+
+/** The longest one answer can be listened to. An open microphone nobody is using stops costing money here. */
+export const LISTEN_SECONDS = 600;
+
+/**
+ * Every way this can go wrong ends in "use the device instead" (null), never in an error: a practice carries on without
+ * the natural voice.
+ */
+@Injectable()
+export class VoiceService {
+  constructor(
+    @Inject(Database) private readonly db: Database,
+    @Inject(Providers) private readonly providers: Providers,
+  ) {}
+
+  async listen(me: Account): Promise<ListenPass> {
+    const voice = await this.providers.voice(me);
+    if (!voice || !(await this.db.as(me.id, (q) => takeVoice(q, me, "listen")))) return null;
+    try {
+      return { address: await voice.listen(LISTEN_SECONDS) };
+    } catch (err) {
+      return this.without(err);
+    }
+  }
+  async speak(me: Account, questionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | null> {
+    const text = await this.db.as(me.id, async (q) => {
+      const [r] = await q.query<{ text: string }>("select text from questions where id = $1 and account_id = $2", [
+        questionId,
+        me.id,
+      ]);
+      return r?.text;
+    });
+    if (text === undefined) throw notFound("That question");
+    const voice = await this.providers.voice(me);
+    if (!voice || !(await this.db.as(me.id, (q) => takeVoice(q, me, "speak")))) return null;
+    try {
+      return await voice.speak(text, AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
+    } catch (err) {
+      return this.without(err);
+    }
+  }
+  private without(err: unknown): null {
+    console.error("[voice] using the device instead:", err instanceof Error ? err.message.slice(0, 120) : "unknown");
+    return null;
+  }
+}

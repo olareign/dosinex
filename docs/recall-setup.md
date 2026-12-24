@@ -38,6 +38,7 @@ region Virginia, health check `/health`.
 | `RECALL_TESTERS` | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard |
 | `DEMO_ENABLED` | `true` |
 | `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
+| `ELEVENLABS_API_KEY` | Online listening and a natural voice for the questions. Give the key Speech to Text and Text to Speech only, with a credit limit. Leave empty to use the person's device |
 
 A free service sleeps after 15 minutes, and the first visit then waits about a minute. Sorting pauses while it sleeps.
 
@@ -84,6 +85,8 @@ The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`,
 
 - On this repository's build: every journey in a real browser at phone and desktop size, with a stand-in for Dosinex.
 - The API and its migrations on a real Postgres 18, as a user without administrator rights, with two copies starting together.
+- Online listening, a dropped line, the fallback to the device and reading out, against a stand-in for ElevenLabs. **Not yet with a real
+  account:** after adding the key, answer one question out loud on a phone and check that words appear while speaking.
 - The on-device listener with one recorded clip in Chrome on a laptop.
 - The API's Docker image builds on Render, and the web app builds on Vercel (2026-12-23). The API stops at start-up until its
   secrets are set, as intended.

@@ -223,6 +223,8 @@ export const Feedback = z.object({
   covered: z.array(z.enum(PARTS)),
   keep: z.object({ title: z.string(), detail: z.string() }),
   change: z.object({ title: z.string(), detail: z.string() }),
+  /** The same answer told better, from their own facts only. Answers from before this was added have none. */
+  better: z.string().default(""),
   /** Things in the person's kept memory that would have helped. */
   leftOut: z.array(z.string()),
   /** The strongest words, copied exactly from the answer. */
@@ -230,6 +232,10 @@ export const Feedback = z.object({
 });
 export type Feedback = z.infer<typeof Feedback>;
 export type Writer = "ai" | "rules";
+/** One line of the reply while feedback is being written: finished pieces first, then the whole practice or a problem. */
+export type FeedbackLine = { part: Partial<Feedback> } | { done: Practice } | { problem: Problem };
+/** How the browser reaches the online listener. `null` means: listen on this device instead. */
+export type ListenPass = { address: string } | null;
 
 export type Answer = {
   id: string;
@@ -295,6 +301,8 @@ export type Me = {
   email: string;
   isDemo: boolean;
   ai: boolean;
+  /** Speech is turned into words online and questions are read in a natural voice. Otherwise both happen on the device. */
+  voice: boolean;
   /** What is switched on right now. The API refuses the rest. */
   features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean };
 };

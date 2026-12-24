@@ -44,7 +44,8 @@ export interface Brain {
   metered?(meter: Meter): Brain;
   sort(text: string, as: "history" | "cv"): Promise<SortedItem[]>;
   questions(input: QuestionInput): Promise<NewQuestion[]>;
-  feedback(input: FeedbackInput): Promise<FeedbackResult>;
+  /** `onPart` is told each piece as soon as it is finished and checked. The result always holds everything. */
+  feedback(input: FeedbackInput, onPart?: (part: Partial<Feedback>) => void): Promise<FeedbackResult>;
   cues(title: string, text: string): Promise<CueCard[]>;
 }
 export const BRAIN = Symbol("BRAIN");

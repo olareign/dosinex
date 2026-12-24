@@ -144,12 +144,6 @@ export async function stopShare(shareId: string, forget: boolean): Promise<Resul
 export async function startPractice(input: unknown): Promise<Result<Practice>> {
   return run(() => post("/v1/practices", input));
 }
-export async function sendAnswer(
-  questionId: string,
-  input: { key: string; text: string; seconds: number; how: "spoken" | "typed" },
-): Promise<Result<Practice>> {
-  return run(() => post(`/v1/questions/${id(questionId)}/answers`, input), false);
-}
 export async function saveAnswer(answerId: string): Promise<Result<Practice>> {
   return run(() => post(`/v1/answers/${id(answerId)}/save`), false);
 }

@@ -38,13 +38,14 @@ const AWAY: Problem = {
 export const clientIp = (h: Headers): string =>
   h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
 
-type Init = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
-export async function api<T>(path: string, init: Init = {}): Promise<T> {
+type Init = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+/** The API's answer as it comes, for sound and for text that is still being written. */
+export async function callApi(path: string, init: Init = {}): Promise<Response> {
   const { RECALL_API_URL, RECALL_WEB_SECRET } = env();
   const token = (await cookies()).get(SESSION)?.value;
-  let res: Response;
+  const late = AbortSignal.timeout(90_000);
   try {
-    res = await fetch(new URL(path, RECALL_API_URL), {
+    return await fetch(new URL(path, RECALL_API_URL), {
       method: init.method ?? "GET",
       headers: {
         "x-recall-web": RECALL_WEB_SECRET,
@@ -55,14 +56,44 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
       // Writing questions and feedback takes a while; the free API host may also need a moment to wake up.
-      signal: AbortSignal.timeout(90_000),
+      signal: init.signal ? AbortSignal.any([init.signal, late]) : late,
     });
   } catch {
     throw new ApiError(502, AWAY);
   }
+}
+export async function api<T>(path: string, init: Init = {}): Promise<T> {
+  const res = await callApi(path, init);
   if (res.status === 204) return undefined as T;
   const body = (await res.json().catch(() => null)) as unknown;
   if (res.ok) return body as T;
   const problem = body as Problem | null;
   throw new ApiError(res.status, problem?.message && problem.code ? problem : AWAY);
+}
+
+/**
+ * For our own route handlers. Portfolios live on other names of the same site, and the browser would send the session
+ * along from there, so a request must say it comes from Recall itself.
+ */
+export function fromHere(req: Request): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  // Browsers from before 2023 leave it out, but still name the page a change comes from.
+  const origin = req.headers.get("origin");
+  return origin ? URL.parse(origin)?.host === req.headers.get("host") : req.method === "GET";
+}
+/** Passes the API's answer to the browser as it arrives, without anything else the API said. */
+export async function passOn(path: string, init: Init, keep: string[]): Promise<Response> {
+  try {
+    const res = await callApi(path, init);
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    for (const k of ["content-type", ...keep]) {
+      const v = res.headers.get(k);
+      if (v) headers.set(k, v);
+    }
+    return new Response(res.body, { status: res.status, headers });
+  } catch (err) {
+    if (err instanceof ApiError) return Response.json(err.problem, { status: err.status });
+    throw err;
+  }
 }

@@ -231,3 +231,11 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Recall home | Uses the whole width. Shows stories with cues, the story parts answers cover, a progress line, practice days and recent answers, all from the person's own records | Owner asked for a fuller dashboard, with two reference designs |
 | Progress line | Counts finished practices only, up to twelve | One weak answer in a practice still open made the line fall |
 | Side menu | Grouped, with the number of items to check. On a laptop it folds to icons and the choice is kept on that device; on a tablet and phone it opens over the page | Owner asked for it to follow the Dosinex menu |
+| Listening | Online with ElevenLabs Scribe v3 Live for signed-in people, with the job's and CV's names sent along. The device's own listener stays for the demo and as the fallback | Owner found recognition of accents poor and the first download too slow |
+| Voice key | The browser gets an address with a token that works once and ends after ten minutes. The key stays on the API | A key in a browser is a public key |
+| Sound | Goes from the browser to ElevenLabs and is not kept by Recall. The practice screen says so before the microphone is used | Changes the earlier rule that sound never leaves the device; that rule still holds in the demo |
+| Reading out | Questions are read in a natural voice, by themselves, until the person turns it off | Closer to a real interview |
+| Feedback | Shown piece by piece while it is written; every piece goes through the same checks as the whole | Owner asked for faster notes |
+| Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |
+| Voice allowance | Twice the daily answer limit for each person; beyond it the device takes over. The provider's own plan limit caps the money, not the monthly Claude limit | Two separate accounts and bills |
+| Migration numbers | 0005 is applied before 0003 and 0004, which come with the AI app connection. They touch different tables | Each file is applied once by name, whatever the order |

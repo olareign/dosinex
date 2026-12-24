@@ -6,6 +6,7 @@ import { Database } from "../database/database.js";
 import type { DosinexPort } from "../dosinex/dosinex.port.js";
 import type { Brain } from "../brain/brain.js";
 import { SortWorker } from "../memory/sort-worker.js";
+import type { Voice } from "../voice/voice.port.js";
 
 export const SECRETS = { web: "w".repeat(40), shared: "d".repeat(40) };
 export const STATE = "s".repeat(32);
@@ -48,7 +49,9 @@ export class StubDosinex implements DosinexPort {
 
 export type Harness = Awaited<ReturnType<typeof startApp>>;
 
-export async function startApp(over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort } = {}) {
+export async function startApp(
+  over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort; voice?: Voice } = {},
+) {
   const app: INestApplication = await createApp(
     {
       NODE_ENV: "test",
@@ -61,7 +64,7 @@ export async function startApp(over: { env?: Record<string, string>; brain?: Bra
       RATE_LIMIT: "100000",
       ...over.env,
     },
-    { brain: over.brain, dosinex: over.dosinex },
+    { brain: over.brain, dosinex: over.dosinex, voice: over.voice },
   );
   await app.listen(0, "127.0.0.1");
   const base = (await app.getUrl()).replace("[::1]", "127.0.0.1");
@@ -113,6 +116,7 @@ export async function startApp(over: { env?: Record<string, string>; brain?: Bra
     as,
     handoff,
     signIn,
+    base,
     db: app.get(Database),
     drain: () => app.get(SortWorker).drain(),
     close: () => app.close(),

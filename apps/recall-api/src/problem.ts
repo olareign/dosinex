@@ -35,26 +35,30 @@ const PLAIN: Record<number, [string, string]> = {
   429: ["SLOW_DOWN", "That was a lot at once. Wait a minute, then try again."],
 };
 
+/** What any failure looks like to the person, and its status. Logs what the person cannot be blamed for. */
+export function problemFrom(err: unknown): { status: number; body: Problem } {
+  if (err instanceof ApiProblem) return { status: err.getStatus(), body: err.getResponse() as Problem };
+  const status = err instanceof HttpException ? err.getStatus() : ((err as { status?: number } | null)?.status ?? 500);
+  // The person's own words never reach the log: only what kind of failure it was, and where.
+  if (status >= 500)
+    console.error(
+      "[api] failed:",
+      err instanceof Error
+        ? `${err.name} ${err.message.slice(0, 200)}\n${err.stack?.split("\n").slice(1, 5).join("\n")}`
+        : "unknown",
+    );
+  const [code, message] =
+    PLAIN[status] ??
+    (status < 500
+      ? ["REFUSED", "That could not be done. Check it and try again."]
+      : ["FAILED", "Something went wrong on our side. Try again."]);
+  return { status, body: { code, message } };
+}
+
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   catch(err: unknown, host: ArgumentsHost) {
-    const res = host.switchToHttp().getResponse<Response>();
-    if (err instanceof ApiProblem) return void res.status(err.getStatus()).json(err.getResponse());
-    const status =
-      err instanceof HttpException ? err.getStatus() : ((err as { status?: number } | null)?.status ?? 500);
-    // The person's own words never reach the log: only what kind of failure it was, and where.
-    if (status >= 500)
-      console.error(
-        "[api] failed:",
-        err instanceof Error
-          ? `${err.name} ${err.message.slice(0, 200)}\n${err.stack?.split("\n").slice(1, 5).join("\n")}`
-          : "unknown",
-      );
-    const [code, message] =
-      PLAIN[status] ??
-      (status < 500
-        ? ["REFUSED", "That could not be done. Check it and try again."]
-        : ["FAILED", "Something went wrong on our side. Try again."]);
-    res.status(status).json({ code, message } satisfies Problem);
+    const { status, body } = problemFrom(err);
+    host.switchToHttp().getResponse<Response>().status(status).json(body);
   }
 }

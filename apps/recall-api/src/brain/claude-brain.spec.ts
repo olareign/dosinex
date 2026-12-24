@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedbackInput, QuestionInput } from "./brain.js";
 import { costMicros } from "./cost.js";
-import { ClaudeBrain, type ClaudeClient } from "./claude-brain.js";
+import { ClaudeBrain, type ClaudeClient, finishedFields } from "./claude-brain.js";
 import { checkCues, checkFeedback, checkSorted } from "./guard.js";
 
 const answer = (parsed_output: unknown, stop_reason = "end_turn") => ({ parsed_output, stop_reason });
@@ -35,6 +35,7 @@ const good = {
   covered: ["did", "problem"],
   keep: { title: "Your own action", detail: "You said I stopped the queue." },
   change: { title: "Say the result", detail: "Say that 12 sellers were paid twice." },
+  better: "The payout job restarted. Then I stopped the queue. [the result]",
   leftOut: ["12 sellers were paid twice"],
   strongest: ["I stopped the queue"],
   followUp: "",
@@ -95,7 +96,51 @@ describe("asking Claude", () => {
   });
 });
 
+describe("feedback while it is being written", () => {
+  const whole = JSON.stringify({ ...good, followUp: "What did you check, and why?" });
+  it("only ever sees finished fields", () => {
+    expect(finishedFields('{"headline":"Clear, and hon')).toEqual({});
+    expect(finishedFields('{"headline":"Say \\"no, thanks\\"","covered":["did","pro')).toEqual({
+      headline: 'Say "no, thanks"',
+    });
+    for (let i = 0; i <= whole.length; i++) {
+      const seen = finishedFields(whole.slice(0, i));
+      for (const [k, v] of Object.entries(seen)) expect(v).toEqual(JSON.parse(whole)[k]);
+    }
+  });
+  it("hands over each finished piece once, already checked", async () => {
+    const bad = { ...good, change: { title: "Say the result", detail: "Say it saved 40% at Stripe." } };
+    const text = JSON.stringify(bad);
+    const stream = vi.fn(() => {
+      let hear = (_: string, __: string) => {};
+      const s = {
+        on: (_: string, f: typeof hear) => ((hear = f), s),
+        finalMessage: async () => {
+          for (let i = 7; i < text.length + 7; i += 7) hear("", text.slice(0, i));
+          return answer(bad);
+        },
+      };
+      return s;
+    });
+    const b = new ClaudeBrain("a-model", { messages: { stream } } as unknown as ClaudeClient);
+    const parts: Record<string, unknown>[] = [];
+    const all = await b.feedback(said, (p) => parts.push(p));
+    expect(parts[0]).toEqual({ headline: "Clear and honest." });
+    expect(parts.map((p) => Object.keys(p).length)).toEqual([...new Set(parts.map((p) => Object.keys(p).length))]);
+    expect(JSON.stringify(parts)).not.toContain("Stripe");
+    expect(all).toMatchObject(parts.at(-1)!);
+  });
+});
+
 describe("what gets past the guard", () => {
+  it("keeps advice of several sentences, and still catches a name in the middle of one", () => {
+    const with_ = (detail: string) =>
+      checkFeedback({ ...good, covered: [], followUp: null, change: { title: "x", detail } }, said).change.detail;
+    const two = "Say the result out loud. Then add what you learned.";
+    expect(with_(two)).toBe(two);
+    expect(with_("Say the result. Then thank Stripe for it.")).toBe("");
+    expect(checkFeedback({ ...good, covered: [], followUp: null }, said).better).toBe(good.better);
+  });
   it("lets through feedback built on the person's own words", () => {
     expect(checkFeedback({ ...good, covered: ["did", "problem"], followUp: null }, said)).toMatchObject({
       covered: ["problem", "did"],
