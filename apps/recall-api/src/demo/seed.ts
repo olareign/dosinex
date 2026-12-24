@@ -73,11 +73,17 @@ Source: I told you
 export const DEMO_JOBS = [
   {
     jobTitle: "Backend engineer",
-    company: "Harbour Pay",
-    jobText:
-      "You will build payment services with Node.js, PostgreSQL and Kafka, share on-call, and explain problems clearly.",
+    company: "Mintwell",
+    jobText: "You will look after our order and refund services.",
     count: 3,
     focus: "stories",
+  },
+  {
+    jobTitle: "Platform engineer",
+    company: "Tidehouse",
+    jobText: "You will keep our platform fast. We use Node.js and PostgreSQL.",
+    count: 8,
+    focus: "mixed",
   },
   {
     jobTitle: "Senior engineer",
@@ -85,6 +91,14 @@ export const DEMO_JOBS = [
     jobText: "You will lead a small team, improve how we release software, and mentor newer engineers.",
     count: 8,
     focus: "mixed",
+  },
+  {
+    jobTitle: "Backend engineer",
+    company: "Harbour Pay",
+    jobText:
+      "You will build payment services with Node.js, PostgreSQL and Kafka, share on-call, and explain problems clearly.",
+    count: 3,
+    focus: "stories",
   },
   {
     jobTitle: "Backend engineer",
@@ -101,17 +115,14 @@ export const DEMO_ANSWERS: { about: string; tries: string[]; save?: boolean }[][
     {
       about: "The night payouts ran twice",
       tries: [
-        "We had a problem with payouts one night and some sellers got paid twice. The team looked at it and it was fixed.",
-        "One night our payout job restarted and some sellers were paid twice. I stopped the queue first, so nothing else could go out. Then I found that a payout had no key of its own, and I added one. It has not happened again, and I learned to test restarts on purpose.",
+        "We had a problem with payouts one night and some sellers got paid twice. It was a hard night for the team.",
       ],
-      save: true,
     },
+  ],
+  [
     {
-      about: "Said no to a Friday launch",
-      tries: [
-        "The team wanted to launch refunds on a Friday and nobody had tested part refunds. I asked for three more days and I wrote the missing tests. We found two mistakes and launched on Wednesday.",
-      ],
-      save: true,
+      about: "Faster order search",
+      tries: ["Order search was slow on busy days, about nine seconds. I added two indexes and rewrote one query."],
     },
   ],
   [
@@ -125,6 +136,23 @@ export const DEMO_ANSWERS: { about: string; tries: string[]; save?: boolean }[][
     {
       about: "Faster order search",
       tries: ["Order search was slow, about nine seconds on busy days. We improved it and now it is fast."],
+    },
+  ],
+  [
+    {
+      about: "The night payouts ran twice",
+      tries: [
+        "We had a problem with payouts one night and some sellers got paid twice. The team looked at it and it was fixed.",
+        "One night our payout job restarted and some sellers were paid twice. I stopped the queue first, so nothing else could go out. Then I found that a payout had no key of its own, and I added one. It has not happened again, and I learned to test restarts on purpose.",
+      ],
+      save: true,
+    },
+    {
+      about: "Said no to a Friday launch",
+      tries: [
+        "The team wanted to launch refunds on a Friday and nobody had tested part refunds. I asked for three more days and I wrote the missing tests. We found two mistakes and launched on Wednesday.",
+      ],
+      save: true,
     },
   ],
   [

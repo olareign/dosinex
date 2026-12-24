@@ -40,7 +40,7 @@ test("prices switch to naira, quotes move, and the way in is one tap away", asyn
   await page.getByRole("button", { name: "Previous quote" }).click();
   await expect(page.getByRole("button", { name: "Quote 1" })).toHaveAttribute("aria-current", "true");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
   // Signed in already: straight to the app.
   await page.goto("/");
   await expect(page).toHaveURL(/\/home$/);

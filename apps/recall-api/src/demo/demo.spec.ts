@@ -33,6 +33,11 @@ it("opens in one tap, filled in, with every state to look at", async () => {
   const home = (await demo.get("/v1/home")).body;
   expect(home.practices).toBeGreaterThan(1);
   expect(home.attention.length).toBeGreaterThan(0);
+  expect(home.storiesWithCues).toBeGreaterThan(0);
+  expect(home.practisedAt.length).toBeGreaterThan(2);
+  // The practice still open is not a result yet.
+  expect(home.parts).toHaveLength(home.practices);
+  expect(home.covered.answers).toBeGreaterThan(home.covered.after);
   const counts = (await demo.get("/v1/memory/counts")).body;
   expect(counts.waiting).toBeGreaterThan(1);
   expect(counts.kept).toBeGreaterThan(3);
@@ -46,7 +51,7 @@ it("opens in one tap, filled in, with every state to look at", async () => {
   };
   for (const c of cues) expect(c.story, c.title).toContain(word[c.title]);
   const list = (await demo.get("/v1/practices")).body.items as Practice[];
-  expect(list.filter((p) => p.answeredCount > 0)).toHaveLength(3);
+  expect(list.filter((p) => p.answeredCount > 0)).toHaveLength(5);
   expect(
     (await demo.get("/v1/memory/items?state=waiting")).body.items.some(
       (i: { checkReason: string | null }) => i.checkReason,

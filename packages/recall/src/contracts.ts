@@ -307,8 +307,14 @@ export type Home = {
   stories: number;
   saved: number;
   toCheck: number;
-  /** Average parts covered in each of the last practices, oldest first. */
-  parts: { practiceId: string; average: number }[];
+  /** Average parts covered in each of the last twelve finished practices, oldest first. */
+  parts: { practiceId: string; average: number; jobTitle: string; createdAt: string }[];
+  /** Kept stories that already have cues. */
+  storiesWithCues: number;
+  /** Questions answered, and how many of those answers covered each part of the story. The latest try counts. */
+  covered: { answers: number } & Record<Part, number>;
+  /** When answers were given in the last 45 days, one per hour and practice. The reader's own time zone picks the day. */
+  practisedAt: string[];
   recent: { practiceId: string; question: string; covered: number; saved: boolean; createdAt: string }[];
   attention: { kind: "check" | "cue" | "again" | "start"; title: string; detail: string; href: string }[];
 };

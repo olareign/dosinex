@@ -1,19 +1,55 @@
 "use client";
 
-import { BookOpen, House, LockKeyhole, Mic, NotebookText, RotateCcw, UserRound } from "lucide-react";
+import {
+  BookOpen,
+  Copy,
+  FileText,
+  House,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  Mic,
+  NotebookText,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RotateCcw,
+  Star,
+  UserRound,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { resetDemo, signOut } from "@/lib/actions";
+import { isHere, MENU_KEY, WIDE } from "@/lib/menu";
 import { useFeedback } from "./feedback";
 import { Spinner, ThemeButton, useJob } from "./ui";
 
-const PLACES = [
+type Place = { href: string; text: string; Icon: LucideIcon };
+const GROUPS: { title?: string; places: Place[] }[] = [
+  { places: [{ href: "/home", text: "Home", Icon: House }] },
+  {
+    title: "Get ready",
+    places: [
+      { href: "/practice", text: "Practice", Icon: Mic },
+      { href: "/cues", text: "Cues", Icon: NotebookText },
+    ],
+  },
+  {
+    title: "Your work",
+    places: [
+      { href: "/memory", text: "My memory", Icon: BookOpen },
+      { href: "/memory?state=kept&kind=story", text: "My stories", Icon: Star },
+      { href: "/memory/add", text: "Add history", Icon: Copy },
+      { href: "/memory/cv", text: "CVs", Icon: FileText },
+    ],
+  },
+];
+const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
   { href: "/practice", text: "Practice", Icon: Mic },
   { href: "/cues", text: "Cues", Icon: NotebookText },
-  { href: "/memory", text: "My memory", Icon: BookOpen },
-  { href: "/account", text: "Account", Icon: UserRound },
+  { href: "/memory", text: "Memory", Icon: BookOpen },
 ];
 
 export const Logo = ({ href }: { href: string }) => (
@@ -23,47 +59,154 @@ export const Logo = ({ href }: { href: string }) => (
   </Link>
 );
 
-function Links({ places }: { places: typeof PLACES }) {
+function usePlace() {
   const path = usePathname();
+  const q = useSearchParams();
+  return { path, state: q.get("state"), kind: q.get("kind") };
+}
+function Links({ places, toCheck = 0 }: { places: Place[]; toCheck?: number }) {
+  const place = usePlace();
   return places.map(({ href, text, Icon }) => (
-    <Link
-      key={href}
-      href={href}
-      title={text}
-      aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
-    >
+    <Link key={href} href={href} title={text} aria-current={isHere(href, place) ? "page" : undefined}>
       <Icon size={20} aria-hidden />
-      <span>{text}</span>
+      <span className="words">{text}</span>
+      {href === "/memory" && toCheck > 0 && (
+        <span className="count">
+          {toCheck}
+          <span className="sr"> to check</span>
+        </span>
+      )}
     </Link>
   ));
 }
 
-export function Shell({ name, isDemo, children }: { name: string; isDemo: boolean; children: React.ReactNode }) {
+const watchMenu = (cb: () => void) => {
+  const seen = new MutationObserver(cb);
+  seen.observe(document.documentElement, { attributeFilter: ["data-menu"] });
+  const wide = matchMedia(WIDE);
+  wide.addEventListener("change", cb);
+  return () => {
+    seen.disconnect();
+    wide.removeEventListener("change", cb);
+  };
+};
+const setMenu = (to: "full" | "small") => {
+  document.documentElement.dataset.menu = to;
+};
+function useMenu() {
+  const full = useSyncExternalStore(
+    watchMenu,
+    () => document.documentElement.dataset.menu !== "small",
+    () => true,
+  );
+  const wide = useSyncExternalStore(
+    watchMenu,
+    () => matchMedia(WIDE).matches,
+    () => true,
+  );
+  const { path, state, kind } = usePlace();
+  // A new screen size starts from its own default. Over the page, picking a place closes the menu.
+  useEffect(() => {
+    let kept: string | null = null;
+    try {
+      kept = localStorage.getItem(MENU_KEY);
+    } catch {
+      // Private windows may refuse storage; the menu then starts full.
+    }
+    setMenu(!wide || kept === "small" ? "small" : "full");
+  }, [wide, path, state, kind]);
+  const over = full && !wide;
+  useEffect(() => {
+    if (!over) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenu("small");
+      document.querySelector<HTMLElement>("[data-opens-menu]:not([hidden])")?.focus();
+    };
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [over]);
+  const toggle = () => {
+    const to = full ? "small" : "full";
+    setMenu(to);
+    if (!wide) return;
+    try {
+      localStorage.setItem(MENU_KEY, to);
+    } catch {
+      // As above: the choice lasts until the page closes.
+    }
+  };
+  return { full, over, toggle };
+}
+
+export function Shell({
+  name,
+  isDemo,
+  toCheck,
+  children,
+}: {
+  name: string;
+  isDemo: boolean;
+  toCheck: number;
+  children: React.ReactNode;
+}) {
+  const { full, over, toggle } = useMenu();
+  const foldRef = useRef<HTMLButtonElement>(null);
+  const label = full ? "Make the menu smaller" : "Open the menu";
   return (
     <>
       {isDemo && <DemoBar />}
       <div className="shell">
-        <aside className="side">
-          <Logo href="/home" />
+        <aside className="side" id="menu" aria-label="Menu">
+          <div className="brand">
+            <Logo href="/home" />
+            <button
+              ref={foldRef}
+              type="button"
+              className="fold"
+              data-opens-menu
+              aria-expanded={full}
+              aria-controls="menu"
+              aria-label={label}
+              title={label}
+              onClick={toggle}
+            >
+              {full ? <PanelLeftClose size={19} aria-hidden /> : <PanelLeftOpen size={19} aria-hidden />}
+            </button>
+          </div>
           <nav aria-label="Main">
-            <Links places={PLACES} />
+            {GROUPS.map((g, i) => (
+              <div key={i} className="group" role={g.title ? "group" : undefined} aria-label={g.title}>
+                {g.title && (
+                  <p className="title" aria-hidden>
+                    <span>{g.title}</span>
+                  </p>
+                )}
+                <Links places={g.places} toCheck={toCheck} />
+              </div>
+            ))}
           </nav>
           <div className="foot">
-            <p className="words mut small private">
-              <LockKeyhole size={16} className="ok" style={{ flex: "none", marginTop: 3 }} aria-hidden />
-              Private to you. Delete it any time.
-            </p>
-            <div className="row">
-              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span className="avatar" aria-hidden>
-                  {name.trim().charAt(0).toUpperCase() || "R"}
-                </span>
-                <span className="words wrap">{name.split(" ")[0]}</span>
+            <Links places={[{ href: "/account", text: "Account", Icon: UserRound }]} />
+            <form action={signOut}>
+              <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
+                <LogOut size={20} aria-hidden />
+                <span className="words">{isDemo ? "Leave demo" : "Sign out"}</span>
+              </button>
+            </form>
+            <div className="who">
+              <span className="avatar" aria-hidden>
+                {name.trim().charAt(0).toUpperCase() || "R"}
+              </span>
+              <span className="words">
+                <b>{name.split(" ")[0]}</b>
+                <span className="mut">Private to you</span>
               </span>
               <ThemeButton />
             </div>
           </div>
         </aside>
+        <div className="veil" aria-hidden onClick={toggle} />
         <header className="top">
           <Logo href="/home" />
           <span style={{ display: "flex", gap: 8 }}>
@@ -73,11 +216,23 @@ export function Shell({ name, isDemo, children }: { name: string; isDemo: boolea
             </Link>
           </span>
         </header>
-        <main className="main" id="main">
+        <main className="main" id="main" inert={over}>
           <div className="inner">{children}</div>
         </main>
         <nav className="tabs" aria-label="Main, phone">
-          <Links places={PLACES.slice(0, 4)} />
+          <Links places={TABS} />
+          <button
+            type="button"
+            aria-expanded={over}
+            aria-controls="menu"
+            onClick={() => {
+              toggle();
+              foldRef.current?.focus();
+            }}
+          >
+            <Menu size={20} aria-hidden />
+            <span>More</span>
+          </button>
         </nav>
       </div>
     </>
