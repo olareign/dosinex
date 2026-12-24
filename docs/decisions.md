@@ -204,6 +204,7 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Who is an admin | A separate account with its own table, sign-in, cookie and sessions; `ADMIN_EMAILS` and the member role no longer open anything | Owner: an overall admin plus sub-admins |
 | Roles | Four fixed roles (Owner, Manager, Support, Finance), one capability list in the shared package | Simple to explain; no permission builder |
 | Two-step sign-in | Required for every admin, with ten backup codes; an accepted code cannot be used again; risky actions ask for a new one | Admins can reach every account |
+| How often the code is asked for | Once per browser every 30 days (ticked by default, can be unticked), then the password alone; the 8-hour session and the fresh code for risky actions stay | Owner: the code came up on every sign-in |
 | Last Owner | Checked and changed in one statement with the Owner rows locked | Two Owners removing each other must leave one (raced 60 times on Postgres 17) |
 | Admin history | Append-only in the database; written straight after a change to a member, not in the same transaction | Known limit: a crash between the two loses that entry |
 | Finance and emails | Removed on the server from lists, payments and search | Hiding them on screen is not enough |

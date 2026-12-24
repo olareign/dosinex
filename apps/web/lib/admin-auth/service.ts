@@ -25,6 +25,8 @@ import { matchStep, otpauthUrl, readableSecret } from "./totp";
 const MINUTE = 60_000;
 export const SESSION_MS = 8 * 60 * MINUTE;
 export const CHALLENGE_MS = 10 * MINUTE;
+/** How long a browser is remembered. Counted from the code, not from the last sign-in, so it always comes round. */
+export const DEVICE_MS = 30 * 24 * 60 * MINUTE;
 const INVITE_MS = 24 * 60 * MINUTE;
 const RESET_MS = 60 * MINUTE;
 
@@ -47,6 +49,8 @@ export type Used = { ok: false; reason: "used" };
 export type Expired = { ok: false; reason: "expired" };
 
 export type SignedIn = { ok: true; sessionToken: string; expiresAt: Date };
+/** Present when the person asked for this browser to be remembered. */
+export type Remembered = { device?: { token: string; expiresAt: Date } };
 /** `link` is only filled in when the email could not be sent, for the Owner to pass on by hand. */
 export type InviteResult =
   { ok: true; emailed: boolean; link?: string } | { ok: false; reason: "taken" | "not_waiting" };
@@ -130,11 +134,27 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
       return c ? { purpose: c.purpose } : null;
     },
 
+    /**
+     * Step two on a browser that was remembered: no code needed. Null when it is not remembered for this admin, or no
+     * longer is, and then the code is asked for as usual. It takes a challenge, so the password always comes first.
+     */
+    async knownBrowser(challengeToken: string, deviceToken: string): Promise<SignedIn | null> {
+      const challengeHash = hashToken(challengeToken);
+      const c = await store.challenge(challengeHash, now());
+      if (!c || c.purpose !== "code" || !c.admin.totpSecret) return null;
+      const { sessionToken, sessionHash, expiresAt } = newSession();
+      const by = { deviceHash: hashToken(deviceToken) };
+      if (!(await store.finishSignIn({ challengeHash, sessionHash, expiresAt, by }, now()))) return null;
+      await store.clearTries(c.admin.email);
+      return { ok: true, sessionToken, expiresAt };
+    },
+
     /** Step two: a code from the app, or one of the saved backup codes. */
     async code(
       challengeToken: string,
       given: { app: string } | { backup: string },
-    ): Promise<SignedIn | Wrong | Paused | Used | Expired> {
+      rememberBrowser = false,
+    ): Promise<(SignedIn & Remembered) | Wrong | Paused | Used | Expired> {
       const challengeHash = hashToken(challengeToken);
       const c = await store.challenge(challengeHash, now());
       if (!c || c.purpose !== "code" || !c.admin.totpSecret) return { ok: false, reason: "expired" };
@@ -142,10 +162,19 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
       if (!tried.allowed) return paused(tried.pausedUntil);
 
       const { sessionToken, sessionHash, expiresAt } = newSession();
+      const device = rememberBrowser
+        ? { token: newToken(), expiresAt: new Date(now().getTime() + DEVICE_MS) }
+        : undefined;
+      const session = {
+        challengeHash,
+        sessionHash,
+        expiresAt,
+        ...(device && { remember: { deviceHash: hashToken(device.token), expiresAt: device.expiresAt } }),
+      };
       if ("app" in given) {
         const step = matchStep(open(keys, c.admin.id, c.admin.totpSecret), given.app, now());
         if (step === null) return wrong(c.admin, tried);
-        if (!(await store.finishSignIn({ challengeHash, sessionHash, expiresAt, by: { step } }, now()))) {
+        if (!(await store.finishSignIn({ ...session, by: { step } }, now()))) {
           await store.returnTry(c.admin.email);
           return { ok: false, reason: "used" };
         }
@@ -154,11 +183,10 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
         const backupHash = code && hashBackupCode(keys, c.admin.id, code);
         if (!backupHash) return wrong(c.admin, tried);
         // A used code and a wrong one look the same: neither opens anything.
-        if (!(await store.finishSignIn({ challengeHash, sessionHash, expiresAt, by: { backupHash } }, now())))
-          return wrong(c.admin, tried);
+        if (!(await store.finishSignIn({ ...session, by: { backupHash } }, now()))) return wrong(c.admin, tried);
       }
       await store.clearTries(c.admin.email);
-      return { ok: true, sessionToken, expiresAt };
+      return { ok: true, sessionToken, expiresAt, ...(device && { device }) };
     },
 
     /** What the "protect your account" step shows. The same until it is finished, so a refresh does not change it. */

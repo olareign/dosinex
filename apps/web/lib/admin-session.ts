@@ -11,8 +11,8 @@ import { adminAccounts } from "./store";
 import type { AdminRecord } from "./store/admins";
 
 /*
- * The admin's own sign-in, separate from the site's: its own cookie, its own accounts, eight hours at most. Being signed
- * in to a Dosinex page as a member gives nothing here, whoever they are.
+ * The admin's own sign-in, separate from the site's: its own cookie, its own accounts, eight hours at most. A
+ * browser can be remembered for 30 days, which saves the code but never the password. Being signed in to a Dosinex page as a member gives nothing here, whoever they are.
  */
 
 const production = () => env().NODE_ENV === "production";
@@ -20,6 +20,7 @@ const production = () => env().NODE_ENV === "production";
 // a page on another subdomain (name.dosinex.com) can neither read nor plant it.
 const sessionCookie = () => (production() ? "__Host-dosinex-admin" : "dosinex-admin");
 const stepCookie = () => (production() ? "__Host-dosinex-admin-step" : "dosinex-admin-step");
+const deviceCookie = () => (production() ? "__Host-dosinex-admin-device" : "dosinex-admin-device");
 const options = (expires: Date) =>
   ({ httpOnly: true, secure: production(), sameSite: "strict", path: "/", expires }) as const;
 
@@ -71,6 +72,13 @@ export async function endSession(): Promise<void> {
   // The browser forgets first, so a database problem cannot leave someone signed in on a shared computer.
   jar.set(sessionCookie(), "", options(new Date(0)));
   if (token) await adminAccounts().endSession(hashToken(token), new Date());
+}
+/** Kept through signing out: that ends the session, not the 30 days this browser is remembered for. */
+export async function rememberDevice(device: { token: string; expiresAt: Date }): Promise<void> {
+  (await cookies()).set(deviceCookie(), device.token, options(device.expiresAt));
+}
+export async function deviceToken(): Promise<string | null> {
+  return (await cookies()).get(deviceCookie())?.value ?? null;
 }
 export async function rememberStep(token: string): Promise<void> {
   (await cookies()).set(stepCookie(), token, options(new Date(Date.now() + CHALLENGE_MS)));
