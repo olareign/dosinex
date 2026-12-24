@@ -5,7 +5,8 @@ const ANSWER =
 const demo = async (page: Page) => {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
+  // It builds a whole made-up history, which takes a while when other tests are doing the same.
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
 };
 /** Nothing sticks out sideways, whatever the screen. */
 const fits = async (page: Page) =>

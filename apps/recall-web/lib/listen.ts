@@ -47,6 +47,11 @@ const MOST_WAITING = 600;
 const TRIES = 3;
 /** From an open microphone to being heard. After this the device takes over, so nobody is left waiting. */
 const MOST_START = 8000;
+/** Sound arrives many times a second, even in a silent room. After this long without any, something broke. */
+const MOST_QUIET = 3000;
+const REWIRES = 4;
+// Nothing is played, so no speaker is asked for: one that fails or is unplugged must not stop the listening.
+const NO_SPEAKER = { sinkId: { type: "none" } } as AudioContextOptions;
 
 async function pass(): Promise<string> {
   const res = await fetch("/api/voice/listen", { method: "POST", signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -63,7 +68,10 @@ const microphone = () =>
 export async function listenOnline(hints: string[], heard: Heard, open = microphone): Promise<Listener> {
   // Refused or missing: the person is told, and no other listener would do better.
   const media = await open();
-  const sound = new AudioContext();
+  let sound = new AudioContext(NO_SPEAKER);
+  let lastSound = 0;
+  let rewired = 0;
+  let guard: ReturnType<typeof setInterval> | undefined;
   let socket: WebSocket | null = null;
   let waiting: Int16Array[] = [];
   let muted = false;
@@ -77,6 +85,7 @@ export async function listenOnline(hints: string[], heard: Heard, open = microph
 
   const close = () => {
     over = true;
+    clearInterval(guard);
     media.getTracks().forEach((t) => t.stop());
     socket?.close();
     socket = null;
@@ -92,6 +101,8 @@ export async function listenOnline(hints: string[], heard: Heard, open = microph
       }),
     );
   const take = (piece: Int16Array) => {
+    lastSound = performance.now();
+    rewired = 0;
     if (muted || over) return;
     if (socket) return send(piece);
     waiting.push(piece);
@@ -162,17 +173,41 @@ export async function listenOnline(hints: string[], heard: Heard, open = microph
     }
   };
 
+  /** From the microphone to `take`. */
+  const wire = async () => {
+    const mine = sound;
+    await mine.audioWorklet.addModule("/mic.js");
+    // Closed, or replaced, while that loaded.
+    if (over || mine !== sound) return;
+    node = new AudioWorkletNode(mine, "mic", { numberOfOutputs: 0 });
+    node.port.onmessage = (e: MessageEvent<Int16Array | "flushed">) =>
+      e.data === "flushed" ? flushed?.() : take(e.data);
+    mine.createMediaStreamSource(media).connect(node);
+    lastSound = performance.now();
+    void mine.resume();
+  };
+  /** The page must never say "Listening" while nothing is heard. */
+  const check = async () => {
+    if (over || performance.now() - lastSound < MOST_QUIET) return;
+    if (++rewired > REWIRES || media.getTracks().every((t) => t.readyState === "ended")) {
+      line(live);
+      close();
+      return heard.onLost();
+    }
+    console.warn("[speech] no sound, listening again");
+    lastSound = performance.now();
+    if (sound.state !== "closed") void sound.close();
+    sound = new AudioContext(NO_SPEAKER);
+    await wire().catch(() => undefined);
+  };
+
   const begin = async () => {
     const address = pass();
     // Its failure is dealt with below, after the microphone is set up.
     address.catch(() => undefined);
-    await sound.audioWorklet.addModule("/mic.js");
-    node = new AudioWorkletNode(sound, "mic", { numberOfOutputs: 0 });
-    node.port.onmessage = (e: MessageEvent<Int16Array | "flushed">) =>
-      e.data === "flushed" ? flushed?.() : take(e.data);
-    sound.createMediaStreamSource(media).connect(node);
+    await wire();
     heard.onOpen();
-    void sound.resume();
+    guard = setInterval(() => void check(), 1000);
     await connect(await address);
   };
   let late: ReturnType<typeof setTimeout> | undefined;

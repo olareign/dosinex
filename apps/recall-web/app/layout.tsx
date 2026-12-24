@@ -10,7 +10,6 @@ const font = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font" });
 export const metadata: Metadata = {
   title: { default: "Dosinex Recall", template: "%s | Dosinex Recall" },
   description: "Practise interviews with your own stories, and keep short cues beside you.",
-  icons: { apple: "/icons/apple-180.png" },
   appleWebApp: { capable: true, title: "Recall", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };

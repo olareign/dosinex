@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: "http://localhost:3110",
     channel: "chrome",
     trace: "retain-on-failure",
+    // It would stand between the page and the stand-ins some tests use. Only install.spec.ts needs it.
+    serviceWorkers: "block",
     launchOptions: {
       args: [
         "--use-fake-ui-for-media-stream",

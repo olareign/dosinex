@@ -95,6 +95,35 @@ test("a dropped line is picked up again and nothing heard is lost", async ({ pag
   await expect(page.getByLabel("What Recall heard")).toHaveValue("Before the drop. After the drop.");
 });
 
+test("when the computer’s sound breaks, listening starts again by itself", async ({ page }, info) => {
+  let pieces = 0;
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    tell(ws, "session_started");
+    ws.onMessage((m) => {
+      if (!(JSON.parse(String(m)) as Told).commit) pieces++;
+    });
+  });
+  await page.addInitScript(() => {
+    const Real = AudioContext;
+    const made: AudioContext[] = [];
+    Object.assign(window, { made });
+    window.AudioContext = class extends Real {
+      constructor(o?: AudioContextOptions) {
+        super(o);
+        made.push(this);
+      }
+    };
+  });
+  await practise(page, info.project.name);
+  await answer(page);
+  await expect.poll(() => pieces).toBeGreaterThan(3);
+  await page.evaluate(() => (window as unknown as { made: AudioContext[] }).made.at(-1)!.suspend());
+  await page.waitForTimeout(600);
+  const before = pieces;
+  await expect.poll(() => pieces, { timeout: 10_000 }).toBeGreaterThan(before + 5);
+  await expect(page.getByText(/Listening, 0:/)).toBeVisible();
+});
+
 test("when the service is away the device takes over, and reading out stays off once turned off", async ({
   page,
 }, info) => {
@@ -124,8 +153,9 @@ test("a slow service never leaves someone waiting on Starting", async ({ page },
   await page.routeWebSocket(/speech-to-text\/realtime/, () => undefined);
   await page.route("**/speech/index.js", (r) => r.abort());
   await practise(page, info.project.name);
+  // Watched from the start: with a slow microphone the device can take over before "Opening" goes away.
+  const asked = page.waitForRequest("**/speech/index.js", { timeout: 35_000 });
   await answer(page);
-  const asked = page.waitForRequest("**/speech/index.js", { timeout: 11_000 });
   await asked;
   await expect(page.getByRole("alert").filter({ hasText: "type your answer instead" })).toBeVisible();
 });

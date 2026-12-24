@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "allow" });
+
 test("Recall can be installed", async ({ page, request }) => {
   await page.goto("/");
+  // The tab keeps its own icon, and an iPhone gets one for the home screen.
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /icon\.svg/);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   const app = (await (await request.get(href!)).json()) as {
     display: string;
@@ -19,7 +24,8 @@ test("Recall can be installed", async ({ page, request }) => {
 test("without a connection it says so, keeps nothing personal, and carries on after", async ({ page, context }) => {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
+  // It builds a whole made-up history, which takes a while when other tests are doing the same.
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.goto("/memory");
   await context.setOffline(true);
@@ -39,7 +45,8 @@ test("without a connection it says so, keeps nothing personal, and carries on af
 test("the account page says how to install, and offers it when the browser does", async ({ page }) => {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
+  // It builds a whole made-up history, which takes a while when other tests are doing the same.
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
   await page.goto("/account");
   const card = page.getByRole("region", { name: "Recall as an app" });
   await expect(card).toBeVisible();
