@@ -26,7 +26,7 @@ describe("POST /api/upload", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.fields.folder).toBe("dosinex/ada-obi/profile");
-    expect(body.fields.allowed_formats).toBe("jpg,png,webp");
+    expect(body.fields.allowed_formats).toBe("jpg,png,webp,heic,heif");
     expect(body.apiKey).toBe("key");
     expect(JSON.stringify(body)).not.toContain("secret");
   });

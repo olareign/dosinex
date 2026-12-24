@@ -61,7 +61,7 @@ export function UploadField({
         ref={input}
         id={id}
         type="file"
-        accept={UPLOAD_RULES[kind].contentTypes.join(",")}
+        accept={UPLOAD_RULES[kind].accept}
         className="sp-visually-hidden"
         aria-describedby={describedBy}
         onChange={(e) => onFile(e.target.files?.[0])}
