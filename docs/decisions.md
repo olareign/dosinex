@@ -9,6 +9,7 @@ Settled with defaults because the owner said "build it now". Each can be changed
 | Decision | Choice | Why / who |
 |---|---|---|
 | How talent pays | One-off passes (7/30/90 days), no auto-renew | Paystack subscriptions are card-only; many Nigerian buyers pay by transfer/USSD. Passes work with every channel. |
+| Plan reminders and paid notices | The daily job emails people before their plan ends, and each Owner gets an email when someone pays. A row in `billing_notices` is written before each email | Owner asked for both. A repeated webhook or a second run cannot send one twice |
 | Talent prices | ₦1,500 / ₦3,000 / ₦7,500 | Local CV tools charge ₦500–₦1,500 per use; freelancers ₦3k–₦15k. Under ₦2,500 Paystack waives its ₦100 fee. **Proposal; test it.** |
 | Recruiter price | ₦20,000 / 30 days after a 14-day trial | From the baseline (§15). **Proposal.** Team plans by email for now. |
 | What Pro adds | 10 saved tailored CVs (free 3); 15 AI tailorings a day (free 5); Claude when its key works | Only things that exist. Old pricing copy promised a custom domain, insights and footer removal; removed. |
