@@ -1,10 +1,12 @@
 import "server-only";
 import type { RecallCounts } from "@dosinex/recall/admin";
+import type { InstallCount } from "@dosinex/recall/install";
 import { type AdminRole, can, formatNaira } from "@dosinex/shared";
 import { cache } from "react";
 import { listAccounts, viewsBySlug, type AccountRow } from "./admin";
 import { fromRecall, recallAdmin } from "./recall-admin";
-import { admin as adminStoreOf, adminAccounts } from "./store";
+import { currentSettings } from "./plans";
+import { admin as adminStoreOf, adminAccounts, installs } from "./store";
 import type { PaymentSummary } from "./store/admin";
 import type { AdminRecord, HistoryEntry } from "./store/admins";
 
@@ -185,12 +187,14 @@ export type Dashboard = {
   team: AdminRecord[] | null;
   history: HistoryEntry[] | null;
   trends: Trend[] | null;
+  /** Devices with the app, and whether people are being invited to get it. */
+  app: { count: InstallCount; inviting: boolean } | null;
   attention: Attention[];
 };
 
 export async function getDashboard(admin: AdminRecord, now: Date = new Date()): Promise<Dashboard> {
   const accounts = await listAccounts();
-  const [attention, payments, team, history, trends] = await Promise.all([
+  const [attention, payments, team, history, trends, app] = await Promise.all([
     getAttention(admin),
     paymentsFor(can(admin.role, "payments.view")),
     teamFor(can(admin.role, "team.manage")),
@@ -200,6 +204,12 @@ export async function getDashboard(admin: AdminRecord, now: Date = new Date()): 
           .then((h) => h.rows)
       : null,
     can(admin.role, "stats.view") ? getTrends(accounts, now) : null,
+    can(admin.role, "stats.view")
+      ? Promise.all([installs().count(), currentSettings()]).then(([count, s]) => ({
+          count,
+          inviting: s.features.install,
+        }))
+      : null,
   ]);
   return {
     counts: {
@@ -213,6 +223,7 @@ export async function getDashboard(admin: AdminRecord, now: Date = new Date()): 
     team,
     history,
     trends,
+    app,
     attention,
   };
 }

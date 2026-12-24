@@ -1,3 +1,4 @@
+import { installsInWords } from "@dosinex/recall/install";
 import { can } from "@dosinex/shared";
 import { Chip } from "@/components/admin/badges";
 import { BarChart } from "@/components/admin/recall/BarChart";
@@ -174,6 +175,7 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
             }
             end={<Chip tone={s.cvs.on ? "green" : "grey"}>{s.cvs.on ? "On" : "Off"}</Chip>}
           />
+          {s.installs && <Line title="Installed as an app" note={installsInWords(s.installs)} />}
           <Line title="Passes" note="Sales open once payments are tested" end={<Chip tone="grey">Not on sale</Chip>} />
         </Panel>
       </div>

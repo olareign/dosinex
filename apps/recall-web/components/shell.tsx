@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Copy,
+  Download,
   FileText,
   House,
   LogOut,
@@ -27,6 +28,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { resetDemo, signOut } from "@/lib/actions";
 import { isHere, MENU_KEY, WIDE } from "@/lib/menu";
 import { useFeedback } from "./feedback";
+import { GetApp } from "./install";
 import { Spinner, ThemeButton, useJob } from "./ui";
 
 type Place = { href: string; text: string; Icon: LucideIcon };
@@ -210,6 +212,10 @@ export function Shell({
           <div className="foot">
             {plan.selling && <PassLeft plan={plan} />}
             <Links places={[{ href: "/account", text: "Account", Icon: UserRound }]} />
+            <GetApp>
+              <Download size={20} aria-hidden />
+              <span className="words">Get the app</span>
+            </GetApp>
             <form action={signOut}>
               <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
                 <LogOut size={20} aria-hidden />

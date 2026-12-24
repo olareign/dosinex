@@ -1,4 +1,5 @@
 import { ADMIN_ROLE_LABELS, ADMIN_ROLE_NOTES, can, formatNaira, type AdminRole } from "@dosinex/shared";
+import { DEVICE_LABEL, DEVICES } from "@dosinex/recall/install";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/admin/Avatar";
@@ -131,6 +132,32 @@ export default async function AdminOverview() {
                   </Link>
                 );
               })}
+            </Panel>
+          )}
+          {d.app && (
+            <Panel
+              title="People with the app"
+              side={
+                <Chip tone={d.app.inviting ? "green" : "grey"}>
+                  {d.app.inviting ? "Invitation on" : "Invitation off"}
+                </Chip>
+              }
+              more={can(admin.role, "plans.manage") ? { href: "/admin/plans", label: "Change" } : undefined}
+            >
+              {DEVICES.map((device) => (
+                <div key={device} className="ad-line">
+                  <span className="ad-line-text">
+                    <b>{DEVICE_LABEL[device]}</b>
+                  </span>
+                  <b>{n(d.app!.count[device])}</b>
+                </div>
+              ))}
+              <div className="ad-line">
+                <span className="ad-line-text">
+                  <small>New in the last 7 days</small>
+                </span>
+                <b>{n(d.app.count.week)}</b>
+              </div>
             </Panel>
           )}
           {d.history ? (

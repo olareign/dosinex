@@ -28,6 +28,7 @@ import {
   type SavedSettings,
   SaveSettingsInput,
 } from "@dosinex/recall/admin";
+import { countInstalls, type Device } from "@dosinex/recall/install";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { PassesService } from "../passes/passes.service.js";
 import { notFound, read } from "../problem.js";
@@ -285,6 +286,10 @@ export class AdminService {
         `select p.id, p.name, p.email from ${FROM} where exists (select 1 from imports i where i.account_id = a.id and i.status = 'failed')
          order by p.created_at desc limit 5`,
       );
+      const installs = await q.query<{ device: Device; n: number; week: number }>(
+        `select device, count(*)::int as n, (count(*) filter (where created_at > now() - interval '7 days'))::int as week
+           from app_installs group by device`,
+      );
       const who = (r: Row) => ({ id: r.id as string, name: r.name as string, email: r.email as string });
       return {
         days,
@@ -313,6 +318,7 @@ export class AdminService {
           bytes: Number(one!.bytes),
         },
         failedEmails: one!.failed_emails,
+        installs: countInstalls(installs),
       };
     });
   }

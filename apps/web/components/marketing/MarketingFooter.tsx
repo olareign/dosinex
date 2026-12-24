@@ -1,3 +1,4 @@
+import { GetApp } from "@/components/pwa/GetApp";
 import { shownPlans } from "@/lib/plans";
 import Image from "next/image";
 import Link from "next/link";
@@ -68,6 +69,7 @@ export async function MarketingFooter() {
                 </Link>
               ))}
               {col.title === "Help and account" && supportEmail && <a href={`mailto:${supportEmail}`}>Email support</a>}
+              {col.title === "Help and account" && <GetApp />}
             </nav>
           ))}
         </div>

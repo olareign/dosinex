@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 afterEach(async () => {
   await h.db.system(async (q) => {
-    for (const t of ["ai_days", "settings", "people", "accounts"]) await q.query(`delete from ${t}`);
+    for (const t of ["app_installs", "ai_days", "settings", "people", "accounts"]) await q.query(`delete from ${t}`);
   });
   await h.app.get(AuthService).onApplicationBootstrap();
 });
@@ -217,6 +217,7 @@ describe("limits and switches", () => {
     });
 
     expect((await ada.get("/v1/me")).body.features).toEqual({
+      install: true,
       practice: false,
       live: true,
       recorder: true,
@@ -342,5 +343,39 @@ describe("what Claude costs", () => {
     const { id } = await find("ada@example.com");
     for (const path of ["summary", "people", `people/${id}`])
       expect(JSON.stringify((await admin.get(`/v1/admin/${path}`)).body)).not.toContain("Zanzibar");
+  });
+});
+
+describe("people with the app", () => {
+  const phone = { id: "7c1f1a58-53a0-4b3e-9f55-0f5a3f0a1c11", device: "iphone" };
+  it("counts each device once, and tells only the dashboard", async () => {
+    const web = h.as(null);
+    const said = await Promise.all(
+      [phone, phone, { ...phone, id: ID.replace(/0$/, "1"), device: "android" }].map((d) =>
+        web.post("/v1/open/app", d),
+      ),
+    );
+    expect(said.map((r) => r.status)).toEqual([204, 204, 204]);
+    await h.db.system((q) =>
+      q.query("update app_installs set created_at = now() - interval '8 days' where device = 'android'"),
+    );
+    expect((await admin.get("/v1/admin/summary")).body.installs).toEqual({
+      iphone: 1,
+      android: 1,
+      computer: 0,
+      week: 1,
+    });
+  });
+  it("takes nothing but a random id and a kind of device, and only from Recall's own web app", async () => {
+    for (const bad of [{}, { ...phone, id: "ada" }, { ...phone, device: "fridge" }])
+      expect((await h.as(null).post("/v1/open/app", bad)).status).toBe(400);
+    const outside = await h.as(null, null).post("/v1/open/app", phone);
+    expect(outside.status).toBe(401);
+  });
+  it("lets an admin switch the invitation off", async () => {
+    const ada = await h.signIn("ada@example.com");
+    expect((await ada.get("/v1/me")).body.features.install).toBe(true);
+    await save({ features: { ...SHIPPED.features, install: false } });
+    expect((await ada.get("/v1/me")).body.features.install).toBe(false);
   });
 });

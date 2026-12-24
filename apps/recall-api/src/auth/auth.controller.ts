@@ -1,7 +1,10 @@
 import type { OpenDoor } from "@dosinex/recall";
+import { AppInstalled } from "@dosinex/recall/install";
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Post } from "@nestjs/common";
 import { ConnectService } from "../connect/connect.service.js";
+import { Database } from "../database/database.js";
 import { DemoService } from "../demo/demo.service.js";
+import { read } from "../problem.js";
 import { SettingsService } from "../settings.js";
 import { PasswordDoor } from "./password-door.js";
 import { type Account, AuthService, BeforeSignIn, Me, Token } from "./auth.js";
@@ -14,6 +17,7 @@ export class AuthController {
     @Inject(PasswordDoor) private readonly passwords: PasswordDoor,
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(ConnectService) private readonly connect: ConnectService,
+    @Inject(Database) private readonly db: Database,
   ) {}
   @BeforeSignIn() @Post("auth/handoff") handoff(@Body() body: { token?: unknown; state?: unknown }) {
     return this.auth.handoff(body?.token, body?.state);
@@ -35,6 +39,13 @@ export class AuthController {
       passes: saved.settings.passes,
       selling: saved.settings.features.passes,
     };
+  }
+  /** Counts a device that opened the app from its icon. The device made the id, so sending it again changes nothing. */
+  @BeforeSignIn() @Post("open/app") @HttpCode(204) async installed(@Body() body: unknown) {
+    const { id, device } = read(AppInstalled, body);
+    await this.db.system((q) =>
+      q.query("insert into app_installs (id, device) values ($1, $2) on conflict (id) do nothing", [id, device]),
+    );
   }
   @BeforeSignIn() @Post("auth/demo") enterDemo() {
     return this.demo.enter();

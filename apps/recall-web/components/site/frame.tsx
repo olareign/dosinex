@@ -1,6 +1,7 @@
 import type { RecallSettings } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
+import { GetApp } from "@/components/install";
 import { ThemeButton } from "@/components/ui";
 import { say } from "@/lib/money";
 import { Contours, Rings, Slopes } from "./art";
@@ -131,6 +132,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
           <b>Help and account</b>
           <Link href="/#faq">Good to know</Link>
           <Link href="/sign-in">Sign in</Link>
+          <GetApp />
         </nav>
       </div>
       <div className="br">

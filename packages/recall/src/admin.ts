@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { InstallCount } from "./install.js";
 import { type PassDays, PASS_DAYS, PAYMENT_STATUS, type PassPayment } from "./pass.js";
 
 /*
@@ -29,6 +30,7 @@ export const RECALL_FEATURES = [
   "connect",
   "demo",
   "emails",
+  "install",
   "passes",
 ] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
@@ -45,6 +47,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
   emails: { label: "Emails to people", off: "Nobody gets a welcome, a receipt or a reminder that a pass is ending" },
+  install: { label: "Invitation to get the app", off: "Nobody is invited. “Get the app” stays in the menu" },
   passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
 };
 
@@ -97,6 +100,7 @@ export const RecallSettings = z.object({
     demo: z.boolean(),
     /** On when missing, so an older dashboard that does not know it can still save. */
     emails: z.boolean().default(true),
+    install: z.boolean().default(true),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
   }),
@@ -134,6 +138,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     connect: false,
     demo: true,
     emails: true,
+    install: true,
     passes: false,
   },
   onlineVideos: 20,
@@ -250,6 +255,8 @@ export type RecallSummary = {
   storage: { ready: boolean; videos: number; bytes: number };
   /** Emails that did not go out and wait for someone to look. */
   failedEmails: number;
+  /** Devices with the app. Missing from an API older than the count. */
+  installs?: InstallCount;
 };
 /** The numbers in the dashboard's menu. */
 export type RecallCounts = { waiting: number; failedEmails: number };

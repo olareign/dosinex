@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SetupGate } from "@/components/cms/SetupGate";
-import { InstallApp } from "@/components/pwa/InstallApp";
+import { InviteHere } from "@/components/pwa/GetApp";
 import { DemoBar } from "@/components/demo/DemoBar";
 import { MobileDock } from "@/components/cms/MobileDock";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
@@ -16,6 +16,7 @@ import { AskReferrer } from "@/components/referrals/AskReferrer";
 import { ASKED_COOKIE, referralRules, shouldAskReferrer } from "@/lib/referrals";
 import { getCmsContext } from "@/lib/cms-data";
 import { myInvites } from "@/lib/hiring";
+import { shownPlans } from "@/lib/plans";
 import "@/styles/cms.css";
 import "@/styles/shell.css";
 import "@/styles/referrals.css";
@@ -34,6 +35,7 @@ const NAV_COLLECTIONS: CollectionName[] = [
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { email, account, draft, published, unread, weekViews } = await getCmsContext();
   const referralsOn = Boolean(await referralRules());
+  const { features } = await shownPlans();
   // Invitations still waiting for an answer or a start, shown as a count beside Assessments.
   const openInvites = (await myInvites(account.slug)).filter(
     (i) => i.effective === "invited" || i.effective === "accepted" || i.effective === "in_progress",
@@ -125,7 +127,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
                 live: Boolean(published),
               }}
             />
-            <InstallApp />
+            <InviteHere on={features.install} />
             {askReferrer && <AskReferrer cookie={`${ASKED_COOKIE}=${account.slug}`} />}
             <SetupGate locked={locked}>{children}</SetupGate>
           </div>

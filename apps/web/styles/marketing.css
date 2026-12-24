@@ -1522,6 +1522,16 @@
   font-size: 14px;
   letter-spacing: 0.02em;
 }
+.mk-footer-col button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mk-footer-col button:hover,
 .mk-footer-col a:hover {
   color: var(--accent-soft);
 }

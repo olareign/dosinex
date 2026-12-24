@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronDown, ExternalLink, LogOut } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { GetApp } from "@/components/pwa/GetApp";
 
 const initialsOf = (name: string) =>
   name
@@ -81,6 +82,9 @@ export function UserMenu({
             {l.external && <ExternalLink size={14} aria-hidden="true" />}
           </Link>
         ))}
+        <GetApp className="um-app" role="menuitem" onAsk={() => ref.current && (ref.current.open = false)}>
+          <Download size={15} aria-hidden="true" /> Get the app
+        </GetApp>
         <form action={signOut}>
           <button type="submit" role="menuitem">
             <LogOut size={15} aria-hidden="true" /> Sign out

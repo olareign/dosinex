@@ -68,7 +68,8 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
 test("the home page leads with the next call, and a gap can be closed from it", async ({ page }, info) => {
   await demo(page);
   const next = page.getByRole("region", { name: "Your next call" });
-  await expect(next).toContainText("Your next call is tomorrow at");
+  // Planned for the next day in UTC, which is already "today" for someone just past midnight further east.
+  await expect(next).toContainText(/Your next call is (today|tomorrow) at/);
   await expect(next).toContainText("Senior backend engineer with Harbour Pay");
   // Any question can be tried on the spot.
   await next.getByLabel("Type a question they might ask").fill("How do you help a junior engineer who is stuck?");

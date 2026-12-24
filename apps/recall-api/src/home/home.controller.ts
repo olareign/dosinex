@@ -47,6 +47,7 @@ export class HomeController {
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
         connect: await this.connect.isOpen(me),
+        install: now.install,
       },
     };
   }

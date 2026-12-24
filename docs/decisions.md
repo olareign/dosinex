@@ -277,7 +277,7 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Doing a part again | Each stop makes a piece; going back cuts the last piece to where the part began. Pieces are joined on the device with Mediabunny (MPL-2.0), copying sound and picture without making them again | Fast on a phone, no loss of quality, and the file gets a proper length, which browsers leave out |
 | Following the voice | The listener on the device only, never the paid one. Until it is ready, or on an iPhone, the script keeps a steady pace | RCL-12 and RCL-13. An iPhone gives the microphone to one listener at a time |
 | Recorder and passes | Part of a pass once passes are on sale. Saved videos open without one | The pricing page already promised it that way |
-| Installed app | A service worker keeps one offline page and nothing else | Stories must never stay on a shared phone |
+| Installed app | A service worker keeps one offline page and the opening scene, and nothing else | Stories must never stay on a shared phone |
 | Reading out | Questions are read in a natural voice, by themselves, until the person turns it off | Closer to a real interview |
 | Feedback | Shown piece by piece while it is written; every piece goes through the same checks as the whole | Owner asked for faster notes |
 | Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |
@@ -316,3 +316,22 @@ Welcome, receipt, and "your pass ends soon".
 | Who gets none | The demo, people let in for free (no reminder), accounts older than 30 days (no welcome), and nobody to remind while passes are not on sale | Nothing useful to tell them |
 | Times in emails | UTC, and named as such | People use Recall from anywhere, and an email cannot know their time zone |
 | Admin | Recall, Emails: every email, why one failed, and Send again. A switch, "Emails to people", stops them all. Failures count in the menu and in Needs attention | Owner: everything is managed from the admin |
+
+## Dosinex and Recall as apps
+
+How an installed app opens, and who is invited to get it. The rules are in `packages/recall/src/install.ts`, used by both.
+
+| Decision | Choice | Why / who |
+|---|---|---|
+| Opening scenes | Floating files for Dosinex, people on a call around the logo for Recall. The logo's pieces slide together | Owner chose from the design page |
+| When it shows | Only when the installed app is opened fresh. About two seconds, and a tap or a key ends it | It must never slow anyone down. The page loads behind it |
+| How it is made | Two small SVG files with their own motion, drawn as a background from the style sheet | Nothing is added to the page or to normal web visits, and it works offline |
+| First picture | The logo stands whole, then its pieces part and slide back | The phone shows a still logo before any app starts, so the two join up |
+| Motion switched off | A still picture for under a second | House rule |
+| Invitation | From the second visit, or after a finished practice or a published page. Never during a call, a practice, a recording, an assessment or a payment | Owner: it must not disturb |
+| "Not now" | Quiet for 14 days. The second one is the last. "Get the app" stays in the menu and the footer | Owner |
+| Counting | Each device once, the first time it opens the app from its icon: a random id, the kind of device and the time | An iPhone never says it installed something, so opening is the only fair count. It says nothing about the person |
+| Admin | A switch for the invitation in each product's settings, and the count on both overviews | Owner: everything is managed from the admin |
+
+To change a scene or the logo: edit `apps/recall-web/scripts/opening.mjs`, run it from `apps/recall-web`, then raise the cache
+name in both `public/sw.js` files.

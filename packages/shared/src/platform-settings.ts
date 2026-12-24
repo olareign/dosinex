@@ -65,6 +65,7 @@ export const PlatformSettings = z.object({
       sourcing: z.boolean().default(true),
       assessments: z.boolean().default(true),
       payments: z.boolean().default(true),
+      install: z.boolean().default(true),
     })
     .prefault({}),
   // Every way of rewarding keeps its own numbers, so switching between them loses nothing.
@@ -102,6 +103,7 @@ export const FEATURE_LABELS: Record<FeatureName, { label: string; off: string }>
   cvReading: { label: "AI CV import", off: "Imported CVs are read by the basic reader only." },
   sourcing: { label: "AI help for recruiters", off: "No plain-language search, summaries or drafted messages." },
   assessments: { label: "Sending assessments", off: "No new invitations. Candidates already invited can finish." },
+  install: { label: "Invitation to get the app", off: "Nobody is invited. “Get the app” stays in the menu." },
   payments: { label: "Taking payments", off: "Nothing new can be bought. Passes already paid for still run." },
 };
 

@@ -1,15 +1,17 @@
 /*
- * Lets Recall open without a connection, as far as saying so. It keeps one page, with nothing personal on it. Everything
- * else always comes from the network, so a shared phone never holds somebody's stories.
+ * Lets Recall open without a connection, as far as saying so. It keeps that page and the opening scene, with nothing
+ * personal in them. Everything else always comes from the network, so a shared phone never holds somebody's stories.
  */
-const KEPT = "recall-offline-1";
+const KEPT = "recall-offline-2";
 const PAGE = "/offline.html";
+// Kept on the device so the app opens on its scene at once. Raise the number in KEPT when a scene changes.
+const SCENE = ["light", "dark", "sky-light", "sky-dark"].map((n) => `/opening/${n}.svg`);
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
       .open(KEPT)
-      .then((c) => c.add(new Request(PAGE, { cache: "reload" })))
+      .then((c) => c.addAll([PAGE, ...SCENE].map((url) => new Request(url, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -24,6 +26,10 @@ self.addEventListener("activate", (e) => {
   );
 });
 self.addEventListener("fetch", (e) => {
+  if (SCENE.includes(new URL(e.request.url).pathname)) {
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((kept) => kept ?? fetch(e.request)));
+    return;
+  }
   if (e.request.mode !== "navigate") return;
   e.respondWith(
     (async () => {

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { InstallApp } from "@/components/pwa/InstallApp";
+import { InviteHere } from "@/components/pwa/GetApp";
 import { DemoBar } from "@/components/demo/DemoBar";
 import { RecruitSide, RecruitTabs, RecruitTop } from "@/components/recruit/RecruitShell";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { convertShortlist, homeFor, noticesFor } from "@/lib/hiring";
+import { shownPlans } from "@/lib/plans";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { hiring } from "@/lib/store";
 import { recruiterSignOut } from "./actions";
@@ -24,10 +25,11 @@ export default async function RecruitLayout({ children }: { children: ReactNode 
   const { email, recruiter, access } = await getRecruitContext();
   // The old shortlist becomes a role called "Shortlist" the first time, so nothing is lost.
   await convertShortlist(recruiter);
-  const [roles, home, notices] = await Promise.all([
+  const [roles, home, notices, { features }] = await Promise.all([
     hiring().listRoles(email),
     homeFor(recruiter),
     noticesFor(recruiter),
+    shownPlans(),
   ]);
   const open = roles.filter((r) => !r.closedAt).map((r) => ({ id: r.id, title: r.title, people: r.members }));
   return (
@@ -57,7 +59,7 @@ export default async function RecruitLayout({ children }: { children: ReactNode 
               <Link href="/recruit/billing">Choose a plan</Link> to search and message again.
             </p>
           )}
-          <InstallApp />
+          <InviteHere on={features.install} />
           <div className="rc-main">{children}</div>
         </div>
         <RecruitTabs />

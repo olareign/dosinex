@@ -340,6 +340,8 @@ export type Me = {
     recorder: boolean;
     extension: boolean;
     connect: boolean;
+    /** The invitation to get the app. */
+    install: boolean;
   };
 };
 /** What the front page may offer before anyone signs in. */

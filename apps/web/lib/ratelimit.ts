@@ -279,3 +279,21 @@ export async function allowDemoEntry(ip: string): Promise<boolean> {
     return true;
   }
 }
+
+let installByIp: Ratelimit | undefined;
+
+/** "This device has the app": 20 per IP per hour, so nobody can run the count up. Fails closed; the device asks again. */
+export async function allowInstallReport(ip: string): Promise<boolean> {
+  installByIp ??= new Ratelimit({
+    redis: redis(),
+    limiter: Ratelimit.slidingWindow(20, "1 h"),
+    prefix: "ratelimit:install:ip",
+    analytics: false,
+  });
+  try {
+    return (await installByIp.limit(ip)).success;
+  } catch (err) {
+    console.error("[app] rate limiter unavailable:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}

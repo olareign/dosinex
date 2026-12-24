@@ -1,7 +1,8 @@
+import { launchPictures, OPENING_SCRIPT } from "@dosinex/recall/install";
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
 import { Feedback } from "@/components/feedback";
-import { AppReady } from "@/components/install";
+import { AppReady, GetAppCard } from "@/components/install";
 import { MENU_START } from "@/lib/menu";
 import "./globals.css";
 
@@ -10,7 +11,9 @@ const font = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font" });
 export const metadata: Metadata = {
   title: { default: "Dosinex Recall", template: "%s | Dosinex Recall" },
   description: "Practise interviews with your own stories, and keep short cues beside you.",
-  appleWebApp: { capable: true, title: "Recall", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Recall", statusBarStyle: "default", startupImage: launchPictures() },
+  // Next writes only the newer name of this. An iPhone reads this one before it shows its first picture.
+  other: { "apple-mobile-web-app-capable": "yes" },
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {
@@ -30,11 +33,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={font.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME + MENU_START }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME + MENU_START + OPENING_SCRIPT }} />
       </head>
       <body>
         <Feedback>{children}</Feedback>
         <AppReady />
+        <GetAppCard />
       </body>
     </html>
   );
