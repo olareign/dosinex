@@ -578,12 +578,15 @@ textarea.input {
   [data-menu="small"] .side .title {
     background: linear-gradient(var(--line), var(--line)) center / 24px 1px no-repeat;
   }
-  [data-menu="small"] .side .logo {
-    display: none;
-  }
+  /* The logo stays at the top when the menu is small, with the button that opens it underneath. */
   [data-menu="small"] .side .brand {
+    flex-direction: column;
     justify-content: center;
+    gap: 8px;
     padding: 0;
+  }
+  [data-menu="small"] .side .logo img {
+    height: 22px;
   }
   [data-menu="small"] .side .count {
     position: absolute;

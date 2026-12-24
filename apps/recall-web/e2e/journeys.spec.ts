@@ -169,6 +169,7 @@ test("the menu folds away, comes back, and marks where you are", async ({ page }
     await page.reload();
     // The choice is remembered, and the icons still say where they go.
     await expect(page.locator("html")).toHaveAttribute("data-menu", "small");
+    await expect(menu.getByRole("link", { name: "Dosinex Recall" })).toBeVisible();
     await menu.getByRole("link", { name: "My stories" }).click();
     await expect(menu.getByRole("link", { name: "My stories" })).toHaveAttribute("aria-current", "page");
     await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
