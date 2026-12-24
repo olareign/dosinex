@@ -48,6 +48,7 @@ export function Remarks({ call }: { call: Call }) {
           <button
             type="button"
             className="btn primary"
+            style={{ flexShrink: 0 }}
             disabled={busy}
             onClick={() =>
               run(
