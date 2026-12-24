@@ -4,10 +4,15 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { count, dollars } from "@/components/admin/recall/figures";
+import { count, dollars, storage } from "@/components/admin/recall/figures";
 import { PersonTag, RecallAway } from "@/components/admin/recall/parts";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { recallAccessAction, recallRefillAction, recallSignOutAction } from "@/app/(platform)/admin/recall-actions";
+import {
+  recallAccessAction,
+  recallClearVideosAction,
+  recallRefillAction,
+  recallSignOutAction,
+} from "@/app/(platform)/admin/recall-actions";
 import { requireAdmin } from "@/lib/admin-session";
 import { fromRecall, recallAdmin } from "@/lib/recall-admin";
 
@@ -91,6 +96,7 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               [p.memoryItems, "Memory items"],
               [p.practicesThisWeek, "Practices this week"],
               [p.cueCards, "Cue cards"],
+              [p.onlineVideos.count, "Videos kept online"],
             ].map(([n, label]) => (
               <li key={label}>
                 <div>
@@ -101,6 +107,30 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
             ))}
           </ul>
           <p className="ad-hint">You see counts only. What they wrote and said stays private to them.</p>
+          {p.onlineVideos.count > 0 && (
+            <div className="ad-block">
+              <h3>Online videos</h3>
+              <p className="ad-hint">
+                They use {storage(p.onlineVideos.bytes)}. Nobody but {name} can watch them.
+              </p>
+              {can(admin.role, "recall.access") && (
+                <div className="ad-inline">
+                  <ActionButton
+                    label="Delete online videos"
+                    pendingLabel="Deleting…"
+                    danger
+                    action={recallClearVideosAction}
+                    args={[p.id]}
+                    confirm={{
+                      title: `Delete ${name}’s online videos?`,
+                      body: `${count(p.onlineVideos.count)} ${p.onlineVideos.count === 1 ? "video is" : "videos are"} deleted for good and cannot be brought back. Copies on their own devices stay.`,
+                      confirmLabel: "Delete videos",
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </section>
         <section className="ad-card" aria-labelledby="r-today">
           <h2 id="r-today">Used today</h2>

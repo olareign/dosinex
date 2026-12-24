@@ -39,6 +39,7 @@ region Virginia, health check `/health`.
 | `DEMO_ENABLED` | `true` |
 | `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
 | `ELEVENLABS_API_KEY` | Online listening and a natural voice for the questions. Give the key Speech to Text and Text to Speech only, with a credit limit. Leave empty to use the person's device |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Private Cloudflare R2 storage for videos people keep online. All four or none. The key needs Object Read & Write on that one bucket. The bucket stays private, and its CORS rule allows `PUT` and `GET` with `content-type` from Recall's own web address only. The log says "storage is ready" when it works. Leave empty and videos stay on the device |
 
 A free service sleeps after 15 minutes, and the first visit then waits about a minute. Sorting pauses while it sleeps.
 

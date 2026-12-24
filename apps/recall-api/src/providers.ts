@@ -8,6 +8,7 @@ import { Database } from "./database/database.js";
 import { DemoDosinex } from "./dosinex/demo-dosinex.js";
 import { DOSINEX, type DosinexPort } from "./dosinex/dosinex.port.js";
 import { readSettings } from "./settings.js";
+import { VIDEO_STORE, type VideoStore } from "./videos/store.js";
 import { VOICE, type Voice } from "./voice/voice.port.js";
 
 const MONTH = "date_trunc('month', now() at time zone 'utc')::date";
@@ -26,6 +27,7 @@ export class Providers {
     @Inject(DOSINEX) private readonly liveDosinex: DosinexPort,
     @Inject(Database) private readonly db: Database,
     @Inject(VOICE) private readonly liveVoice: Voice | null,
+    @Inject(VIDEO_STORE) private readonly liveVideos: VideoStore | null,
   ) {}
   /** Whether Claude may be asked: there is a key, an admin has it on, and this month's money is not used up. */
   async claude(): Promise<{ state: ClaudeState; monthCost: number }> {
@@ -75,6 +77,10 @@ export class Providers {
   async voice(account: Pick<Account, "isDemo">): Promise<Voice | null> {
     if (account.isDemo || !this.liveVoice) return null;
     return (await this.db.system(readSettings)).settings.features.speaking ? this.liveVoice : null;
+  }
+  /** Where online videos are kept, or null when there is nowhere. Always null in the demo. */
+  videos(account: Pick<Account, "isDemo">): VideoStore | null {
+    return account.isDemo ? null : this.liveVideos;
   }
   dosinex(account: Pick<Account, "isDemo">): DosinexPort {
     return account.isDemo ? this.demoDosinex : this.liveDosinex;

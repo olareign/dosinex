@@ -168,3 +168,59 @@ test("the recorder fits a computer screen", async ({ browser }) => {
   await page.screenshot({ path: "test-results/booth-desktop.png" });
   await page.close();
 });
+
+test("a copy is kept online only when asked, opens on another device, and goes when deleted", async ({
+  page,
+  browser,
+}) => {
+  const signIn = async (p: Page) => {
+    await p.context().addCookies([{ name: "visitor", value: "hana@example.com", url: "http://localhost:3118" }]);
+    await p.goto("/sign-in");
+    await p.getByRole("button", { name: /Dosinex/ }).click();
+    await p.waitForURL(/\/home/);
+    await p.goto("/record");
+    await expect(p.locator('main [aria-busy="false"]')).toBeVisible();
+  };
+  await signIn(page);
+  await write(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await booth.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByText("has not been sent anywhere")).toBeVisible();
+
+  // A lost connection says so, and the video is still here to try again with.
+  await page.route("**/bucket/**", (r) => r.abort());
+  await page.getByRole("button", { name: "Keep online" }).click();
+  await expect(page.getByText(/did not get there/)).toBeVisible();
+  await page.unroute("**/bucket/**");
+  await page.getByRole("button", { name: "Keep online" }).click();
+  await expect(page.getByText("Kept online. Only you can open it.")).toBeVisible();
+  const shelf = page.getByRole("region", { name: "Kept online" });
+  await expect(shelf.getByText("1 of 20")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep online" })).toBeHidden();
+  await fits(page);
+
+  const other = await browser.newPage();
+  await signIn(other);
+  const there = other.getByRole("region", { name: "Kept online" });
+  await there.getByRole("button", { name: "Watch" }).click();
+  await expect
+    .poll(() => there.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  const [file] = await Promise.all([
+    other.waitForEvent("download"),
+    there.getByRole("button", { name: "Download" }).click(),
+  ]);
+  expect((await stat(await file.path())).size).toBeGreaterThan(20_000);
+  await there.getByRole("button", { name: "Delete" }).click();
+  await other.getByRole("button", { name: "Delete online copy" }).click();
+  await expect(there).toBeHidden();
+  await other.close();
+  // The first device still has its own.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Saved on this device" })).toBeVisible();
+  await expect(shelf).toBeHidden();
+});

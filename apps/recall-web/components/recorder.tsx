@@ -1,7 +1,7 @@
 "use client";
 
-import { SCRIPT_MAX } from "@dosinex/recall";
-import { Download, FileUp, Pause, Play, RotateCcw, Share2, SquareCheck, Trash2, Video, X } from "lucide-react";
+import { type OnlineVideos, SCRIPT_MAX } from "@dosinex/recall";
+import { Cloud, Download, FileUp, Pause, Play, RotateCcw, Share2, SquareCheck, Trash2, Video, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { readScriptFile } from "@/lib/actions";
 import { cameraProblem, canFilm, Filming, type Mark, openCamera } from "@/lib/film";
@@ -11,6 +11,7 @@ import { listenHere } from "@/lib/speech";
 import { clock } from "@/lib/words";
 import type { Listener } from "@/lib/listen";
 import { useFeedback } from "./feedback";
+import { KeepOnline, OnlineShelf } from "./online-videos";
 import { Day, Field, Segments, Spinner, useJob } from "./ui";
 
 type Story = { id: string; title: string; body: string };
@@ -32,12 +33,17 @@ export function Recorder({
   owner,
   demo,
   open,
+  online,
+  canKeep,
   stories,
   children,
 }: {
   owner: string;
   demo: boolean;
   open: boolean;
+  online: OnlineVideos;
+  /** Whether a copy of a video can be kept online now. */
+  canKeep: boolean;
   stories: Story[];
   /** What to say instead when recording is not open to this person. */
   children: ReactNode;
@@ -48,6 +54,7 @@ export function Recorder({
   const [fresh, setFresh] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const key = `recall-script-${owner}`;
+  const kept = new Set(online.items.map((v) => v.key));
 
   const read = useCallback(
     () =>
@@ -128,6 +135,8 @@ export function Recorder({
                 key={v.id}
                 video={v}
                 isNew
+                online={kept.has(v.id)}
+                canKeep={canKeep}
                 gone={() => (setFresh(null), void read())}
                 again={() => setFilming(true)}
               />
@@ -152,12 +161,13 @@ export function Recorder({
               {videos
                 .filter((v) => v.id !== fresh)
                 .map((v) => (
-                  <VideoCard key={v.id} video={v} gone={() => void read()} />
+                  <VideoCard key={v.id} video={v} online={kept.has(v.id)} canKeep={canKeep} gone={() => void read()} />
                 ))}
             </ul>
           </section>
         )
       )}
+      <OnlineShelf videos={online} />
     </div>
   );
 }
@@ -699,11 +709,16 @@ function Booth({
 function VideoCard({
   video,
   isNew,
+  online,
+  canKeep,
   gone,
   again,
 }: {
   video: Saved;
   isNew?: boolean;
+  /** There is a copy online already. */
+  online: boolean;
+  canKeep: boolean;
   gone: () => void;
   again?: () => void;
 }) {
@@ -726,7 +741,9 @@ function VideoCard({
   const remove = async () => {
     const yes = await confirm({
       title: "Delete this video?",
-      body: "It is only on this device, so it cannot be brought back. Download it first if you may need it.",
+      body: online
+        ? "It goes from this device. The copy you keep online stays."
+        : "It is only on this device, so it cannot be brought back. Download it first if you may need it.",
       yes: "Delete video",
       danger: true,
     });
@@ -749,7 +766,12 @@ function VideoCard({
             {clock(video.seconds)}, {saySize(video.data.size)}, <Day at={video.createdAt} />
           </p>
         </div>
-        {isNew && <p>Watch it once. It is saved on this device and has not been sent anywhere.</p>}
+        {isNew && !online && <p>Watch it once. It is saved on this device and has not been sent anywhere.</p>}
+        {online && (
+          <p className="mut small">
+            <Cloud size={15} aria-hidden /> Kept online too
+          </p>
+        )}
         <div className="btns">
           <a className={`btn ${isNew ? "primary" : ""}`} href={url || undefined} download={name}>
             <Download size={17} aria-hidden /> Download
@@ -770,6 +792,7 @@ function VideoCard({
               <Share2 size={17} aria-hidden /> Share
             </button>
           )}
+          {canKeep && !online && <KeepOnline video={video} />}
           {again && (
             <button type="button" className="btn" onClick={again}>
               <RotateCcw size={17} aria-hidden /> Record again

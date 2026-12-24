@@ -1,5 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Page, PASS_DAYS, type PassDays, type PaymentStatus, SettleInput, type SettleState } from "@dosinex/recall";
+import {
+  type Page,
+  PASS_DAYS,
+  type PassDays,
+  type PaymentStatus,
+  SettleInput,
+  type SettleState,
+} from "@dosinex/recall";
 import {
   AccessInput,
   AI_TASKS,
@@ -25,6 +32,7 @@ import { PassesService } from "../passes/passes.service.js";
 import { notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
 import { readSettings, SettingsService } from "../settings.js";
+import { VideosService } from "../videos/videos.service.js";
 
 const TODAY = "(now() at time zone 'utc')::date";
 const when = (v: unknown) => (v ? iso(v) : null);
@@ -54,6 +62,7 @@ export class AdminService {
     @Inject(Providers) private readonly providers: Providers,
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(PassesService) private readonly passes: PassesService,
+    @Inject(VideosService) private readonly videos: VideosService,
   ) {}
 
   async people(query: unknown): Promise<Page<RecallPerson>> {
@@ -88,9 +97,19 @@ export class AdminService {
   }
   private async detail(q: Q, id: string): Promise<RecallPersonDetail> {
     const r = await this.find(q, id);
-    const [n] = await q.query<{ items: number; cues: number; failed: boolean; cost: number; pass: unknown }>(
+    const [n] = await q.query<{
+      items: number;
+      cues: number;
+      videos: number;
+      bytes: number;
+      failed: boolean;
+      cost: number;
+      pass: unknown;
+    }>(
       `select (select count(*)::int from items where account_id = $1 and state <> 'removed') as items,
               (select count(*)::int from cues where account_id = $1) as cues,
+              (select count(*)::int from videos where account_id = $1 and state = 'kept') as videos,
+              (select coalesce(sum(bytes), 0)::float8 from videos where account_id = $1 and state = 'kept') as bytes,
               exists (select 1 from imports where account_id = $1 and status = 'failed') as failed,
               (select max(ends_at) from passes where account_id = $1 and status = 'paid' and ends_at > now()) as pass,
               (select coalesce(sum(cost_micros), 0)::float8 from ai_days
@@ -107,6 +126,7 @@ export class AdminService {
       joined: r.account_id !== null,
       memoryItems: n!.items,
       cueCards: n!.cues,
+      onlineVideos: { count: n!.videos, bytes: Number(n!.bytes) },
       sortingFailed: n!.failed,
       passEndsAt: when(n!.pass),
       costThisMonth: Number(n!.cost),
@@ -168,6 +188,17 @@ export class AdminService {
     });
   }
 
+  /** Deletes every video they keep online. Copies on their own devices are not touched. */
+  async clearVideos(id: string): Promise<RecallPersonDetail> {
+    const after = await this.db.system(async (q) => {
+      const { account_id } = await this.find(q, id);
+      await q.query("delete from videos where account_id = $1", [account_id ?? null]);
+      return this.detail(q, id);
+    });
+    this.videos.tidySoon();
+    return after;
+  }
+
   readSettings(): Promise<SavedSettings> {
     return this.settings.read();
   }
@@ -210,12 +241,21 @@ export class AdminService {
       const status = await q.query<{ status: PersonStatus; n: number }>(
         "select status, count(*)::int as n from people group by status",
       );
-      const [one] = await q.query<{ active: number; today: string; ai: unknown; cvs: unknown }>(
+      const [one] = await q.query<{
+        active: number;
+        today: string;
+        ai: unknown;
+        cvs: unknown;
+        videos: number;
+        bytes: number;
+      }>(
         `select (select count(distinct x.account_id)::int from (
                    select account_id, created_at from answers union all select account_id, created_at from practices) x
                    ${real} where ${at} > ${TODAY} - $1::int) as active,
                 ${TODAY}::text as today,
                 (select max(last_at) from ai_days) as ai,
+                (select count(*)::int from videos where state = 'kept') as videos,
+                (select coalesce(sum(bytes), 0)::float8 from videos where state = 'kept') as bytes,
                 (select max(x.synced_at) from shares x ${real}) as cvs`,
         [days],
       );
@@ -254,6 +294,11 @@ export class AdminService {
         sortingFailed: failed.map(who),
         claude: { state: claude.state, lastAt: when(one!.ai) },
         cvs: { on: settings.features.cvs, lastAt: when(one!.cvs) },
+        storage: {
+          ready: this.providers.videos({ isDemo: false }) !== null,
+          videos: one!.videos,
+          bytes: Number(one!.bytes),
+        },
       };
     });
   }

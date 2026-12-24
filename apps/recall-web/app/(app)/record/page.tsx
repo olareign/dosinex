@@ -1,4 +1,4 @@
-import type { Item, Page } from "@dosinex/recall";
+import type { Item, OnlineVideos, Page } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Recorder } from "@/components/recorder";
@@ -9,17 +9,28 @@ export const metadata: Metadata = { title: "Record a video" };
 export default async function RecordPage() {
   const me = await requirePerson();
   const open = me.features.recorder && me.plan.access !== "free";
+  // Online copies stay reachable after a pass ends or keeping new ones is paused.
+  const online = me.isDemo ? { items: [], most: 0 } : await load<OnlineVideos>("/v1/videos");
   const stories = open ? (await load<Page<Item>>("/v1/memory/items?state=kept&kind=story&pageSize=50")).items : [];
   return (
     <>
       <div className="head">
         <h1>Record a video</h1>
-        <p className="mut">Your script sits by the camera and moves as you speak. The video stays on this device.</p>
+        <p className="mut">
+          Your script sits by the camera and moves as you speak. The video stays on this device
+          {me.online
+            ? ", and you can keep a private copy online."
+            : me.isDemo
+              ? ". With your own account you can also keep a private copy online."
+              : "."}
+        </p>
       </div>
       <Recorder
         owner={me.id}
         demo={me.isDemo}
         open={open}
+        online={online}
+        canKeep={me.online && me.plan.access !== "free"}
         stories={stories.map((s) => ({ id: s.id, title: s.title, body: s.body }))}
       >
         {me.features.recorder ? (

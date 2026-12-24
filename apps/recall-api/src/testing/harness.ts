@@ -6,6 +6,7 @@ import { Database } from "../database/database.js";
 import type { DosinexPort, PaySaid } from "../dosinex/dosinex.port.js";
 import type { Brain } from "../brain/brain.js";
 import { SortWorker } from "../memory/sort-worker.js";
+import type { VideoStore } from "../videos/store.js";
 import type { Voice } from "../voice/voice.port.js";
 
 export const SECRETS = { web: "w".repeat(40), shared: "d".repeat(40) };
@@ -54,7 +55,9 @@ export class StubDosinex implements DosinexPort {
   }
   async payCheck(reference: string) {
     this.up();
-    return this.said[reference] ?? { status: "other" as const, amountKobo: 0, currency: "NGN", reference, providerId: "" };
+    return (
+      this.said[reference] ?? { status: "other" as const, amountKobo: 0, currency: "NGN", reference, providerId: "" }
+    );
   }
   reads: string[] = [];
   private up() {
@@ -79,7 +82,7 @@ export class StubDosinex implements DosinexPort {
 export type Harness = Awaited<ReturnType<typeof startApp>>;
 
 export async function startApp(
-  over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort; voice?: Voice } = {},
+  over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort; voice?: Voice; videos?: VideoStore } = {},
 ) {
   const app: INestApplication = await createApp(
     {
@@ -93,9 +96,11 @@ export async function startApp(
       RATE_LIMIT: "100000",
       ...over.env,
     },
-    { brain: over.brain, dosinex: over.dosinex, voice: over.voice },
+    { brain: over.brain, dosinex: over.dosinex, voice: over.voice, videos: over.videos },
   );
   await app.listen(0, "127.0.0.1");
+  // A test that is busy for a few seconds would otherwise reuse a connection the server has just closed.
+  app.getHttpServer().keepAliveTimeout = 120_000;
   const base = (await app.getUrl()).replace("[::1]", "127.0.0.1");
 
   const call = async (method: string, path: string, body: unknown, headers: Record<string, string>) => {

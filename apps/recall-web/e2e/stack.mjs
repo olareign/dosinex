@@ -50,6 +50,8 @@ SILENCE.writeUInt32LE(1600, 40);
 // Dosinex: signs in whoever the test says (/as, or a "visitor" cookie when tests run side by side), then answers Recall's questions about their CVs.
 let visitor = "ada@example.com";
 const paid = new Map();
+// Private storage: keeps files in memory, and takes only what the signed address was made for.
+const files = new Map();
 const passwords = new Map([["gina@example.com", "correct horse"]]);
 createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
@@ -58,6 +60,34 @@ createServer((req, res) => {
   if (url.pathname === "/as") {
     visitor = url.searchParams.get("email");
     return json(200, {});
+  }
+  if (url.pathname.startsWith("/bucket/")) {
+    res.setHeader("Access-Control-Allow-Origin", `http://localhost:${WEB}`);
+    res.setHeader("Access-Control-Allow-Headers", "content-type");
+    res.setHeader("Access-Control-Allow-Methods", "PUT, GET");
+    if (req.method === "OPTIONS") return res.writeHead(204).end();
+    if (!url.searchParams.get("X-Amz-Signature") && !req.headers.authorization) return res.writeHead(403).end();
+    if (req.method === "PUT") {
+      const parts = [];
+      req.on("data", (d) => parts.push(d));
+      return req.on("end", () => {
+        files.set(url.pathname, { type: req.headers["content-type"], data: Buffer.concat(parts) });
+        res.writeHead(200).end();
+      });
+    }
+    if (req.method === "DELETE") {
+      files.delete(url.pathname);
+      return res.writeHead(204).end();
+    }
+    const file = files.get(url.pathname);
+    if (!file) return res.writeHead(404).end();
+    const saveAs = url.searchParams.get("response-content-disposition");
+    res.writeHead(200, {
+      "Content-Type": file.type,
+      "Content-Length": file.data.length,
+      ...(saveAs && { "Content-Disposition": saveAs }),
+    });
+    return res.end(req.method === "HEAD" ? undefined : file.data);
   }
   if (url.pathname === "/api/recall/open") {
     const token = signToken({
@@ -132,6 +162,10 @@ const running = [
     DEMO_ENABLED: "true",
     ELEVENLABS_API_KEY: "test-voice-key",
     ELEVENLABS_API_URL: `http://localhost:${DOSINEX}`,
+    R2_ENDPOINT: `http://localhost:${DOSINEX}`,
+    R2_BUCKET: "bucket",
+    R2_ACCESS_KEY_ID: "test-id",
+    R2_SECRET_ACCESS_KEY: "test-secret",
     RATE_LIMIT: "100000",
   }),
 ];

@@ -291,7 +291,8 @@ How it is built:
 
 | ID | Rule that must always hold |
 | --- | --- |
-| RCL-12 | A recording never leaves the device unless the person saves or shares it |
+| RCL-12 | A recording never leaves the device unless the person keeps it online or shares it, one video at a time |
+| RCL-18 | An online video opens only for the person who recorded it. Admins see how many there are and how big, never the video or its name. Deleting it, or closing the account, deletes the file |
 | RCL-13 | The script never appears in the video, and losing voice following never stops a recording |
 
 ### The only changes to existing code

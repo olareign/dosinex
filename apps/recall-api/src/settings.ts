@@ -33,6 +33,7 @@ const CLOSED: Record<
   practice: "New practices are paused for now. Your old ones are still here to read.",
   live: "Live calls are paused for now. Your old remarks are still here to read.",
   cues: "New cue cards are paused for now. The ones you saved are still here.",
+  online: "Keeping videos online is paused for now. Your video is still on this device.",
   cvs: "Bringing CVs from Dosinex is paused for now. You can upload a CV file instead.",
 };
 /** Refuses politely when an admin has switched this off. The demo always shows the whole product. */

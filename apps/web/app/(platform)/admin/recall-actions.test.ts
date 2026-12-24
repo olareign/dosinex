@@ -61,6 +61,7 @@ describe("who may change Recall", () => {
   const can_: [string, () => Promise<unknown>, AdminRole[]][] = [
     ["give access", () => actions.inviteToRecallAction("new@example.test"), ["owner", "manager"]],
     ["remove access", () => actions.recallAccessAction(ID, "removed"), ["owner", "manager"]],
+    ["delete online videos", () => actions.recallClearVideosAction(ID), ["owner", "manager"]],
     ["sign out", () => actions.recallSignOutAction(ID), ["owner", "manager", "support"]],
     ["give back today's amount", () => actions.recallRefillAction(ID), ["owner", "manager", "support"]],
     ["change settings", () => actions.saveRecallSettingsAction(cheaper, 3, "123456"), ["owner"]],

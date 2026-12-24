@@ -36,6 +36,9 @@ export class AdminController {
   @Post("people/:id/refill") @HttpCode(200) refill(@Param("id") id: string) {
     return this.admin.refill(readId(id));
   }
+  @Post("people/:id/videos/clear") @HttpCode(200) clearVideos(@Param("id") id: string) {
+    return this.admin.clearVideos(readId(id));
+  }
   @Get("income") income(@Query() query: unknown) {
     return this.admin.income(query);
   }

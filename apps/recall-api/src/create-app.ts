@@ -32,11 +32,19 @@ import { PracticeService } from "./practice/practice.service.js";
 import { ProblemFilter } from "./problem.js";
 import { Providers } from "./providers.js";
 import { SettingsService } from "./settings.js";
+import { R2Store, VIDEO_STORE, type VideoStore } from "./videos/store.js";
+import { VideosController } from "./videos/videos.controller.js";
+import { VideosService } from "./videos/videos.service.js";
 import { VoiceController } from "./voice/voice.controller.js";
 import { ElevenLabsVoice, VOICE, type Voice } from "./voice/voice.port.js";
 import { VoiceService } from "./voice/voice.service.js";
 
-type Overrides = { brain?: Brain | undefined; dosinex?: DosinexPort | undefined; voice?: Voice | undefined };
+type Overrides = {
+  brain?: Brain | undefined;
+  dosinex?: DosinexPort | undefined;
+  voice?: Voice | undefined;
+  videos?: VideoStore | undefined;
+};
 
 @Module({})
 class AppModule {
@@ -65,6 +73,7 @@ class AppModule {
         PracticeController,
         CallsController,
         VoiceController,
+        VideosController,
         CuesController,
         PassesController,
         AdminController,
@@ -81,6 +90,7 @@ class AppModule {
               ? new ElevenLabsVoice(env.ELEVENLABS_API_KEY, env.ELEVENLABS_VOICE_ID, env.ELEVENLABS_API_URL)
               : null),
         },
+        { provide: VIDEO_STORE, useValue: over.videos ?? R2Store.from(env) },
         { provide: DOSINEX, useValue: over.dosinex ?? new HttpDosinex(env.DOSINEX_API_URL, env.DOSINEX_SHARED_SECRET) },
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateGuard },
@@ -97,6 +107,7 @@ class AppModule {
         PracticeService,
         CallsService,
         VoiceService,
+        VideosService,
         PassesService,
         DemoService,
       ],

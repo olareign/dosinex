@@ -3,7 +3,7 @@ import { can } from "@dosinex/shared";
 import Link from "next/link";
 import { Avatar } from "@/components/admin/Avatar";
 import { BarChart } from "@/components/admin/recall/BarChart";
-import { capUse, count, dollars, RANGE_LABEL, sum } from "@/components/admin/recall/figures";
+import { capUse, count, dollars, RANGE_LABEL, storage, sum } from "@/components/admin/recall/figures";
 import { Change, Head, Kpis, Panel, RangeSwitch, RecallAway } from "@/components/admin/recall/parts";
 import { recallRange, type SearchParams } from "@/lib/admin-query";
 import { requireAdmin } from "@/lib/admin-session";
@@ -133,6 +133,21 @@ export default async function RecallUsage({ searchParams }: { searchParams: Prom
           })}
         </Panel>
       </div>
+      <section className="ad-card" aria-labelledby="videos-h">
+        <h2 id="videos-h">Videos kept online</h2>
+        <p className="ad-hint">
+          {s.storage.ready
+            ? `${count(s.storage.videos)} ${s.storage.videos === 1 ? "video uses" : "videos use"} ${storage(s.storage.bytes)} of storage.`
+            : "Video storage is not connected yet, so videos stay on people’s own devices."}
+        </p>
+        {can(admin.role, "recall.manage") && (
+          <div className="ad-inline">
+            <Link href="/admin/recall/settings#videos" className="sp-btn sp-btn--sm">
+              Change how many a person may keep
+            </Link>
+          </div>
+        )}
+      </section>
       <section className="ad-card" aria-labelledby="cap-h">
         <h2 id="cap-h">Monthly limit</h2>
         <div className="adr-meter" data-tone={cap.tone} aria-hidden="true">

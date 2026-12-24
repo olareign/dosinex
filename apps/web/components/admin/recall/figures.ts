@@ -19,6 +19,11 @@ export function dollars(micros: number, cents = true): string {
   if (cents && d > 0 && d < 0.01) return "under $0.01";
   return `$${d.toLocaleString("en", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`;
 }
+/** "0 MB", "under 1 MB", "340 MB", "2.4 GB". */
+export function storage(bytes: number): string {
+  if (bytes > 0 && bytes < 1_000_000) return "under 1 MB";
+  return bytes < 1_000_000_000 ? `${Math.round(bytes / 1_000_000)} MB` : `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+}
 /** "₦4,500", "₦25k", "₦1.2m": short enough for an axis. */
 export function shortNaira(naira: number): string {
   const short = (n: number, end: string) => `₦${Number(n.toFixed(1))}${end}`;

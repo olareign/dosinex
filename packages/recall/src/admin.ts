@@ -24,6 +24,7 @@ export const RECALL_FEATURES = [
   "cvs",
   "speaking",
   "recorder",
+  "online",
   "demo",
   "passes",
 ] as const;
@@ -36,6 +37,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
   recorder: { label: "Video recorder", off: "People can open saved videos but not record one" },
+  online: { label: "Keeping videos online", off: "Online copies stay and can be opened, and no new ones are kept" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
   passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
 };
@@ -81,10 +83,13 @@ export const RecallSettings = z.object({
     cvs: z.boolean(),
     speaking: z.boolean(),
     recorder: z.boolean().default(true),
+    online: z.boolean().default(true),
     demo: z.boolean(),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
   }),
+  /** How many videos one person may keep online at a time. */
+  onlineVideos: whole(1, 200).default(20),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
     .number({ error: "Use an amount from $1 to $10,000" })
@@ -112,9 +117,11 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     cvs: true,
     speaking: true,
     recorder: true,
+    online: true,
     demo: true,
     passes: false,
   },
+  onlineVideos: 20,
   monthlyCapCents: 2000,
 };
 
@@ -133,6 +140,7 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
   });
   add("Naira to one dollar", a.nairaPerDollar.toLocaleString("en"), b.nairaPerDollar.toLocaleString("en"));
   for (const k of LIMIT_KEYS) add(`${LIMIT_LABEL[k]} a day`, String(a.limits[k]), String(b.limits[k]));
+  add("Online videos for each person", String(a.onlineVideos), String(b.onlineVideos));
   for (const f of RECALL_FEATURES)
     add(RECALL_FEATURE_LABEL[f].label, a.features[f] ? "on" : "off", b.features[f] ? "on" : "off");
   add("Monthly Claude limit", `$${money(a.monthlyCapCents)}`, `$${money(b.monthlyCapCents)}`);
@@ -177,6 +185,8 @@ export type RecallPersonDetail = RecallPerson & {
   joined: boolean;
   memoryItems: number;
   cueCards: number;
+  /** Videos they keep online. Admins see how many and how big, never the videos or their names. */
+  onlineVideos: { count: number; bytes: number };
   usedToday: Record<LimitKey, number>;
   limits: Record<LimitKey, number>;
   /** Millionths of a dollar. */
@@ -221,6 +231,8 @@ export type RecallSummary = {
   sortingFailed: { id: string; name: string; email: string }[];
   claude: { state: "on" | "off" | "limit" | "no_key"; lastAt: string | null };
   cvs: { on: boolean; lastAt: string | null };
+  /** Everyone's online videos together. `ready` is false until storage is connected. */
+  storage: { ready: boolean; videos: number; bytes: number };
 };
 
 // ── Passes sold ─────────────────────────────────────────────────────────────

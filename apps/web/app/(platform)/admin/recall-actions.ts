@@ -90,6 +90,20 @@ export async function recallRefillAction(id: unknown): Promise<AdminResult> {
   });
 }
 
+/** For when someone asks for their videos to be removed, or storage has to be freed. It cannot be undone. */
+export async function recallClearVideosAction(id: unknown): Promise<AdminResult> {
+  const person = PersonId.safeParse(id);
+  if (!person.success) return INVALID;
+  return change("recall.access", async (api) => {
+    const p = await api.clearVideos(person.data);
+    return {
+      message: "Their online videos are deleted.",
+      detail: "Deleted someone’s online Recall videos",
+      target: p.email,
+    };
+  });
+}
+
 /** Asks Paystack again about a pass that is still open. */
 export async function checkPassAction(reference: unknown): Promise<AdminResult> {
   const input = SettleInput.safeParse({ reference });

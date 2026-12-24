@@ -312,6 +312,8 @@ export type Me = {
   ai: boolean;
   /** Speech is turned into words online and questions are read in a natural voice. Otherwise both happen on the device. */
   voice: boolean;
+  /** A video can be kept online too. Always false in the demo, which keeps everything on the device. */
+  online: boolean;
   plan: PlanNow;
   /** What is switched on right now. The API refuses the rest. */
   features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean; recorder: boolean };

@@ -12,6 +12,10 @@ import type {
   ImportRecord,
   ImportResult,
   Item,
+  KeepVideoInput,
+  KeepVideoStart,
+  OnlineVideo,
+  OpenVideo,
   PlanCallInput,
   Practice,
   ScriptText,
@@ -146,6 +150,22 @@ export async function readScriptFile(form: FormData): Promise<Result<ScriptText>
     return { ok: false, code: "CHECK_FILE", message: "That file is bigger than 3 MB. Send a smaller one." };
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
   return run(() => post("/v1/scripts/file", { name: file.name, data }), false);
+}
+
+// ── Videos kept online ──────────────────────────────────────────────────────
+// The file itself goes straight from the browser to storage: only its address passes through here.
+
+export async function startKeeping(input: KeepVideoInput): Promise<Result<KeepVideoStart>> {
+  return run(() => post("/v1/videos", input), false);
+}
+export async function finishKeeping(videoId: string): Promise<Result<OnlineVideo>> {
+  return run(() => post(`/v1/videos/${id(videoId)}/arrived`));
+}
+export async function openOnlineVideo(videoId: string): Promise<Result<OpenVideo>> {
+  return run(() => api(`/v1/videos/${id(videoId)}/open`), false);
+}
+export async function deleteOnlineVideo(videoId: string): Promise<Result<void>> {
+  return run(() => api(`/v1/videos/${id(videoId)}`, { method: "DELETE" }));
 }
 export async function sendFile(form: FormData): Promise<Result<ImportResult>> {
   const file = form.get("file");

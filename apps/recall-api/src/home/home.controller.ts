@@ -33,6 +33,7 @@ export class HomeController {
       isDemo: me.isDemo,
       ai: (await this.providers.brain(me)).writer === "ai",
       voice: (await this.providers.voice(me)) !== null,
+      online: features.online && this.providers.videos(me) !== null,
       features: {
         practice: features.practice,
         live: features.live,

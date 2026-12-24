@@ -87,13 +87,13 @@ export function CloseAccount({ isDemo, owner }: { isDemo: boolean; owner: string
         if (
           await confirm({
             title: isDemo ? "Delete this demo?" : "Delete your Recall account?",
-            body: "Your memory, practices, answers, cues and the videos saved in this browser go for good. Your Dosinex account does not change.",
+            body: "Your memory, practices, answers and cues go for good, with your videos in this browser and online. Your Dosinex account does not change.",
             yes: "Delete everything",
             danger: true,
           })
         )
           run(async () => {
-            // Videos live only in this browser, so they go from here.
+            // The ones in this browser can only go from here. Recall deletes the online ones.
             await removeVideos(owner).catch(() => undefined);
             return deleteAccount();
           });

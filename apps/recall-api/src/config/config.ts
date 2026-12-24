@@ -52,10 +52,20 @@ export const envSchema = z
       .regex(/^[A-Za-z0-9]{10,40}$/, "ELEVENLABS_VOICE_ID must be the id of a voice")
       .default("JBFqnCBsd6RMkjVDRZzb"),
     ELEVENLABS_API_URL: z.url().default("https://api.elevenlabs.io"),
+    /** Private storage for videos people keep online (Cloudflare R2). All four, or none: then videos stay on the device. */
+    R2_ENDPOINT: z.url().optional(),
+    R2_BUCKET: z.string().trim().min(3).optional(),
+    R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
     /** Requests a minute for one session. */
     RATE_LIMIT: z.coerce.number().int().min(1).default(120),
   })
   .superRefine((env, ctx) => {
+    const storage = ["R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] as const;
+    const missing = storage.filter((k) => !env[k]);
+    if (missing.length && missing.length < storage.length)
+      for (const k of missing)
+        ctx.addIssue({ code: "custom", path: [k], message: "is missing; video storage needs all four R2 settings" });
     if (env.NODE_ENV === "production" && env.DATABASE_URL.startsWith("pglite:"))
       ctx.addIssue({
         code: "custom",

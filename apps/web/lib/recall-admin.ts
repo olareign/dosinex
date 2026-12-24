@@ -76,6 +76,8 @@ export const recallAdmin = (admin: { email: string }) => ({
     ask<RecallPersonDetail | { dismissed: true }>(admin, "POST", `people/${encodeURIComponent(id)}/access`, { to }),
   signOut: (id: string) => ask<{ ended: number }>(admin, "POST", `people/${encodeURIComponent(id)}/sign-out`, {}),
   refill: (id: string) => ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/refill`, {}),
+  clearVideos: (id: string) =>
+    ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/videos/clear`, {}),
   income: (days: Range) => ask<RecallIncome>(admin, "GET", `income?${query({ days })}`),
   payments: (q: { search?: string; status?: string; days?: number; page: number; pageSize: number }) =>
     ask<Page<RecallPayment>>(admin, "GET", `payments?${query(q)}`),

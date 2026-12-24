@@ -28,6 +28,7 @@ const toDraft = (s: RecallSettings): Draft => ({
     ),
     ...Object.fromEntries(LIMIT_KEYS.map((k) => [`limits.${k}`, String(s.limits[k])])),
     nairaPerDollar: String(s.nairaPerDollar),
+    onlineVideos: String(s.onlineVideos),
     monthlyCapCents: String(s.monthlyCapCents / 100),
   },
 });
@@ -48,6 +49,7 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
     })),
     limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, toNumber(d.text[`limits.${k}`])])),
     nairaPerDollar: toNumber(d.text.nairaPerDollar),
+    onlineVideos: toNumber(d.text.onlineVideos),
     monthlyCapCents: small(d.text.monthlyCapCents),
   });
 
@@ -169,6 +171,14 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
           <h2>Daily limits for each person</h2>
           <p className="ad-note">A limit stops new use until tomorrow. Nothing saved is removed.</p>
           <div className="adr-four">{LIMIT_KEYS.map((k) => field(`limits.${k}`, LIMIT_LABEL[k]))}</div>
+        </section>
+
+        <section className="ad-card" id="videos">
+          <h2>Videos kept online</h2>
+          <p className="ad-note">
+            How many one person may keep at a time. A lower number deletes nothing. It only stops new ones.
+          </p>
+          <div className="adr-short">{field("onlineVideos", "Online videos for each person")}</div>
         </section>
 
         <section className="ad-card" id="cap">
