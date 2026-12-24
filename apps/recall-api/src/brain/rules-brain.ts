@@ -179,27 +179,31 @@ const overlap = (a: string, b: string) => {
   return wa.size ? [...wa].filter((w) => wb.has(w)).length / wa.size : 1;
 };
 
-const CHANGE: Record<Part, { title: string; detail: string; follow: string }> = {
+const CHANGE: Record<Part, { title: string; detail: string; follow: string; say: string }> = {
   did: {
     title: "Say what you did yourself",
     detail:
       "Start a sentence with “I” and the action you took. The listener wants to know your part, not only the team's.",
     follow: "Which part of that did you do yourself?",
+    say: "My own part was [what you did yourself]. I chose to do it that way because [your reason]. The rest of the team took care of [their part], and I kept them told by [how you did it].",
   },
   result: {
     title: "Finish with the result",
     detail: "Add one line on what happened in the end. A number helps if you have one.",
     follow: "What was the result, and how did you know it had worked?",
+    say: "In the end, [what changed]. I knew it had worked because [what you saw or measured]. The people who felt the difference most were [who], and it has stayed that way since [when].",
   },
   problem: {
     title: "Say what was wrong first",
     detail: "One short sentence on the problem helps the rest make sense.",
     follow: "What was the problem you were trying to solve?",
+    say: "The problem was [what was going wrong]. It mattered because [who it hurt, or what it cost]. We found out about it when [how it came up], and it could not wait because [why].",
   },
   after: {
     title: "Add what you learned",
     detail: "End with what you changed afterwards. It shows you got better because of it.",
     follow: "What would you do differently next time?",
+    say: "Next time I would [the one thing you would change], and I would do it sooner. What this taught me is [what you learned]. Since then, I start work like this by [the habit you keep].",
   },
 };
 
@@ -227,8 +231,6 @@ const SORTS: { asked: RegExp; item: RegExp }[] = [
 ];
 
 const APPROACH = ["What you would check first", "The steps you would take, in order", "How you would know it worked"];
-/** Opens an answer to "tell me about a time" when their memory has no such time. True whether or not they had one. */
-const HONEST = "I would rather not make up a story, so let me tell you how I would handle it. ";
 const about = (i: KnownItem, n: number): string => {
   const at = i.organisation ? ` at ${i.organisation}` : "";
   if (i.kind === "story")
@@ -288,7 +290,7 @@ export class RulesBrain implements Brain {
       .map((t) =>
         open(
           `The job mentions ${t}. How would you approach work that uses it?`,
-          `${items.length ? `I have not used ${t} in my work yet, so I would be open about that. ` : ""}I would start with how the team uses ${t} today and what usually goes wrong with it. Then I would take one small, real task, ask for an early review, and write down what I learn. I would know I was ready when I could change something on my own and explain why it is safe.`,
+          `I would start with how the team uses ${t} today and what usually goes wrong with it. Then I would take one small, real task, ask for an early review, and write down what I learn. I would know I was ready when I could change something on my own and explain why it is safe.`,
           [`How the team uses ${t} today`, "One small task, reviewed early", "How you would know you were ready"],
         ),
       );
@@ -331,17 +333,17 @@ export class RulesBrain implements Brain {
         : [
             open(
               "Tell me about a time you disagreed with someone at work.",
-              `${HONEST}I would ask what they are worried about before I say what I think, and repeat it back so they know I heard it. Then I would bring the facts we both trust, and suggest a small test if we still do not agree. Once it is decided, I would back the decision fully.`,
+              `I would ask what they are worried about before I say what I think, and repeat it back so they know I heard it. Then I would bring the facts we both trust, and suggest a small test if we still do not agree. Once it is decided, I would back the decision fully.`,
               ["Hear their worry first", "Facts you both trust, or a small test", "Back the decision once it is made"],
             ),
             open(
               "Tell me about something that did not go to plan.",
-              `${HONEST}I would tell the people who depend on it early, with what I know and when I will know more. Then I would cut the work down to the part that matters most and finish that. Afterwards I would look at what we missed at the start, and change how we plan the next one.`,
+              `I would tell the people who depend on it early, with what I know and when I will know more. Then I would cut the work down to the part that matters most and finish that. Afterwards I would look at what we missed at the start, and change how we plan the next one.`,
               ["Tell people early", "Save the part that matters most", "Change how the next one is planned"],
             ),
             open(
               "Tell me about a time you had to learn something quickly.",
-              `${HONEST}I would pick the one task I need it for and learn only what that task needs. I would find someone who knows it well, show them my first try, and ask what they would do differently. Then I would do it a second time on my own to be sure it stuck.`,
+              `I would pick the one task I need it for and learn only what that task needs. I would find someone who knows it well, show them my first try, and ask what they would do differently. Then I would do it a second time on my own to be sure it stuck.`,
               ["Learn for one real task", "Show a first try to someone who knows", "Do it again on your own"],
             ),
           ]),
@@ -361,12 +363,12 @@ export class RulesBrain implements Brain {
       ),
       open(
         "Tell me about a time you helped someone else do better work.",
-        `${HONEST}I would ask them to walk me through how they do it now, because the hard part is often not where I expect it. Then I would work on one real piece with them and let them hold the pen. After that I would step back, and look in again a week later.`,
+        `I would ask them to walk me through how they do it now, because the hard part is often not where I expect it. Then I would work on one real piece with them and let them hold the pen. After that I would step back, and look in again a week later.`,
         ["Ask how they do it now", "One real piece together, in their hands", "Step back, then look in again"],
       ),
       open(
         "What feedback have you had that changed how you work?",
-        `${HONEST}I would ask for one example, so I know exactly what to change. Then I would pick one thing to do differently and tell the person I am trying it. A few weeks later I would ask them whether they can see the difference.`,
+        `I would ask for one example, so I know exactly what to change. Then I would pick one thing to do differently and tell the person I am trying it. A few weeks later I would ask them whether they can see the difference.`,
         ["Ask for one example", "Change one thing, and say so", "Ask later whether it shows"],
       ),
     ];
@@ -417,6 +419,7 @@ export class RulesBrain implements Brain {
       leftOut,
       strongest,
       followUp: first ? CHANGE[first].follow : null,
+      followUpSay: first ? CHANGE[first].say : "",
     };
   }
 
@@ -479,7 +482,7 @@ export class RulesBrain implements Brain {
         basis: "none",
         item: null,
         points: APPROACH,
-        say: "That one is new to me, so let me tell you how I would go about it. First I would find out what a good result looks like and who depends on it. Then I would take the smallest useful step, check it with someone who knows the subject, and go on from there.",
+        say: "First I would find out what a good result looks like and who depends on it. Then I would take the smallest useful step, check it with someone who knows the subject, and go on from there.",
       };
     const cards = await this.cues(best.i.title, best.i.body);
     return {

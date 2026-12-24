@@ -73,7 +73,7 @@ test("a question outside their memory keeps its tag and comes with an answer to 
   const card = page.locator(".sideby");
   await expect(card.getByText("One way to say it")).toBeVisible();
   expect((await card.locator(".better p").last().textContent())!.length).toBeGreaterThan(80);
-  await expect(card).not.toContainText("Say honestly");
+  await expect(card).not.toContainText(/Say honestly|have not done|new to me/);
   const points = card.locator("ul.bullets");
   await expect(points.locator("li")).not.toHaveCount(0);
   expect(await points.evaluate((el) => getComputedStyle(el).listStyleType)).toBe("disc");

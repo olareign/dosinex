@@ -160,7 +160,7 @@ export class PracticeService {
       );
       if (!p) throw notFound("That practice");
       const questions = await q.query(
-        `select q.id, q.text, q.follows_id, q.approach, q.say, i.id as item_id, i.title as item_title
+        `select q.id, q.text, q.follows_id, q.approach, q.say, i.id as item_id, i.title as item_title, i.body as item_body
          from questions q left join items i on i.id = q.item_id and i.state = 'kept' where q.practice_id = $1 and q.account_id = $2 order by q.position`,
         [id, me.id],
       );
@@ -183,7 +183,8 @@ export class PracticeService {
           followUp: r.follows_id !== null,
           item: r.item_id ? { id: r.item_id as string, title: r.item_title as string } : null,
           approach: r.approach as string[],
-          say: r.say as string,
+          // A follow-up has words of its own. Any other question about a kept item is answered by that item.
+          say: (r.say as string) || ((r.item_body as string | null) ?? ""),
           answers: answers
             .filter((a) => a.question_id === r.id)
             .map((a): Answer => ({
@@ -255,7 +256,7 @@ export class PracticeService {
           onPart,
         ),
       );
-      const { followUp, ...feedback } = result;
+      const { followUp, followUpSay, ...feedback } = result;
       await this.db.as(me.id, async (q) => {
         await this.question(q, me, questionId, true);
         await q.query(
@@ -267,8 +268,8 @@ export class PracticeService {
         // One follow-up a question, like a person would ask; never a follow-up to a follow-up.
         if (followUp && !question.follows_id)
           await q.query(
-            "insert into questions (account_id, practice_id, follows_id, position, text, item_id) values ($1, $2, $3, $4::numeric + 0.5, $5, $6) on conflict (follows_id) do nothing",
-            [me.id, question.practice_id, questionId, question.position, followUp, item?.id ?? null],
+            "insert into questions (account_id, practice_id, follows_id, position, text, item_id, say) values ($1, $2, $3, $4::numeric + 0.5, $5, $6, $7) on conflict (follows_id) do nothing",
+            [me.id, question.practice_id, questionId, question.position, followUp, item?.id ?? null, followUpSay],
           );
       });
       return this.get(me, question.practice_id);

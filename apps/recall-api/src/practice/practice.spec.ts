@@ -56,7 +56,12 @@ describe("setting up a practice", () => {
     // Words to say, not advice, and nothing the person did.
     expect(outside.every((q) => q.say.length > 80 && !/say (honestly|plainly)/i.test(q.say + q.approach))).toBe(true);
     expect(outside.some((q) => DID.test(q.say))).toBe(false);
-    expect(questions.filter((q) => q.item).every((q) => q.approach.length === 0 && q.say === "")).toBe(true);
+    // It answers. It never opens with what the person has not done.
+    expect(outside.some((q) => /have not|haven.t|never done|new to me|make up/i.test(q.say))).toBe(false);
+    // A question about something they kept comes with their own words.
+    const own = questions.find((q) => q.item?.title === "The night payouts ran twice")!;
+    expect(own.approach).toEqual([]);
+    expect(own.say).toContain("queue");
     expect(new Set(questions.map((q) => q.text)).size).toBe(8);
   });
   it("hands the speech engine the words to listen for", async () => {
@@ -130,6 +135,8 @@ describe("answering", () => {
     const after = (await answer(p, "We had a problem with the queue and the team fixed it.")).body;
     expect(after.questions.filter((q) => q.followUp)).toHaveLength(1);
     expect(after.questions[1]?.followUp).toBe(true);
+    // A follow-up has an answer too, with gaps where only the person knows.
+    expect(after.questions[1]?.say).toMatch(/\[.+\]/);
     expect(after.questions[0]!.answers.map((a) => a.attempt)).toEqual([1, 2]);
   });
   it("records one answer when it is sent twice", async () => {

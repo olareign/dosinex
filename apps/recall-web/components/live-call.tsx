@@ -25,8 +25,8 @@ import { Remarks } from "./remarks";
 import { Field, Spinner, useJob } from "./ui";
 
 const SAID: Record<Speaker, string> = { them: "Other side", me: "You", room: "Heard" };
-/** People pause in the middle of a question. Help waits this long for the rest of it. */
-const SETTLE = 900;
+/** Listening already waits until they have finished. This only joins lines that arrive together. */
+const SETTLE = 300;
 const BEAT = 30_000;
 
 export function LiveCall({ first, voice }: { first: Call; voice: boolean }) {
@@ -372,7 +372,7 @@ function HelpCard({
       )}
       {help.say ? (
         <div className="better arrive">
-          <p className="mut small">One way to begin</p>
+          <p className="mut small">One way to say it</p>
           <p className="wrap">{help.say}</p>
         </div>
       ) : (

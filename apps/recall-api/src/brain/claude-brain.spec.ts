@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedbackInput, QuestionInput } from "./brain.js";
 import { costMicros } from "./cost.js";
-import { ClaudeBrain, type ClaudeClient, finishedFields } from "./claude-brain.js";
+import { ClaudeBrain, type ClaudeClient, finishedFields, growingField } from "./claude-brain.js";
 import { checkCues, checkFeedback, checkSorted } from "./guard.js";
 
 const answer = (parsed_output: unknown, stop_reason = "end_turn") => ({ parsed_output, stop_reason });
@@ -39,6 +39,7 @@ const good = {
   leftOut: ["12 sellers were paid twice"],
   strongest: ["I stopped the queue"],
   followUp: "",
+  followUpSay: "",
 };
 
 describe("asking Claude", () => {
@@ -99,9 +100,9 @@ describe("asking Claude", () => {
       { text: "Two?", itemId: null, approach: ["Say what you would do"], say: "I would start small." },
     ]);
   });
-  it("drops words that would have the person claim something they did", async () => {
-    const say = async (words: string) => {
-      const b = brain(answer({ questions: [{ text: "Kafka?", itemId: "", approach: ["Order"], say: words }] }));
+  it("drops only the sentences that claim something they did, never the whole answer", async () => {
+    const say = async (words: string, approach = ["Check the order", "Watch the lag"]) => {
+      const b = brain(answer({ questions: [{ text: "Kafka?", itemId: "", approach, say: words }] }));
       return (await b.brain.questions(ask))[0]!.say;
     };
     for (const claim of [
@@ -110,11 +111,14 @@ describe("asking Claude", () => {
       "I’ve worked with it a lot.",
       "In my last job we had one.",
       "When I was a lead, that came up.",
-      "It would make things 40% faster.",
-    ])
-      expect(await say(claim)).toBe("");
-    const honest = "I have not used Kafka yet. I would read how the team uses it, then take one small task.";
-    expect(await say(honest)).toBe(honest);
+    ]) {
+      expect(await say(`${claim} I would check the order first.`)).toBe("I would check the order first.");
+      // Nothing left to say: the points become the answer, so the tag never stands alone.
+      expect(await say(claim)).toBe("Check the order. Watch the lag.");
+    }
+    const facts = "Kafka keeps messages for 7 days by default. I would aim for 99.9% and test it in Node.js first.";
+    expect(await say(facts)).toBe(facts);
+    expect(await say("I would start small.", ["I built one", "Start small"])).toBe("I would start small.");
   });
 });
 
@@ -129,6 +133,20 @@ describe("feedback while it is being written", () => {
       const seen = finishedFields(whole.slice(0, i));
       for (const [k, v] of Object.entries(seen)) expect(v).toEqual(JSON.parse(whole)[k]);
     }
+  });
+  it("shows whole points and whole sentences of what is still being written", () => {
+    const start = '{"question":"Why?","itemId":"","points":[';
+    expect(growingField(`${start}"One","Say \\"no\\"","Thr`)).toEqual({ points: ["One", 'Say "no"'] });
+    const say = `${start}"One"],"say":"`;
+    expect(growingField(`${say}I would sta`)).toEqual({});
+    expect(growingField(`${say}I would use Node.js at 99.9%. Then I`)).toEqual({
+      say: "I would use Node.js at 99.9%.",
+    });
+    expect(growingField(`${say}First one. Say \\"points\\": then. And`)).toEqual({
+      say: 'First one. Say "points": then.',
+    });
+    const all = `${say}First one. Second one."}`;
+    for (let i = 0; i <= all.length; i++) expect(() => growingField(all.slice(0, i))).not.toThrow();
   });
   it("hands over each finished piece once, already checked", async () => {
     const bad = { ...good, change: { title: "Say the result", detail: "Say it saved 40% at Stripe." } };

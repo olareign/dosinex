@@ -40,7 +40,8 @@ export class ElevenLabsVoice implements Voice {
       token,
       audio_format: "pcm_16000",
       language_code: "en",
-      commit_strategy: "vad",
+      // The service works out when someone has finished speaking, so help starts at once and not after a fixed silence.
+      commit_strategy: "turn_prediction",
       vad_silence_threshold_secs: "1.2",
     }).toString();
     return at.toString();
