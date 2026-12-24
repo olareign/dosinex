@@ -337,9 +337,13 @@ function Ask(p: {
           ) : q.item ? (
             <div className="stack tight">
               <h3>{q.item.title}</h3>
-              <p className="mut">
-                This question is about something you kept. Tell it in your own words, in this order:
-              </p>
+              {q.say && (
+                <div className="better">
+                  <p className="mut small">{q.followUp ? "One way to say it" : "From your memory"}</p>
+                  <p className="wrap">{q.say}</p>
+                </div>
+              )}
+              <p className="mut">Tell it in your own words, in this order:</p>
               <ol className="bullets">
                 {PARTS.map((x) => (
                   <li key={x}>{PART_LABEL[x]}</li>
@@ -353,18 +357,22 @@ function Ask(p: {
               </span>
               {q.approach.length > 0 || q.say ? (
                 <>
-                  <div className="better">
-                    <p className="mut small">One way to say it</p>
-                    <p className="wrap">
-                      {q.say || "I have not done that yet, so let me tell you how I would go about it."}
-                    </p>
-                  </div>
-                  <h3>Points to cover</h3>
-                  <ul className="bullets">
-                    {q.approach.map((a) => (
-                      <li key={a}>{a}</li>
-                    ))}
-                  </ul>
+                  {q.say && (
+                    <div className="better">
+                      <p className="mut small">One way to say it</p>
+                      <p className="wrap">{q.say}</p>
+                    </div>
+                  )}
+                  {q.approach.length > 0 && (
+                    <>
+                      <h3>Points to cover</h3>
+                      <ul className="bullets">
+                        {q.approach.map((a) => (
+                          <li key={a}>{a}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </>
               ) : (
                 <p className="mut">

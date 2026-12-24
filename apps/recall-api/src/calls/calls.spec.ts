@@ -249,13 +249,23 @@ describe("help is held to the person's own facts", () => {
   it("drops an invented number or name, and falls back on their own words", () => {
     const points = ["40 sellers paid twice", "Moved it to Kafka"];
     const r = checkHelp({ question: ASKED, itemId: item.id, points, say: "I saved 90%." }, ask);
-    expect(r.say).toBe("");
+    expect(r.say).toBe("The payout job restarted. I stopped the queue. 12 sellers were paid twice.");
     expect(r.points[0]).toBe("The payout job restarted.");
+    const half = checkHelp({ question: ASKED, itemId: item.id, points, say: "I stopped the queue. I saved 90%." }, ask);
+    expect(half.say).toBe("I stopped the queue.");
   });
   it("never says the person did something their memory does not have", () => {
     const points = ["I built three of them", "Say it is new to you"];
     const r = checkHelp({ question: "Have you used Kafka?", itemId: "made-up", points, say: "I led it." }, ask);
-    expect(r).toMatchObject({ basis: "none", item: null, points: ["Say it is new to you"], say: "" });
+    expect(r).toMatchObject({
+      basis: "none",
+      item: null,
+      points: ["Say it is new to you"],
+      say: "Say it is new to you.",
+    });
+    const full = "Kafka keeps messages in order inside one partition. I would check the lag first.";
+    const say = `I led it. ${full}`;
+    expect(checkHelp({ question: "How does Kafka work?", itemId: "", points: [], say }, ask).say).toBe(full);
   });
   it("holds the remarks to what was said", () => {
     const r: Remarks = {
@@ -295,6 +305,8 @@ describe("Claude on a call", () => {
     await b.help(ask, (p) => parts.push(p));
     expect(parts[0]).toEqual({ question: ASKED, basis: "memory", item: { id: item.id, title: STORY } });
     expect(parts.at(-1)).toMatchObject({ points: ["Stopped the queue"] });
+    // Each reminder and sentence arrives by itself, once, and nothing stands in for what is still being written.
+    expect(new Set(parts.map((p) => JSON.stringify(p))).size).toBe(parts.length);
     expect(stream.mock.calls[0]![0].system[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(meter).toHaveBeenCalledWith("help", { input: 110, output: 5 });
   });

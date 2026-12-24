@@ -426,6 +426,8 @@ export class CallsService {
         return { had, call, items: had ? [] : await this.items(q, me) };
       });
       if (had) return toMoment(had);
+      const began = Date.now();
+      let first = 0;
       const { result, by } = await this.providers.think(me, (b) =>
         b.help(
           {
@@ -437,10 +439,17 @@ export class CallsService {
             lines: input.lines,
             asked: input.asked,
           },
-          onPart,
+          onPart &&
+            ((part) => {
+              first ||= Date.now() - began;
+              onPart(part);
+            }),
         ),
       );
       if (!result) return null;
+      // How long someone waited, and nothing about what was said.
+      if (by === "ai")
+        console.info(`[help] first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`);
       const [saved] = await this.db.as(me.id, async (q) => {
         await q.query(
           `insert into call_moments (account_id, call_id, request_key, question, item_id, basis, points, say, written_by)

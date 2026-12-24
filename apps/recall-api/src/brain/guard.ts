@@ -37,6 +37,22 @@ const CLAIMS =
 /** True when words for something outside the person's memory would have them say they did it. */
 const claims = (text: string) => DID.test(text) || CLAIMS.test(text);
 const cut = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
+/** A new sentence starts after a space, so "Node.js" and "99.9%" stay whole. */
+const spoken = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/(?<=[.!?])\s+/);
+/** The answer without the sentences that may not be said. One bad sentence never costs the person the whole answer. */
+const keep = (text: string, max: number, ok: (sentence: string) => boolean) =>
+  cut(
+    spoken(text)
+      .filter((s) => s && ok(s))
+      .join(" "),
+    max,
+  );
+/** Something to say when no sentence was left: the points, one after the other. */
+const fromPoints = (points: string[]) => points.map((p) => p.replace(/[.!?]*$/, ".")).join(" ");
 
 export function checkSorted(items: SortedItem[], source: string): (SortedItem & { invented: string[] })[] {
   return items
@@ -60,27 +76,16 @@ export function checkSorted(items: SortedItem[], source: string): (SortedItem & 
 export function checkQuestions(list: NewQuestion[], input: QuestionInput): NewQuestion[] {
   const ids = new Set(input.items.map((i) => i.id));
   const seen = new Set<string>();
-  return list.flatMap((q) => {
+  return list.flatMap((q): NewQuestion[] => {
     const text = cut(q.text, 400);
     if (!text || seen.has(text.toLowerCase())) return [];
     seen.add(text.toLowerCase());
-    const itemId = q.itemId && ids.has(q.itemId) ? q.itemId : null;
-    return [
-      {
-        text,
-        itemId,
-        approach: itemId
-          ? []
-          : q.approach
-              .map((a) => cut(a, 240))
-              .filter(Boolean)
-              .slice(0, 3),
-        say:
-          itemId || claims(q.say) || newFigures(q.say, `${text} ${input.jobTitle} ${input.jobText}`).length
-            ? ""
-            : cut(q.say, 900),
-      },
-    ];
+    if (q.itemId && ids.has(q.itemId)) return [{ text, itemId: q.itemId, approach: [], say: "" }];
+    const approach = q.approach
+      .map((a) => cut(a, 240))
+      .filter((a) => a && !claims(a))
+      .slice(0, 3);
+    return [{ text, itemId: null, approach, say: keep(q.say, 1200, (s) => !claims(s)) || fromPoints(approach) }];
   });
 }
 
@@ -111,6 +116,7 @@ export function checkFeedback(f: FeedbackResult, input: FeedbackInput): Feedback
         .slice(0, 3),
     }),
     followUp: f.followUp ? cut(f.followUp, 300) || null : null,
+    followUpSay: keep(f.followUpSay, 900, (s) => onlyFrom(s, `${source} ${f.followUp ?? ""}`)),
   };
 }
 
@@ -123,11 +129,12 @@ const EMPTY: FeedbackResult = {
   leftOut: [],
   strongest: [],
   followUp: null,
+  followUpSay: "",
 };
 /** The finished pieces of feedback that is still being written, through the same checks as the whole. */
 export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partial<Feedback> {
-  const checked = checkFeedback({ ...EMPTY, ...part, followUp: null }, input);
-  return Object.fromEntries(Object.entries(checked).filter(([k]) => k in part && k !== "followUp"));
+  const checked = checkFeedback({ ...EMPTY, ...part, followUp: null, followUpSay: "" }, input);
+  return Object.fromEntries(Object.entries(checked).filter(([k]) => k in part && !k.startsWith("followUp")));
 }
 
 const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
@@ -135,26 +142,32 @@ const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.p
 export function checkHelp(
   h: { question: string; itemId: string; points: string[]; say: string },
   ask: HelpAsk,
+  /** False while it is still being written: nothing is put in place of what has not arrived yet. */
+  whole = true,
 ): CallHelp {
   const question = cut(h.question, 300);
   const item = ask.items.find((i) => i.id === h.itemId);
-  const spoken = ask.lines.map((l) => l.text).join(" ");
-  const frame = `${question} ${ask.title} ${ask.company} ${spoken}`;
+  const heard = ask.lines.map((l) => l.text).join(" ");
+  const frame = `${question} ${ask.title} ${ask.company} ${heard}`;
   const list = (max: number, ok: (p: string) => boolean) =>
     h.points
       .map((p) => cut(p, max))
       .filter((p) => p && ok(p))
       .slice(0, 4);
-  if (!item)
+  if (!item) {
+    const points = list(160, (p) => !claims(p));
     return {
       question,
       basis: "none",
       item: null,
-      points: list(160, (p) => !claims(p)),
-      say: claims(h.say) || newFigures(h.say, frame).length ? "" : cut(h.say, 700),
+      points,
+      say: keep(h.say, 1200, (s) => !claims(s)) || (whole ? fromPoints(points) : ""),
     };
+  }
   const facts = `${ask.items.map(factsOf).join(" ")} ${frame}`;
   const points = list(90, (p) => onlyFrom(p, facts));
+  const say = keep(h.say, 700, (s) => onlyFrom(s, facts));
+  if (!whole) return { question, basis: "memory", item: { id: item.id, title: item.title }, points, say };
   return {
     question,
     basis: "memory",
@@ -164,7 +177,7 @@ export function checkHelp(
       : sentences(item.body)
           .slice(0, 3)
           .map((s) => cut(s, 90)),
-    say: onlyFrom(h.say, facts) ? cut(h.say, 700) : "",
+    say: say || cut(spoken(item.body).slice(0, 3).join(" "), 700),
   };
 }
 

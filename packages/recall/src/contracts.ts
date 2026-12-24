@@ -276,7 +276,7 @@ export type Question = {
   item: { id: string; title: string } | null;
   /** How the person could approach it when their memory has nothing for it. */
   approach: string[];
-  /** Words they could say for it. Never claims they did something. "" when it is about a kept item. */
+  /** What they could say: their own kept words when it is about an item, a full suggested answer when it is not. */
   say: string;
   answers: Answer[];
 };
