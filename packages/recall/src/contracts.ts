@@ -304,7 +304,7 @@ export type Me = {
   /** Speech is turned into words online and questions are read in a natural voice. Otherwise both happen on the device. */
   voice: boolean;
   /** What is switched on right now. The API refuses the rest. */
-  features: { practice: boolean; cues: boolean; cvs: boolean; speaking: boolean };
+  features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean };
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */
@@ -344,6 +344,9 @@ export type Home = {
   /** When answers were given in the last 45 days, one per hour and practice. The reader's own time zone picks the day. */
   practisedAt: string[];
   recent: { practiceId: string; question: string; covered: number; saved: boolean; createdAt: string }[];
+  /** Calls that have ended, and the remarks of the latest one that has some. */
+  calls: number;
+  lastCall: { id: string; title: string; headline: string; well: string; improve: string; createdAt: string } | null;
   attention: { kind: "check" | "cue" | "again" | "start"; title: string; detail: string; href: string }[];
 };
 /** Every failure the API answers with: words the person can act on, and the field it belongs to when there is one. */

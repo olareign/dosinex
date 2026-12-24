@@ -55,11 +55,14 @@ async function pass(): Promise<string> {
   return body.pass.address;
 }
 
-export async function listenOnline(hints: string[], heard: Heard): Promise<Listener> {
-  // Refused or missing: the person is told, and no other listener would do better.
-  const media = await navigator.mediaDevices.getUserMedia({
+const microphone = () =>
+  navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
+
+export async function listenOnline(hints: string[], heard: Heard, open = microphone): Promise<Listener> {
+  // Refused or missing: the person is told, and no other listener would do better.
+  const media = await open();
   const sound = new AudioContext();
   let socket: WebSocket | null = null;
   let waiting: Int16Array[] = [];

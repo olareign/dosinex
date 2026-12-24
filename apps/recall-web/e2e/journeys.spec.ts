@@ -26,6 +26,7 @@ test("the demo opens in one tap, and every page fits and works in both colours",
     for (const [path, title] of [
       ["/home", "Welcome back, Tobi"],
       ["/practice", "Set up your practice"],
+      ["/live", "Help during a live call"],
       ["/cues", "Your cues"],
       ["/memory", "Keep only what is true"],
       ["/memory/add", "Tell Recall what you have really done"],

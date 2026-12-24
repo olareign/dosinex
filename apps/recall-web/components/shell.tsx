@@ -10,6 +10,7 @@ import {
   Menu,
   Mic,
   NotebookText,
+  Radio,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -32,6 +33,7 @@ const GROUPS: { title?: string; places: Place[] }[] = [
     title: "Get ready",
     places: [
       { href: "/practice", text: "Practice", Icon: Mic },
+      { href: "/live", text: "Live call", Icon: Radio },
       { href: "/cues", text: "Cues", Icon: NotebookText },
     ],
   },
@@ -48,6 +50,7 @@ const GROUPS: { title?: string; places: Place[] }[] = [
 const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
   { href: "/practice", text: "Practice", Icon: Mic },
+  { href: "/live", text: "Live", Icon: Radio },
   { href: "/cues", text: "Cues", Icon: NotebookText },
   { href: "/memory", text: "Memory", Icon: BookOpen },
 ];

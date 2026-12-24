@@ -5,20 +5,22 @@ import { z } from "zod";
  * and counts. Nothing a person wrote, said or saved is in here, so it cannot reach the dashboard.
  */
 
-export const LIMIT_KEYS = ["sort", "practice", "answer", "cue"] as const;
+export const LIMIT_KEYS = ["sort", "practice", "answer", "cue", "call"] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 export const LIMIT_LABEL: Record<LimitKey, string> = {
   sort: "Memory sorting",
   practice: "Practices",
   answer: "Answers with feedback",
   cue: "Cue cards",
+  call: "Live calls",
 };
 
-export const RECALL_FEATURES = ["claude", "practice", "cues", "cvs", "speaking", "demo"] as const;
+export const RECALL_FEATURES = ["claude", "practice", "live", "cues", "cvs", "speaking", "demo"] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
 export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
   claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
   practice: { label: "Practice", off: "People can read old practices but not start one" },
+  live: { label: "Live calls", off: "People can read old remarks but not start a call" },
   cues: { label: "Cue cards", off: "Saved cards stay, and no new ones are made" },
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
@@ -50,10 +52,18 @@ export const RecallSettings = z.object({
   passes: z.tuple([pass(1), pass(7), pass(30), pass(90)]),
   /** Only for adding up totals in the dashboard. */
   nairaPerDollar: whole(100, 100_000),
-  limits: z.object({ sort: whole(1, 1000), practice: whole(1, 1000), answer: whole(1, 1000), cue: whole(1, 1000) }),
+  limits: z.object({
+    sort: whole(1, 1000),
+    practice: whole(1, 1000),
+    answer: whole(1, 1000),
+    cue: whole(1, 1000),
+    // With a default, so a dashboard from before live calls can still save.
+    call: whole(1, 1000).default(8),
+  }),
   features: z.object({
     claude: z.boolean(),
     practice: z.boolean(),
+    live: z.boolean().default(true),
     cues: z.boolean(),
     cvs: z.boolean(),
     speaking: z.boolean(),
@@ -77,8 +87,8 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     { days: 90, usdCents: 4000, ngnKobo: 4_600_000 },
   ],
   nairaPerDollar: 1150,
-  limits: { sort: 20, practice: 15, answer: 120, cue: 60 },
-  features: { claude: true, practice: true, cues: true, cvs: true, speaking: true, demo: true },
+  limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },
+  features: { claude: true, practice: true, live: true, cues: true, cvs: true, speaking: true, demo: true },
   monthlyCapCents: 2000,
 };
 
@@ -158,11 +168,13 @@ export const RangeQuery = z.object({
     .default(30)
     .catch(30),
 });
-export const AI_TASKS = ["feedback", "questions", "cues", "sort"] as const;
+export const AI_TASKS = ["feedback", "questions", "help", "remarks", "cues", "sort"] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 export const AI_TASK_LABEL: Record<AiTask, string> = {
   feedback: "Feedback on answers",
   questions: "Practice questions",
+  help: "Help during calls",
+  remarks: "Remarks after calls",
   cues: "Cue cards",
   sort: "Sorting memory",
 };

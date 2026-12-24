@@ -34,7 +34,7 @@ export function speechProblem(err: unknown): string {
   return "Listening could not start on this device. You can type your answer instead.";
 }
 
-async function listenHere(hints: string[], onProgress: (f: number) => void, heard: Heard): Promise<Listener> {
+export async function listenHere(hints: string[], onProgress: (f: number) => void, heard: Heard): Promise<Listener> {
   // Ask for the microphone first, so nobody waits for a download only to be refused.
   (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
   const { MicTranscriber, ModelArch } = await loadEngine();

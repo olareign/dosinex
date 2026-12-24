@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, Inject } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
-import { type Home, type Me as MeView, PARTS } from "@dosinex/recall";
+import { type Home, type Me as MeView, PARTS, type Remarks } from "@dosinex/recall";
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
 import { Database, iso } from "../database/database.js";
@@ -30,6 +30,7 @@ export class HomeController {
       voice: (await this.providers.voice(me)) !== null,
       features: {
         practice: features.practice,
+        live: features.live,
         cues: features.cues,
         cvs: features.cvs,
         speaking: features.speaking,
@@ -51,6 +52,7 @@ export class HomeController {
         doubts: number;
         kept: number;
         cued: number;
+        calls: number;
       }>(
         `select (select count(*)::int from practices where account_id = $1 and finished_at is not null) as practices,
                 (select count(*)::int from items where account_id = $1 and state = 'kept' and kind = 'story') as stories,
@@ -58,7 +60,8 @@ export class HomeController {
                 (select count(*)::int from items where account_id = $1 and state = 'waiting') as waiting,
                 (select count(*)::int from items where account_id = $1 and state = 'waiting' and check_reason is not null) as doubts,
                 (select count(*)::int from items where account_id = $1 and state = 'kept') as kept,
-                (select count(*)::int from items i where account_id = $1 and state = 'kept' and kind = 'story' and exists (select 1 from cues c where c.item_id = i.id)) as cued`,
+                (select count(*)::int from items i where account_id = $1 and state = 'kept' and kind = 'story' and exists (select 1 from cues c where c.item_id = i.id)) as cued,
+                (select count(*)::int from calls where account_id = $1 and ended_at is not null) as calls`,
         [me.id],
       );
       // The latest try at each question.
@@ -86,6 +89,10 @@ export class HomeController {
         `select max(a.created_at) as at from answers a join questions q on q.id = a.question_id
           where a.account_id = $1 and a.created_at > now() - interval '45 days'
           group by q.practice_id, date_trunc('hour', a.created_at) order by at`,
+        [me.id],
+      );
+      const [call] = await q.query<{ id: string; title: string; remarks: Remarks; created_at: unknown }>(
+        "select id, title, remarks, created_at from calls where account_id = $1 and remarks is not null order by created_at desc limit 1",
         [me.id],
       );
       const [open] = await q.query<{ id: string; job_title: string }>(
@@ -148,6 +155,17 @@ export class HomeController {
           saved: r.saved_at !== null,
           createdAt: iso(r.created_at),
         })),
+        calls: n!.calls,
+        lastCall: call
+          ? {
+              id: call.id,
+              title: call.title,
+              headline: call.remarks.headline,
+              well: call.remarks.well[0]?.title ?? "",
+              improve: call.remarks.improve[0]?.title ?? "",
+              createdAt: iso(call.created_at),
+            }
+          : null,
         attention,
       };
     });

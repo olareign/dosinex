@@ -1,3 +1,5 @@
+import type { CallLine } from "@dosinex/recall";
+
 /* A made-up person, made-up companies and made-up work. */
 
 export const DEMO_HISTORY = `## 1. Roles
@@ -161,4 +163,56 @@ export const DEMO_ANSWERS: { about: string; tries: string[]; save?: boolean }[][
       tries: ["Sellers had three logins and kept getting locked out. I designed one sign-in service."],
     },
   ],
+];
+
+type DemoCall = {
+  kind: "interview" | "other";
+  title: string;
+  company: string;
+  about?: string;
+  daysAgo: number;
+  seconds: number;
+  lines: CallLine[];
+};
+const them = (text: string): CallLine => ({ who: "them", text });
+const me = (text: string): CallLine => ({ who: "me", text });
+export const DEMO_CALLS: DemoCall[] = [
+  {
+    kind: "other",
+    title: "Planning call with the support team",
+    company: "Larkfield Pay",
+    daysAgo: 6,
+    seconds: 1140,
+    lines: [
+      them("Thanks for making time. Search is still what sellers write to us about."),
+      them("What did you change to make order search faster?"),
+      me(
+        "Order search was slow on busy days, about nine seconds. I added two indexes and rewrote one query. It now takes under half a second.",
+      ),
+      them("And how will we know if it gets slow again?"),
+      me("We will look at it together next week."),
+    ],
+  },
+  {
+    kind: "interview",
+    title: "Backend engineer",
+    company: "Harbour Pay",
+    about: "You will build payment services with Node.js, PostgreSQL and Kafka, and share on-call.",
+    daysAgo: 1,
+    seconds: 2280,
+    lines: [
+      them("Good to meet you. Let us start with something real."),
+      them("Tell me about a time something went wrong with a system you looked after."),
+      me(
+        "One night our payout job restarted and some sellers were paid twice. I stopped the queue first, so nothing else could go out. Then I found that a payout had no key of its own, and I added one. It has not happened again, and I learned to test restarts on purpose.",
+      ),
+      them("How do you help a junior engineer who is stuck?"),
+      me(
+        "A new teammate was stuck and afraid to ask. I set up half an hour together every morning. In six weeks they shipped their first feature alone.",
+      ),
+      them("Have you worked with Kafka before?"),
+      me("Not yet. We used the database as a queue."),
+      them("That is all from me. Thank you."),
+    ],
+  },
 ];

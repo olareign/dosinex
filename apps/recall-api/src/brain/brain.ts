@@ -1,4 +1,14 @@
-import type { Certainty, CueCard, Feedback, ItemKind, Writer } from "@dosinex/recall";
+import type {
+  CallHelp,
+  CallKind,
+  CallLine,
+  Certainty,
+  CueCard,
+  Feedback,
+  ItemKind,
+  Remarks,
+  Writer,
+} from "@dosinex/recall";
 import type { Meter } from "./cost.js";
 
 /* The thinking behind Recall, behind one narrow port: Claude when there is a key, built-in rules when there is not. */
@@ -37,6 +47,10 @@ export type FeedbackInput = {
 };
 export type FeedbackResult = Feedback & { followUp: string | null };
 
+type OnCall = { kind: CallKind; title: string; company: string; about: string };
+export type HelpAsk = OnCall & { items: KnownItem[]; lines: CallLine[]; asked: boolean };
+export type RemarksAsk = OnCall & { lines: CallLine[]; items: KnownItem[] };
+
 export interface Brain {
   readonly writer: Writer;
   readonly model?: string;
@@ -47,5 +61,9 @@ export interface Brain {
   /** `onPart` is told each piece as soon as it is finished and checked. The result always holds everything. */
   feedback(input: FeedbackInput, onPart?: (part: Partial<Feedback>) => void): Promise<FeedbackResult>;
   cues(title: string, text: string): Promise<CueCard[]>;
+  /** Help with what was just asked on a call, or null when it was not a question. */
+  help(ask: HelpAsk, onPart?: (part: Partial<CallHelp>) => void): Promise<CallHelp | null>;
+  /** What went well on a call and what to work on. */
+  remarks(ask: RemarksAsk): Promise<Remarks>;
 }
 export const BRAIN = Symbol("BRAIN");

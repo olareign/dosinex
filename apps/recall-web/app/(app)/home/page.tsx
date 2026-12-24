@@ -1,5 +1,5 @@
 import { type Home, type Part, PARTS } from "@dosinex/recall";
-import { ChevronRight, Mic, NotebookText, Star, TriangleAlert } from "lucide-react";
+import { ChevronRight, Mic, NotebookText, Radio, Star, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PracticeDays, Trend } from "@/components/home";
@@ -24,7 +24,8 @@ const ADVICE: Record<Part, string> = {
 export default async function HomePage() {
   const [me, home] = await Promise.all([requirePerson(), load<Home>("/v1/home")]);
   const first = me.name.split(" ")[0];
-  const fresh = home.practices === 0;
+  const fresh = home.practices === 0 && home.calls === 0;
+  const call = home.lastCall;
   // The practice left open has its own card, so it is not said twice.
   const open = home.attention.find((a) => a.kind === "again");
   const attention = home.attention.filter((a) => a.kind !== "again");
@@ -70,11 +71,15 @@ export default async function HomePage() {
             </div>
             <dl className="figs">
               <div>
-                <dt>Practices done</dt>
+                <dt>Practices</dt>
                 <dd>{home.practices}</dd>
               </div>
               <div>
-                <dt>Answers saved</dt>
+                <dt>Calls</dt>
+                <dd>{home.calls}</dd>
+              </div>
+              <div>
+                <dt>Saved</dt>
                 <dd>{home.saved}</dd>
               </div>
             </dl>
@@ -84,7 +89,9 @@ export default async function HomePage() {
             <h2 id="covered">What your answers cover</h2>
             <p className="mut small">
               {answers
-                ? `Out of ${answers} ${answers === 1 ? "answer" : "answers"}, counting your latest try.`
+                ? weakest && home.covered[weakest] < answers
+                  ? ADVICE[weakest]
+                  : `Out of ${answers} ${answers === 1 ? "answer" : "answers"}, counting your latest try.`
                 : "Answer a question to see which parts of a story you tell well."}
             </p>
             <ul className="meters">
@@ -140,26 +147,60 @@ export default async function HomePage() {
       </div>
       <div className="right">
         <section className="d-start" aria-labelledby="start">
-          <h2 id="start">
-            {open ? "Carry on with your practice" : fresh ? "Start your first practice" : "Start your next practice"}
-          </h2>
+          <h2 id="start">{fresh ? "Start your first practice" : "Help during your next call"}</h2>
           <p>
-            {open
-              ? open.detail
-              : weakest && home.covered[weakest] < answers
-                ? ADVICE[weakest]
-                : "Pick a job, answer out loud and see what to say better."}
+            {fresh
+              ? "Pick a job, answer out loud and see what to say better."
+              : "Recall listens for questions and reminds you of your own work. Afterwards it tells you how it went."}
           </p>
           <div>
-            <Link className="btn" href={open ? open.href : "/practice"}>
-              <Mic size={18} aria-hidden /> {open ? "Carry on" : "Start a practice"}
+            {!fresh && (
+              <Link className="btn" href="/live">
+                <Radio size={18} aria-hidden /> Start a live call
+              </Link>
+            )}
+            <Link className={`btn ${fresh ? "" : "ghost"}`} href={open ? open.href : "/practice"}>
+              <Mic size={18} aria-hidden /> {open ? "Carry on practising" : "Start a practice"}
             </Link>
-            {open && (
-              <Link className="btn ghost" href="/practice">
-                Start a new one
+            {fresh && (
+              <Link className="btn ghost" href="/live">
+                <Radio size={18} aria-hidden /> Live call
               </Link>
             )}
           </div>
+        </section>
+
+        <section className="card d-call" aria-labelledby="call">
+          <h2 id="call">Your last call</h2>
+          {call ? (
+            <>
+              <p className="mut small">
+                {call.title}, <Day at={call.createdAt} />
+              </p>
+              <h3 className="wrap" style={{ marginTop: 10 }}>
+                {call.headline}
+              </h3>
+              <dl className="callpts">
+                {call.well && (
+                  <div>
+                    <dt>Went well</dt>
+                    <dd>{call.well}</dd>
+                  </div>
+                )}
+                {call.improve && (
+                  <div>
+                    <dt>Work on</dt>
+                    <dd>{call.improve}</dd>
+                  </div>
+                )}
+              </dl>
+              <Link className="btn" href={`/live/${call.id}`}>
+                Read the remarks
+              </Link>
+            </>
+          ) : (
+            <p className="mut">After a live call, what went well and what to work on shows here.</p>
+          )}
         </section>
 
         <section className="card d-days">

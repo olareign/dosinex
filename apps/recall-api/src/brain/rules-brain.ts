@@ -1,11 +1,24 @@
-import { type CueCard, coveredIn, DID, type ItemKind, type Part, PART_SIGNS as IS, sentences } from "@dosinex/recall";
+import {
+  type CallHelp,
+  type CueCard,
+  coveredIn,
+  DID,
+  type ItemKind,
+  mayBeQuestion,
+  type Part,
+  PART_SIGNS as IS,
+  type Remarks,
+  sentences,
+} from "@dosinex/recall";
 import type {
   Brain,
   FeedbackInput,
   FeedbackResult,
+  HelpAsk,
   KnownItem,
   NewQuestion,
   QuestionInput,
+  RemarksAsk,
   SortedItem,
 } from "./brain.js";
 
@@ -190,6 +203,29 @@ const CHANGE: Record<Part, { title: string; detail: string; follow: string }> = 
   },
 };
 
+const WELL: Record<Part, { title: string; detail: string }> = {
+  did: { title: "You said what you did yourself", detail: "Your own part was clear, not only the team's." },
+  result: { title: "You said how it ended", detail: "A result makes a story easy to remember." },
+  problem: { title: "You set the scene", detail: "It was clear what was wrong before you said what you did." },
+  after: { title: "You said what you learned", detail: "It shows you got better because of it." },
+};
+/** Common kinds of question, and the kind of item that answers them. */
+const SORTS: { asked: RegExp; item: RegExp }[] = [
+  {
+    asked: /\b(disagree\w*|conflict|pushed? back|said no|unpopular)\b/i,
+    item: /\b(said no|disagree\w*|wanted to|pushed back)\b/i,
+  },
+  {
+    asked: /\b(help(?:ed)?|mentor\w*|teach|taught|junior|support(?:ed)?)\b/i,
+    item: /\b(helped|junior|mentor\w*|taught|teammate)\b/i,
+  },
+  {
+    asked: /\b(wrong|broke\w*|fail\w*|mistake|problem|incident|outage|difficult|hardest|challeng\w*)\b/i,
+    item: /^story\b.*\b(twice|broke\w*|fail\w*|crash\w*|restarted|wrong|mistake)\b/is,
+  },
+  { asked: /\b(proud|project|built|achievement|worked on)\b/i, item: /^project\b/i },
+];
+
 const APPROACH = [
   "Say plainly that you have not done this yet.",
   "Name the closest thing you have done, and what is similar.",
@@ -355,5 +391,71 @@ export class RulesBrain implements Brain {
       else if (same.details.length < 3) same.details.push(plain.slice(0, 140));
     }
     return cards.slice(0, 4);
+  }
+
+  async help(ask: HelpAsk): Promise<CallHelp | null> {
+    const theirs = ask.lines.filter((l) => l.who !== "me");
+    const question =
+      [...theirs].reverse().find((l) => mayBeQuestion(l.text))?.text ?? (ask.asked ? theirs.at(-1)?.text : "");
+    if (!question) return null;
+    const sort = SORTS.find((s) => s.asked.test(question));
+    const best = ask.items
+      .filter((i) => i.body && i.kind !== "preference")
+      .map((i) => ({
+        i,
+        fit: overlap(question, `${i.title} ${i.body}`) + (sort?.item.test(`${i.kind} ${i.title} ${i.body}`) ? 0.4 : 0),
+      }))
+      .sort((a, b) => b.fit - a.fit || b.i.body.length - a.i.body.length)[0];
+    if (!best || best.fit < 0.35) return { question, basis: "none", item: null, points: APPROACH, say: "" };
+    const cards = await this.cues(best.i.title, best.i.body);
+    return {
+      question,
+      basis: "memory",
+      item: { id: best.i.id, title: best.i.title },
+      points: cards.map((c) => c.words),
+      say: sentences(best.i.body).slice(0, 3).join(" ").slice(0, 700),
+    };
+  }
+
+  async remarks({ lines }: RemarksAsk): Promise<Remarks> {
+    const talks: { question: string; answer: string }[] = [];
+    for (const l of lines)
+      if (l.who !== "me" && mayBeQuestion(l.text)) talks.push({ question: l.text, answer: "" });
+      else if (l.who !== "them" && talks.length) talks.at(-1)!.answer += ` ${l.text}`;
+    const seen = talks.slice(0, 12).map((t) => ({ ...t, covered: coveredIn(t.answer) }));
+    const answered = seen.filter((t) => t.answer.trim());
+    const share = (p: Part) => answered.filter((t) => t.covered.includes(p)).length / (answered.length || 1);
+    const order: Part[] = ["did", "result", "problem", "after"];
+    return {
+      headline: !answered.length
+        ? "Not enough of your answers was heard to say how they went"
+        : answered.every((t) => t.covered.length >= 3)
+          ? "Your answers told whole stories"
+          : "You answered, and a few stories stopped before the end",
+      well: answered.length
+        ? order
+            .filter((p) => share(p) >= 0.5)
+            .slice(0, 2)
+            .map((p) => WELL[p])
+        : [],
+      improve: answered.length
+        ? order
+            .filter((p) => share(p) < 0.5)
+            .slice(0, 2)
+            .map((p) => ({ title: CHANGE[p].title, detail: CHANGE[p].detail }))
+        : [],
+      questions: seen.map((t) => {
+        const missing = order.find((p) => !t.covered.includes(p));
+        return {
+          question: t.question.slice(0, 300),
+          note: !t.answer.trim()
+            ? "No answer was heard."
+            : missing
+              ? `Next time: ${CHANGE[missing].title.charAt(0).toLowerCase()}${CHANGE[missing].title.slice(1)}.`
+              : "You covered every part.",
+          again: t.covered.length < 3,
+        };
+      }),
+    };
   }
 }

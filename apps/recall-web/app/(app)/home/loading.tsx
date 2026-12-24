@@ -10,7 +10,8 @@ export default function Loading() {
         <div className="d-trend sk" />
       </div>
       <div className="right">
-        <div className="sk" style={{ minHeight: 172 }} />
+        <div className="sk" style={{ minHeight: 196 }} />
+        <div className="sk" style={{ minHeight: 230 }} />
         <div className="sk" style={{ minHeight: 300 }} />
         <div className="sk" style={{ minHeight: 330 }} />
       </div>

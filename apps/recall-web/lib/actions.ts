@@ -1,8 +1,11 @@
 "use server";
 
 import type {
+  Call,
+  CallInput,
   Cue,
   DosinexCvs,
+  EndCallInput,
   ImportRecord,
   ImportResult,
   Item,
@@ -191,4 +194,20 @@ export async function editCue(cueId: string, input: unknown): Promise<Result<Cue
 }
 export async function deleteCue(cueId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/cues/${id(cueId)}`, { method: "DELETE" }));
+}
+
+// ── Calls ───────────────────────────────────────────────────────────────────
+
+export async function startCall(input: CallInput): Promise<Result<Call>> {
+  return run(() => post("/v1/calls", input), false);
+}
+/** Ends the call and writes the remarks. The words go along once and are not kept. */
+export async function endCall(callId: string, input: EndCallInput): Promise<Result<Call>> {
+  return run(() => post(`/v1/calls/${id(callId)}/end`, input));
+}
+export async function practiseCall(callId: string): Promise<Result<Practice>> {
+  return run(() => post(`/v1/calls/${id(callId)}/practice`));
+}
+export async function deleteCall(callId: string): Promise<Result<undefined>> {
+  return run(() => api<undefined>(`/v1/calls/${id(callId)}`, { method: "DELETE" }));
 }

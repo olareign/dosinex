@@ -1,5 +1,14 @@
-import { CueCard, Feedback, ITEM_KINDS, PARTS } from "@dosinex/recall";
-import type { FeedbackInput, FeedbackResult, NewQuestion, QuestionInput, SortedItem } from "./brain.js";
+import { type CallHelp, CueCard, DID, Feedback, ITEM_KINDS, PARTS, type Remarks, sentences } from "@dosinex/recall";
+import type {
+  FeedbackInput,
+  FeedbackResult,
+  HelpAsk,
+  KnownItem,
+  NewQuestion,
+  QuestionInput,
+  RemarksAsk,
+  SortedItem,
+} from "./brain.js";
 
 /*
  * What an AI answered is a suggestion until it has been through here. Nothing that is not in the person's own words
@@ -110,6 +119,66 @@ const EMPTY: FeedbackResult = {
 export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partial<Feedback> {
   const checked = checkFeedback({ ...EMPTY, ...part, followUp: null }, input);
   return Object.fromEntries(Object.entries(checked).filter(([k]) => k in part && k !== "followUp"));
+}
+
+const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
+/** Help on a call. From memory: only facts of the person's own. Without memory: never something they "did". */
+export function checkHelp(
+  h: { question: string; itemId: string; points: string[]; say: string },
+  ask: HelpAsk,
+): CallHelp {
+  const question = cut(h.question, 300);
+  const item = ask.items.find((i) => i.id === h.itemId);
+  const spoken = ask.lines.map((l) => l.text).join(" ");
+  const frame = `${question} ${ask.title} ${ask.company} ${spoken}`;
+  const list = (max: number, ok: (p: string) => boolean) =>
+    h.points
+      .map((p) => cut(p, max))
+      .filter((p) => p && ok(p))
+      .slice(0, 4);
+  if (!item)
+    return {
+      question,
+      basis: "none",
+      item: null,
+      points: list(160, (p) => !DID.test(p)),
+      say: DID.test(h.say) || newFigures(h.say, frame).length ? "" : cut(h.say, 700),
+    };
+  const facts = `${ask.items.map(factsOf).join(" ")} ${frame}`;
+  const points = list(90, (p) => onlyFrom(p, facts));
+  return {
+    question,
+    basis: "memory",
+    item: { id: item.id, title: item.title },
+    points: points.length
+      ? points
+      : sentences(item.body)
+          .slice(0, 3)
+          .map((s) => cut(s, 90)),
+    say: onlyFrom(h.say, facts) ? cut(h.say, 700) : "",
+  };
+}
+
+export function checkRemarks(r: Remarks, ask: RemarksAsk): Remarks {
+  const source = `${ask.lines.map((l) => l.text).join(" ")} ${ask.items.map(factsOf).join(" ")} ${ask.title} ${ask.company} ${ask.about}`;
+  const points = (list: Remarks["well"]) =>
+    list
+      .map((p) => ({ title: cut(p.title, 120), detail: onlyFrom(p.detail, source) ? cut(p.detail, 500) : "" }))
+      .filter((p) => p.title && onlyFrom(p.title, source))
+      .slice(0, 3);
+  return {
+    headline: cut(r.headline, 160),
+    well: points(r.well),
+    improve: points(r.improve),
+    questions: r.questions
+      .map((q) => ({
+        question: cut(q.question, 300),
+        note: onlyFrom(q.note, source) ? cut(q.note, 300) : "",
+        again: q.again,
+      }))
+      .filter((q) => q.question)
+      .slice(0, 12),
+  };
 }
 
 export function checkCues(cards: CueCard[], source: string): CueCard[] {
