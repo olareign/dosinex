@@ -65,6 +65,8 @@ export function Recorder({
       const was = sessionStorage.getItem(key);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser holds the draft; the server cannot see it
       if (was) setPlan({ ...EMPTY, ...(JSON.parse(was) as Plan) });
+      // Following a voice is a big download the first time, which a phone may be paying for.
+      else if (matchMedia("(pointer: coarse)").matches) setPlan({ ...EMPTY, move: "pace" });
     } catch {
       // A draft that cannot be read is only a lost convenience.
     }
@@ -298,6 +300,12 @@ function ScriptForm({
           ]}
           onChange={(move) => change({ move })}
         />
+        {plan.move === "voice" && (
+          <p className="mut small">
+            The first time, this downloads about 165 MB to this device. After that it works without sending your voice
+            anywhere.
+          </p>
+        )}
         <button type="submit" className="btn primary" style={{ minHeight: 50 }}>
           <Video size={18} aria-hidden /> Open the camera
         </button>
