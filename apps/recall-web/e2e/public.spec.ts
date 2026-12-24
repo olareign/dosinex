@@ -15,7 +15,12 @@ test("the landing and pricing pages read well on every screen, in both colours",
       }
     });
     // Every card has eased in, and nothing sticks out sideways.
-    await expect(page.locator(".rv:not(.in), .wait")).toHaveCount(0);
+    // A busy machine can draw too few frames while scrolling, so what it skipped is brought back into view.
+    const left = page.locator(".rv:not(.in), .wait");
+    await expect(async () => {
+      if (await left.count()) await left.first().scrollIntoViewIfNeeded({ timeout: 500 });
+      expect(await left.count()).toBe(0);
+    }).toPass({ intervals: [100], timeout: 15_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
   }

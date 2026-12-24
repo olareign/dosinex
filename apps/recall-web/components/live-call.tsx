@@ -124,13 +124,17 @@ function OnCall({
       (c) => {
         forget(call.id);
         ended(c);
+        // The remarks replace this screen, so start them from the top.
+        window.scrollTo(0, 0);
       },
       (r) => setFailed(`${r.message} Your words are still here, so press End again.`),
     );
   };
-  // Leaving by accident would stop the listening.
   useEffect(() => {
     if (!on) return;
+    // On a phone the start button is far down. Help appears at the top.
+    window.scrollTo(0, 0);
+    // Leaving by accident would stop the listening.
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);

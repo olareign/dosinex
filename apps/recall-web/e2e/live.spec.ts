@@ -34,6 +34,9 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await expect(help.getByText("Tell me about a time something went wrong at work.")).toBeVisible({ timeout: 15_000 });
   await expect(help.getByText("From your memory")).toBeVisible();
   await expect(help.getByText("The night payouts ran twice")).toBeVisible();
+  // Help is on screen without scrolling, on a phone too.
+  await expect(help.getByText("From your memory")).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await fits(page);
   await shot(page, "help", info.project.name);
 
@@ -48,6 +51,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
 
   await page.getByRole("button", { name: "End", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What went well" })).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.getByRole("heading", { name: "What you were asked" })).toBeVisible();
   await fits(page);
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
