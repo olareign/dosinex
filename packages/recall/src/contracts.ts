@@ -17,7 +17,7 @@ export const ITEM_KIND_LABEL: Record<ItemKind, string> = {
 };
 export const ItemState = z.enum(["waiting", "kept", "removed"]);
 export type ItemState = z.infer<typeof ItemState>;
-export type Origin = "paste" | "file" | "cv" | "dosinex" | "page" | "typed";
+export type Origin = "paste" | "file" | "cv" | "dosinex" | "page" | "typed" | "app";
 /** told: the person said it. seen: the AI saw it in their work. guess: the AI worked it out. cv: from a CV. */
 export type Certainty = "told" | "seen" | "guess" | "cv";
 
@@ -89,7 +89,7 @@ export type MemoryCounts = { waiting: number; kept: number; all: number };
 
 export type ImportRecord = {
   id: string;
-  kind: "paste" | "file" | "cv" | "dosinex" | "page";
+  kind: "paste" | "file" | "cv" | "dosinex" | "page" | "app";
   label: string;
   status: "queued" | "sorting" | "ready" | "failed";
   problem: string | null;
@@ -98,6 +98,19 @@ export type ImportRecord = {
 };
 /** `repeated`: the same text was sent before, so nothing new was made. */
 export type ImportResult = { import: ImportRecord; repeated: boolean };
+
+// ── AI apps that send career memory themselves ──────────────────────────────
+
+/** An app the person allowed to send career memory. It can never read what is stored. */
+export type Connection = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+/** `address` is what a person gives their AI app. Null when there is none to give, as in the demo. */
+export type Connections = { open: boolean; address: string | null; connections: Connection[] };
+/** An AI app asking to be let in. `returnsTo` is where the person's browser goes afterwards. */
+export type ConnectAsk = { name: string; returnsTo: string; onThisComputer: boolean };
+export const ConnectAskId = z.string().regex(/^[\w-]{20,64}$/);
+export const ConnectAnswer = z.object({ allow: z.boolean() });
+export type ConnectGo = { go: string };
+export const MAX_CONNECTIONS = 10;
 
 // ── CVs shared from Dosinex ─────────────────────────────────────────────────
 
@@ -316,11 +329,20 @@ export type Me = {
   online: boolean;
   plan: PlanNow;
   /** What is switched on right now. The API refuses the rest. */
-  features: { practice: boolean; live: boolean; cues: boolean; cvs: boolean; speaking: boolean; recorder: boolean };
+  features: {
+    practice: boolean;
+    live: boolean;
+    cues: boolean;
+    cvs: boolean;
+    speaking: boolean;
+    recorder: boolean;
+    extension: boolean;
+    connect: boolean;
+  };
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */
-export type OpenDoor = { demo: boolean; passes: RecallSettings["passes"]; selling: boolean };
+export type OpenDoor = { demo: boolean; connect: boolean; passes: RecallSettings["passes"]; selling: boolean };
 export type SessionStart = { token: string; expiresAt: string };
 
 const Email = z

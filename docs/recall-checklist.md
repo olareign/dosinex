@@ -25,8 +25,10 @@ The order puts working features first. **Step 3 is the first version worth using
 | Private online copies of videos, with admin count, limit, switch and delete | `recall-api/src/videos`, `recall-web/components/online-videos.tsx`, migration 0010 | API tests against a stand-in for R2, a browser journey over two devices. The API tries real storage each time it starts and logs the result |
 | Installing Recall as an app, with an offline page | `recall-web/app/manifest.ts`, `public/sw.js`, `components/install.tsx` | Browser journeys. No real phone yet |
 | Income in the admin dashboard | `apps/web/app/(platform)/admin/(console)/recall/income` | Unit tests |
+| Browser extension: side panel with stories and cues. **Off** until an admin switches it on. | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
+| Direct connection: `/mcp`, sign-in, approval page, list and remove, guide for each app. **Off** until an admin switches it on | `recall-api/src/connect`, `recall-web/app/connect`, `recall-web/components/ai-apps.tsx` | API tests with the official MCP client, browser journey (`e2e/connect.spec.ts`) |
 
-Left out of this build: hosted speech backup, recordings given for accuracy, and everything from step 4 except live calls on the web app.
+Left out of this build: hosted speech backup and recordings given for accuracy.
 
 ## Before any code
 
@@ -108,7 +110,7 @@ Left out of this build: hosted speech backup, recordings given for accuracy, and
 
 ## Step 4. Browser extension and live listening
 
-First the extension, showing the step 3 cues:
+First the extension, showing the step 3 cues. Built, not on staging yet. How to load it: [recall-extension.md](recall-extension.md).
 
 - [ ] `apps/recall-extension`: a side panel for Chrome and Edge that signs in to Recall and finds stories and cues
 - [ ] Opens from the toolbar and with Alt+X (Option+X on a Mac). If the shortcut is taken, the person is told how to choose another
@@ -130,8 +132,10 @@ Then live listening:
 
 ## Step 5. Connect AI apps (MCP)
 
+Built on `feat/recall-mcp`, not on staging yet. How to switch it on: [recall-setup.md](recall-setup.md), section 7.
+
 - [ ] One server at `/mcp`: `get_career_guide`, `submit_career_memory`, `get_import_status`
-- [ ] Sign-in through a maintained OAuth library; connections listed and revocable in Settings
+- [ ] Sign-in through a maintained OAuth library; connections listed and revocable in Account
 - [ ] A real import from Claude, then Codex, then ChatGPT where the plan allows. Anything that cannot connect says "Not available yet"
 - [ ] Tests: a wrong or expired token, someone else's token, too many calls, the same import twice
 

@@ -75,7 +75,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
   async reset(me: Account): Promise<{ ok: true }> {
     if (!this.env.DEMO_ENABLED || !me.isDemo) throw notFound();
     await this.db.as(me.id, async (q) => {
-      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "usage_days"])
+      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "usage_days", "connections"])
         await q.query(`delete from ${t} where account_id = $1`, [me.id]);
     });
     await this.fill(me);
@@ -164,6 +164,15 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     const tomorrow = new Date(Date.now() + 86_400_000);
     tomorrow.setUTCHours(10, 0, 0, 0);
     await this.calls.plan(me, { key: `seed-${randomUUID()}`, at: tomorrow.toISOString(), ...DEMO_NEXT });
-    await this.db.as(me.id, (q) => q.query("delete from usage_days where account_id = $1", [me.id]));
+    await this.db.as(me.id, async (q) => {
+      // Shows what connected apps look like. They hold no token, so nothing outside can use them.
+      await q.query(
+        `insert into connections (account_id, name, created_at, last_used_at, expires_at) values
+           ($1, 'Claude', now() - interval '9 days', now() - interval '2 hours', now() + interval '2 days'),
+           ($1, 'Codex', now() - interval '3 days', null, now() + interval '2 days')`,
+        [me.id],
+      );
+      await q.query("delete from usage_days where account_id = $1", [me.id]);
+    });
   }
 }

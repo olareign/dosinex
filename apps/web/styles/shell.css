@@ -686,7 +686,7 @@
     flex: none;
     background: var(--side-soft);
     border-color: var(--side-line-strong);
-    color: #e6e8ff;
+    color: var(--side-strong);
   }
   .rs-side.open .rail-toggle {
     width: 100%;
@@ -744,7 +744,7 @@
     margin-top: 10px;
     background: var(--side-soft);
     border-color: var(--side-line-strong);
-    color: #e6e8ff;
+    color: var(--side-strong);
   }
   .cms-sidebar.rail-open .rail-toggle {
     width: calc(100% - 28px);

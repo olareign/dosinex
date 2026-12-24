@@ -6,9 +6,10 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
  *   dosinex-recall: Recall → Dosinex, "I am asking on behalf of this person".
  *   dosinex-admin: Dosinex → Recall's admin endpoints, "this admin is asking"; Dosinex has already checked their role.
  *   recall-ask: Recall → itself, "Dosinex vouched for this person a moment ago", so they can ask for access.
+ *   recall-connect: Recall → itself, "this person has just allowed this AI app", carried by their own browser.
  * apps/web and apps/api hold the Dosinex side of the same format in packages/shared/src/recall-token.ts.
  */
-export type TokenAudience = "recall-handoff" | "dosinex-recall" | "dosinex-admin" | "recall-ask";
+export type TokenAudience = "recall-handoff" | "dosinex-recall" | "dosinex-admin" | "recall-ask" | "recall-connect";
 export type TokenClaims = {
   aud: TokenAudience;
   sub: string;

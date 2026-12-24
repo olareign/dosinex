@@ -187,6 +187,14 @@ Owner agreed to the five recommendations.
 | No AI key | Built-in rules write questions, feedback and cues | The demo and tests never call or pay for an AI |
 | AI answers | Checked against the person's words; an answer that is cut short is asked for once more, a refusal is not | Never adds an employer, a number or a result |
 | Next.js | Recall pins its own version (16.4.6) | Each product updates on its own schedule |
+| AI app sign-in | `oidc-provider`, with the official MCP SDK for `/mcp` | A maintained, certified library; it covers both ways these apps register. We write no sign-in protocol ourselves |
+| Tokens for AI apps | Random and looked up on every call, not self-contained | Removing an app works at once, and only hashes are stored |
+| Who may connect | Claude, ChatGPT, and apps on the person's own computer, by address | A stranger's site could otherwise show our approval page and collect the code. A new app needs its address added in `connect/apps.ts` |
+| Name on the approval page | Claude and ChatGPT are named by where the answer goes, not by what the app says it is called | An app could call itself anything |
+| Yes, every time | Connecting always asks, and the yes only counts in the browser that started | A planted link or a shared computer connects nothing |
+| Direct connection switch | Off by default, and also off until both public addresses are set | Owner: off until approved. Without the addresses it could not work |
+| Connected apps per person | 10 | Default chosen in the build; change `MAX_CONNECTIONS` |
+| Pop-up windows | `/connect` and `/auth/callback` do not cut themselves off from the window that opened them | An AI app may wait for that window. Links out load a fresh page, so speaking still works |
 
 Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Hosting: [recall-setup.md](recall-setup.md).
 
@@ -211,6 +219,9 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Free days | 7, 14, 30 or 90, added after the access that is left; Owner with a fresh code | Same rule as giving Pro |
 | Deviation | Admin accounts live in the web app's stores, not the API | Same place as the rest of the console until the backend migration reaches it |
 | Email design | The frame, button and colours live in `packages/shared/src/email-layout.ts`; the three hiring emails now use them | The API sends reminders too, so one copy keeps every email the same |
+| Bot check | On all 13 sign-in, sign-up, password, onboarding and admin access forms; each token must name its own form and this site | Owner asked for it on every authentication screen |
+| Loading and entrances | One set of shimmer placeholders (`components/ui/Skeleton.tsx`) and one timing (`styles/motion.css`, 340 ms, items 45 ms apart); off for reduced motion | Owner: about 300 ms or a little above, "that touch of premium" |
+| Admin look | Flat accent, one radius, whole rows open, the invite button only where the team is | Owner: tidy the admin screens and make them top notch |
 
 ## Dosinex Recall in the admin dashboard (2026-12-23)
 
@@ -270,3 +281,21 @@ Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-check
 | Stronger answer | Feedback includes a better way to say the same answer, from the person's own facts, with gaps such as [the result] for what is missing | Never puts words or figures in their mouth |
 | Voice allowance | Twice the daily answer limit for each person; beyond it the device takes over. The provider's own plan limit caps the money, not the monthly Claude limit | Two separate accounts and bills |
 | Migration numbers | 0005 is applied before 0003 and 0004, which come with the AI app connection. They touch different tables | Each file is applied once by name, whatever the order |
+
+## Dosinex Recall browser extension (2026-12-23)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Signing in | Recall's own page asks for approval. A one-use code goes back to the extension, which swaps it for a token with a secret only it has (OAuth code with PKCE) | No password in the extension. A short code to type was the alternative, but someone could be talked into approving a stranger's |
+| What the token opens | Reading cues and ending itself. Sessions do not open its two addresses, and it opens no others | The least that works |
+| How long | 30 days, one day for the demo, at most ten browsers | Same as a Recall session |
+| Reaching the API | Through two addresses on recall-web, which pass the request on | The API answers only our web server, and the extension then needs no permission to any site |
+| Permissions | `sidePanel`, `storage`, `identity`, `activeTab` | Owner: the fewest, and never every site |
+| Which site | Known only after Recall is opened on that tab. Moving to another site closes the cues until it is opened there | The price of not asking for access to every site. When unsure, cues stay closed |
+| Pages that are not websites | Asked each time the panel opens | There is no site to remember, and the interview may be in another app |
+| Sharing my screen | Closes cues in every window until the person says they have stopped. Nothing hides the panel from a shared screen | Owner dropped hiding |
+| Offline | Cues stay in the open panel only and are never saved to the computer | Private stories should not be left behind on a shared computer |
+| Switch | "Browser extension", off by default. It applies to the demo too, unlike the other switches | Default: nobody is shown it before the owner opens it. Listing and disconnecting always work |
+| Removing or signing out a person in admin | Also ends their extensions | "Sign out everywhere" must mean it |
+| Fixed id for the unpacked build | A public key in the manifest; its private half was thrown away | Recall can tell our extension from others. A store build leaves it out |
+| Landing page | Still says "Coming later" | Owner |

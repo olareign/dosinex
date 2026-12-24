@@ -82,7 +82,14 @@ export class StubDosinex implements DosinexPort {
 export type Harness = Awaited<ReturnType<typeof startApp>>;
 
 export async function startApp(
-  over: { env?: Record<string, string>; brain?: Brain; dosinex?: DosinexPort; voice?: Voice; videos?: VideoStore } = {},
+  over: {
+    env?: Record<string, string>;
+    brain?: Brain;
+    dosinex?: DosinexPort;
+    voice?: Voice;
+    videos?: VideoStore;
+    port?: number;
+  } = {},
 ) {
   const app: INestApplication = await createApp(
     {
@@ -98,7 +105,7 @@ export async function startApp(
     },
     { brain: over.brain, dosinex: over.dosinex, voice: over.voice, videos: over.videos },
   );
-  await app.listen(0, "127.0.0.1");
+  await app.listen(over.port ?? 0, "127.0.0.1");
   // A test that is busy for a few seconds would otherwise reuse a connection the server has just closed.
   app.getHttpServer().keepAliveTimeout = 120_000;
   const base = (await app.getUrl()).replace("[::1]", "127.0.0.1");

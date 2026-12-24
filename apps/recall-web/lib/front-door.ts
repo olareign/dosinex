@@ -10,6 +10,7 @@ import { env } from "./env";
  */
 export async function frontDoor(): Promise<{
   demo: boolean;
+  connect: boolean;
   passes: RecallSettings["passes"];
   selling: boolean;
   live: boolean;
@@ -27,6 +28,7 @@ export async function frontDoor(): Promise<{
   );
   return {
     demo: DEMO_ENABLED && (door?.demo ?? true),
+    connect: door?.connect ?? false,
     passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
     selling: door?.selling ?? false,
     live: new URL(DOSINEX_URL).hostname === "dosinex.com",

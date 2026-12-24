@@ -14,6 +14,10 @@ import { RulesBrain } from "./brain/rules-brain.js";
 import { ENV, type Env, loadEnv } from "./config/config.js";
 import { CallsController } from "./calls/calls.controller.js";
 import { CallsService } from "./calls/calls.service.js";
+import { AiAppsController } from "./connect/ai-apps.controller.js";
+import { CareerTools } from "./connect/career-tools.js";
+import { ConnectController } from "./connect/connect.controller.js";
+import { ConnectService } from "./connect/connect.service.js";
 import { CuesController } from "./cues/cues.controller.js";
 import { CuesService } from "./cues/cues.service.js";
 import { Database } from "./database/database.js";
@@ -21,6 +25,8 @@ import { DemoService } from "./demo/demo.service.js";
 import { DOSINEX, type DosinexPort, HttpDosinex } from "./dosinex/dosinex.port.js";
 import { SharesController } from "./dosinex/shares.controller.js";
 import { SharesService } from "./dosinex/shares.service.js";
+import { ExtensionController, ExtensionLinksController } from "./extension/extension.controller.js";
+import { ExtensionService } from "./extension/extension.service.js";
 import { HomeController } from "./home/home.controller.js";
 import { MemoryController, ScriptsController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
@@ -60,7 +66,9 @@ class AppModule {
             ttl: 60_000,
             // The endpoints open before sign-in get a sixth of it, by visitor address.
             limit: (ctx) =>
-              Reflect.hasMetadata(OPEN, ctx.getHandler()) ? Math.ceil(env.RATE_LIMIT / 6) : env.RATE_LIMIT,
+              Reflect.hasMetadata(OPEN, ctx.getHandler()) && Reflect.getMetadata(OPEN, ctx.getHandler()) !== "app"
+                ? Math.ceil(env.RATE_LIMIT / 6)
+                : env.RATE_LIMIT,
           },
         ]),
       ],
@@ -76,7 +84,11 @@ class AppModule {
         VideosController,
         CuesController,
         PassesController,
+        ExtensionLinksController,
+        ExtensionController,
         AdminController,
+        ConnectController,
+        AiAppsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -100,10 +112,13 @@ class AppModule {
         Providers,
         AuthService,
         PasswordDoor,
+        ConnectService,
+        CareerTools,
         SortWorker,
         MemoryService,
         SharesService,
         CuesService,
+        ExtensionService,
         PracticeService,
         CallsService,
         VoiceService,

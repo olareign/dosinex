@@ -168,11 +168,11 @@ export class AdminService {
       return this.detail(q, id);
     });
   }
-  private endSessions(q: Q, email: unknown) {
-    return q.query(
-      "delete from sessions where account_id = (select id from accounts where email = $1 and not is_demo) returning id",
-      [email],
-    );
+  /** Every way in: browsers signed in to Recall, and browser extensions. */
+  private async endSessions(q: Q, email: unknown) {
+    const theirs = "account_id = (select id from accounts where email = $1 and not is_demo) returning id";
+    const sessions = await q.query(`delete from sessions where ${theirs}`, [email]);
+    return [...sessions, ...(await q.query(`delete from extension_links where ${theirs}`, [email]))];
   }
   async signOut(id: string): Promise<{ ended: number }> {
     return this.db.system(async (q) => ({

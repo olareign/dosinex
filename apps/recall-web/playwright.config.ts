@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
  * The whole product, front to back: a real API with its own throwaway database, the real web app, and a stand-in for
  * Dosinex (e2e/stack.mjs). Nothing leaves this computer.
  */
-const APART = ["switches.spec.ts", "record.spec.ts"];
+const APART = ["switches.spec.ts", "record.spec.ts", "connect.spec.ts"];
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -48,6 +48,12 @@ export default defineConfig({
       name: "switches",
       testMatch: "switches.spec.ts",
       dependencies: ["film"],
+      use: { viewport: { width: 390, height: 844 } },
+    },
+    {
+      name: "connect",
+      testMatch: "connect.spec.ts",
+      dependencies: ["switches"],
       use: { viewport: { width: 390, height: 844 } },
     },
   ],

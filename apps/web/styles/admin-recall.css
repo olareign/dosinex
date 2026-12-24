@@ -343,17 +343,17 @@
   .cms-sidebar.ad-side > .ad-nav {
     display: grid;
   }
-  .ad-product {
+  .ad-side:not(.rail-open) .ad-product {
     grid-template-columns: 1fr;
   }
-  .ad-product span {
+  .ad-side:not(.rail-open) .ad-product span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .ad-product i {
+  .ad-side:not(.rail-open) .ad-product i {
     display: block;
   }
 }

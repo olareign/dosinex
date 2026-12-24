@@ -27,7 +27,7 @@ export async function readSettings(q: Q): Promise<SavedSettings> {
 }
 
 const CLOSED: Record<
-  Exclude<RecallFeature, "recorder" | "claude" | "speaking" | "recorder" | "demo" | "passes">,
+  Exclude<RecallFeature, "recorder" | "claude" | "speaking" | "extension" | "connect" | "demo" | "passes">,
   string
 > = {
   practice: "New practices are paused for now. Your old ones are still here to read.",

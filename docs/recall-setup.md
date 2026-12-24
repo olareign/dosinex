@@ -5,7 +5,7 @@ Recall is two apps and one database, next to Dosinex and never inside it.
 | Part | Where | Address |
 | --- | --- | --- |
 | `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the address Vercel gives it, or `recall-staging.dosinex.com`) |
-| `apps/recall-api` | Render, its own service, Virginia | private use: only recall-web calls it |
+| `apps/recall-api` | Render, its own service, Virginia | only recall-web calls it, except `/mcp` and sign-in for AI apps (section 7) |
 | `recall` database | Neon: the `dosinex-preview` project for staging, its own `dosinex-recall` project for production | not public |
 
 Use different secrets and a different database for staging and production.
@@ -37,6 +37,7 @@ region Virginia, health check `/health`.
 | `DOSINEX_API_URL` | the staging address of the Dosinex API |
 | `RECALL_TESTERS` | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard |
 | `DEMO_ENABLED` | `true` |
+| `RECALL_EXTENSION_IDS` | empty, until the browser extension is in a store ([recall-extension.md](recall-extension.md)) |
 | `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
 | `ELEVENLABS_API_KEY` | Online listening and a natural voice for the questions. Give the key Speech to Text and Text to Speech only, with a credit limit. Leave empty to use the person's device |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Private Cloudflare R2 storage for videos people keep online. All four or none. The key needs Object Read & Write on that one bucket. The bucket stays private, and its CORS rule allows `PUT` and `GET` with `content-type` from Recall's own web address only. The log says "storage is ready" when it works. Leave empty and videos stay on the device |
@@ -75,6 +76,34 @@ The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`,
 3. If Vercel says the domain belongs to another project, move that one name to the Recall project.
 4. Change `RECALL_URL` on Dosinex web to `https://recall.dosinex.com`.
 
+## 7. Direct connection for AI apps (optional)
+
+Nothing here is needed for the rest of Recall. Until it is done, Account and the landing page say "Not available yet".
+
+1. **Keep the API awake.** Move `recall-api` to a Render plan that does not sleep. AI apps give up after a few seconds.
+2. **Choose the address that will stay.** People add it to their AI app, and changing it later breaks every connection. A name of
+   your own is safer than the one Render gives: on the Render service add a custom domain such as `recall-api.dosinex.com`, create the
+   record it shows where the DNS for `dosinex.com` is kept, and wait until Render says it is verified.
+3. **Set two addresses on `recall-api`**, both or neither, starting with `https://` and with nothing after the name:
+
+   | Setting | Value |
+   | --- | --- |
+   | `RECALL_API_PUBLIC_URL` | the API's address from the line above |
+   | `RECALL_WEB_URL` | the address people open Recall at |
+
+4. **Check the address**: `<API address>/.well-known/oauth-protected-resource/mcp` answers "not found" while the switch is off.
+5. **Switch it on**: Dosinex admin, Recall, Settings, "Direct connection to AI apps". The same address now shows a short answer.
+6. **Try it** with an account on the list, before telling anyone: Account, AI apps, and follow the guide for Claude, then Codex, then
+   ChatGPT on a Business, Enterprise or Edu workspace. For each one: connect, write "Send my career history to Recall", check the
+   items under My memory, then remove the app in Account and see that it can no longer send.
+
+Switching it off stops every connected app at once and keeps the list. Switching it on again brings them back.
+
+Calls are limited for each connection and each person. The sign-in addresses are limited for each visitor address, which the API reads
+from what Render passes on. Check on the hosted service that two people on different networks do not share one limit. Claude's
+and ChatGPT's own servers collect tokens for all their users from shared addresses, so raise `RATE_LIMIT` (120 a minute) before
+opening Recall to many people.
+
 ## Check it
 
 1. `/health` on the API answers `{"ok":true}`.
@@ -86,6 +115,7 @@ The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`,
 
 - On this repository's build: every journey in a real browser at phone and desktop size, with a stand-in for Dosinex.
 - The API and its migrations on a real Postgres 18, as a user without administrator rights, with two copies starting together.
+  The connection tables and tests also on a real Postgres 17.
 - Online listening, a dropped line, the fallback to the device and reading out, against a stand-in for ElevenLabs. **Not yet with a real
   account:** after adding the key, answer one question out loud on a phone and check that words appear while speaking.
 - The on-device listener with one recorded clip in Chrome on a laptop.
@@ -94,4 +124,7 @@ The admin dashboard itself needs `ADMIN_ENCRYPTION_KEY` (`openssl rand -hex 32`,
 
 - On staging (2026-12-23): the landing page, prices, sign-in page and demo, opened in a real browser.
 
-Not verified: sign-in between the two hosted apps, Neon itself, answers written by Claude, phones and real microphones.
+- Direct connection, on this repository's build (2026-12-23): the official MCP client signs in and sends history; approval, refusal
+  and removal in a real browser; and the sign-in library accepts the client documents that Claude, Claude Code, ChatGPT and Codex publish.
+
+Not verified: a real connection from Claude, Codex or ChatGPT, which needs a hosted address; sign-in between the two hosted apps, Neon itself, answers written by Claude, phones and real microphones.

@@ -4,6 +4,7 @@ import { type Home, type Me as MeView, PARTS, type Remarks } from "@dosinex/reca
 import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import { type Account, AuthService, Me, Public } from "../auth/auth.js";
 import { CallsService } from "../calls/calls.service.js";
+import { ConnectService } from "../connect/connect.service.js";
 import { Database, iso } from "../database/database.js";
 import { planNow } from "../passes/passes.service.js";
 import { Providers } from "../providers.js";
@@ -17,6 +18,7 @@ export class HomeController {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CallsService) private readonly calls: CallsService,
     @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(ConnectService) private readonly connect: ConnectService,
   ) {}
 
   @Public() @SkipThrottle() @Get("health") async health() {
@@ -24,7 +26,8 @@ export class HomeController {
     return { ok: true };
   }
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
-    const { features } = me.isDemo ? DEFAULT_RECALL_SETTINGS : (await this.settings.read()).settings;
+    const now = (await this.settings.read()).settings.features;
+    const features = me.isDemo ? DEFAULT_RECALL_SETTINGS.features : now;
     return {
       id: me.id,
       name: me.name,
@@ -41,6 +44,9 @@ export class HomeController {
         cvs: features.cvs,
         speaking: features.speaking,
         recorder: features.recorder,
+        // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
+        extension: now.extension,
+        connect: await this.connect.isOpen(me),
       },
     };
   }

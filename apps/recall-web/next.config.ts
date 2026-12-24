@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
     },
+    {
+      // An AI app may open these in a small window and wait to hear from it. Cutting the window off would lose the
+      // answer. Links out of here load a fresh page, so the listener still gets the isolation it needs.
+      source: "/(connect|auth/callback)",
+      headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }],
+    },
   ],
 };
 

@@ -8,6 +8,7 @@ import { getAttention, greeting, recallWaiting } from "@/lib/admin-dashboard";
 import { requireAdmin } from "@/lib/admin-session";
 import { adminAccounts } from "@/lib/store";
 import "@/styles/cms.css";
+import "@/styles/shell.css";
 import "@/styles/admin.css";
 import "@/styles/admin-recall.css";
 

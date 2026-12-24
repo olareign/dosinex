@@ -1,3 +1,4 @@
+import { ExtensionId, UNPACKED_EXTENSION_ID } from "@dosinex/recall/extension";
 import { z } from "zod";
 
 const flag = z
@@ -6,6 +7,25 @@ const flag = z
   .transform((v) => v === "true");
 const secret = (name: string) =>
   z.string({ error: `${name} is required` }).min(32, `${name} must be at least 32 characters (openssl rand -hex 32)`);
+
+/** An address with no path, such as https://recall.dosinex.com. Empty counts as not set. */
+const origin = (name: string) =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined)
+    .pipe(
+      z
+        .url({
+          protocol: /^https?$/,
+          error: `${name} must be a full address, such as https://example.com`,
+          abort: true,
+        })
+        .refine((v) => new URL(v).href === `${new URL(v).origin}/`, `${name} must be only the address, with no path`)
+        .transform((v) => new URL(v).origin)
+        .optional(),
+    );
 
 /** Every setting Recall's API reads, checked once at start-up. */
 export const envSchema = z
@@ -32,6 +52,21 @@ export const envSchema = z
           .filter(Boolean),
       ),
     DEMO_ENABLED: flag,
+    /** The browser extensions that may ask for access, separated by commas: the stores' ids once it is published. */
+    RECALL_EXTENSION_IDS: z
+      .string()
+      .default("")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .transform((ids) => (ids.length ? ids : [UNPACKED_EXTENSION_ID]))
+      .pipe(z.array(ExtensionId)),
+    /** Where AI apps reach this API and where they send people to say yes. Without both, nothing can connect. */
+    RECALL_API_PUBLIC_URL: origin("RECALL_API_PUBLIC_URL"),
+    RECALL_WEB_URL: origin("RECALL_WEB_URL"),
     /** Without a key, questions and feedback come from built-in rules. */
     ANTHROPIC_API_KEY: z
       .string()
@@ -72,6 +107,15 @@ export const envSchema = z
         path: ["DATABASE_URL"],
         message: "pglite is for development; use Postgres in production",
       });
+    if (!env.RECALL_API_PUBLIC_URL !== !env.RECALL_WEB_URL)
+      ctx.addIssue({
+        code: "custom",
+        path: [env.RECALL_WEB_URL ? "RECALL_API_PUBLIC_URL" : "RECALL_WEB_URL"],
+        message: "set RECALL_API_PUBLIC_URL and RECALL_WEB_URL together, or neither",
+      });
+    for (const name of ["RECALL_API_PUBLIC_URL", "RECALL_WEB_URL"] as const)
+      if (env.NODE_ENV === "production" && env[name]?.startsWith("http:"))
+        ctx.addIssue({ code: "custom", path: [name], message: "must start with https:// in production" });
   });
 export type Env = z.infer<typeof envSchema>;
 
