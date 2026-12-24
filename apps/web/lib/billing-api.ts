@@ -2,6 +2,7 @@ import "server-only";
 import type { ProductId } from "@/content/billing";
 import { recordActivity } from "./activity";
 import { api, ApiError } from "./api";
+import { sendPaidNotices } from "./billing-notices";
 import { PRODUCTS } from "@/content/billing";
 
 /* Billing is served by the API (apps/api/src/billing): prices, Paystack and settling all happen there. */
@@ -67,7 +68,10 @@ export async function settleMine(email: string, reference: string): Promise<Sett
   return result;
 }
 
-/** The activity log stays with the web app's Redis; recording never breaks the payment. */
+/** The activity log stays with the web app's Redis. Neither recording nor telling the Owners breaks the payment. */
 export async function recordPaid(email: string, product: ProductId): Promise<void> {
   await recordActivity({ type: "payment", email, detail: `Paid for ${PRODUCTS[product].name}` });
+  await sendPaidNotices().catch((err: unknown) =>
+    console.error("[billing] paid notices failed:", err instanceof Error ? err.message : err),
+  );
 }

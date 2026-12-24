@@ -226,6 +226,82 @@ export function adminResetEmail({ url }: { url: string }): EmailContent {
   return { subject, html, text };
 }
 
+// ── Plans ───────────────────────────────────────────────────────────────────
+
+export function planEndingEmail({
+  name,
+  plan,
+  trial,
+  until,
+  link,
+}: {
+  name: string;
+  /** "Pro plan", "Recruiter plan" or "free trial". */
+  plan: string;
+  trial: boolean;
+  /** Already formatted, e.g. "8 Jan 2027, 5:00 PM WAT". */
+  until: string;
+  link: string;
+}): EmailContent {
+  const ends = `your ${plan} ends on ${until}.`;
+  const next = trial
+    ? "Choose a plan to carry on without a break."
+    : "Renew now and the new days are added to the time you have left.";
+  const action = trial ? "Choose a plan" : "Renew";
+  const why = "Nothing is charged unless you pay again yourself.";
+  return {
+    subject: `Your ${plan} ends on ${until}`,
+    html: layout({
+      origin: new URL(link).origin,
+      preheader: next,
+      body: [
+        h1(`Your ${plan} is about to end`),
+        p(`Hello ${escapeHtml(name)}, ${escapeHtml(ends)}`),
+        p(next),
+        `<div style="margin:24px 0;">${button(link, action)}</div>`,
+      ].join(""),
+      footer: why,
+    }),
+    text: [`Hello ${name}, ${ends}`, "", next, "", `${action}:`, link, "", why].join("\n"),
+  };
+}
+
+/** To each Owner, when a payment has been confirmed. */
+export function paidNoticeEmail({
+  payer,
+  product,
+  amount,
+  paidAt,
+  reference,
+  link,
+}: {
+  payer: string;
+  product: string;
+  amount: string;
+  paidAt: string;
+  reference: string;
+  link: string;
+}): EmailContent {
+  const said = `${payer} paid ${amount} for ${product} on ${paidAt}.`;
+  const state = "Paystack confirmed it and their plan is already on.";
+  return {
+    subject: `${amount} received: ${product}`,
+    html: layout({
+      origin: new URL(link).origin,
+      preheader: said,
+      body: [
+        h1(`${amount} received`),
+        p(escapeHtml(said)),
+        p(state),
+        p(`Reference: ${escapeHtml(reference)}`),
+        `<div style="margin:24px 0;">${button(link, "See payments")}</div>`,
+      ].join(""),
+      footer: "Sent to every Owner of Dosinex.",
+    }),
+    text: [said, state, "", `Reference: ${reference}`, "", "See payments:", link].join("\n"),
+  };
+}
+
 // ── Assessments ─────────────────────────────────────────────────────────────
 
 export function assessmentInviteEmail({

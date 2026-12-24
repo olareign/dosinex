@@ -172,6 +172,7 @@ export function adminStore(db: () => Db): AdminStore {
         { text: "delete from sites where slug = $1", params: [slug] },
         { text: "delete from credentials where email = $1", params: [e] },
         { text: "delete from session_epochs where email = $1", params: [e] },
+        { text: "delete from billing_notices where email = $1", params: [e] },
         // Rewards already paid or used stay, like the payments they belong to; what was still open goes with the account.
         {
           text: "delete from referral_rewards where referrer_email = $1 and status = 'open' and payment_ref is null",

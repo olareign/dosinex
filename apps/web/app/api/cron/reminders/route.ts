@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { sendReminders } from "@/lib/hiring";
+import { sendPaidNotices, sendPlanReminders } from "@/lib/billing-notices";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,7 +14,8 @@ const sameSecret = (given: string, expected: string): boolean => {
 };
 
 /**
- * Reminds people who have not started an assessment that is about to close. Called by the scheduler with
+ * The daily emails: assessments about to close, plans about to end, and payments an Owner was not told about at the
+ * time. One kind failing does not stop the others, and the answer says so. Called by the scheduler with
  * `Authorization: Bearer $CRON_SECRET`; anyone else gets a 401. Safe to call as often as you like: each person is claimed
  * in the database before the email goes, so nobody is reminded twice.
  */
@@ -23,5 +25,16 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Not configured" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${CRON_SECRET}`))
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
-  return NextResponse.json({ ok: true, sent: await sendReminders() }, { headers: { "Cache-Control": "no-store" } });
+  const jobs = { sent: sendReminders, plans: sendPlanReminders, paid: sendPaidNotices };
+  const done: Record<string, number> = {};
+  let ok = true;
+  for (const [name, job] of Object.entries(jobs)) {
+    try {
+      done[name] = await job();
+    } catch (err) {
+      ok = false;
+      console.error(`[cron] ${name} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return NextResponse.json({ ok, ...done }, { status: ok ? 200 : 500, headers: { "Cache-Control": "no-store" } });
 }
