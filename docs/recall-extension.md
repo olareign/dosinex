@@ -1,7 +1,7 @@
 # Dosinex Recall: browser extension
 
-A side panel for Chrome and Edge. It finds the person's stories and shows their cue words in large type. It does not listen,
-record or read pages. Code: `apps/recall-extension`. API: `apps/recall-api/src/extension`. Why it is built this way:
+A side panel for Chrome and Edge. It finds the person's stories and shows their cue words in large type. During a live call it
+lends Recall's page the sound of the call's tab, and shows the answers on a card there. It records nothing and reads no page. Code: `apps/recall-extension`. API: `apps/recall-api/src/extension`. Why it is built this way:
 [decisions.md](decisions.md).
 
 It is **off** until an admin turns on "Browser extension" in Dosinex admin, Recall, Settings.
@@ -22,17 +22,28 @@ Nothing here touches staging. All data is made up and disappears when you stop i
 8. Choose **Sign in**, then **Allow** on the page that opens.
 9. Answer the question about notes, search for a story and open it. Choose **Sharing my screen** and see the cues close.
 
+### A live call
+
+1. Go to the tab with the call and press Alt+X (Option+X on a Mac). This is what lets Recall hear that tab, and no other.
+2. Choose **Start a live call** in the panel. Recall opens. Fill in the call and go to the call screen.
+3. Press **Start listening**. The browser does not ask what to share. The first time it asks for the microphone.
+4. You are back on the call, with the card on it. Drag it by its top bar, or select the bar and use the arrow keys. **Background**
+   sets how see-through it is. **Float outside** puts it in a window above other apps, which browsers always draw solid.
+
+For a call in another app, start on Recall's page as usual and use **Float** there. The demo account listens on the device, so it
+cannot hear a tab; its sample call shows on the card.
+
 To remove it, choose **Remove** under Dosinex Recall on the extensions page.
 
 ## Use it with staging or the live site
 
 Each build talks to one Recall. Load the folder it makes, `apps/recall-extension/dist`, as in steps 2 to 5 above.
 
-| For | Command |
-| --- | --- |
+| For     | Command                                                                              |
+| ------- | ------------------------------------------------------------------------------------ |
 | Staging | `RECALL_URL=https://<staging address> pnpm --filter @dosinex/recall-extension build` |
-| Live | `pnpm --filter @dosinex/recall-extension build` |
-| A store | `FOR_STORE=true pnpm --filter @dosinex/recall-extension build` |
+| Live    | `pnpm --filter @dosinex/recall-extension build`                                      |
+| A store | `FOR_STORE=true pnpm --filter @dosinex/recall-extension build`                       |
 
 Before the switch is turned on, the API must have run migration `0004_extension.sql` (it does so when it starts), then the web app
 must be deployed. `RECALL_EXTENSION_IDS` on recall-api lists the extensions that may connect. Leave it empty for the build loaded
@@ -43,18 +54,18 @@ without that protection.
 
 ## How it behaves
 
-| Moment | What happens |
-| --- | --- |
-| Signing in | A Recall page asks the person to allow it. No password is typed in the extension |
-| What it may read | Saved cues with their question and story. It cannot change anything or see CVs, practices or the rest of memory |
-| Staying signed in | 30 days, or one day for the demo. Account lists each browser and can disconnect it at once |
-| A new site | Asks once whether the interview allows notes or AI help. The answer stays in that browser |
-| Not sure, or no | Cues stay closed on that site, and the person can change the answer |
-| Another tab or site | Cues stay closed until Recall is opened there, because until then it cannot tell which site it is |
-| A page that is not a website | It asks again each time the panel opens |
-| Sharing my screen | Cues close in every window until the person says they have stopped |
-| Offline | Cues already on screen stay, with a note. They are not saved to the computer |
-| Panel closed during sign-in | Sign-in still finishes, and the panel is ready when it is opened again |
+| Moment                       | What happens                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Signing in                   | A Recall page asks the person to allow it. No password is typed in the extension                                |
+| What it may read             | Saved cues with their question and story. It cannot change anything or see CVs, practices or the rest of memory |
+| Staying signed in            | 30 days, or one day for the demo. Account lists each browser and can disconnect it at once                      |
+| A new site                   | Asks once whether the interview allows notes or AI help. The answer stays in that browser                       |
+| Not sure, or no              | Cues stay closed on that site, and the person can change the answer                                             |
+| Another tab or site          | Cues stay closed until Recall is opened there, because until then it cannot tell which site it is               |
+| A page that is not a website | It asks again each time the panel opens                                                                         |
+| Sharing my screen            | Cues close in every window until the person says they have stopped                                              |
+| Offline                      | Cues already on screen stay, with a note. They are not saved to the computer                                    |
+| Panel closed during sign-in  | Sign-in still finishes, and the panel is ready when it is opened again                                          |
 
 ## What is verified
 

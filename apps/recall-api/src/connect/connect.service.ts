@@ -28,6 +28,13 @@ const toConnection = (r: Row): Connection => ({
   name: r.name as string,
   createdAt: iso(r.created_at),
   lastUsedAt: r.last_used_at ? iso(r.last_used_at) : null,
+  sent: r.sent_at
+    ? {
+        state: r.sent_status === "ready" || r.sent_status === "failed" ? r.sent_status : "sorting",
+        items: Number(r.sent_items),
+        at: iso(r.sent_at),
+      }
+    : null,
 });
 export type Caller = { me: Account; connectionId: string; name: string };
 
@@ -69,9 +76,15 @@ export class ConnectService {
 
   async list(me: Account): Promise<Connections> {
     const rows = await this.db.as(me.id, (q) =>
-      q.query("select * from connections where account_id = $1 and expires_at > now() order by created_at desc", [
-        me.id,
-      ]),
+      q.query(
+        `select c.*, i.status as sent_status, i.item_count as sent_items, i.created_at as sent_at
+         from connections c left join lateral (
+           select status, item_count, created_at from imports
+           where account_id = c.account_id and kind = 'app' and label = c.name order by created_at desc limit 1
+         ) i on true
+         where c.account_id = $1 and c.expires_at > now() order by c.created_at desc`,
+        [me.id],
+      ),
     );
     const open = await this.isOpen(me);
     return {

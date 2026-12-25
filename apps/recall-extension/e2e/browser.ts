@@ -150,7 +150,7 @@ export const test = base.extend<{ first: string[]; ext: Loaded }>({
       headless: true,
       viewport: null,
       ignoreDefaultArgs: ["--disable-extensions"],
-      args: ["--enable-unsafe-extension-debugging", "--window-size=1200,860"],
+      args: ["--enable-unsafe-extension-debugging", "--window-size=1200,860", "--use-fake-device-for-media-stream"],
     });
     const cdp = await context.browser()!.newBrowserCDPSession();
     const load = (path: string) =>

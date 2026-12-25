@@ -11,6 +11,7 @@ import {
   SAMPLE_EXERCISE,
   sayTime,
 } from "@dosinex/recall";
+import type { CardPress } from "@dosinex/recall/extension";
 import { AppWindow, Copy, Headphones, Mic, Play, Radio, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { beatCall, endCall } from "@/lib/actions";
 import { canShare, forget, type Hear, rememberSpeaker, useCallListener, wasOnSpeaker } from "@/lib/call";
+import { useEars } from "@/lib/ears";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
 import { justOpened, wasJustOpened } from "@/lib/opened";
@@ -42,7 +44,18 @@ const EXERCISE = "/opening/exercise.jpg";
 const refused = (err: unknown) =>
   err instanceof Error && ["NotAllowedError", "AbortError", "InvalidStateError"].includes(err.name);
 
-export function LiveCall({ first, voice, shots }: { first: Call; voice: boolean; shots: boolean }) {
+export function LiveCall({
+  first,
+  voice,
+  shots,
+  extensions,
+}: {
+  first: Call;
+  voice: boolean;
+  shots: boolean;
+  /** The browser extensions that may take part. */
+  extensions: string[];
+}) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
   if (call.plannedFor && first.plannedFor)
@@ -56,19 +69,25 @@ export function LiveCall({ first, voice, shots }: { first: Call; voice: boolean;
         }}
       />
     );
-  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} see={shots} ended={setCall} />;
+  return call.ended ? (
+    <Remarks call={call} />
+  ) : (
+    <OnCall call={call} voice={voice} see={shots} extensions={extensions} ended={setCall} />
+  );
 }
 
 function OnCall({
   call,
   voice,
   see,
+  extensions,
   ended,
 }: {
   call: Call;
   voice: boolean;
   /** Screenshots are on offer. */
   see: boolean;
+  extensions: string[];
   ended: (c: Call) => void;
 }) {
   const { sample } = call;
@@ -160,21 +179,37 @@ function OnCall({
     }, SETTLE);
   }, []);
   const screen = useScreen();
-  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
+  const pressed = useRef<(p: CardPress) => void>(() => undefined);
+  const ears = useEars(
+    extensions,
+    useCallback((p: CardPress) => pressed.current(p), []),
+  );
+  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt, ears.listen);
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
 
   const { start } = ear;
+  /** The extension can hear the call's tab, so nothing has to be shared. */
+  const tab = voice && !sample ? ears.tab : null;
+  const tabNow = useRef(tab);
+  useEffect(() => {
+    tabNow.current = tab;
+  }, [tab]);
   const share = useSyncExternalStore(never, canShare, () => false) && voice && !sample;
   useEffect(() => {
-    const t = setTimeout(() => {
-      // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
-      // Without the online listener the first call is a large download, which is never started unasked.
-      if (wasJustOpened(call.id) && voice && !sample && (!canShare() || wasOnSpeaker())) void start("mic");
-    });
+    const t = setTimeout(
+      () => {
+        // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
+        // Without the online listener the first call is a large download, which is never started unasked.
+        if (wasJustOpened(call.id) && voice && !sample && !tabNow.current && (!canShare() || wasOnSpeaker()))
+          void start("mic");
+        // An installed extension needs a moment to say which tab it can hear.
+      },
+      extensions.length && canShare() ? 400 : 0,
+    );
     return () => clearTimeout(t);
-  }, [call.id, sample, start, voice]);
+  }, [call.id, extensions, sample, start, voice]);
   const onSpeaker = () => {
     rememberSpeaker(true);
     void start("mic");
@@ -194,6 +229,17 @@ function OnCall({
     void help(false);
   };
   const taking = useRef(false);
+  /** The card must not cover what the screenshot is of. */
+  const uncovered = async () => {
+    if (!ears.tab) return screen.snap();
+    ears.clear(true);
+    try {
+      await new Promise((r) => setTimeout(r, 500));
+      return await screen.snap();
+    } finally {
+      ears.clear(false);
+    }
+  };
   /** Takes the picture and sends it, in one press. */
   const shoot = async (from?: File) => {
     if (!see || taking.current) return;
@@ -208,7 +254,7 @@ function OnCall({
             ? await fetch(EXERCISE)
                 .then((r) => r.blob())
                 .then(snapFile)
-            : await screen.snap(),
+            : await uncovered(),
       );
     } catch (err) {
       if (refused(err))
@@ -311,6 +357,38 @@ function OnCall({
     else if (shown?.points) void copy(shown.code?.text ?? [...shown.points, shown.say].filter(Boolean).join("\n"));
   };
   useCallKeys(on && keys, float.at, press);
+  useEffect(() => {
+    pressed.current = (p) => {
+      if (p === "shot") void shoot();
+      else if (p === "help") void help(true);
+      else if (p === "pause") ear.pause(ear.state === "on");
+      else void end();
+    };
+  });
+  const { show, front } = ears;
+  const note = failed || ear.problem || (left === 0 ? "Your live time is used up. Press End to see your remarks." : "");
+  useEffect(() => {
+    show(
+      on
+        ? {
+            state: ear.state === "paused" ? "paused" : "on",
+            clock: clock(seconds),
+            writing: writing !== null,
+            asked: cut(shown?.question),
+            basis: shown?.basis ? HELP_BASIS[shown.basis] : "",
+            points: (shown?.points ?? []).slice(0, 12).map(cut),
+            code: (shown?.code?.text ?? "").slice(0, 8000),
+            say: cut(shown?.say),
+            note: cut(note),
+            shots: see,
+          }
+        : null,
+    );
+  }, [ear.state, note, on, see, seconds, show, shown, writing]);
+  // Once everything is allowed and heard, back to the call. The answers are on the card there.
+  useEffect(() => {
+    if (on) front();
+  }, [front, on]);
   const dock = {
     on,
     paused: ear.state === "paused",
@@ -347,11 +425,6 @@ function OnCall({
       {float.at &&
         createPortal(
           <main className="floaty">
-            {last && (
-              <p className="lastsaid wrap">
-                <b>{last.who === "me" ? "You" : last.who === "them" ? other : "Heard"}</b> {last.text}
-              </p>
-            )}
             {failed && (
               <p className="note warnn" role="alert">
                 {failed}
@@ -404,6 +477,7 @@ function OnCall({
               voice={voice}
               sample={sample}
               share={share}
+              tab={tab}
               busy={ear.state === "starting"}
               again={!!shown}
               start={start}
@@ -622,12 +696,14 @@ function HelpCard({
   );
 }
 
+const cut = (s: string | undefined) => (s ?? "").slice(0, 2000);
 const never = () => () => undefined;
 /** One press to start. How to listen is worked out from the device, not asked. */
 function Ready({
   voice,
   sample,
   share,
+  tab,
   busy,
   start,
   onSpeaker,
@@ -639,6 +715,8 @@ function Ready({
   sample: boolean;
   /** The call can be shared from this browser. */
   share: boolean;
+  /** The site whose tab the extension can hear. */
+  tab: string | null;
   busy: boolean;
   start: (hear: Hear) => Promise<void>;
   onSpeaker: () => void;
@@ -666,19 +744,26 @@ function Ready({
       </span>
       <h2 id="ready">{busy ? "Starting to listen" : again ? "Carry on listening" : "Ready for your call"}</h2>
       <p className="mut">
-        {share
-          ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
-          : "Keep the call on speaker, so both voices are heard."}
+        {tab
+          ? `Recall hears your call on ${tab} through the extension, and you through your microphone. The answers show on a card there.`
+          : share
+            ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
+            : "Keep the call on speaker, so both voices are heard."}
       </p>
       <button
         type="button"
         className="btn primary"
         disabled={busy}
-        onClick={() => void (share ? start("share") : onSpeaker())}
+        onClick={() => void (tab ? start("tab") : share ? start("share") : onSpeaker())}
       >
         {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start listening
       </button>
-      {share && (
+      {tab && (
+        <button type="button" className="linkish" disabled={busy} onClick={() => void start("share")}>
+          My call is somewhere else
+        </button>
+      )}
+      {share && !tab && (
         <button type="button" className="linkish" disabled={busy} onClick={onSpeaker}>
           My call is on speaker
         </button>

@@ -52,8 +52,8 @@ function Welcome() {
         </ol>
       </section>
       <p className="mut">
-        Recall sees the address of a page only when you open it there. It cannot read pages, or use your microphone or
-        camera.
+        Recall sees the address of a page only when you open it there. It hears that tab only after you start a live
+        call, and stops when you end it. It cannot read pages.
       </p>
     </main>
   );

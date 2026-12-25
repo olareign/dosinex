@@ -51,3 +51,39 @@ export type ExtensionLink = {
   lastUsedAt: string | null;
   expiresAt: string;
 };
+
+/*
+ * A live call with the extension's help. Recall's page listens, answers and writes the remarks. The extension only lends
+ * it the sound of the tab the person opened Recall on, and shows the answer on a card there. They speak over one port,
+ * which the browser opens to Recall's own address and to nothing else.
+ */
+export const CALL_PORT = "recall-call";
+const short = z.string().max(2000);
+/** What the card shows. The words of the call are never sent to it. */
+export const CardView = z.object({
+  state: z.enum(["on", "paused"]),
+  clock: z.string().max(12),
+  writing: z.boolean(),
+  asked: short,
+  basis: z.string().max(80),
+  points: z.array(short).max(12),
+  code: z.string().max(8000),
+  say: short,
+  note: short,
+  shots: z.boolean(),
+});
+export type CardView = z.infer<typeof CardView>;
+export const CARD_PRESSES = ["help", "shot", "pause", "end"] as const;
+export type CardPress = (typeof CARD_PRESSES)[number];
+
+/** From Recall's page. `clear` takes the card out of the way while a screenshot is taken. */
+export const FromPage = z.union([
+  z.object({ show: CardView.nullable() }),
+  z.object({ clear: z.boolean() }),
+  z.object({ front: z.literal(true) }),
+  z.object({ listen: z.literal(true) }),
+  z.object({ still: z.literal(true) }),
+]);
+export type FromPage = z.infer<typeof FromPage>;
+/** To Recall's page. `tab` is the site the person opened Recall on; `stream` names its sound, for that page only. */
+export type ToPage = { tab: string | null } | { stream: string | null } | { press: CardPress };

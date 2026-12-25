@@ -1,6 +1,6 @@
 {
   "name": "@dosinex/recall-extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Dosinex Recall's side panel for Chrome and Edge: your stories and their cue words, one key away.",

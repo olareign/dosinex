@@ -5,7 +5,7 @@ import { shortcut } from "./shortcut";
 import { forgetHidden, type Site, siteOf } from "./site";
 import { getLocal, getSession, saveLink } from "./store";
 
-type Stored = Awaited<ReturnType<typeof getLocal>> & Pick<Awaited<ReturnType<typeof getSession>>, "sharing">;
+type Stored = Awaited<ReturnType<typeof getLocal>> & Pick<Awaited<ReturnType<typeof getSession>>, "sharing" | "live">;
 
 /** What is saved in this browser, kept up to date across windows. Null until it has been read. */
 export function useStored(): Stored | null {
@@ -15,7 +15,8 @@ export function useStored(): Stored | null {
     const read = async () => {
       const mine = ++turn;
       const [local, session] = await Promise.all([getLocal(), getSession()]);
-      if (mine === turn) setStored({ ...local, ...(session.sharing && { sharing: true }) });
+      if (mine === turn)
+        setStored({ ...local, ...(session.sharing && { sharing: true }), ...(session.live && { live: true }) });
     };
     void read();
     chrome.storage.onChanged.addListener(read);

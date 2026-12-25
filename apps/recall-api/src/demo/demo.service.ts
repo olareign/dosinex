@@ -172,6 +172,11 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
            ($1, 'Codex', now() - interval '3 days', null, now() + interval '2 days')`,
         [me.id],
       );
+      await q.query(
+        `insert into imports (account_id, kind, label, content_hash, status, item_count, created_at)
+         values ($1, 'app', 'Claude', 'demo-from-claude', 'ready', 9, now() - interval '9 days')`,
+        [me.id],
+      );
       await q.query("delete from usage_days where account_id = $1", [me.id]);
     });
   }

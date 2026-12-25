@@ -202,7 +202,7 @@ test("shows the demo its own cues, and closes when the owner switches the extens
   const page = await ext.context.newPage();
   await page.goto(`${WEB}/sign-in`);
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "You are doing well, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
   await page.goto(SITE);
   const panel = await ext.openOn(page);
   await connect(ext, panel);

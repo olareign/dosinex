@@ -1,9 +1,10 @@
 "use client";
 
 import type { Connection, Connections } from "@dosinex/recall";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { removeConnection } from "@/lib/actions";
 import { useFeedback } from "./feedback";
 import { Day, Segments, Spinner, useJob } from "./ui";
@@ -27,6 +28,7 @@ export function AiApps({ open, address, connections, isDemo }: Connections & { i
           ))}
         </ul>
       )}
+      {open && connections.length > 0 && <GetHistory connections={connections} isDemo={isDemo} />}
       {open ? (
         <Guide address={address} isDemo={isDemo} />
       ) : (
@@ -48,6 +50,86 @@ export function AiApps({ open, address, connections, isDemo }: Connections & { i
   );
 }
 
+/** Where each app opens a new chat with the words already typed in. The person still sends them. */
+const CHAT: Record<string, string> = { Claude: "https://claude.ai/new?q=", ChatGPT: "https://chatgpt.com/?q=" };
+const ASK = "Send my career history to Recall.";
+const ASK_AGAIN = "Update my career history in Recall. Send what is new or has changed, using Recall's guide.";
+
+/** One press to have an app send history. Only the app can start it: Recall cannot reach into anybody's chats. */
+export function GetHistory({ connections, isDemo }: { connections: Connection[]; isDemo: boolean }) {
+  const router = useRouter();
+  const { toast } = useFeedback();
+  const waiting = connections.some((c) => c.sent?.state === "sorting");
+  useEffect(() => {
+    // Back from the app, or still sorting: say what has arrived without a reload.
+    const look = () => document.visibilityState === "visible" && router.refresh();
+    document.addEventListener("visibilitychange", look);
+    const t = waiting ? setInterval(look, 4000) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      clearInterval(t);
+    };
+  }, [router, waiting]);
+  // Two connections of one app would give two buttons that do the same.
+  const apps = connections.filter((c, i) => connections.findIndex((o) => o.name === c.name) === i);
+  return (
+    <div className="stack tight">
+      <div className="btns same">
+        {apps.map((c) => {
+          const words = c.sent ? ASK_AGAIN : ASK;
+          const text = c.sent ? `Update my history from ${c.name}` : `Get my history from ${c.name}`;
+          const chat = CHAT[c.name];
+          return chat && !isDemo ? (
+            <a
+              key={c.id}
+              className="btn primary"
+              href={chat + encodeURIComponent(words)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink size={17} aria-hidden /> {text}
+            </a>
+          ) : (
+            <button
+              key={c.id}
+              type="button"
+              className="btn primary"
+              disabled={isDemo}
+              onClick={() =>
+                void navigator.clipboard.writeText(words).then(
+                  () => toast(`Copied. Paste it into ${c.name}.`),
+                  () => toast(`In ${c.name}, write: ${words}`),
+                )
+              }
+            >
+              <Copy size={17} aria-hidden /> {text}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mut small">
+        {isDemo
+          ? "With your own account, this opens the app with the message already written."
+          : "The message is written for you. Send it, and what arrives shows here for you to check."}
+      </p>
+    </div>
+  );
+}
+
+const Sent = ({ sent }: { sent: NonNullable<Connection["sent"]> }) =>
+  sent.state === "sorting" ? (
+    <p role="status">Your history arrived. Recall is sorting it now.</p>
+  ) : sent.state === "failed" ? (
+    <p role="status">What it sent could not be sorted. Ask it to send your history again.</p>
+  ) : (
+    <p role="status">
+      It sent {sent.items} {sent.items === 1 ? "item" : "items"}, <Day at={sent.at} />.{" "}
+      <Link className="link" href="/memory?state=waiting">
+        Check them
+      </Link>
+    </p>
+  );
+
 function Connected({ app }: { app: Connection }) {
   const { busy, run } = useJob();
   const { confirm, toast } = useFeedback();
@@ -65,6 +147,7 @@ function Connected({ app }: { app: Connection }) {
             "Not used yet"
           )}
         </p>
+        {app.sent && <Sent sent={app.sent} />}
       </div>
       <button
         type="button"
@@ -111,7 +194,7 @@ function Guide({ address, isDemo }: { address: string | null; isDemo: boolean })
               Paste this address, choose Continue, then Add. <Copyable text={url} what="address" off={isDemo} />
             </li>
             <li>Choose Connect. Recall opens and asks you to allow it.</li>
-            <li>In a new chat, write: Send my career history to Recall.</li>
+            <li>Come back here and press Get my history from Claude.</li>
           </ol>
           <p className="mut small">
             On a Team or Enterprise plan, an owner adds it first. In Claude Code, use this command, then type /mcp to

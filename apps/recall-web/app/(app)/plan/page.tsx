@@ -1,7 +1,8 @@
-import { type PaymentStatus, passName, type Plan, returnedPass, sayTime } from "@dosinex/recall";
+import { type Connections, type PaymentStatus, passName, type Plan, returnedPass, sayTime } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { GetHistory } from "@/components/ai-apps";
 import { BuyPass, Settle } from "@/components/pass";
 import { Day } from "@/components/ui";
 import { say } from "@/lib/money";
@@ -28,11 +29,14 @@ export default async function PlanPage({
 }) {
   const { reference, days } = await searchParams;
   // The buttons on the pricing page lead here, for people who have no account yet as well.
-  if (!(await currentPerson())) redirect("/sign-up");
+  const me = await currentPerson();
+  if (!me) redirect("/sign-up");
   const plan = await load<Plan>("/v1/plan");
   const { pass, access } = plan;
   const back = returnedPass(reference);
   const free = plan.freePracticesLeft;
+  // A new pass is a good moment to bring the history up to date, for people who have an app that can.
+  const apps = back && pass ? await load<Connections>("/v1/connections") : null;
   return (
     <>
       <div className="head">
@@ -41,6 +45,13 @@ export default async function PlanPage({
       </div>
       <div className="stack wide">
         {back && <Settle key={back} reference={back} payment={plan.payments.find((p) => p.reference === back)} />}
+        {apps?.open && apps.connections.length > 0 && (
+          <section className="card stack" aria-labelledby="fresh">
+            <h2 id="fresh">Bring your history up to date</h2>
+            <p className="mut">New work since last time? Your AI app can send it before your next interview.</p>
+            <GetHistory connections={apps.connections} isDemo={me.isDemo} />
+          </section>
+        )}
         {pass ? (
           <section className="passnow" aria-label="Your pass">
             <div>

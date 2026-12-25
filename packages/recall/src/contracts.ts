@@ -102,7 +102,14 @@ export type ImportResult = { import: ImportRecord; repeated: boolean };
 // ── AI apps that send career memory themselves ──────────────────────────────
 
 /** An app the person allowed to send career memory. It can never read what is stored. */
-export type Connection = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+export type Connection = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** The newest history it sent. `items` is how many were found, once `state` is "ready". */
+  sent: { state: "sorting" | "ready" | "failed"; items: number; at: string } | null;
+};
 /** `address` is what a person gives their AI app. Null when there is none to give, as in the demo. */
 export type Connections = { open: boolean; address: string | null; connections: Connection[] };
 /** An AI app asking to be let in. `returnsTo` is where the person's browser goes afterwards. */

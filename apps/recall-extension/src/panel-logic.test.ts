@@ -27,10 +27,11 @@ afterEach(() => {
 
 describe("the manifest", () => {
   const m = manifest("https://recall.test", "1.0.0", false);
-  it("asks for no website, microphone or tab sound", () => {
-    expect(m.permissions).toEqual(["sidePanel", "storage", "identity", "activeTab"]);
-    for (const never of ["host_permissions", "optional_host_permissions", "content_scripts", "externally_connectable"])
+  it("asks for no website, and lets only Recall's own page speak to it", () => {
+    expect(m.permissions).toEqual(["sidePanel", "storage", "identity", "activeTab", "tabCapture", "scripting"]);
+    for (const never of ["host_permissions", "optional_host_permissions", "content_scripts"])
       expect(m).not.toHaveProperty(never);
+    expect(m.externally_connectable).toEqual({ matches: ["https://recall.test/*"] });
   });
   it("has the id Recall allows, and leaves the key out for a store", () => {
     const hex = createHash("sha256").update(Buffer.from(m.key!, "base64")).digest("hex").slice(0, 32);

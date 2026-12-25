@@ -19,7 +19,7 @@ export default defineConfig({
     // The browser loads files from disk, and a store reviewer can read them.
     minify: false,
     rollupOptions: {
-      input: { panel: "panel.html", welcome: "welcome.html", background: "src/background.ts" },
+      input: { panel: "panel.html", welcome: "welcome.html", background: "src/background.ts", card: "src/card.ts" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "assets/[name].js",

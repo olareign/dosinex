@@ -481,6 +481,8 @@ describe("what a connected app can do", () => {
     for (const i of items) expect(i).toMatchObject({ state: "waiting", origin: "app", originLabel: "Claude" });
     const mine = (await ada.get<Connections>("/v1/connections")).body.connections[0]!;
     expect(mine.lastUsedAt).not.toBeNull();
+    // What it sent shows beside it: how many items, never which.
+    expect(mine.sent).toEqual({ state: "ready", items: items.length, at: expect.any(String) });
 
     // The same text again adds nothing, from this app or another.
     const again = await tool((await connect(ada)).access_token, "submit_career_memory", { text: HISTORY });

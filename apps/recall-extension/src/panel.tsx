@@ -2,7 +2,7 @@ import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./style.css";
 import { BASIS_LABEL } from "@dosinex/recall";
 import type { ExtensionCue } from "@dosinex/recall/extension";
-import { ArrowLeft, ChevronRight, EyeOff, Info, RotateCw, Search, WifiOff } from "lucide-react";
+import { ArrowLeft, ChevronRight, EyeOff, Info, Radio, RotateCw, Search, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { endToken, findCues } from "./api";
@@ -40,6 +40,7 @@ function Panel() {
         )}
         <p className="mut small">This panel is visible to others when you share your whole screen or this window.</p>
       </header>
+      <LiveCard live={!!stored.live} host={site.kind === "site" ? site.host : null} />
       <main>
         {token ? (
           <Gate site={site} sites={stored.sites ?? {}} keys={keys}>
@@ -80,6 +81,25 @@ function Panel() {
         )}
       </footer>
     </>
+  );
+}
+
+/** The call itself runs on Recall's page, so it needs no sign-in here. */
+function LiveCard({ live, host }: { live: boolean; host: string | null }) {
+  return (
+    <section className="card live" aria-labelledby="live">
+      <h2 id="live">{live ? "Recall is listening" : "Live call"}</h2>
+      <p className="mut small wrap">
+        {live
+          ? "The answers show on the card beside your call. End the call on Recall's page."
+          : host
+            ? `Recall can hear the call on ${host}, and shows the answers on a see-through card you can move.`
+            : "Open Recall on the tab with your call. For a call in another app, Recall asks what to listen to."}
+      </p>
+      <button type="button" className="btn primary wide" onClick={() => void chrome.runtime.sendMessage("live")}>
+        <Radio size={18} aria-hidden /> {live ? "Go to Recall" : "Start a live call"}
+      </button>
+    </section>
   );
 }
 

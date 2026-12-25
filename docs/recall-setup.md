@@ -2,11 +2,11 @@
 
 Recall is two apps and one database, next to Dosinex and never inside it.
 
-| Part | Where | Address |
-| --- | --- | --- |
-| `apps/recall-web` | Vercel, its own project | `recall.dosinex.com` (staging: the `staging` branch address of the same project) |
-| `apps/recall-api` | Render, its own service, Virginia | only recall-web calls it, except `/mcp` and sign-in for AI apps (section 7) |
-| `recall` database | Neon: the `dosinex-preview` project for staging, its own `dosinex-recall` project for production | not public |
+| Part              | Where                                                                                            | Address                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `apps/recall-web` | Vercel, its own project                                                                          | `recall.dosinex.com` (staging: the `staging` branch address of the same project) |
+| `apps/recall-api` | Render, its own service, Virginia                                                                | only recall-web calls it, except `/mcp` and sign-in for AI apps (section 7)      |
+| `recall` database | Neon: the `dosinex-preview` project for staging, its own `dosinex-recall` project for production | not public                                                                       |
 
 Use different secrets and a different database for staging and production.
 
@@ -14,9 +14,9 @@ Use different secrets and a different database for staging and production.
 
 Make each with `openssl rand -hex 32`. Keep them in the hosting settings, never in the repo or a chat.
 
-| Secret | Goes in |
-| --- | --- |
-| Web secret | `RECALL_WEB_SECRET` on recall-web **and** recall-api |
+| Secret        | Goes in                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Web secret    | `RECALL_WEB_SECRET` on recall-web **and** recall-api                                                     |
 | Shared secret | `DOSINEX_SHARED_SECRET` on recall-api, **and** `RECALL_SHARED_SECRET` on Dosinex web and the Dosinex API |
 
 ## 2. Database (Neon)
@@ -29,17 +29,17 @@ The API creates its tables when it starts.
 New web service from this repository, branch `staging`, Docker, Dockerfile path `./apps/recall-api/Dockerfile`, context `.`,
 region Virginia, health check `/health`.
 
-| Setting | Value |
-| --- | --- |
-| `DATABASE_URL` | Neon, pooled |
-| `MIGRATION_DATABASE_URL` | Neon, direct |
-| `RECALL_WEB_SECRET`, `DOSINEX_SHARED_SECRET` | step 1 |
-| `DOSINEX_API_URL` | the staging address of the Dosinex API |
-| `RECALL_TESTERS` | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard |
-| `DEMO_ENABLED` | `true` |
-| `RECALL_EXTENSION_IDS` | empty, until the browser extension is in a store ([recall-extension.md](recall-extension.md)) |
-| `ANTHROPIC_API_KEY` | Recall's own key, with a spending limit. Leave empty to use the built-in rules |
-| `ELEVENLABS_API_KEY` | Online listening and a natural voice for the questions. Give the key Speech to Text and Text to Speech only, with a credit limit. Leave empty to use the person's device |
+| Setting                                                                | Value                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | Neon, pooled                                                                                                                                                                                                                                                                                                                                             |
+| `MIGRATION_DATABASE_URL`                                               | Neon, direct                                                                                                                                                                                                                                                                                                                                             |
+| `RECALL_WEB_SECRET`, `DOSINEX_SHARED_SECRET`                           | step 1                                                                                                                                                                                                                                                                                                                                                   |
+| `DOSINEX_API_URL`                                                      | the staging address of the Dosinex API                                                                                                                                                                                                                                                                                                                   |
+| `RECALL_TESTERS`                                                       | the first emails allowed in, separated by commas. After that, people are added and removed in the admin dashboard                                                                                                                                                                                                                                        |
+| `DEMO_ENABLED`                                                         | `true`                                                                                                                                                                                                                                                                                                                                                   |
+| `RECALL_EXTENSION_IDS` (also on recall-web, the same list)             | empty, until the browser extension is in a store ([recall-extension.md](recall-extension.md))                                                                                                                                                                                                                                                            |
+| `ANTHROPIC_API_KEY`                                                    | Recall's own key, with a spending limit. Leave empty to use the built-in rules                                                                                                                                                                                                                                                                           |
+| `ELEVENLABS_API_KEY`                                                   | Online listening and a natural voice for the questions. Give the key Speech to Text and Text to Speech only, with a credit limit. Leave empty to use the person's device                                                                                                                                                                                 |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Private Cloudflare R2 storage for videos people keep online. All four or none. The key needs Object Read & Write on that one bucket. The bucket stays private, and its CORS rule allows `PUT` and `GET` with `content-type` from Recall's own web address only. The log says "storage is ready" when it works. Leave empty and videos stay on the device |
 
 A free service sleeps after 15 minutes, and the first visit then waits about a minute. Sorting pauses while it sleeps.
@@ -48,12 +48,12 @@ A free service sleeps after 15 minutes, and the first visit then waits about a m
 
 New project from this repository, root directory `apps/recall-web`, with "Include files outside the root directory" on.
 
-| Setting | Value |
-| --- | --- |
-| `RECALL_API_URL` | the address from step 3 |
-| `RECALL_WEB_SECRET` | step 1 |
-| `DOSINEX_URL` | the staging address of Dosinex |
-| `DEMO_ENABLED` | `true` |
+| Setting             | Value                          |
+| ------------------- | ------------------------------ |
+| `RECALL_API_URL`    | the address from step 3        |
+| `RECALL_WEB_SECRET` | step 1                         |
+| `DOSINEX_URL`       | the staging address of Dosinex |
+| `DEMO_ENABLED`      | `true`                         |
 
 One project serves both. The live settings sit under Production and build from `main`. The staging settings sit under Preview for the
 `staging` branch, which has its own fixed address (`…-git-staging-…vercel.app`) behind the Vercel sign-in. Use different values for each.
@@ -87,10 +87,10 @@ Nothing here is needed for the rest of Recall. Until it is done, Account and the
    record it shows where the DNS for `dosinex.com` is kept, and wait until Render says it is verified.
 3. **Set two addresses on `recall-api`**, both or neither, starting with `https://` and with nothing after the name:
 
-   | Setting | Value |
-   | --- | --- |
+   | Setting                 | Value                                 |
+   | ----------------------- | ------------------------------------- |
    | `RECALL_API_PUBLIC_URL` | the API's address from the line above |
-   | `RECALL_WEB_URL` | the address people open Recall at |
+   | `RECALL_WEB_URL`        | the address people open Recall at     |
 
 4. **Check the address**: `<API address>/.well-known/oauth-protected-resource/mcp` answers "not found" while the switch is off.
 5. **Switch it on**: Dosinex admin, Recall, Settings, "Direct connection to AI apps". The same address now shows a short answer.

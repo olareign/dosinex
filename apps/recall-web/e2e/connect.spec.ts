@@ -108,6 +108,10 @@ test("a person allows an app, checks what it sent, and removes it", async ({ pag
   await popup.goto("http://localhost:3110/account");
   const apps = popup.getByRole("list", { name: "Connected apps" });
   await expect(apps.getByText("Last used Today")).toBeVisible();
+  await expect(apps.getByText(/It sent [1-9]\d* items?/)).toBeVisible();
+  await popup.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await popup.getByRole("button", { name: "Update my history from Codex" }).click();
+  expect(await popup.evaluate(() => navigator.clipboard.readText())).toContain("Update my career history in Recall");
   for (const guide of ["ChatGPT", "Codex", "Claude"]) {
     await popup.getByRole("radio", { name: guide }).click();
     for (const width of [390, 768, 1280]) {
@@ -153,6 +157,7 @@ test("the demo shows connected apps, and can never be connected", async ({ page,
   await page.goto("http://localhost:3110/account");
   await expect(page.getByRole("button", { name: "Remove Claude" })).toBeVisible();
   await expect(page.getByText("The demo cannot be connected.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /my history from Claude/ })).toBeDisabled();
   await page.goto("http://localhost:3110/memory/add");
   await expect(page.getByRole("link", { name: "Connect an AI app" })).toBeVisible();
   await page.goto((await begin(request)).url);

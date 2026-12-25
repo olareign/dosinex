@@ -2613,10 +2613,6 @@ details summary {
   min-height: 100dvh;
   padding: 12px 12px 0;
 }
-.floaty .lastsaid {
-  flex: none;
-  margin-inline: 17px;
-}
 .floaty .nowcard {
   min-height: 0;
   padding: 16px;
@@ -2636,18 +2632,6 @@ details summary {
 }
 .floaty .dockbar {
   margin-top: auto;
-}
-.lastsaid {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 14px;
-  color: var(--mut);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.lastsaid b {
-  font-weight: 500;
-  color: var(--ink);
 }
 @media (max-width: 699px) {
   /* The page already has a bar at the top here. */
@@ -3775,4 +3759,10 @@ body:has(.consent) .getapp {
   body:has(.tabs) .consent {
     bottom: calc(106px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* Buttons that do the same thing for different apps are one width, side by side when there is room. */
+.btns.same {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
 }

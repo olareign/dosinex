@@ -15,7 +15,10 @@ export function manifest(recall: string, version: string, forStore: boolean) {
     icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
     // side panel: the panel itself. storage: the sign-in and the answers about each site. identity: the sign-in window.
     // activeTab: the address of the tab the person opened Recall on, and no other.
-    permissions: ["sidePanel", "storage", "identity", "activeTab"],
+    // tabCapture: the sound of that same tab, after the person starts a live call. scripting: puts the answer card on it.
+    permissions: ["sidePanel", "storage", "identity", "activeTab", "tabCapture", "scripting"],
+    // Only Recall's own page may ask for either.
+    externally_connectable: { matches: [`${recall}/*`] },
     // sidePanel.open() starts at 116.
     minimum_chrome_version: "116",
     action: { default_title: "Open Recall" },

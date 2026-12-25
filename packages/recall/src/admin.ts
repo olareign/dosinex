@@ -47,7 +47,10 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   backdrops: { label: "Video backgrounds", off: "People record with their own room behind them" },
   screenshots: { label: "Screenshots on a call", off: "People type a question that is on the screen" },
   online: { label: "Keeping videos online", off: "Online copies stay and can be opened, and no new ones are kept" },
-  extension: { label: "Browser extension", off: "Nobody can connect it, and connected ones show no cues" },
+  extension: {
+    label: "Browser extension",
+    off: "Nobody can connect it, connected ones show no cues, and it cannot hear a call",
+  },
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
   emails: { label: "Emails to people", off: "Nobody gets a welcome, a receipt or a reminder that a pass is ending" },

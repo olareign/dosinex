@@ -412,3 +412,9 @@ summary {
   padding-left: 22px;
   list-style: decimal;
 }
+
+.card.live {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
