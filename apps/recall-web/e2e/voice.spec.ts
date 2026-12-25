@@ -231,6 +231,38 @@ test("on speaker, the two voices land on their own sides, and the person can put
   const [l, r] = [await x(left), await x(right)];
   expect(l.x).toBeLessThan(r.x);
   expect(l.x + l.width).toBeLessThan(r.x + r.width);
+  // Faces, names, messages and the field for typing share one edge on each side.
+  const edges = await page.locator(".chat").evaluate((chat) => {
+    const text = (q: string) => {
+      const words = document.createRange();
+      words.selectNodeContents(chat.querySelector(q)!);
+      return words.getBoundingClientRect();
+    };
+    const box = (q: string) => chat.querySelector(q)!.getBoundingClientRect();
+    return {
+      left: [
+        box(".sides .face.them").left,
+        text(".turn.them .name").left,
+        box(".turn.them .bubble").left,
+        text(".compose label").left,
+        box(".compose > span").left,
+        text(".kept").left,
+      ],
+      right: [
+        box(".sides .face.me").right,
+        text(".turn.me .name").right,
+        box(".turn.me .bubble").right,
+        box(".compose > span").right,
+      ],
+    };
+  });
+  for (const side of [edges.left, edges.right]) expect(Math.max(...side) - Math.min(...side)).toBeLessThan(1);
+  // The round buttons stand at equal distances.
+  const middles = await page
+    .locator(".calldock button:visible > span")
+    .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((b) => b.x + b.width / 2));
+  const steps = middles.slice(1).map((m, i) => m - middles[i]!);
+  expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(1);
 
   await log.getByRole("group", { name: "Who said this?" }).getByRole("button", { name: "Interviewer" }).click();
   await expect(left).toContainText(["How do you hand over a busy ward?", "Good.", "And after that?"]);

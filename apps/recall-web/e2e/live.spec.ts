@@ -27,11 +27,13 @@ const controlsAtTheBottom = async (page: Page) => {
 /** The names under the buttons, measured as text, since a name can be wider than its button. */
 const namesApart = (page: Page) =>
   page.getByRole("toolbar", { name: "Call controls" }).evaluate((bar) => {
-    const at = [...bar.querySelectorAll("button")].map((b) => {
-      const words = document.createRange();
-      words.selectNodeContents(b);
-      return words.getBoundingClientRect();
-    });
+    const at = [...bar.querySelectorAll("button")]
+      .filter((b) => b.offsetParent)
+      .map((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        return words.getBoundingClientRect();
+      });
     return Math.min(...at.slice(1).map((r, i) => r.left - at[i]!.right));
   });
 

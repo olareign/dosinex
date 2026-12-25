@@ -1974,14 +1974,19 @@ select.input {
 .oncall > * {
   min-width: 0;
 }
+/* One side margin for everything in the chat, so faces, names, messages and the field share their edges. */
 .chat {
+  --in: 18px;
   display: flex;
   flex-direction: column;
   padding: 0;
   overflow: hidden;
 }
 .chat .kept {
-  padding: 0 20px 14px;
+  padding: 14px var(--in);
+}
+.compose + .kept {
+  padding-top: 0;
 }
 /* Who is on which side. */
 .sides {
@@ -1989,7 +1994,7 @@ select.input {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 12px var(--in);
   border-bottom: 1px solid var(--line);
 }
 .sides > div:not(.bars) {
@@ -2114,8 +2119,10 @@ select.input {
   gap: 6px;
   min-height: 240px;
   max-height: 420px;
-  padding: 8px 18px 20px;
+  padding: 8px var(--in) 20px;
   overflow-y: auto;
+  /* Older words fade out under the names instead of being cut in half. */
+  mask-image: linear-gradient(transparent, #000 18px);
   overscroll-behavior: contain;
 }
 .chatlog:focus-visible {
@@ -2139,6 +2146,7 @@ select.input {
 }
 /* On a small pill of its own, so the rings never cross the words. */
 .turn .name {
+  margin-inline: -8px;
   padding: 1px 8px;
   border-radius: 99px;
   font-size: 13px;
@@ -2275,9 +2283,6 @@ select.input {
 .swap {
   border-top: 1px solid var(--line);
 }
-.looks {
-  padding: 0 4px;
-}
 .looks button {
   padding: 0;
   text-decoration: underline;
@@ -2395,11 +2400,20 @@ kbd {
   gap: 10px;
 }
 /* The controls, at the bottom in the middle, as on a video call. */
-.calldock {
+.dockbar {
   position: sticky;
   z-index: 13;
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  justify-self: center;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  margin-inline: -12px;
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  /* What scrolls past fades out behind the buttons. */
+  background: linear-gradient(transparent, var(--bg) 42%);
+  pointer-events: none;
+}
+.calldock {
+  pointer-events: auto;
   display: flex;
   gap: 4px;
   max-width: 100%;
@@ -2459,6 +2473,12 @@ kbd {
 .calldock button:disabled {
   cursor: default;
 }
+.calldock b {
+  font-weight: inherit;
+}
+.calldock .short {
+  display: none;
+}
 .sheet {
   gap: 10px;
 }
@@ -2483,11 +2503,10 @@ kbd {
 .compose {
   display: grid;
   gap: 8px;
-  padding: 14px 16px 16px;
+  padding: 14px var(--in);
   border-top: 1px solid var(--line);
 }
 .compose label {
-  padding-left: 4px;
   font-size: 14px;
   color: var(--mut);
 }
@@ -2542,12 +2561,12 @@ kbd {
   .chat {
     position: sticky;
     top: 78px;
-    height: calc(100dvh - 222px);
+    height: calc(100dvh - 236px);
     min-height: 440px;
   }
   .demo + .shell .chat {
     top: 130px;
-    height: calc(100dvh - 274px);
+    height: calc(100dvh - 288px);
   }
   .chatlog {
     max-height: none;
@@ -2597,11 +2616,15 @@ details summary {
   font-weight: 500;
 }
 .floaty {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  align-content: start;
   min-height: 100dvh;
-  padding: 12px;
+  padding: 12px 12px 0;
+}
+.floaty .lastsaid {
+  flex: none;
+  margin-inline: 17px;
 }
 .floaty .nowcard {
   min-height: 0;
@@ -2611,11 +2634,16 @@ details summary {
   padding-block: 8px;
   font-size: 17px;
 }
+.floaty .glance:not(.numbered) li::before {
+  top: calc(8px + 0.5lh - 5px);
+}
+.floaty .glance.numbered li::before {
+  top: 8px;
+}
 .floaty .code pre {
   font-size: 13px;
 }
-.floaty .calldock {
-  bottom: 8px;
+.floaty .dockbar {
   margin-top: auto;
 }
 .lastsaid {
@@ -2643,30 +2671,38 @@ details summary {
   .main:has(.calldock.on) {
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
   }
-  .calldock:not(.on) {
-    bottom: calc(100px + env(safe-area-inset-bottom));
+  .dockbar:has(.calldock:not(.on)) {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    background: none;
   }
+  /* Equal places, so the circles stand evenly whatever the names under them. */
   .calldock {
     gap: 0;
     width: 100%;
-    justify-content: space-around;
     padding-inline: 4px;
   }
   .calldock button {
-    flex: 0 1 auto;
-    min-width: 48px;
+    flex: 1 1 0;
+    min-width: 0;
     padding-inline: 0;
-    font-size: 12px;
+    font-size: 11.5px;
   }
-  .chatlog {
-    padding-inline: 12px;
+  .calldock .long {
+    display: none;
+  }
+  .calldock .short {
+    display: inline;
+  }
+  .chat {
+    --in: 16px;
   }
   .rings {
     --step: 168px;
   }
   /* A phone has neither a keyboard nor a floating window, so the talk comes straight after the help. */
   .keys,
-  .floathint {
+  .floathint,
+  .calldock .floater {
     display: none;
   }
   .rings.centred {
@@ -2679,8 +2715,10 @@ details summary {
 /* The narrowest phones: six names in a row still need air between them. */
 @media (max-width: 379px) {
   .calldock button {
-    min-width: 44px;
     font-size: 11px;
+  }
+  .sides .bars i:is(:first-child, :last-child) {
+    display: none;
   }
   .calldock button > span {
     width: 44px;

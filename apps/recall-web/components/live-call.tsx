@@ -309,26 +309,6 @@ function OnCall({
           </p>
         </div>
       </div>
-      {(failed || ear.problem) && (
-        <p className="note warnn" role="alert">
-          {failed || ear.problem}
-        </p>
-      )}
-      {left !== null && left <= 600 && (
-        <p className="note warnn" role="status">
-          {left > 0 ? (
-            `${sayTime(left)} of live time left on your pass.`
-          ) : (
-            <span>
-              Your live time is used up, so Recall stopped listening. Press End to see your remarks, or{" "}
-              <Link href="/plan" target="_blank">
-                add another pass
-              </Link>{" "}
-              and listen again.
-            </span>
-          )}
-        </p>
-      )}
       {float.at &&
         createPortal(
           <main className="floaty">
@@ -349,6 +329,27 @@ function OnCall({
         )}
       <div className="oncall">
         <div className="stack">
+          {/* In this column, so a message never pushes the chat down behind the buttons. */}
+          {(failed || ear.problem) && (
+            <p className="note warnn" role="alert">
+              {failed || ear.problem}
+            </p>
+          )}
+          {left !== null && left <= 600 && (
+            <p className="note warnn" role="status">
+              {left > 0 ? (
+                `${sayTime(left)} of live time left on your pass.`
+              ) : (
+                <span>
+                  Your live time is used up, so Recall stopped listening. Press End to see your remarks, or{" "}
+                  <Link href="/plan" target="_blank">
+                    add another pass
+                  </Link>{" "}
+                  and listen again.
+                </span>
+              )}
+            </p>
+          )}
           {ear.checking ? (
             <VoiceCheck again={ear.checking === "again"} skip={ear.checked} />
           ) : on || shown ? (

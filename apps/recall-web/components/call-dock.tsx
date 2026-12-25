@@ -15,16 +15,18 @@ const usePress = () => {
 
 type Button = {
   text: string;
+  /** For a phone, where each button gets an equal, narrow place. */
+  short?: string;
   Icon: typeof Pause;
   press: () => void;
   letter?: string;
-  kind?: "primaryc" | "hang";
+  kind?: "primaryc" | "hang" | "floater";
   /** Said instead of the text when the text alone is not clear. */
   label?: string;
   on?: boolean;
   busy?: boolean;
 };
-function One({ text, Icon, press, letter, kind, label, on, busy }: Button) {
+function One({ text, short, Icon, press, letter, kind, label, on, busy }: Button) {
   const say = usePress();
   return (
     <button
@@ -32,12 +34,19 @@ function One({ text, Icon, press, letter, kind, label, on, busy }: Button) {
       className={kind}
       disabled={busy}
       aria-pressed={on}
-      aria-label={label}
+      aria-label={label ?? (short && text)}
       title={letter ? `${label ?? text} (${say(letter)})` : (label ?? text)}
       onClick={press}
     >
       <span>{busy ? <Spinner /> : <Icon size={21} aria-hidden />}</span>
-      {text}
+      {short ? (
+        <>
+          <b className="long">{text}</b>
+          <b className="short">{short}</b>
+        </>
+      ) : (
+        text
+      )}
     </button>
   );
 }
@@ -58,7 +67,16 @@ export function Dock(p: {
 }) {
   const all: Button[] = [
     ...(p.on
-      ? [{ text: "Help me now", Icon: CircleHelp, press: p.help, letter: "A", kind: "primaryc" } satisfies Button]
+      ? [
+          {
+            text: "Help me now",
+            short: "Help me",
+            Icon: CircleHelp,
+            press: p.help,
+            letter: "A",
+            kind: "primaryc",
+          } satisfies Button,
+        ]
       : []),
     ...(p.on && p.shots ? [{ text: "Screenshot", Icon: Camera, press: p.shot, letter: "S" }] : []),
     ...(p.on
@@ -84,7 +102,8 @@ export function Dock(p: {
             press: p.float.toggle,
             on: p.float.open,
             letter: "W",
-          },
+            kind: "floater",
+          } satisfies Button,
         ]
       : []),
     ...(p.end
@@ -100,11 +119,13 @@ export function Dock(p: {
       : []),
   ];
   return (
-    <div className={`calldock ${p.on ? "on" : ""}`} role="toolbar" aria-label="Call controls">
-      {all.map((b) => (
-        // The place, not the words: Pause becomes Carry on in the same button.
-        <One key={b.letter ?? b.kind ?? "voice"} {...b} />
-      ))}
+    <div className="dockbar">
+      <div className={`calldock ${p.on ? "on" : ""}`} role="toolbar" aria-label="Call controls">
+        {all.map((b) => (
+          // The place, not the words: Pause becomes Carry on in the same button.
+          <One key={b.letter ?? b.kind ?? "voice"} {...b} />
+        ))}
+      </div>
     </div>
   );
 }
