@@ -2265,6 +2265,7 @@ select.input {
   grid-column: 1 / -1;
 }
 .swap,
+.linkish,
 .looks button {
   display: inline-flex;
   align-items: center;
@@ -2285,40 +2286,45 @@ select.input {
 }
 .looks button {
   padding: 0;
+}
+.linkish,
+.looks button {
   text-decoration: underline;
 }
-.voicecheck {
+.readycard {
   display: grid;
   justify-items: center;
   gap: 12px;
+  padding-block: 34px;
   text-align: center;
-  overflow: hidden;
 }
-.voicecheck > p {
-  max-width: 44ch;
+.readycard .face {
+  width: 60px;
+  height: 60px;
 }
-.voicecheck .say {
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.3;
+.readycard > p {
+  max-width: 46ch;
 }
-.rings.centred {
-  --c: var(--ac);
-  --step: 62px;
-  position: relative;
-  inset: auto;
-  display: grid;
-  place-items: center;
-  height: 250px;
+.readycard .btn {
+  width: min(320px, 100%);
+  min-height: 50px;
+  margin-top: 6px;
 }
-.rings.centred i {
-  width: calc(80px + var(--n) * var(--step) * 0.7);
-  left: 50%;
-  top: 50%;
+.tips {
+  padding-block: 8px;
 }
-.rings.centred .face {
-  width: 88px;
-  height: 88px;
+.tips > p {
+  margin-bottom: 12px;
+}
+.tips > .btn {
+  margin-bottom: 12px;
+}
+.note.split {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.note.split > p {
+  flex: 1 1 240px;
 }
 .floathint {
   display: grid;
@@ -2581,25 +2587,10 @@ kbd {
     animation: none;
   }
 }
-.ways,
 .halves {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 16px;
-}
-.way1 {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 8px;
-  padding: 18px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r2);
-}
-.way1 > svg {
-  color: var(--ac);
-}
-.way1 .btn {
-  margin-top: 8px;
 }
 .remark {
   display: flex;
@@ -2704,9 +2695,6 @@ details summary {
   .floathint,
   .calldock .floater {
     display: none;
-  }
-  .rings.centred {
-    --step: 62px;
   }
   .glance li {
     font-size: 19px;

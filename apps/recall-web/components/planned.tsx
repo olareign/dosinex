@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { deleteCall, fillGap, moveCall, openCall, planCall, practiseCall } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
+import { WHERE_SOUND_GOES } from "./call-setup";
 import { useFeedback } from "./feedback";
 import { Modal } from "./modal";
 import { Refused } from "./pass";
@@ -208,7 +209,7 @@ export function PractiseCall({ id, children }: { id: string; children: ReactNode
 }
 
 /** A call that is still ahead: start it, or get ready for it. */
-export function PlannedView({ call, started }: { call: Call; started: (c: Call) => void }) {
+export function PlannedView({ call, voice, started }: { call: Call; voice: boolean; started: (c: Call) => void }) {
   const router = useRouter();
   const { busy, run } = useJob();
   const { confirm, toast } = useFeedback();
@@ -250,6 +251,7 @@ export function PlannedView({ call, started }: { call: Call; started: (c: Call) 
           <input type="checkbox" name="allowed" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} />
           <span>I have checked that notes and AI help are allowed on this call</span>
         </label>
+        {voice && <p className="mut small">{WHERE_SOUND_GOES}</p>}
         <div className="btns">
           <button
             type="button"

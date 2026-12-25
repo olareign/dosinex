@@ -39,7 +39,7 @@ test("on a call on speaker, the other side's question is heard and answered", as
   await page.getByLabel("What is it about").fill("Catch-up with the team");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await page.getByRole("button", { name: "Use the microphone" }).click();
+  await page.getByRole("button", { name: "Start listening" }).click();
   await expect(page.getByRole("log")).toContainText(/something went wrong/i, { timeout: 240_000 });
   await expect(page.getByText("From your memory")).toBeVisible({ timeout: 40_000 });
 });

@@ -211,30 +211,3 @@ function ShotBubble({ shot, again }: { shot: Shot; again: () => void }) {
     </>
   );
 }
-
-/** Before a call on speaker: one sentence tells Recall which of the two voices is the person's. */
-export function VoiceCheck({ again, skip }: { again: boolean; skip: () => void }) {
-  return (
-    <section className="card voicecheck" aria-labelledby="whose">
-      <h2 id="whose">Which voice is yours?</h2>
-      <p className="mut">
-        Say this out loud before the call starts. Your words then show on the right, and theirs on the left.
-      </p>
-      <div className="rings on centred" aria-hidden>
-        {RINGS.slice(0, 4).map((n) => (
-          <i key={n} style={{ "--n": n } as React.CSSProperties} />
-        ))}
-        <span className="face me">
-          <Mic size={34} />
-        </span>
-      </div>
-      <p className="say">“Hello, I’m ready for my interview.”</p>
-      <p className="mut small" role="status">
-        {again ? "Heard you, but not clearly enough. Say it once more." : "Listening for your voice. It is not kept."}
-      </p>
-      <button type="button" className="btn" onClick={skip}>
-        Skip, the call has started
-      </button>
-    </section>
-  );
-}

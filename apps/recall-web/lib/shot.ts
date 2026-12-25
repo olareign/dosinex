@@ -116,7 +116,9 @@ export function useScreen() {
   }, [adopt, close]);
 
   const snap = useCallback(async (): Promise<Snap> => {
-    const fresh = !video.current;
+    // Sharing that has stopped leaves its last picture behind, which must never be sent as if it were new.
+    const shared = video.current?.srcObject as MediaStream | null | undefined;
+    const fresh = shared?.getVideoTracks()[0]?.readyState !== "live";
     if (fresh) await choose();
     // The browser's own picker is still closing, and would be in the picture.
     if (fresh) await new Promise((r) => setTimeout(r, 500));

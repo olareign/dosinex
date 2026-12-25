@@ -178,17 +178,30 @@ test("nobody is told to talk before the microphone is open", async ({ page }, in
   await expect(page.getByText("Start talking. Your first words are kept.")).toBeVisible({ timeout: 25_000 });
 });
 
-/** A real call on speaker, with a stand-in that tells voices apart. */
-async function onSpeaker(page: Page, project: string) {
+/** Opens the call screen of a real call. */
+async function openCall(page: Page, project: string) {
+  // The browser of a real phone cannot share a screen, though the pretend one can.
+  if (project === "phone")
+    await page.addInitScript(() => (MediaDevices.prototype.getDisplayMedia = undefined as never));
   await page.context().addCookies([{ name: "visitor", value: PERSON[project]!, url: "http://localhost:3118" }]);
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page).toHaveURL(/\/home/);
+  await nextCall(page);
+}
+async function nextCall(page: Page) {
   await page.goto("/live");
   await page.getByLabel("Job title").fill("Ward nurse");
   await page.getByRole("checkbox").check();
+  await expect(page.getByText("The sound goes to ElevenLabs")).toBeVisible();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await page.getByRole("button", { name: "Use the microphone" }).click();
+}
+const listening = (page: Page) => expect(page.getByText(/Listening, 0:/)).toBeVisible({ timeout: 25_000 });
+/** A call on speaker, with a stand-in that tells voices apart. */
+async function onSpeaker(page: Page, project: string) {
+  await openCall(page, project);
+  // A phone has nothing to choose, so it starts by itself.
+  if (project !== "phone") await page.getByRole("button", { name: "My call is on speaker" }).click();
 }
 
 test("on speaker, the two voices land on their own sides, and the person can put it right", async ({ page }, info) => {
@@ -210,15 +223,10 @@ test("on speaker, the two voices land on their own sides, and the person can put
     line!.send(JSON.stringify({ message_type: "diarized_transcript", segment_index, words }));
   };
   await onSpeaker(page, info.project.name);
-  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeVisible({ timeout: 25_000 });
+  await listening(page);
   expect(new URL(address).searchParams.get("diarize")).toBe("true");
-  say([null, "Hello"]);
-  await expect(page.getByText("Say it once more")).toBeVisible();
-  say(["speaker_1", "Hello, I am ready for my interview."]);
-  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeHidden();
+  await expect(page.getByText("Keep the call on speaker")).toBeVisible();
   const log = page.getByRole("log");
-  // The test sentence is not part of the call.
-  await expect(log).not.toContainText("ready for my interview");
 
   say(["speaker_0", "How do you hand over a busy ward?"]);
   say(["speaker_1", "I go bed by bed."], ["speaker_0", "Good."]);
@@ -290,7 +298,6 @@ test("a call on speaker carries on when voices cannot be told apart", async ({ p
   });
   await onSpeaker(page, info.project.name);
   await expect(page.getByRole("log")).toContainText("Thanks for joining us today.", { timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeHidden();
   await expect(page.getByRole("group", { name: "Who said this?" })).toBeHidden();
 });
 
@@ -321,7 +328,7 @@ test("a screenshot is asked for once, then sent with one press, or taken as a ph
     if (q.url().endsWith("/help")) sent.push(q.postDataJSON() as (typeof sent)[0]);
   });
   await onSpeaker(page, info.project.name);
-  await page.getByRole("button", { name: "Skip, the call has started" }).click({ timeout: 25_000 });
+  await listening(page);
   const press = page.getByRole("button", { name: "Screenshot", exact: true });
   await press.click();
   const chooser = async () => {
@@ -354,4 +361,114 @@ test("a screenshot is asked for once, then sent with one press, or taken as a ph
     return i.width;
   }, sent[2]!.picture!.data);
   expect(width).toBe(1920);
+});
+
+/** A stand-in for the browser's question about sharing. `answers`: what is picked each time. */
+const sharing = (page: Page, answers: ("sound" | "silent" | "no")[]) =>
+  page.addInitScript((answers) => {
+    const asked: DisplayMediaStreamOptions[] = [];
+    Object.assign(window, { asked });
+    MediaDevices.prototype.getDisplayMedia = (o) => {
+      asked.push(o!);
+      const answer = answers[asked.length - 1] ?? "no";
+      if (answer === "no") return Promise.reject(new DOMException("no", "NotAllowedError"));
+      const c = document.createElement("canvas");
+      c.width = 1280;
+      c.height = 720;
+      const g = c.getContext("2d")!;
+      setInterval(() => ((g.fillStyle = "#fff"), g.fillRect(0, 0, 1280, 720)), 50);
+      const s = c.captureStream(10);
+      if (answer === "sound") {
+        const sound = new AudioContext();
+        const out = sound.createMediaStreamDestination();
+        const tone = sound.createOscillator();
+        tone.connect(out);
+        tone.start();
+        s.addTrack(out.stream.getAudioTracks()[0]!);
+      }
+      Object.assign(window, { shared: s });
+      return Promise.resolve(s);
+    };
+  }, answers);
+const timesAsked = (page: Page) => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked.length);
+/** Every line that is opened, by whether it tells voices apart. */
+async function lines(page: Page) {
+  const open: { apart: boolean }[] = [];
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    open.push({ apart: ws.url().includes("diarize") });
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+  });
+  return open;
+}
+
+test("one press shares the call, hears both sides, and screenshots use the same screen", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "A phone cannot share a call");
+  const open = await lines(page);
+  await sharing(page, ["no", "sound", "sound"]);
+  await openCall(page, info.project.name);
+  const start = page.getByRole("button", { name: "Start listening" });
+  await start.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Nothing was shared" })).toBeVisible();
+  expect(open).toEqual([]);
+
+  await start.click();
+  await listening(page);
+  await expect.poll(() => open).toEqual([{ apart: false }, { apart: false }]);
+  await expect(page.getByText("Not hearing the call?")).toBeHidden();
+  const [, asked] = await page.evaluate(() => (window as unknown as { asked: object[] }).asked);
+  expect(asked).toMatchObject({ audio: true, systemAudio: "include", monitorTypeSurfaces: "include" });
+
+  const shot = page.getByRole("button", { name: "Screenshot", exact: true });
+  await shot.click();
+  await expect(page.getByRole("log").getByAltText("Your screenshot")).toHaveCount(1);
+  expect(await timesAsked(page)).toBe(2);
+
+  // Once sharing has stopped, its last picture is old. The next press asks again.
+  await page.evaluate(() => (window as unknown as { shared: MediaStream }).shared.getTracks().forEach((t) => t.stop()));
+  await shot.click();
+  await expect.poll(() => timesAsked(page)).toBe(3);
+});
+
+test("a call shared without its sound is heard through the microphone, without starting again", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "phone", "A phone cannot share a call");
+  const open = await lines(page);
+  await sharing(page, ["silent", "no", "sound"]);
+  await openCall(page, info.project.name);
+  await page.getByRole("button", { name: "Start listening" }).click();
+  await listening(page);
+  await expect(page.getByText("shared without its sound")).toBeVisible();
+  expect(open).toEqual([{ apart: true }]);
+  // Saying no the second time changes nothing: the microphone keeps listening.
+  const again = page.getByRole("button", { name: "Share it again" });
+  await again.click();
+  await expect.poll(() => timesAsked(page)).toBe(2);
+  await listening(page);
+  expect(open).toHaveLength(1);
+  await again.click();
+  await expect(page.getByText("shared without its sound")).toBeHidden();
+  await listening(page);
+  await expect.poll(() => open.slice(1)).toEqual([{ apart: false }, { apart: false }]);
+});
+
+test("after a call on speaker the next one starts by itself, but never a call that is only looked at again", async ({
+  page,
+}, info) => {
+  await lines(page);
+  await onSpeaker(page, info.project.name);
+  await listening(page);
+  page.on("dialog", (d) => void d.accept());
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Not listening")).toBeVisible();
+
+  await nextCall(page);
+  await listening(page);
+  await page.getByText("Not hearing the call?").click();
+  await expect(page.getByRole("button", { name: "Share my call instead" })).toBeVisible({
+    visible: info.project.name !== "phone",
+  });
 });

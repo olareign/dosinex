@@ -375,7 +375,7 @@ with Google Analytics.
 | --- | --- | --- |
 | Layout | The other side on the left, the person on the right, with sound rings from the corner of whoever speaks | Owner approved the mock-up |
 | Controls | Help me now, Screenshot, Pause, Float and End in one bar at the bottom centre. On a phone it takes the place of the menu while on a call | Owner: "like a real interview chat" |
-| Telling voices apart on speaker | The listening service labels voices (`diarize=true`). Whose is whose comes from one sentence said before the call, else from who asks the questions. Swap sides and "Who said this?" correct it | A label is only a number, and starts afresh on every connection |
+| Telling voices apart on speaker | The listening service labels voices (`diarize=true`). Whose is whose comes from who asks the questions (at first also from a sentence said before the call, taken out the same day). Swap sides and "Who said this?" correct it | A label is only a number, and starts afresh on every connection |
 | Without voice labels | The call is heard as before, with no sides | Hearing the call matters more than knowing who spoke |
 | Screenshot | One press takes it and sends it. The browser asks once which screen, then the same one is used for the call. A phone takes a photo | Owner: no pasting |
 | The picture | Made smaller in the browser (1920 px, JPG), read once by Claude, never stored. A failed one waits in the page to be sent again | Same promise as for the sound |
@@ -399,3 +399,17 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Landing and pricing | One switch between Professionals and Recruiters; the cards change over | Owner, 25 Dec, instead of two lists on one page. What each plan includes is still to be reviewed |
 | VAT | Not mentioned on receipts | Dosinex does not charge it yet |
 | Demo | The demo professional is on Plus, but its AI stays on the free engine | Anyone can step into the demo, and the paid engine costs money |
+
+## Recall: one press to start listening (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Starting on a computer | One button, Start listening. The browser's own question offers tabs, windows and screens together | Owner: steps that can be automatic should be. The two cards led to the same question |
+| Starting on a phone | By itself when the call screen opens, since there is only the microphone | Nothing to choose |
+| What cannot be automatic | Picking what to share. Browsers ask every time and no page may choose | A rule of the browser |
+| A call on another device | "My call is on speaker". The next call then starts that way by itself, until a call is shared again | Recall cannot know where a call is |
+| Shared without sound, or the service is away | Carries on through the microphone and says to use the speaker, with Share it again. Saying no to that keeps the microphone | Starting over during an interview is the worst moment |
+| Opening a call again later | Never starts by itself, nor does the listener that needs a large download | Listening must follow a press made for it |
+| Voice check before the call | Taken out. The first lines may land on the wrong side until someone asks a question; Swap sides stays | One step less before an interview |
+| Where the sound goes | Said on the form, before the call screen opens | On a phone listening starts at once |
+| A screenshot after sharing stopped | Asks for the screen again | The last picture would be old |

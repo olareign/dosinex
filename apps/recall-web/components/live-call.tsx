@@ -11,20 +11,22 @@ import {
   SAMPLE_EXERCISE,
   sayTime,
 } from "@dosinex/recall";
-import { AppWindow, Copy, Mic, Monitor, Play, Radio, SendHorizontal } from "lucide-react";
+import { AppWindow, Copy, Headphones, Mic, Play, Radio, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { beatCall, endCall } from "@/lib/actions";
-import { canHearTabs, forget, type Hear, useCallListener } from "@/lib/call";
+import { canShare, forget, type Hear, rememberSpeaker, useCallListener, wasOnSpeaker } from "@/lib/call";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
+import { justOpened, wasJustOpened } from "@/lib/opened";
 import { canSee, type Snap, snapFile, useScreen } from "@/lib/shot";
 import type { HeardLine } from "@/lib/voices";
 import { clock } from "@/lib/words";
-import { CallChat, type Shot, VoiceCheck } from "./call-chat";
+import { CallChat, type Shot } from "./call-chat";
 import { Dock, Keys, PictureSheet } from "./call-dock";
+import { WHERE_SOUND_GOES } from "./call-setup";
 import { useFeedback } from "./feedback";
 import { PlannedView } from "./planned";
 import { Remarks } from "./remarks";
@@ -43,7 +45,17 @@ const refused = (err: unknown) =>
 export function LiveCall({ first, voice, shots }: { first: Call; voice: boolean; shots: boolean }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
-  if (call.plannedFor && first.plannedFor) return <PlannedView call={first} started={setCall} />;
+  if (call.plannedFor && first.plannedFor)
+    return (
+      <PlannedView
+        call={first}
+        voice={voice}
+        started={(c) => {
+          justOpened(c.id);
+          setCall(c);
+        }}
+      />
+    );
   return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} see={shots} ended={setCall} />;
 }
 
@@ -152,6 +164,21 @@ function OnCall({
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
+
+  const { start } = ear;
+  const share = useSyncExternalStore(never, canShare, () => false) && voice && !sample;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
+      // Without the online listener the first call is a large download, which is never started unasked.
+      if (wasJustOpened(call.id) && voice && !sample && (!canShare() || wasOnSpeaker())) void start("mic");
+    });
+    return () => clearTimeout(t);
+  }, [call.id, sample, start, voice]);
+  const onSpeaker = () => {
+    rememberSpeaker(true);
+    void start("mic");
+  };
 
   const on = ear.state === "on" || ear.state === "paused";
   const [sheet, setSheet] = useState(false);
@@ -266,7 +293,15 @@ function OnCall({
       () => toast("It could not be copied. Select it and copy it yourself.", true),
     );
   };
-  const now = <HelpCard help={shown} writing={writing !== null} listening={on} copy={(c) => void copy(c)} />;
+  const now = (
+    <HelpCard
+      help={shown}
+      writing={writing !== null}
+      listening={on}
+      speaker={ear.via === "mic"}
+      copy={(c) => void copy(c)}
+    />
+  );
   const [keys] = useKeysWanted();
   const press = (key: CallKey) => {
     if (key === "shot") void shoot();
@@ -350,15 +385,44 @@ function OnCall({
               )}
             </p>
           )}
-          {ear.checking ? (
-            <VoiceCheck again={ear.checking === "again"} skip={ear.checked} />
-          ) : on || shown ? (
-            now
-          ) : (
-            <Ways see={see} voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} />
+          {on && ear.without && (
+            <div className="note warnn split" role="status">
+              <p>
+                {ear.without === "silent"
+                  ? "Your call was shared without its sound, so Recall listens through the microphone. Put the call on speaker."
+                  : "The shared sound cannot be heard just now, so Recall listens through the microphone. Put the call on speaker."}
+              </p>
+              <button type="button" className="btn" onClick={() => void start("share")}>
+                Share it again
+              </button>
+            </div>
           )}
-          {shown && !on && !ending && (
-            <Ways see={see} voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} again />
+          {(on || shown) && now}
+          {!on && !ending && (
+            <Ready
+              see={see}
+              voice={voice}
+              sample={sample}
+              share={share}
+              busy={ear.state === "starting"}
+              again={!!shown}
+              start={start}
+              onSpeaker={onSpeaker}
+            />
+          )}
+          {on && ear.via === "mic" && (
+            <details className="card tips">
+              <summary>Not hearing the call?</summary>
+              <p className="mut">
+                Keep headphones off, turn the sound up and stay close, so both voices reach this microphone. You can
+                also type a question in the chat.
+              </p>
+              {share && !ear.without && (
+                <button type="button" className="btn" onClick={() => void start("share")}>
+                  Share my call instead
+                </button>
+              )}
+            </details>
           )}
           {earlier.length > 0 && (
             <section className="card" aria-labelledby="earlier">
@@ -497,11 +561,14 @@ function HelpCard({
   help,
   writing,
   listening,
+  speaker,
   copy,
 }: {
   help: Partial<CallHelp> | undefined;
   writing: boolean;
   listening: boolean;
+  /** One microphone hears everyone. */
+  speaker: boolean;
   copy: (what: string) => void;
 }) {
   if (!help)
@@ -510,6 +577,7 @@ function HelpCard({
         <Radio size={30} aria-hidden className="mut" />
         <h2>{listening ? "Listening for a question" : "Ready when you are"}</h2>
         <p className="mut">
+          {listening && speaker && "Keep the call on speaker, so both voices are heard. "}
           When someone asks you something, reminders from your own memory show here. You choose what to say.
         </p>
       </section>
@@ -555,26 +623,31 @@ function HelpCard({
 }
 
 const never = () => () => undefined;
-function Ways({
+/** One press to start. How to listen is worked out from the device, not asked. */
+function Ready({
   voice,
   sample,
+  share,
   busy,
   start,
+  onSpeaker,
   again,
   see,
 }: {
   see: boolean;
   voice: boolean;
   sample: boolean;
+  /** The call can be shared from this browser. */
+  share: boolean;
   busy: boolean;
   start: (hear: Hear) => Promise<void>;
-  again?: boolean;
+  onSpeaker: () => void;
+  again: boolean;
 }) {
-  const tabs = useSyncExternalStore(never, canHearTabs, () => false);
   if (sample)
     return (
-      <section className="card stack" aria-labelledby="ways">
-        <h2 id="ways">{again ? "Carry on with the sample" : "Try it with a made-up interviewer"}</h2>
+      <section className="card stack" aria-labelledby="ready">
+        <h2 id="ready">{again ? "Carry on with the sample" : "Try it with a made-up interviewer"}</h2>
         <p className="mut">
           The interviewer speaks out loud, so turn your sound on. Your answers are made up too, and nothing is listened
           to. The help comes from your own memory.
@@ -586,64 +659,35 @@ function Ways({
         </div>
       </section>
     );
-  const tab = tabs && voice;
   return (
-    <section className="card stack" aria-labelledby="ways">
-      <h2 id="ways">{again ? "Listen again" : "How will Recall hear the call?"}</h2>
-      <div className="ways">
-        {tabs && (
-          <div className="way1">
-            <AppWindow size={24} aria-hidden />
-            <h3>The call is in a browser tab</h3>
-            <p className="mut">
-              {voice
-                ? "Works with headphones. Pick the tab with your call and switch on “Also share tab audio”."
-                : "Not available right now. Use the microphone instead."}
-            </p>
-            <button
-              type="button"
-              className={`btn ${tab ? "primary" : ""}`}
-              disabled={!tab || busy}
-              onClick={() => void start("tab")}
-            >
-              Choose the tab
-            </button>
-          </div>
-        )}
-        {tab && (
-          <div className="way1">
-            <Monitor size={24} aria-hidden />
-            <h3>The call is in an app on this computer</h3>
-            <p className="mut">
-              Zoom, Teams or any other app, with headphones too. Pick “Entire screen” and switch on “Also share system
-              audio”.{" "}
-              {see ? "Recall looks at the screen only when you press Screenshot." : "Recall uses only the sound."}
-            </p>
-            <button type="button" className="btn" disabled={busy} onClick={() => void start("computer")}>
-              Choose the screen
-            </button>
-          </div>
-        )}
-        <div className="way1">
-          <Mic size={24} aria-hidden />
-          <h3>The call is on speaker</h3>
-          <p className="mut">
-            On this device or a phone beside it. Turn the sound up and leave headphones off, so both voices are heard.
-          </p>
-          <button
-            type="button"
-            className={`btn ${tab ? "" : "primary"}`}
-            disabled={busy}
-            onClick={() => void start("mic")}
-          >
-            {busy && <Spinner />} Use the microphone
-          </button>
-        </div>
-      </div>
+    <section className="card readycard" aria-labelledby="ready">
+      <span className="face me" aria-hidden>
+        {share ? <Headphones size={26} /> : <Mic size={26} />}
+      </span>
+      <h2 id="ready">{busy ? "Starting to listen" : again ? "Carry on listening" : "Ready for your call"}</h2>
+      <p className="mut">
+        {share
+          ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
+          : "Keep the call on speaker, so both voices are heard."}
+      </p>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={busy}
+        onClick={() => void (share ? start("share") : onSpeaker())}
+      >
+        {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start listening
+      </button>
+      {share && (
+        <button type="button" className="linkish" disabled={busy} onClick={onSpeaker}>
+          My call is on speaker
+        </button>
+      )}
       <p className="mut small">
         {voice
-          ? "The sound goes to ElevenLabs, the service that turns it into words. Recall does not keep the sound."
+          ? WHERE_SOUND_GOES
           : "The sound is turned into words on this device. The first time downloads about 170 MB, so use Wi-Fi if you can."}
+        {share && see && " It looks at your screen only when you press Screenshot."}
       </p>
     </section>
   );

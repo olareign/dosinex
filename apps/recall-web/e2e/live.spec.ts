@@ -171,7 +171,7 @@ test("the home page leads with the next call, and a gap can be closed from it", 
   await expect(page.getByText("Tick the box once you have checked.")).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByRole("heading", { name: "How will Recall hear the call?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready for your call" })).toBeVisible();
   await page.goto("/home");
   await expect(next).toContainText("You are on a call");
 });
@@ -211,7 +211,9 @@ test("on speaker, the voice from the speakers is not taken out", async ({ page }
   await page.getByLabel("What is it about").fill("Catch-up with the team");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByRole("heading", { name: "How will Recall hear the call?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready for your call" })).toBeVisible();
+  // The demo listens on the device, which is a large download, so it never starts unasked.
+  await expect(page.getByText("downloads about 170 MB")).toBeVisible();
   const asked = await page.evaluate(
     () =>
       new Promise<MediaStreamConstraints | undefined>((done) => {
@@ -219,7 +221,7 @@ test("on speaker, the voice from the speakers is not taken out", async ({ page }
           done(c);
           return Promise.reject(new DOMException("no", "NotAllowedError"));
         };
-        [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Use the microphone"))!.click();
+        [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Start listening"))!.click();
       }),
   );
   expect(asked?.audio).toMatchObject({ echoCancellation: false, noiseSuppression: false });
@@ -235,7 +237,7 @@ test("a refused microphone says what to do, and a call can be deleted", async ({
   await page.getByLabel("What is it about").fill("Catch-up with the team");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await page.getByRole("button", { name: "Use the microphone" }).click();
+  await page.getByRole("button", { name: "Start listening" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "blocking the microphone" })).toBeVisible();
 
   await page.goto("/live");

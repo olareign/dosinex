@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Live call" };
 
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const { page } = await searchParams;
-  const { features } = await requirePerson();
+  const { features, voice } = await requirePerson();
   const [past, counts, planned] = await Promise.all([
     load<Page<CallSummary>>(`/v1/calls?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
@@ -28,7 +28,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
       </div>
       <div className="two">
         {features.live ? (
-          <CallSetup />
+          <CallSetup voice={voice} />
         ) : (
           <section className="card stack" role="status" style={{ alignContent: "start" }}>
             <h2>Live calls are paused</h2>

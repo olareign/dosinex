@@ -6,10 +6,15 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { startCall } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
+import { justOpened } from "@/lib/opened";
 import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
-export function CallSetup() {
+/** Said before listening starts, since on a phone it starts by itself. */
+export const WHERE_SOUND_GOES =
+  "The sound goes to ElevenLabs, the service that turns it into words. Recall does not keep the sound.";
+
+export function CallSetup({ voice }: { voice: boolean }) {
   const router = useRouter();
   const { busy, run } = useJob();
   const [v, setV] = useState({
@@ -35,7 +40,10 @@ export function CallSetup() {
     if (bad) return setErrors(bad);
     run(
       () => startCall(whole as CallInput),
-      (c) => router.push(`/live/${c.id}`),
+      (c) => {
+        justOpened(c.id);
+        router.push(`/live/${c.id}`);
+      },
       (r) => {
         setPass(r.code === "NEED_PASS");
         setErrors(r.fields ?? { form: r.message });
@@ -108,6 +116,7 @@ export function CallSetup() {
           </p>
         )}
       </div>
+      {voice && <p className="mut small">{WHERE_SOUND_GOES}</p>}
       <div className="btns">
         <button className="btn primary" type="submit" disabled={busy} style={{ minHeight: 50 }}>
           {busy ? <Spinner /> : <Radio size={18} aria-hidden />} {busy ? "Getting ready" : "Go to the call screen"}

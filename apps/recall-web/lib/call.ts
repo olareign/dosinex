@@ -12,53 +12,52 @@ import { type HeardLine, NO_SIDES, type Run, sided, type Sides, swapped } from "
  * both are known. Otherwise one microphone hears the whole room. The sound itself is never kept.
  */
 
-export const HEAR = {
-  tab: "Browser tab",
-  computer: "This computer",
-  mic: "Microphone",
-  sample: "Sample call",
-} as const;
-export type Hear = keyof typeof HEAR;
+/** "share": the sound of a tab or of the whole computer. "mic": one microphone hears the room. */
+export type Hear = "share" | "mic" | "sample";
 
-class NoSound extends Error {
-  override name = "NoSound";
-}
-/** The sound of the tab or the whole computer. The browser asks the person which one, and shows that it is shared. */
-async function sharedSound(whole: boolean, see: boolean): Promise<MediaStream> {
+/**
+ * The browser asks the person what to share, every time: no page can choose for them. Everything is on offer in one
+ * question, and the sound is asked for wherever the browser has it.
+ */
+const shareCall = (see: boolean): Promise<MediaStream> =>
   // Chrome only offers sound together with the picture. It is only looked at when the person takes a screenshot, and
   // asked for tiny when they cannot.
-  const s = await navigator.mediaDevices.getDisplayMedia({
-    video: {
-      ...(see
-        ? { width: { ideal: 2560 }, height: { ideal: 1600 }, frameRate: 3 }
-        : { width: 160, height: 90, frameRate: 1 }),
-      ...(whole && { displaySurface: "monitor" }),
-    },
+  navigator.mediaDevices.getDisplayMedia({
+    video: see
+      ? { width: { ideal: 2560 }, height: { ideal: 1600 }, frameRate: 3 }
+      : { width: 160, height: 90, frameRate: 1 },
     audio: true,
-    ...(whole && { systemAudio: "include", monitorTypeSurfaces: "include" }),
+    systemAudio: "include",
+    windowAudio: "system",
+    monitorTypeSurfaces: "include",
     selfBrowserSurface: "exclude",
   } as DisplayMediaStreamOptions);
-  if (s.getAudioTracks().length) return s;
-  s.getTracks().forEach((t) => t.stop());
-  throw new NoSound();
-}
-/** Whether this browser can hear another tab. Phones cannot. */
-export const canHearTabs = () =>
+/** Whether this browser can share a call. Phones cannot. */
+export const canShare = () =>
   typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
-function problemOf(err: unknown, hear: Hear): string {
-  if (err instanceof NoSound && hear === "computer")
-    return "Your screen was shared without its sound. Start again, pick “Entire screen” and switch on “Also share system audio”. If that switch is missing, your browser cannot do this yet: use the microphone with the call on speaker.";
-  if (err instanceof NoSound)
-    return "That tab was shared without its sound. Start again, pick the tab with your call and switch on “Also share tab audio”.";
-  if (hear === "computer" && err instanceof Error && err.name === "NotAllowedError")
-    return "Nothing was shared, so the call cannot be heard. Start again and pick your whole screen, or use the microphone.";
-  if (hear === "tab" && err instanceof Error && err.name === "NotAllowedError")
-    return "No tab was shared, so nothing can be heard. Start again and pick the tab with your call, or use the microphone.";
-  if ((hear === "tab" || hear === "computer") && err instanceof NotOnline)
-    return "Hearing a call this way is not available just now. Use the microphone and put the call on speaker.";
-  return speechProblem(err).replace("type your answer", "press Help me now after typing the question");
-}
+const ON_SPEAKER = "recall-on-speaker";
+/** The last call was on speaker, so the next one most likely is too. */
+export const wasOnSpeaker = () => {
+  try {
+    return localStorage.getItem(ON_SPEAKER) === "1";
+  } catch {
+    return false;
+  }
+};
+export const rememberSpeaker = (yes: boolean) => {
+  try {
+    if (yes) localStorage.setItem(ON_SPEAKER, "1");
+    else localStorage.removeItem(ON_SPEAKER);
+  } catch {
+    // Then the next call simply starts with the button again.
+  }
+};
+
+const problemOf = (err: unknown, sharing: boolean): string =>
+  sharing
+    ? "Nothing was shared, so the call cannot be heard yet. Press Start listening and pick your call, or put it on speaker."
+    : speechProblem(err).replace("type your answer", "press Help me now after typing the question");
 
 type Line = HeardLine & { part?: string };
 type Kept = { lines: Line[]; seconds: number; sides: Sides };
@@ -102,9 +101,10 @@ export function useCallListener(
   const [sides, setSides] = useState<Sides>(NO_SIDES);
   /** One microphone hears everyone, and the voices are being told apart. */
   const [apart, setApart] = useState(false);
-  /** Waiting for the person to say the test sentence. "again": it was heard, but not whose voice it was. */
-  const [checking, setChecking] = useState<false | "say" | "again">(false);
-  const check = useRef(false);
+  const [via, setVia] = useState<Hear | null>(null);
+  /** The call was shared, but could not be heard that way. "silent": it came without sound. "away": the service is. */
+  const [without, setWithout] = useState<"" | "silent" | "away">("");
+  const picking = useRef(false);
   const lines = useMemo(() => sided(raw, sides), [raw, sides]);
   const [now, setNow] = useState<Partial<Record<Speaker, string>>>({});
   const [seconds, setSeconds] = useState(0);
@@ -146,10 +146,10 @@ export function useCallListener(
     return () => clearTimeout(t);
   }, [id, setAll, setSide]);
   useEffect(() => {
-    if (state !== "on" || checking) return;
+    if (state !== "on") return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
-  }, [state, checking]);
+  }, [state]);
   useEffect(() => {
     if (!raw.length) return;
     try {
@@ -168,19 +168,9 @@ export function useCallListener(
     },
     [setAll],
   );
-  const checked = useCallback(() => {
-    check.current = false;
-    setChecking(false);
-  }, []);
   /** The words were shown at once; now it is known who said them. Two people in one stretch become two lines. */
   const placed = useCallback(
     (part: string, runs: Run[]) => {
-      if (check.current) {
-        const voice = runs.find((r) => r.voice)?.voice;
-        if (!voice) return setChecking("again");
-        setSide({ ...side.current, mine: { ...side.current.mine, [voice.split(":")[0]!]: voice } });
-        return checked();
-      }
       const i = all.current.findIndex((l) => l.part === part);
       const was = all.current[i];
       if (!was || !runs.length) return;
@@ -188,7 +178,7 @@ export function useCallListener(
       const now = runs.map((r, k) => ({ ...was, id: was.id + k / 100, text: r.text.slice(0, 2000), voice: r.voice }));
       setAll([...all.current.slice(0, i), ...now, ...all.current.slice(i + 1)]);
     },
-    [checked, setAll, setSide],
+    [setAll],
   );
   const close = useCallback(() => {
     turn.current++;
@@ -196,16 +186,44 @@ export function useCallListener(
     ends.current = [];
     mutes.current = [];
     setNow({});
-    checked();
-  }, [checked]);
+  }, []);
   useEffect(() => close, [close]);
 
   const start = useCallback(
     async (hear: Hear) => {
+      // One question from the browser at a time.
+      if (picking.current) return;
+      let screen: MediaStream | null = null;
+      if (hear === "share") {
+        // Someone who is already heard stays heard until there is something better.
+        const heard = ends.current.length > 0;
+        const before = turn.current;
+        picking.current = true;
+        if (!heard) {
+          setProblem("");
+          setState("starting");
+        }
+        try {
+          screen = await shareCall(see);
+        } catch (err) {
+          console.error("[call] not shared:", err instanceof Error ? err.name : "unknown");
+          if (!heard && turn.current === before) {
+            setProblem(problemOf(err, true));
+            setState("off");
+          }
+          return;
+        } finally {
+          picking.current = false;
+        }
+        // They left, or ended the call, while the browser was asking.
+        if (turn.current !== before) return screen.getTracks().forEach((t) => t.stop());
+      }
       close();
       const mine = turn.current;
       const current = () => turn.current === mine;
       setProblem("");
+      setWithout("");
+      setApart(false);
       setProgress(0);
       setState("starting");
       const hooks = (who: Speaker): Heard => ({
@@ -214,14 +232,13 @@ export function useCallListener(
         onLine: (text, part) => {
           if (!current()) return;
           setNow((n) => ({ ...n, [who]: "" }));
-          // The test sentence is not part of the call.
-          if (!check.current) add({ who, text: text.slice(0, 2000), part });
+          add({ who, text: text.slice(0, 2000), part });
         },
         onVoices: (part, runs) => current() && placed(part, runs),
         onSame: (from, to) => current() && setSide({ ...side.current, merged: { ...side.current.merged, [from]: to } }),
         onLost: () => {
           if (!current()) return;
-          setProblem("Listening stopped. What was heard so far is kept. Press Carry on to listen again.");
+          setProblem("Listening stopped. What was heard so far is kept. Press Start listening to carry on.");
           close();
           setState("off");
         },
@@ -232,6 +249,47 @@ export function useCallListener(
         // It was stopped while it was still starting.
         if (!current()) l.close();
       };
+      /** False when the call cannot be heard this way. What was shared stays, for screenshots. */
+      const throughShare = async (shared: MediaStream): Promise<boolean> => {
+        const sound = shared.getAudioTracks();
+        if (see || sound.length) ends.current.push(() => shared.getTracks().forEach((t) => t.stop()));
+        else shared.getTracks().forEach((t) => t.stop());
+        if (see) tell.current.onScreen(shared);
+        if (!sound.length) {
+          setWithout("silent");
+          return false;
+        }
+        try {
+          hold(await listenOnline(hints, hooks("them"), () => Promise.resolve(new MediaStream(sound))));
+        } catch (err) {
+          if (!(err instanceof NotOnline)) throw err;
+          if (current()) setWithout("away");
+          return false;
+        }
+        if (!current()) return true;
+        sound[0]!.addEventListener("ended", hooks("them").onLost);
+        rememberSpeaker(false);
+        setVia("share");
+        // The other side matters most. Without a microphone the call still gets help, only no remarks on answers.
+        await listenOnline(hints, hooks("me")).then(hold, (err: unknown) => {
+          console.error("[call] without the microphone:", err instanceof Error ? err.name : "unknown");
+          if (current()) setProblem("Your own voice is not heard, so the remarks cannot cover your answers.");
+        });
+        return true;
+      };
+      const throughMicrophone = async () => {
+        if (!current()) return;
+        const l = await listenOnline(hints, hooks("room"), () => microphone(WHOLE_ROOM), true).catch(
+          (err: unknown): Promise<Listener> => {
+            if (!(err instanceof NotOnline)) throw err;
+            return listenHere(hints, (f) => current() && setProgress(f), hooks("room"), WHOLE_ROOM);
+          },
+        );
+        hold(l);
+        if (!current()) return;
+        setApart(!!l.apart);
+        setVia("mic");
+      };
       try {
         if (hear === "sample") {
           sample.current = playSample(natural, silent.current, {
@@ -240,45 +298,18 @@ export function useCallListener(
           });
           ends.current.push(sample.current.close);
           mutes.current.push(sample.current.hold);
-        } else if (hear !== "mic") {
-          const tab = await sharedSound(hear === "computer", see);
-          ends.current.push(() => tab.getTracks().forEach((t) => t.stop()));
-          if (!current()) return tab.getTracks().forEach((t) => t.stop());
-          if (see) tell.current.onScreen(tab);
-          tab.getAudioTracks()[0]!.addEventListener("ended", hooks("them").onLost);
-          hold(await listenOnline(hints, hooks("them"), () => Promise.resolve(new MediaStream(tab.getAudioTracks()))));
-          // The other side matters most. Without a microphone the call still gets help, only no remarks on answers.
-          await listenOnline(hints, hooks("me")).then(hold, (err: unknown) => {
-            console.error("[call] without the microphone:", err instanceof Error ? err.name : "unknown");
-            if (current()) setProblem("Your own voice is not heard, so the remarks cannot cover your answers.");
-          });
-        } else {
-          // Only before the first words: later, the call is already going on.
-          const first = !all.current.length;
-          check.current = first;
-          const l = await listenOnline(hints, hooks("room"), () => microphone(WHOLE_ROOM), true).catch(
-            (err: unknown): Promise<Listener> => {
-              if (!(err instanceof NotOnline)) throw err;
-              return listenHere(hints, (f) => current() && setProgress(f), hooks("room"), WHOLE_ROOM);
-            },
-          );
-          hold(l);
-          if (current()) {
-            setApart(!!l.apart);
-            if (!l.apart) checked();
-            else if (check.current) setChecking("say");
-          }
-        }
+          setVia("sample");
+        } else if (!(screen && (await throughShare(screen)))) await throughMicrophone();
         if (current()) setState("on");
       } catch (err) {
         if (!current()) return;
         console.error("[call]", err instanceof Error ? err.name : "unknown");
         close();
-        setProblem(problemOf(err, hear));
+        setProblem(problemOf(err, false));
         setState("off");
       }
     },
-    [add, checked, close, hints, natural, placed, see, setSide],
+    [add, close, hints, natural, placed, see, setSide],
   );
   const pause = useCallback((on: boolean) => {
     mutes.current.forEach((mute) => mute(on));
@@ -309,8 +340,8 @@ export function useCallListener(
     progress,
     quiet,
     apart,
-    checking,
-    checked,
+    via,
+    without,
     swap,
     say,
     hushed,
