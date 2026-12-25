@@ -344,3 +344,18 @@ How an installed app opens, and who is invited to get it. The rules are in `pack
 
 To change a scene or the logo: edit `apps/recall-web/scripts/opening.mjs`, run it from `apps/recall-web`, then raise the cache
 name in both `public/sw.js` files.
+
+## Google Analytics and the Visitors page (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Properties | One for Dosinex (`G-6M8D0SQMXD`), one for Recall (`G-70GBRPK166`), ids in `packages/recall/src/track.ts` | Owner. They are two products |
+| Consent | Nothing loads from Google until the person taps Accept. No thanks is the same size, and the answer can be changed in the footer. Everyone is asked again | The old policy said there were no analytics. So only people who accept are counted |
+| What is counted | Everything Google measures by itself: page views, scrolls, links out, site search, forms, video, downloads. The code adds `sign_up` and `purchase` | Owner: "I want it to capture everything" |
+| Page views | Google's tag sends them, also when the page changes without a reload. The code must not send its own | They would count twice |
+| Left out | Admin, assessments, password reset, sign-in and connection pages. No advertising signals | Their addresses can hold private codes |
+| Links out | The full address is sent, so a WhatsApp link holds the number it opens. The privacy policy says so | Needed to see which links are followed |
+| Visitors page | `GET /v1/admin/visitors` reads Google with a read-only service account, keeps an answer 5 minutes, and is for the Owner and Managers. No key, a refused key and no answer each say so | Owner wants the figures in the dashboard |
+
+Tested against stand-ins for Google, not the live reports. After the key is set, open Visitors for each product once and compare it
+with Google Analytics.

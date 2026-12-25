@@ -7,6 +7,7 @@ import { PasswordInput } from "@/components/sp/PasswordInput";
 import { SubmitButton } from "@/components/sp/SubmitButton";
 import { Turnstile } from "@/components/sp/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
+import { tracker } from "@/lib/track";
 import { signUpRecruiter, type RecruiterSignupField, type RecruiterSignupState } from "./actions";
 
 const PLACEHOLDERS: Partial<Record<RecruiterSignupField, string>> = {
@@ -28,7 +29,7 @@ export function RecruiterSignupForm() {
   });
   const agreeError = err("agree");
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={() => tracker.signingUp("recruiter")} noValidate>
       {state.formError && (
         <p className="sp-alert" role="alert">
           {state.formError} {state.formError.startsWith("Your account") && <Link href="/login">Sign in</Link>}

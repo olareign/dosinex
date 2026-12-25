@@ -1,10 +1,10 @@
 /*
  * The privacy policy, written against what the app actually does (see lib/ for the code each statement describes).
  * Keep it in step with the product: a new service provider, a new kind of data, or a new retention period means
- * an edit here and a new `PRIVACY_UPDATED` date.
+ * an edit here and a new `PRIVACY_UPDATED` date (privacy-date.ts).
  */
 
-export const PRIVACY_UPDATED = "8 December 2026";
+export { PRIVACY_UPDATED } from "./privacy-date";
 
 type Block = { p: string } | { ul: readonly string[] };
 export type PrivacySection = { id: string; title: string; blocks: readonly Block[] };
@@ -55,6 +55,15 @@ export const PRIVACY: readonly PrivacySection[] = [
           "Anonymous counts: how many times a page and each project were opened per day, and how many times the Download CV button was pressed. These counts are not linked to you, and we do not store your IP address with them.",
         ],
       },
+      { p: "If you say yes to Google Analytics, on Dosinex and on Dosinex Recall:" },
+      {
+        ul: [
+          "Which pages you open and for how long, how far you scroll, the links you follow (a WhatsApp link holds the number it opens) and the files you download, what you type into a search box that puts it in the page address, that you used a form (not what you typed), and videos you play.",
+          "Your device, browser, language, rough location (city or region) and the site you came from.",
+          "That you signed up or paid, with the plan, the amount and the payment reference. Never your name, email or card.",
+          "Nothing is sent from the admin area, timed tests or password-reset pages, and nothing at all if you say no.",
+        ],
+      },
       { p: "Technical data:" },
       {
         ul: [
@@ -75,7 +84,7 @@ export const PRIVACY: readonly PrivacySection[] = [
       {
         ul: [
           "We do not sell personal data.",
-          "We do not run advertising or cross-site tracking, and there are no analytics scripts on public pages.",
+          "We do not run advertising, we do not follow you across other websites, and Google Analytics is not loaded until you say yes.",
           "We do not use your content to train AI models.",
         ],
       },
@@ -90,6 +99,7 @@ export const PRIVACY: readonly PrivacySection[] = [
           "To provide the service you asked for: creating and publishing your page, sending your enquiries to you, producing your CV, and showing you your page views. Legal basis: performing our agreement with you.",
           "To keep the service secure and prevent abuse. Legal basis: our legitimate interest in running a safe service.",
           "To email you about your account, such as password resets and enquiries. Legal basis: performing our agreement with you.",
+          "To learn which pages help people and where they get stuck, with Google Analytics. Legal basis: your consent, which you can take back at any time with Privacy choices at the bottom of our pages.",
           "To show your published page in search results and on the Featured list. Legal basis: your consent, which you give by publishing and can withdraw by unpublishing, leaving the Featured list in Settings, or contacting us.",
         ],
       },
@@ -121,6 +131,7 @@ export const PRIVACY: readonly PrivacySection[] = [
           "Neon: the Postgres database that stores accounts, pages, enquiries and the history of page views and CV downloads.",
           "Upstash: short-lived data only: password-reset links, live view counters, the list of page addresses, and the counters that limit abuse.",
           "Cloudinary: stores the pictures and documents you upload.",
+          "Google Analytics: counts visits and what is used, only after you say yes. We have switched off its advertising features.",
           "Resend: sends our emails, such as password resets and enquiry alerts.",
           "Groq (standard AI) and Anthropic (Claude, for accounts on a paid plan): only when you use Tailor to a job. One of them receives the job description you give us, and the parts of your page a CV is built from (your headline, summary, skills, experience, projects, certifications and education). We do not send your contact details, private details, references or photos.",
           "Groq and Anthropic, when you start your page from a CV: Groq receives the text of the CV you upload, with email addresses, phone numbers and links taken out first, and sorts it into the boxes you then review. If the CV is only a picture (a flattened design or a scan), Anthropic (Claude) reads the whole file, contact details included, because nothing can be taken out of a picture. Neither keeps the file for us, we do not store it, and nothing is added to your page until you check it and choose to add it.",
@@ -148,6 +159,7 @@ export const PRIVACY: readonly PrivacySection[] = [
           "Account and page data: until you ask us to delete it, or your account is closed.",
           "Daily page-view counts: 90 days. Total project views and CV downloads: until the account is deleted.",
           "Enquiries: the most recent 500 per page, until deleted.",
+          "Google Analytics: its cookies last up to two years, and Google keeps the details of a visit for two months. Totals that name nobody stay longer.",
           "Password-reset links: one hour, or until used.",
           "Sign-in sessions: up to 30 days, or until you sign out or change your password.",
         ],
@@ -159,7 +171,7 @@ export const PRIVACY: readonly PrivacySection[] = [
     title: "Cookies and similar storage",
     blocks: [
       {
-        p: "We use only what is needed for the site to work. When you sign in, a secure session cookie keeps you signed in, and a security cookie protects against forged requests. Your browser's local storage keeps your light or dark theme choice, that you accepted this policy, that you closed the install prompt, and answers in a timed test that have not been sent yet. We do not use advertising or tracking cookies. A short notice asks you to accept this policy on your first visit, and again if the policy changes.",
+        p: "Some storage is needed for the site to work. When you sign in, a secure session cookie keeps you signed in, and a security cookie protects against forged requests. Your browser's local storage keeps your light or dark theme choice, your answer about Google Analytics, that you closed the install prompt, and answers in a timed test that have not been sent yet. If you say yes, Google Analytics adds cookies whose names start with _ga, to tell one visit from another. If you say no, it is not loaded. A short notice asks on your first visit, and again if this policy changes. You can change your answer with Privacy choices at the bottom of our pages. We do not use advertising cookies.",
       },
     ],
   },

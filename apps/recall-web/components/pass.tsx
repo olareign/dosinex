@@ -1,12 +1,13 @@
 "use client";
 
-import { type Plan, PASS_GIVES, passName, type SettleState } from "@dosinex/recall";
+import { type PassPayment, type Plan, PASS_GIVES, passName, type SettleState } from "@dosinex/recall";
 import { Check, Info, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buyPass, settlePass } from "@/lib/actions";
 import { say } from "@/lib/money";
+import { tracker } from "@/lib/track";
 import { Spinner, useJob } from "./ui";
 
 /** Why something did not start. When a pass would solve it, the way to one is right there. */
@@ -91,7 +92,7 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
 }
 
 /** After Paystack sends the person back. It asks a few times, because a bank can take a moment. */
-export function Settle({ reference }: { reference: string }) {
+export function Settle({ reference, payment }: { reference: string; payment?: PassPayment }) {
   const router = useRouter();
   const [now, setNow] = useState<SettleState | null>(null);
   const [tries, setTries] = useState(0);
@@ -115,6 +116,10 @@ export function Settle({ reference }: { reference: string }) {
       clearTimeout(t);
     };
   }, [over, reference, router, slow, tries]);
+  useEffect(() => {
+    if (now?.state === "paid" && payment)
+      tracker.purchase({ reference, amountKobo: payment.amountKobo, item: `pass_${payment.days}` });
+  }, [now, payment, reference]);
   if (now?.state === "paid")
     return (
       <div className="note okn refused" role="status">

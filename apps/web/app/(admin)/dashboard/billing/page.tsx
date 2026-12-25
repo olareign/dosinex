@@ -38,7 +38,7 @@ export default async function BillingPage({ searchParams }: Props) {
   return (
     <main className="cms-content">
       <h1 className="cms-title">Plan</h1>
-      {result && <PaymentResult result={result} />}
+      {result && <PaymentResult result={result} payment={history.find((p) => p.reference === reference)} />}
 
       <section className="cms-section" aria-labelledby="plan-now">
         <h2 id="plan-now">Your plan</h2>

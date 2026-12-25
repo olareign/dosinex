@@ -276,6 +276,10 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.adr-tasks .adr-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .adr-tasks small {
   color: var(--ink-muted);
   font-size: 14px;

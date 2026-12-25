@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/sp/SubmitButton";
 import { Turnstile } from "@/components/sp/Turnstile";
 import { PLACEHOLDERS, SLUG_PLACEHOLDER } from "@/content/placeholders";
 import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
+import { tracker } from "@/lib/track";
 import { claimSite, type OnboardingField, type OnboardingState } from "./actions";
 
 const HINTS: Partial<Record<OnboardingField, string>> = {
@@ -27,7 +28,7 @@ export function OnboardingForm({ siteHost }: { siteHost: string }) {
   });
 
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={() => tracker.signingUp("professional")} noValidate>
       <div className="ob-steps">
         <span>Step 1 of 3: your address. Next you add your CV, then publish.</span>
         <i aria-hidden="true" />

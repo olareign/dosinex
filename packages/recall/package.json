@@ -25,6 +25,10 @@
       "types": "./dist/tokens.d.ts",
       "default": "./dist/tokens.js"
     },
+    "./track": {
+      "types": "./dist/track.d.ts",
+      "default": "./dist/track.js"
+    },
     "./migrate": {
       "types": "./dist/migrate.d.ts",
       "default": "./dist/migrate.js"

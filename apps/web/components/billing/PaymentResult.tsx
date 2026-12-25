@@ -1,9 +1,22 @@
-import type { SettleResult } from "@/lib/billing-api";
+import type { PaymentRecord, SettleResult } from "@/lib/billing-api";
+import { CountPurchase } from "@/components/consent/CountPurchase";
 import { PRODUCTS } from "@/content/billing";
 import { LocalTime } from "@/components/cms/LocalTime";
 
-/** What happened to the checkout the person has just come back from, in words they can act on. */
-export function PaymentResult({ result }: { result: SettleResult }) {
+/** What happened to the checkout the person has just come back from. `payment` is its record, once there is one. */
+export function PaymentResult({ result, payment }: { result: SettleResult; payment?: PaymentRecord }) {
+  return (
+    <>
+      {payment?.status === "paid" && (
+        <CountPurchase reference={payment.reference} amountKobo={payment.amountKobo} item={payment.product} />
+      )}
+      <Outcome result={result} />
+    </>
+  );
+}
+
+/** In words they can act on. */
+function Outcome({ result }: { result: SettleResult }) {
   switch (result.state) {
     case "paid":
       return (

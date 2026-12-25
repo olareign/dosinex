@@ -557,6 +557,28 @@ h2 {
   font-weight: 600;
   cursor: pointer;
 }
+.consent-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+/* Both answers are the same size and equally easy to press. */
+.consent button[data-quiet] {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+}
+.consent-again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.consent-again:hover {
+  text-decoration: underline;
+}
 
 /*
  * An installed app opening: the scene covers the page until it is over (see @dosinex/recall/install). It is a background,

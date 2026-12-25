@@ -16,6 +16,16 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: "http://localhost:3110",
+    // The privacy question is already answered, so its card does not cover what a test is about.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: "http://localhost:3110",
+          localStorage: [{ name: "recall-consent", value: "25 December 2026|no" }],
+        },
+      ],
+    },
     channel: "chrome",
     trace: "retain-on-failure",
     // It would stand between the page and the stand-ins some tests use. Only install.spec.ts needs it.

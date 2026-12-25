@@ -5,6 +5,7 @@ import { Field, fieldDescribedBy } from "@/components/sp/Field";
 import { SubmitButton } from "@/components/sp/SubmitButton";
 import { Turnstile } from "@/components/sp/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
+import { tracker } from "@/lib/track";
 import { startRecruiting, type RecruiterField, type RecruiterState } from "./actions";
 
 const PLACEHOLDERS: Record<RecruiterField, string> = { name: "e.g. Chiamaka Eze", company: "e.g. Brightpath Talent" };
@@ -23,7 +24,7 @@ export function RecruiterForm() {
     "aria-describedby": fieldDescribedBy(f, { error: err(f) }),
   });
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={() => tracker.signingUp("recruiter")} noValidate>
       {state.formError && (
         <p className="sp-alert" role="alert">
           {state.formError}

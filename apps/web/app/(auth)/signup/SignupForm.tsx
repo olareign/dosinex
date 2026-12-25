@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/sp/SubmitButton";
 import { Turnstile } from "@/components/sp/Turnstile";
 import { TURNSTILE_SITE_KEY } from "@/lib/public-env";
 import { PLACEHOLDERS, SLUG_PLACEHOLDER } from "@/content/placeholders";
+import { tracker } from "@/lib/track";
 import { signUp, type SignupField, type SignupState } from "./actions";
 
 const HINTS: Partial<Record<SignupField, string>> = {
@@ -53,7 +54,7 @@ export function SignupForm({
   });
 
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={() => tracker.signingUp("professional")} noValidate>
       {state.formError && (
         <p className="sp-alert" role="alert">
           {state.formError} {state.formError.startsWith("Your account") && <Link href="/login">Sign in</Link>}

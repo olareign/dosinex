@@ -1,5 +1,6 @@
 import { Global, Injectable, Module } from "@nestjs/common";
 import { z } from "zod";
+import { GoogleKey } from "../visitors/google-analytics.js";
 
 const flag = z
   .enum(["true", "false"])
@@ -53,6 +54,9 @@ export const envSchema = z
     GROQ_API_KEY: z.string().trim().optional(),
     // Optional: Claude adds notes to camera snapshots ("More than one person in view"). Off without it.
     ANTHROPIC_API_KEY: z.string().trim().optional(),
+    // Optional: a Google service account key (the whole JSON file, or that in base64) that may only read Analytics.
+    // Without it the admin's Visitors page says it is not connected.
+    GOOGLE_ANALYTICS_KEY: z.string().trim().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_TYPE === "resend" && (!env.RESEND_API_KEY || !env.RESEND_FROM))
@@ -94,6 +98,18 @@ export function usablePaystackKey(nodeEnv: string, key: string | undefined, allo
     return undefined;
   }
   return key;
+}
+
+/** The key as Google's file holds it. A damaged one switches the visitor figures off and leaves everything else running. */
+export function readGoogleKey(raw: string | undefined): GoogleKey | null {
+  if (!raw) return null;
+  try {
+    const text = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+    return GoogleKey.parse(JSON.parse(text));
+  } catch {
+    console.error("[config] GOOGLE_ANALYTICS_KEY is not a Google service account key; visitor figures are OFF");
+    return null;
+  }
 }
 
 /** Parses the environment, or throws one error listing every problem (never the values themselves). */

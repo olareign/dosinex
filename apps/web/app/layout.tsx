@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from "next";
 import { ConsentNotice } from "@/components/consent/ConsentNotice";
 import { GetAppCard } from "@/components/pwa/GetApp";
 import { PwaRoot } from "@/components/pwa/PwaRoot";
-import { PRIVACY_UPDATED } from "@/content/privacy";
 import { publicSiteUrl } from "@/lib/env";
 import { ROOT_THEME_SCRIPT } from "@/lib/theme";
 import { bricolage, figtree, inter } from "./fonts";
@@ -44,7 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <PwaRoot />
         <GetAppCard />
-        <ConsentNotice version={PRIVACY_UPDATED} />
+        <ConsentNotice />
       </body>
     </html>
   );

@@ -3146,7 +3146,8 @@ html[data-theme="dark"][data-opening]::before {
 }
 
 /* The invitation to get the app: a small card at the bottom, never over the phone's own menu. */
-.getapp {
+.getapp,
+.consent {
   position: fixed;
   z-index: 30;
   right: 20px;
@@ -3161,6 +3162,32 @@ html[data-theme="dark"][data-opening]::before {
   color: var(--ink);
   box-shadow: 0 14px 34px rgb(11 10 22 / 0.22);
   text-align: left;
+}
+/* The privacy question uses the same card, and comes first. */
+body:has(.consent) .getapp {
+  display: none;
+}
+.consent h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.consent p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.consent p a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 .getapp > div:first-child {
   display: flex;
@@ -3193,19 +3220,22 @@ html[data-theme="dark"][data-opening]::before {
   font-size: 15px;
   list-style: decimal;
 }
-.getapp .pair {
+.getapp .pair,
+.consent .pair {
   display: grid;
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 8px;
 }
-.getapp .pair button {
+.getapp .pair button,
+.consent .pair button {
   justify-content: center;
   min-height: 44px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .getapp {
+  .getapp,
+  .consent {
     animation: getapp 340ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
   }
 }
@@ -3216,12 +3246,14 @@ html[data-theme="dark"][data-opening]::before {
   }
 }
 @media (max-width: 699px) {
-  .getapp {
+  .getapp,
+  .consent {
     right: 12px;
     left: 12px;
     width: auto;
   }
-  body:has(.tabs) .getapp {
+  body:has(.tabs) .getapp,
+  body:has(.tabs) .consent {
     bottom: calc(106px + env(safe-area-inset-bottom, 0px));
   }
 }

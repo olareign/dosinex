@@ -30,20 +30,21 @@ pnpm dev                                       # http://localhost:3000
 
 ### Web environment (`apps/web/.env.local`)
 
-| Variable                                             | Needed for                                                                                              |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Everything. Upstash console → database → REST API.                                                      |
-| `AUTH_SECRET`                                        | Sessions. Generate with `npx auth secret` (≥ 32 chars).                                                 |
-| `AUTH_RESEND_KEY`, `RESEND_FROM`                     | Magic-link email. Optional in development: without a key the link is printed to the dev server.         |
-| `NEXT_PUBLIC_SITE_URL`                               | Absolute links (e.g. `http://localhost:3000`).                                                          |
-| `ADMIN_ENCRYPTION_KEY`                               | Admin console. 32+ random characters (`openssl rand -base64 48`). Blank = the console is off.           |
-| `BLOB_READ_WRITE_TOKEN`                              | Image uploads, and the copies of project website pictures (see Project previews).                       |
-| `GROQ_API_KEY`                                       | Optional. Switches on Tailor to a job for everyone (standard AI, Groq's free plan).                     |
-| `GROQ_MODEL`                                         | Optional. Default `openai/gpt-oss-120b`; must support strict structured output.                         |
-| `GROQ_DAILY_LIMIT`                                   | Optional. Standard runs per day across all accounts. Default 40 (Groq free: ~200K tokens a day).        |
-| `ANTHROPIC_API_KEY`                                  | Optional. Claude writes Tailor to a job for Pro accounts. Without it they use the standard AI.          |
-| `ANTHROPIC_MODEL`                                    | Optional. Default `claude-opus-5-5`; `claude-sonnet-5-5` is faster and cheaper.                         |
-| `SCREENSHOT_URL_TEMPLATE`                            | Optional. Screenshot service for project previews; `{url}` is replaced by the link. Default: Microlink. |
+| Variable                                             | Needed for                                                                                                                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Everything. Upstash console → database → REST API.                                                                                                                                                |
+| `AUTH_SECRET`                                        | Sessions. Generate with `npx auth secret` (≥ 32 chars).                                                                                                                                           |
+| `AUTH_RESEND_KEY`, `RESEND_FROM`                     | Magic-link email. Optional in development: without a key the link is printed to the dev server.                                                                                                   |
+| `NEXT_PUBLIC_SITE_URL`                               | Absolute links (e.g. `http://localhost:3000`).                                                                                                                                                    |
+| `ADMIN_ENCRYPTION_KEY`                               | Admin console. 32+ random characters (`openssl rand -base64 48`). Blank = the console is off.                                                                                                     |
+| `BLOB_READ_WRITE_TOKEN`                              | Image uploads, and the copies of project website pictures (see Project previews).                                                                                                                 |
+| `GROQ_API_KEY`                                       | Optional. Switches on Tailor to a job for everyone (standard AI, Groq's free plan).                                                                                                               |
+| `GROQ_MODEL`                                         | Optional. Default `openai/gpt-oss-120b`; must support strict structured output.                                                                                                                   |
+| `GROQ_DAILY_LIMIT`                                   | Optional. Standard runs per day across all accounts. Default 40 (Groq free: ~200K tokens a day).                                                                                                  |
+| `GOOGLE_ANALYTICS_KEY`                               | API only. Optional. A Google service account key (the JSON file, or that in base64) that is a Viewer of both Analytics properties. Without it the admin's Visitors page says it is not connected. |
+| `ANTHROPIC_API_KEY`                                  | Optional. Claude writes Tailor to a job for Pro accounts. Without it they use the standard AI.                                                                                                    |
+| `ANTHROPIC_MODEL`                                    | Optional. Default `claude-opus-5-5`; `claude-sonnet-5-5` is faster and cheaper.                                                                                                                   |
+| `SCREENSHOT_URL_TEMPLATE`                            | Optional. Screenshot service for project previews; `{url}` is replaced by the link. Default: Microlink.                                                                                           |
 
 The web app validates these on first use (`apps/web/lib/env.ts`) and fails with a list of what's missing.
 

@@ -5,6 +5,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   CreditCard,
+  Eye,
   FileStack,
   Gift,
   History,
@@ -32,6 +33,7 @@ type NavItem = {
 /** The console's pages, in menu order, with what it takes to see each one. `group` starts a new block in the menu. */
 export const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/visitors", label: "Visitors", icon: Eye, needs: "stats.view" },
   { href: "/admin/users", label: "Users", icon: Users, needs: "users.view", group: true },
   { href: "/admin/content", label: "Content", icon: FileStack, needs: "content.view" },
   { href: "/admin/leads", label: "Enquiries", icon: Inbox, needs: "enquiries.view" },
@@ -50,6 +52,7 @@ export const ADMIN_NAV: NavItem[] = [
 export const RECALL_HOME = "/admin/recall";
 export const RECALL_NAV: NavItem[] = [
   { href: RECALL_HOME, label: "Overview", icon: LayoutDashboard, needs: "recall.view" },
+  { href: "/admin/recall/visitors", label: "Visitors", icon: Eye, needs: "stats.view" },
   { href: "/admin/recall/people", label: "People", icon: Users, needs: "recall.view", group: true },
   { href: "/admin/recall/waiting", label: "Waiting list", icon: Hourglass, needs: "recall.view" },
   { href: "/admin/recall/income", label: "Income", icon: Wallet, needs: "payments.view" },

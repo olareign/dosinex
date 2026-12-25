@@ -40,7 +40,7 @@ export default async function PlanPage({
         <p className="mut">A pass gives you live help on your calls and more practice. It ends by itself.</p>
       </div>
       <div className="stack wide">
-        {back && <Settle key={back} reference={back} />}
+        {back && <Settle key={back} reference={back} payment={plan.payments.find((p) => p.reference === back)} />}
         {pass ? (
           <section className="passnow" aria-label="Your pass">
             <div>

@@ -42,7 +42,7 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
           <p>What you are on, what is left this month, and your receipts.</p>
         </div>
       </div>
-      {result && <PaymentResult result={result} />}
+      {result && <PaymentResult result={result} payment={history.find((p) => p.reference === reference)} />}
       <section className="rc-block" aria-labelledby="use-h">
         <h2 id="use-h">{w.resetsAt ? "This month" : "Your trial"}</h2>
         <div className="hr-row" style={{ justifyContent: "space-between" }}>

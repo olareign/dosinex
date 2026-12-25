@@ -6,3 +6,4 @@ export * from "./billing.js";
 export * from "./admin.js";
 export * from "./platform-settings.js";
 export * from "./referrals.js";
+export * from "./visitors.js";

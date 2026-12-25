@@ -1,3 +1,4 @@
+import { PrivacyChoice } from "@/components/consent/ConsentNotice";
 import { GetApp } from "@/components/pwa/GetApp";
 import { shownPlans } from "@/lib/plans";
 import Image from "next/image";
@@ -78,6 +79,7 @@ export async function MarketingFooter() {
           <span className="mk-footer-legal">
             <Link href="/terms">Terms of service</Link>
             <Link href="/privacy">Privacy policy</Link>
+            <PrivacyChoice />
           </span>
         </div>
         <p className="mk-footer-credit">

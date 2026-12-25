@@ -1,6 +1,7 @@
 import type { RecallSettings } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
+import { PrivacyChoice } from "@/components/consent";
 import { GetApp, InviteHere } from "@/components/install";
 import { ThemeButton } from "@/components/ui";
 import { say } from "@/lib/money";
@@ -144,6 +145,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
         <span>
           <a href={`${dosinex}/terms`}>Terms of service</a>
           <a href={`${dosinex}/privacy`}>Privacy policy</a>
+          <PrivacyChoice />
         </span>
       </div>
     </div>
