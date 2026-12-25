@@ -60,12 +60,26 @@ async function pass(): Promise<string> {
   return body.pass.address;
 }
 
-const microphone = () =>
-  navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  });
+/** One person speaking to this device. Anything playing from its speakers is taken out. */
+const ONE_PERSON: MediaTrackConstraints = {
+  channelCount: 1,
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+/**
+ * Everyone in the room, with the other side of a call coming out of the speakers. Taking out "echo" would take out
+ * exactly that voice, and taking out "noise" would thin it, so neither is asked for.
+ */
+export const WHOLE_ROOM: MediaTrackConstraints = {
+  channelCount: 1,
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: true,
+};
+export const microphone = (audio = ONE_PERSON) => navigator.mediaDevices.getUserMedia({ audio });
 
-export async function listenOnline(hints: string[], heard: Heard, open = microphone): Promise<Listener> {
+export async function listenOnline(hints: string[], heard: Heard, open = () => microphone()): Promise<Listener> {
   // Refused or missing: the person is told, and no other listener would do better.
   const media = await open();
   let sound = new AudioContext(NO_SPEAKER);

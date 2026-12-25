@@ -61,6 +61,8 @@ const TABS: Place[] = [
   { href: "/memory", text: "Memory", Icon: BookOpen },
 ];
 
+const AHEAD = new Set(TABS.map((t) => t.href));
+
 /** Without an address it is only the picture, for pages that must not lead elsewhere. */
 export function Logo({ href }: { href?: string }) {
   const pictures = (
@@ -88,7 +90,14 @@ function usePlace() {
 function Links({ places, toCheck = 0 }: { places: Place[]; toCheck?: number }) {
   const place = usePlace();
   return places.map(({ href, text, Icon }) => (
-    <Link key={href} href={href} title={text} aria-current={isHere(href, place) ? "page" : undefined}>
+    // The main places are fetched ahead, so changing between them is instant.
+    <Link
+      key={href}
+      href={href}
+      prefetch={AHEAD.has(href) || undefined}
+      title={text}
+      aria-current={isHere(href, place) ? "page" : undefined}
+    >
       <Icon size={20} aria-hidden />
       <span className="words">{text}</span>
       {href === "/memory" && toCheck > 0 && (
@@ -267,6 +276,53 @@ export function Shell({
         </nav>
       </div>
     </>
+  );
+}
+
+/** The frame of every page while the server is still finding out who is here. Its links already work. */
+export function ShellSoon() {
+  return (
+    <div className="shell">
+      <aside className="side" aria-label="Menu">
+        <div className="brand">
+          <Logo href="/home" />
+        </div>
+        <nav aria-label="Main">
+          {GROUPS.map((g, i) => (
+            <div key={i} className="group">
+              {g.title && (
+                <p className="title" aria-hidden>
+                  <span>{g.title}</span>
+                </p>
+              )}
+              <Links places={g.places} />
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <header className="top">
+        <Logo href="/home" />
+      </header>
+      <main className="main">
+        <div className="inner">
+          <div className="stack wide" role="status" aria-label="Loading">
+            <p className="waking">Recall is waking up. This can take up to a minute after a quiet spell.</p>
+            <div className="sk" />
+            <div className="two">
+              <div className="sk" style={{ minHeight: 320 }} />
+              <div className="sk" style={{ minHeight: 320 }} />
+            </div>
+          </div>
+        </div>
+      </main>
+      <nav className="tabs" aria-label="Main, phone">
+        <Links places={TABS} />
+        <button type="button" disabled>
+          <Menu size={20} aria-hidden />
+          <span className="words">More</span>
+        </button>
+      </nav>
+    </div>
   );
 }
 

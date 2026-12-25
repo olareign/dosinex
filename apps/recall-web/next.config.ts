@@ -7,7 +7,11 @@ const SIGN_IN =
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // A CV of up to 3 MB, sent to our own server action.
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+    // A page seen in the last few minutes comes back at once. Every change made through an action clears them all.
+    staleTimes: { dynamic: 180, static: 180 },
+  },
   headers: async () => [
     // Asked for afresh each time, so a new release is never held back by an old copy.
     { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
@@ -31,6 +35,12 @@ const nextConfig: NextConfig = {
         // A private test: keep every page out of search engines.
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
+    },
+    {
+      // The public pages are the same for everyone. Our host shows its copy at once and makes a new one behind it, so
+      // a visitor never waits for a server, and a new price shows within minutes. Browsers still ask every time.
+      source: "/(|pricing)",
+      headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=120, stale-while-revalidate=3600" }],
     },
     {
       // An AI app may open these in a small window and wait to hear from it. Cutting the window off would lose the

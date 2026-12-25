@@ -95,3 +95,31 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await sell(false);
   }
 });
+
+test("with video backgrounds off, people record with their own room and are offered no other", async ({
+  page,
+  request,
+}) => {
+  const backdrops = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.backdrops = on;
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page).toHaveURL(/\/home/);
+  // As if one had been chosen on this device before.
+  await page.evaluate(() => localStorage.setItem("recall-backdrop", "navy"));
+  await backdrops(false);
+  try {
+    await page.goto("/record");
+    await page.getByLabel("Your script", { exact: true }).fill("Hello, I am Tobi. Thank you for watching.");
+    await page.getByRole("button", { name: "Open the camera" }).click();
+    const booth = page.getByRole("dialog", { name: "Recording" });
+    await expect(booth.getByRole("button", { name: "Start recording" })).toBeEnabled({ timeout: 30_000 });
+    await expect(booth.getByRole("group", { name: "Background" })).toBeHidden();
+    await expect(booth.locator("canvas")).toHaveCount(0);
+  } finally {
+    await backdrops(true);
+  }
+});

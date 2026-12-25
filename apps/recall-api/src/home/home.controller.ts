@@ -26,16 +26,23 @@ export class HomeController {
     return { ok: true };
   }
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
-    const now = (await this.settings.read()).settings.features;
+    // Asked for by every page, so nothing waits for anything else.
+    const [now, plan, brain, voice, connect] = await Promise.all([
+      this.settings.read().then((s) => s.settings.features),
+      this.db.as(me.id, (q) => planNow(q, me)),
+      this.providers.brain(me),
+      this.providers.voice(me),
+      this.connect.isOpen(me),
+    ]);
     const features = me.isDemo ? DEFAULT_RECALL_SETTINGS.features : now;
     return {
       id: me.id,
       name: me.name,
-      plan: await this.db.as(me.id, (q) => planNow(q, me)),
+      plan,
       email: me.isDemo ? "" : me.email,
       isDemo: me.isDemo,
-      ai: (await this.providers.brain(me)).writer === "ai",
-      voice: (await this.providers.voice(me)) !== null,
+      ai: brain.writer === "ai",
+      voice: voice !== null,
       online: features.online && this.providers.videos(me) !== null,
       features: {
         practice: features.practice,
@@ -44,9 +51,10 @@ export class HomeController {
         cvs: features.cvs,
         speaking: features.speaking,
         recorder: features.recorder,
+        backdrops: features.backdrops,
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
-        connect: await this.connect.isOpen(me),
+        connect,
         install: now.install,
       },
     };

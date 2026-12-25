@@ -9,16 +9,19 @@ import { Logo } from "./shell";
 import { ThemeButton } from "./ui";
 
 const Demo = () => (
-  <section className="stack tight" aria-labelledby="explore">
+  <section className="stack tight explore" aria-labelledby="explore">
     <h2 id="explore">Explore Recall</h2>
     <p className="mut">Look around as a made-up engineer called Tobi. No sign-up.</p>
     <DemoButton />
   </section>
 );
-/** Gone only when the API says the demo is off. While it wakes up or is away the button stays, and says so if it fails. */
-async function DemoIfOpen() {
+/**
+ * Marks the page when the API says the demo is off, which hides it (globals.css). The button itself is never swapped for
+ * another one: a tap in that moment was lost. While the API wakes up or is away it stays, and says so if it fails.
+ */
+async function DemoShut() {
   const open = await api<OpenDoor>("/v1/open").catch(() => null);
-  return open && !open.demo ? null : <Demo />;
+  return open && !open.demo ? <i className="nodemo" hidden /> : null;
 }
 
 /** The page around signing in and signing up. */
@@ -39,9 +42,12 @@ export function Door({ title, lead, children }: { title: string; lead: ReactNode
           </div>
           {children}
           {env().DEMO_ENABLED && (
-            <Suspense fallback={<Demo />}>
-              <DemoIfOpen />
-            </Suspense>
+            <>
+              <Demo />
+              <Suspense fallback={null}>
+                <DemoShut />
+              </Suspense>
+            </>
           )}
         </div>
         <p className="mut small">Private test. What you add is private to you, and you can delete it any time.</p>

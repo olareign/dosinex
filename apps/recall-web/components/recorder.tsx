@@ -1,17 +1,33 @@
 "use client";
 
 import { type OnlineVideos, SCRIPT_MAX } from "@dosinex/recall";
-import { Cloud, Download, FileUp, Pause, Play, RotateCcw, Share2, SquareCheck, Trash2, Video, X } from "lucide-react";
+import {
+  ArrowDown,
+  Cloud,
+  Download,
+  FileUp,
+  Pause,
+  Play,
+  RotateCcw,
+  Share2,
+  SquareCheck,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { readScriptFile } from "@/lib/actions";
+import { type Backdrop, BACKDROPS, isBackdrop, pictureOf, Stage } from "@/lib/backdrop";
 import { cameraProblem, canFilm, Filming, type Mark, openCamera } from "@/lib/film";
-import { CALM, follow, readingTime, readScript, type Script, shortEnding, wrapUpAt } from "@/lib/script";
+import { type Glide, glideFrom, hear, steady, withVoice } from "@/lib/glide";
+import { CALM, readingTime, readScript, type Script, shortEnding, wrapUpAt } from "@/lib/script";
 import { fileName, type Saved, savedVideos, saveVideo, removeVideo, saySize } from "@/lib/shelf";
 import { listenHere } from "@/lib/speech";
 import { clock } from "@/lib/words";
 import type { Listener } from "@/lib/listen";
 import { useFeedback } from "./feedback";
 import { KeepOnline, OnlineShelf } from "./online-videos";
+import { ScriptView } from "./script-view";
 import { Day, Field, Segments, Spinner, useJob } from "./ui";
 
 type Story = { id: string; title: string; body: string };
@@ -35,6 +51,7 @@ export function Recorder({
   open,
   online,
   canKeep,
+  backdrops,
   stories,
   children,
 }: {
@@ -44,6 +61,8 @@ export function Recorder({
   online: OnlineVideos;
   /** Whether a copy of a video can be kept online now. */
   canKeep: boolean;
+  /** Whether the background may be changed. */
+  backdrops: boolean;
   stories: Story[];
   /** What to say instead when recording is not open to this person. */
   children: ReactNode;
@@ -118,7 +137,10 @@ export function Recorder({
     }
   };
 
-  if (filming) return <Booth plan={plan} onDone={(films) => void keep(films)} onLeave={() => setFilming(false)} />;
+  if (filming)
+    return (
+      <Booth plan={plan} backdrops={backdrops} onDone={(films) => void keep(films)} onLeave={() => setFilming(false)} />
+    );
   return (
     <div className="stack wide" aria-busy={videos === null}>
       {problem && (
@@ -327,13 +349,16 @@ function ScriptForm({
 
 type Phase = "opening" | "ready" | "count" | "rolling" | "paused" | "joining" | "refused";
 type Ear = "off" | "loading" | "on";
+const KEPT_BACKDROP = "recall-backdrop";
 /** The camera with the script beside it. */
 function Booth({
   plan,
+  backdrops,
   onDone,
   onLeave,
 }: {
   plan: Plan;
+  backdrops: boolean;
   onDone: (films: { data: Blob; seconds: number }[]) => void;
   onLeave: () => void;
 }) {
@@ -358,6 +383,19 @@ function Booth({
   const listener = useRef<Listener | null>(null);
   const marks = useRef<Mark[]>([]);
   const said = useRef("");
+  /** How many of the words being worked out now came before the reader jumped, and no longer count. */
+  const skip = useRef(0);
+  const liveNow = useRef("");
+  const glide = useRef<Glide>(glideFrom(0, 0));
+  const place = useRef(0);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<Stage | null>(null);
+  const shown = useRef<MediaStreamTrack | null>(null);
+  const [backdrop, setBackdrop] = useState<Backdrop>("none");
+  /** A background is being got ready. */
+  const [dressing, setDressing] = useState<Backdrop | null>(null);
+  /** The picture goes through the canvas. It is chosen before recording, because one film cannot change its source. */
+  const [staged, setStaged] = useState(false);
   const gone = useRef(false);
   // What timers and the listener need to know without being set up again.
   const now = useRef({ at, short, voice, pace, phase, ear });
@@ -369,6 +407,15 @@ function Booth({
   const line = script.lines.findIndex((l) => l.to > at);
   const here = script.lines[line === -1 ? script.lines.length - 1 : line];
   const part = here?.part ?? 0;
+
+  /** Moves the script to a word, and forgets what was said before it. */
+  const jump = useCallback((word: number) => {
+    glide.current = glideFrom(word, performance.now(), glide.current.pace);
+    place.current = word;
+    said.current = "";
+    skip.current = liveNow.current.split(/\s+/).filter(Boolean).length;
+    setAt(word);
+  }, []);
 
   const lost = useCallback(() => {
     setPhase("paused");
@@ -405,8 +452,15 @@ function Booth({
     };
     const move = (live: string) => {
       const n = now.current;
+      liveNow.current = live;
+      const words = live.split(/\s+/).filter(Boolean).slice(skip.current).join(" ");
       if (n.voice && n.phase === "rolling")
-        setAt(follow((n.short ? ending : main).words, n.at, `${said.current} ${live}`));
+        glide.current = hear(
+          glide.current,
+          (n.short ? ending : main).words,
+          `${said.current} ${words}`,
+          performance.now(),
+        );
     };
     try {
       const l = await listenHere([], setLoaded, {
@@ -414,7 +468,10 @@ function Booth({
         onText: move,
         onLine: (t) => {
           move(t);
-          said.current = `${said.current} ${t}`.slice(-200);
+          const words = t.split(/\s+/).filter(Boolean).slice(skip.current).join(" ");
+          said.current = `${said.current} ${words}`.slice(-200);
+          liveNow.current = "";
+          skip.current = 0;
         },
         onLost: () => !gone.current && quiet(),
       });
@@ -426,6 +483,41 @@ function Booth({
     }
   }, [ending, main]);
 
+  const dress = useCallback(async (id: Backdrop) => {
+    if (!stage.current) {
+      if (id === "none" || !view.current || !canvas.current) return;
+      stage.current = new Stage(view.current, canvas.current, () => {
+        if (gone.current) return;
+        setBackdrop("none");
+        setNote("The background stopped working, so your own room shows. Choose it again, or carry on without it.");
+        // Nobody's room is filmed without them knowing.
+        if (now.current.phase === "rolling") {
+          film.current!.cut();
+          setSeconds(film.current!.seconds);
+          setPhase("paused");
+        }
+      });
+    }
+    setNote("");
+    setDressing(id);
+    try {
+      await stage.current.choose(id);
+      if (gone.current) return;
+      setStaged(true);
+      setBackdrop(id);
+      try {
+        localStorage.setItem(KEPT_BACKDROP, id);
+      } catch {
+        // Only remembered for next time.
+      }
+    } catch (err) {
+      console.error("[backdrop]", err instanceof Error ? err.message.slice(0, 120) : "failed");
+      if (!gone.current) setNote("That background could not be loaded. Check your connection, or record without it.");
+    } finally {
+      if (!gone.current) setDressing(null);
+    }
+  }, []);
+
   // The box takes the whole screen, so what is behind it must not scroll or take the keys.
   useEffect(() => {
     gone.current = false;
@@ -435,6 +527,13 @@ function Booth({
       if (gone.current) return;
       setPhase(ok ? "ready" : "refused");
       if (ok && now.current.voice) void listen();
+      if (!ok || !backdrops) return;
+      try {
+        const kept = localStorage.getItem(KEPT_BACKDROP);
+        if (isBackdrop(kept) && kept !== "none") void dress(kept);
+      } catch {
+        // Nothing was kept.
+      }
     });
     box.current?.focus();
     document.documentElement.style.overflow = "hidden";
@@ -445,8 +544,11 @@ function Booth({
       stream.current = null;
       listener.current?.close();
       listener.current = null;
+      stage.current?.close();
+      stage.current = null;
+      shown.current?.stop();
     };
-  }, [camera, listen, lost]);
+  }, [backdrops, camera, dress, listen, lost]);
 
   const finish = useCallback(async () => {
     setPhase("joining");
@@ -461,8 +563,14 @@ function Booth({
       if (count > 1) return setCount(count - 1);
       if (!stream.current) return;
       try {
-        film.current!.roll(stream.current);
-        said.current = "";
+        let source = stream.current;
+        if (staged) {
+          shown.current?.stop();
+          shown.current = canvas.current!.captureStream(30).getVideoTracks()[0]!;
+          source = new MediaStream([shown.current, ...stream.current.getAudioTracks()]);
+        }
+        film.current!.roll(source);
+        jump(place.current);
         setNote("");
         setPhase("rolling");
       } catch {
@@ -471,7 +579,7 @@ function Booth({
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [phase, count]);
+  }, [phase, count, staged, jump]);
 
   // The clock, the steady pace, the short ending and the limit.
   useEffect(() => {
@@ -484,10 +592,15 @@ function Booth({
       setSeconds(s);
       if (s >= limit) return void finish();
       const words = (n.short ? ending : main).words.length;
-      const step = ((time - last) / 60_000) * n.pace;
+      const passed = time - last;
       last = time;
       // Until it can hear, the script keeps moving by itself.
-      if (!n.voice || n.ear !== "on") setAt((a) => Math.min(words, a + step));
+      glide.current =
+        n.voice && n.ear === "on"
+          ? withVoice(glide.current, words, time, passed)
+          : steady(glide.current, words, passed, n.pace);
+      place.current = glide.current.at;
+      setAt(place.current);
       const left = limit - s;
       if (
         !n.short &&
@@ -495,13 +608,12 @@ function Booth({
         left <= wrapUpAt(limit, ending.words.length) &&
         readingTime(main.words.length - n.at) > left
       ) {
-        said.current = "";
         setShort(true);
-        setAt(0);
+        jump(0);
       }
-    }, 200);
+    }, 100);
     return () => clearInterval(t);
-  }, [phase, limit, ending, main, finish]);
+  }, [phase, limit, ending, main, finish, jump]);
 
   // Where each part of the script began in the video, so it can be done again.
   useEffect(() => {
@@ -534,11 +646,11 @@ function Booth({
     film.current!.backTo(mark);
     marks.current = marks.current.slice(0, from);
     setShort(false);
-    setAt(main.lines.find((l) => l.part === from)?.from ?? 0);
+    jump(main.lines.find((l) => l.part === from)?.from ?? 0);
     setSeconds(film.current!.seconds);
     void roll();
   };
-  const next = () => here && setAt(here.to);
+  const next = () => here && jump(here.to);
   const leave = async () => {
     if (
       seconds < 1 ||
@@ -578,6 +690,7 @@ function Booth({
       }}
     >
       <video ref={view} muted playsInline aria-hidden />
+      <canvas ref={canvas} hidden={!staged} aria-hidden />
       <div className="btop">
         <button type="button" className="btn icon" onClick={() => void leave()} aria-label="Close the camera">
           <X size={20} aria-hidden />
@@ -588,22 +701,23 @@ function Booth({
         <span className={`remain ${left <= 10 && started ? "low" : ""}`}>{clock(left)} left</span>
       </div>
       {phase !== "refused" && phase !== "joining" && here && (
-        <button
-          type="button"
-          className="lines"
-          onClick={next}
-          aria-label="Your script. Press to move to the next line."
-        >
-          {short && <span className="tag">Short ending</span>}
-          <span className="cur">
-            {here.text.split(/\s+/).map((w, i) => (
-              <span key={`${here.from}-${i}`} className={here.from + i < Math.floor(at) ? "said" : undefined}>
-                {w}{" "}
-              </span>
-            ))}
-          </span>
-          <span className="nxt">{line === -1 ? "That is the end of your script." : script.lines[line + 1]?.text}</span>
-        </button>
+        <div className="lines" data-part={part}>
+          <ScriptView key={short ? "ending" : "script"} script={script} place={place} jump={jump} />
+          <div className="lfoot">
+            <span className={short ? "tag" : undefined} role="status">
+              {short
+                ? "Short ending"
+                : line === -1
+                  ? "That is the end of your script"
+                  : phase === "ready"
+                    ? "Tap any word to start from it"
+                    : `Part ${part + 1} of ${script.parts}`}
+            </span>
+            <button type="button" className="btn lead" disabled={line === -1} onClick={next}>
+              Next <ArrowDown size={17} aria-hidden />
+            </button>
+          </div>
+        </div>
       )}
       {phase === "count" && (
         <p className="count3" role="status">
@@ -654,11 +768,36 @@ function Booth({
               onClick={() => {
                 setNote("");
                 if (!voice) void listen();
+                // The pace that was heard is a better start than the one we ship.
+                else setPace(Math.round(Math.min(200, glide.current.pace) / 5) * 5);
                 setVoice(!voice);
               }}
             >
               {voice ? "Use a steady pace" : "Follow my voice"}
             </button>
+          </div>
+        )}
+        {backdrops && (phase === "ready" || (phase === "paused" && staged)) && (
+          <div className="places" role="group" aria-label="Background">
+            {BACKDROPS.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                aria-pressed={(dressing ?? backdrop) === b.id}
+                disabled={dressing !== null}
+                onClick={() => void dress(b.id)}
+              >
+                <span
+                  className={b.id}
+                  style={
+                    b.id === "none" || b.id === "blur" ? undefined : { backgroundImage: `url(${pictureOf(b.id)})` }
+                  }
+                >
+                  {dressing === b.id && <Spinner />}
+                </span>
+                {b.name}
+              </button>
+            ))}
           </div>
         )}
         <div className="bbtns">
@@ -676,7 +815,7 @@ function Booth({
             </button>
           )}
           {phase === "ready" && (
-            <button type="button" className="btn lead" onClick={() => void roll()}>
+            <button type="button" className="btn lead" disabled={dressing !== null} onClick={() => void roll()}>
               <Video size={18} aria-hidden /> Start recording
             </button>
           )}
@@ -686,7 +825,7 @@ function Booth({
             </button>
           )}
           {phase === "paused" && (
-            <button type="button" className="btn lead" onClick={() => void roll()}>
+            <button type="button" className="btn lead" disabled={dressing !== null} onClick={() => void roll()}>
               <Play size={18} aria-hidden /> Carry on
             </button>
           )}

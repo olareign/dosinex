@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@dosinex/recall": "workspace:*",
+    "@mediapipe/selfie_segmentation": "0.1.1675465747",
     "@moonshine-ai/moonshine-wasm": "0.1.6",
     "lucide-react": "^1.48.0",
     "mediabunny": "^1.66.8",

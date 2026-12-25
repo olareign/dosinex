@@ -1,6 +1,7 @@
 import { launchPictures, OPENING_SCRIPT } from "@dosinex/recall/install";
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
+import { Awake } from "@/components/awake";
 import { Feedback } from "@/components/feedback";
 import { AppReady, GetAppCard } from "@/components/install";
 import { MENU_START } from "@/lib/menu";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Feedback>{children}</Feedback>
         <AppReady />
+        <Awake />
         <GetAppCard />
       </body>
     </html>

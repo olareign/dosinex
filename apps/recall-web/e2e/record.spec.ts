@@ -53,11 +53,15 @@ test("records a video in parts, does one again, and downloads it", async ({ page
   await booth.getByRole("button", { name: "Carry on" }).click();
   await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
   // At a steady pace the script reaches the second part by itself. Then that part again.
-  await expect(booth.locator(".cur")).toContainText("Last year our refunds");
+  await expect(booth.locator(".lines")).toHaveAttribute("data-part", "1");
+  // The whole script is there, and what was said has changed colour.
+  await expect(booth.getByRole("region", { name: "Your script" })).toContainText("Thank you for watching.");
+  await expect(booth.locator(".script .done").first()).toHaveText("Hello, ");
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `test-results/booth-${info.project.name}.png` });
   await booth.getByRole("button", { name: "This part again" }).click();
-  await expect(booth.locator(".cur")).toContainText("Last year our refunds");
+  await expect(booth.getByText("Part 2 of 3")).toBeVisible();
+  await expect(booth.locator(".script .done")).toHaveCount(12);
   await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
   await page.waitForTimeout(2000);
   await booth.getByRole("button", { name: "Finish" }).click();
@@ -134,10 +138,14 @@ test("losing the voice never stops the recording", async ({ page }) => {
   await booth.getByRole("button", { name: "Start recording" }).click();
   await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
   await page.waitForTimeout(1500);
-  // The space bar moves the script on.
-  const line = await booth.locator(".cur").innerText();
+  // The space bar, the Next button and a tap on a word all move the script, so nobody waits for it.
+  const done = booth.locator(".script .done");
   await booth.press(" ");
-  await expect(booth.locator(".cur")).not.toHaveText(line);
+  await expect.poll(() => done.count()).toBeGreaterThanOrEqual(12);
+  await booth.getByRole("button", { name: "Next" }).click();
+  await expect.poll(() => done.count()).toBeGreaterThanOrEqual(21);
+  await booth.locator('[data-word="3"]').click();
+  await expect.poll(() => done.count()).toBeLessThan(9);
   await booth.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("heading", { name: "Hello to Harbour Pay is ready" })).toBeVisible();
 });
@@ -151,6 +159,127 @@ test("a script comes from a file or a story", async ({ page }) => {
   await page.getByLabel("Start from a story").selectOption({ label: "Said no to a Friday launch" });
   await page.getByRole("button", { name: "Replace it" }).click();
   await expect(page.getByLabel("Your script", { exact: true })).toHaveValue(/refunds on a Friday/);
+});
+
+test("the script glides, and never jumps", async ({ page }) => {
+  await demo(page);
+  await write(page);
+  await page.getByLabel("Your script", { exact: true }).fill(`${SCRIPT}\n\n${SCRIPT}\n\n${SCRIPT}`);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await booth.getByRole("slider", { name: "Pace" }).fill("200");
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await expect.poll(() => booth.locator(".script .done").count(), { timeout: 20_000 }).toBeGreaterThan(30);
+  const steps = await booth.locator(".script").evaluate(async (el) => {
+    const tops: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      tops.push(el.scrollTop);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return tops.slice(1).map((t, i) => t - tops[i]!);
+  });
+  // It moved, always forwards, and never by as much as a line at once.
+  expect(steps.reduce((a, b) => a + b, 0)).toBeGreaterThan(30);
+  for (const s of steps) expect(s).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...steps)).toBeLessThan(20);
+});
+
+test("a background is chosen before recording, is in the film, and is remembered", async ({ page }) => {
+  const outside: string[] = [];
+  page.on(
+    "request",
+    (r) => !/^(blob|data):/.test(r.url()) && new URL(r.url()).hostname !== "localhost" && outside.push(r.url()),
+  );
+  await demo(page);
+  await write(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  const places = booth.getByRole("group", { name: "Background" });
+  await expect(places.getByRole("button", { name: "My room" })).toHaveAttribute("aria-pressed", "true");
+  const navy = places.getByRole("button", { name: "Studio navy" });
+  await navy.click();
+  await expect(booth.getByRole("button", { name: "Start recording" })).toBeEnabled({ timeout: 30_000 });
+  await expect(navy).toHaveAttribute("aria-pressed", "true");
+  await fits(page);
+  // The test camera shows no person, so the whole picture becomes the wall.
+  const corner = () =>
+    booth.locator("canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(8, 8, 1, 1).data]);
+  await expect
+    .poll(async () => {
+      const [r, g, b] = await corner();
+      return b! > r! && r! < 80 && g! < 90;
+    })
+    .toBe(true);
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+  await expect(places).toBeHidden();
+  await page.waitForTimeout(3000);
+  await booth.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByRole("heading", { name: "Hello to Harbour Pay is ready" })).toBeVisible();
+  const [r, , b] = await page.locator("li.isnew video").evaluate(async (v: HTMLVideoElement) => {
+    if (v.readyState < 2) await new Promise((done) => v.addEventListener("loadeddata", done, { once: true }));
+    v.currentTime = 1.5;
+    await new Promise((done) => v.addEventListener("seeked", done, { once: true }));
+    const c = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight });
+    c.getContext("2d")!.drawImage(v, 0, 0);
+    return [...c.getContext("2d")!.getImageData(8, 8, 1, 1).data];
+  });
+  expect(b!).toBeGreaterThan(r!);
+  expect(r!).toBeLessThan(90);
+  await page.getByRole("button", { name: "Record again" }).click();
+  await expect(navy).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  expect(outside).toEqual([]);
+});
+
+test("a background that cannot load says so, and recording still works", async ({ page }) => {
+  await page.route("**/backdrops/engine/**", (r) => r.abort());
+  await demo(page);
+  await write(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  await booth.getByRole("button", { name: "Bright office" }).click();
+  await expect(booth.getByText("That background could not be loaded")).toBeVisible();
+  await expect(booth.getByRole("button", { name: "My room" })).toHaveAttribute("aria-pressed", "true");
+  await booth.getByRole("button", { name: "Start recording" }).click();
+  await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+});
+
+test("a background that breaks starts again by itself, and if it cannot, says so", async ({ page }) => {
+  await demo(page);
+  await write(page);
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  const booth = page.getByRole("dialog", { name: "Recording" });
+  const places = booth.getByRole("group", { name: "Background" });
+  await places.getByRole("button", { name: "Studio navy" }).click();
+  await expect(booth.getByRole("button", { name: "Start recording" })).toBeEnabled({ timeout: 30_000 });
+  // The pictures sit side by side, none over the next.
+  const boxes = await places
+    .getByRole("button")
+    .evaluateAll((all) => all.map((b) => [b.getBoundingClientRect(), b.firstElementChild!.getBoundingClientRect()]));
+  for (const [b, pic] of boxes) expect(pic!.width).toBeLessThanOrEqual(b!.width);
+  const breakIt = (times: number) =>
+    page.evaluate((n) => {
+      type E = { prototype: { send: (o: unknown) => Promise<void> } };
+      const proto = (window as unknown as { SelfieSegmentation: E }).SelfieSegmentation.prototype;
+      const real = proto.send;
+      const w = window as unknown as { broke: number };
+      w.broke = 0;
+      proto.send = function (o) {
+        if (w.broke >= n) return real.call(this, o);
+        w.broke++;
+        return Promise.reject(new Error("context lost"));
+      };
+    }, times);
+  const broke = () => page.evaluate(() => (window as unknown as { broke: number }).broke);
+  await breakIt(1);
+  await expect.poll(broke).toBe(1);
+  await page.waitForTimeout(3000);
+  await expect(places.getByRole("button", { name: "Studio navy" })).toHaveAttribute("aria-pressed", "true");
+  await expect(booth.getByText("The background stopped working")).toBeHidden();
+  await breakIt(99);
+  await expect(booth.getByText("The background stopped working")).toBeVisible();
+  await expect(places.getByRole("button", { name: "My room" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the recorder fits a computer screen", async ({ browser }) => {

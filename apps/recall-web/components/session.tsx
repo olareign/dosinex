@@ -233,7 +233,11 @@ function Ask(p: {
     setSoFar({});
     run(
       () => answerLive(q.id, input, (part) => setSoFar(part)),
-      p.done,
+      (made) => {
+        p.done(made);
+        // Answers do not go through an action, so the pages kept ready are told here that something changed.
+        router.refresh();
+      },
       (r) => (r.code === "SIGN_IN" ? router.push("/sign-in?ended=1") : setError(r.fields?.text ?? r.message)),
     );
   };

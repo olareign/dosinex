@@ -1,0 +1,197 @@
+/*
+ * Changing what is behind the person in a video. The person is found in each picture on this device, by a small engine
+ * served from our own address, and drawn over the chosen place. No picture leaves the device.
+ */
+export const BACKDROPS = [
+  { id: "none", name: "My room" },
+  { id: "blur", name: "Soft blur" },
+  { id: "office", name: "Bright office" },
+  { id: "study", name: "Study" },
+  { id: "meeting", name: "Meeting room" },
+  { id: "evening", name: "City evening" },
+  { id: "grey", name: "Studio grey" },
+  { id: "navy", name: "Studio navy" },
+] as const;
+export type Backdrop = (typeof BACKDROPS)[number]["id"];
+export const isBackdrop = (v: unknown): v is Backdrop => BACKDROPS.some((b) => b.id === v);
+export const pictureOf = (id: Backdrop) => `/backdrops/${id}.jpg`;
+
+type Mask = CanvasImageSource;
+type Engine = {
+  setOptions: (o: { modelSelection: 0 | 1; selfieMode: boolean }) => void;
+  onResults: (on: (r: { segmentationMask: Mask }) => void) => void;
+  initialize: () => Promise<void>;
+  send: (o: { image: HTMLVideoElement | HTMLCanvasElement }) => Promise<void>;
+  close: () => Promise<void>;
+};
+type Loaded = typeof globalThis & { SelfieSegmentation?: new (o: { locateFile: (f: string) => string }) => Engine };
+const HOME = "/backdrops/engine/";
+/** Two failures closer together than this are not a passing hiccup. */
+const TOGETHER = 20_000;
+
+let script: Promise<void> | undefined;
+/** The engine is an old-style script that puts itself on the page, so it cannot go through the bundler. */
+const loadScript = () =>
+  (script ??= new Promise<void>((done, fail) => {
+    const s = document.createElement("script");
+    s.src = `${HOME}selfie_segmentation.js`;
+    s.onload = () => done();
+    s.onerror = () => {
+      s.remove();
+      script = undefined;
+      fail(new Error("the background engine did not load"));
+    };
+    document.head.append(s);
+  }));
+
+const loadPicture = async (id: Backdrop) => {
+  const picture = new Image();
+  picture.src = pictureOf(id);
+  await picture.decode();
+  return picture;
+};
+
+/** The part of a picture that fills a frame of another shape, cut evenly from both sides. */
+export function cover(w: number, h: number, toW: number, toH: number) {
+  const scale = Math.max(toW / w, toH / h);
+  const sw = toW / scale;
+  const sh = toH / scale;
+  return { x: (w - sw) / 2, y: (h - sh) / 2, w: sw, h: sh };
+}
+
+/** Draws the camera on a canvas with something else behind the person, for as long as it is open. */
+export class Stage {
+  readonly canvas: HTMLCanvasElement;
+  private readonly pen: CanvasRenderingContext2D;
+  private readonly tiny = document.createElement("canvas");
+  private readonly small = document.createElement("canvas");
+  private engine: Engine | null = null;
+  private place: Backdrop = "none";
+  private picture: HTMLImageElement | null = null;
+  private over = false;
+  private asked = 0;
+  private failedAt = -Infinity;
+
+  constructor(
+    private readonly camera: HTMLVideoElement,
+    canvas: HTMLCanvasElement,
+    /** The engine broke while running. The camera's own picture is shown from then on. */
+    private readonly onLost: () => void,
+  ) {
+    this.canvas = canvas;
+    this.pen = canvas.getContext("2d")!;
+    void this.run();
+  }
+
+  async choose(id: Backdrop): Promise<void> {
+    const mine = ++this.asked;
+    const [picture] = await Promise.all([
+      id === "none" || id === "blur" ? null : loadPicture(id),
+      id === "none" ? undefined : this.start(),
+    ]);
+    // Something else was chosen meanwhile.
+    if (mine !== this.asked) return;
+    this.picture = picture;
+    this.place = id;
+  }
+  close(): void {
+    this.over = true;
+    void this.engine?.close().catch(() => undefined);
+    this.engine = null;
+  }
+
+  private starting: Promise<void> | undefined;
+  private start(): Promise<void> {
+    this.starting ??= (async () => {
+      await loadScript();
+      const Engine = (globalThis as Loaded).SelfieSegmentation;
+      if (!Engine) throw new Error("the background engine is missing");
+      const engine = new Engine({ locateFile: (f) => HOME + f });
+      engine.setOptions({ modelSelection: 0, selfieMode: false });
+      engine.onResults((r) => this.draw(r.segmentationMask));
+      await engine.initialize();
+      if (this.over) return void engine.close();
+      this.engine = engine;
+    })();
+    this.starting.catch(() => (this.starting = undefined));
+    return this.starting;
+  }
+
+  /** One picture after another, never two at once, and only when the camera has a new one. */
+  private async run(): Promise<void> {
+    let last = -1;
+    while (!this.over) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const { videoWidth: w, videoHeight: h, currentTime, readyState } = this.camera;
+      if (this.over || !w || readyState < 2 || currentTime === last) continue;
+      last = currentTime;
+      // Changing the size wipes the canvas, so only when it is another camera or the phone was turned.
+      if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
+      if (this.place === "none") {
+        this.pen.drawImage(this.camera, 0, 0, w, h);
+        continue;
+      }
+      try {
+        // Being started again after a failure. The last picture stays meanwhile, so the real room is never shown.
+        if (!this.engine) await this.start();
+        await this.engine?.send({ image: this.camera });
+      } catch (err) {
+        if (this.over) return;
+        console.error("[backdrop]", err instanceof Error ? err.message.slice(0, 120) : "stopped");
+        void this.engine?.close().catch(() => undefined);
+        this.engine = null;
+        this.starting = undefined;
+        // A busy computer can take the graphics chip away for a moment, so the first time it simply starts again.
+        const again = performance.now() - this.failedAt < TOGETHER;
+        this.failedAt = performance.now();
+        if (!again) continue;
+        this.place = "none";
+        this.onLost();
+      }
+    }
+  }
+  private draw(mask: Mask): void {
+    if (this.over || this.place === "none") return;
+    const { pen, canvas } = this;
+    const { width: w, height: h } = canvas;
+    pen.save();
+    pen.globalCompositeOperation = "copy";
+    pen.drawImage(mask, 0, 0, w, h);
+    // The person, only where the mask says so.
+    pen.globalCompositeOperation = "source-in";
+    pen.drawImage(this.camera, 0, 0, w, h);
+    // And the place, only where the person is not.
+    pen.globalCompositeOperation = "destination-over";
+    if (this.picture) {
+      const { x, y, w: sw, h: sh } = cover(this.picture.naturalWidth, this.picture.naturalHeight, w, h);
+      pen.drawImage(this.picture, x, y, sw, sh, 0, 0, w, h);
+    } else pen.drawImage(this.blurred(w, h), 0, 0, w, h);
+    pen.restore();
+  }
+  /** The room out of focus. Made by shrinking and growing it, because Safari cannot blur on a canvas. */
+  private blurred(w: number, h: number): HTMLCanvasElement {
+    const { tiny, small } = this;
+    const tw = 40;
+    const th = Math.max(1, Math.round((tw * h) / w));
+    if (tiny.width !== tw || tiny.height !== th) {
+      Object.assign(tiny, { width: tw, height: th });
+      Object.assign(small, { width: tw * 5, height: th * 5 });
+    }
+    const a = tiny.getContext("2d")!;
+    const b = small.getContext("2d")!;
+    a.imageSmoothingQuality = b.imageSmoothingQuality = "high";
+    a.globalAlpha = 1;
+    a.drawImage(this.camera, 0, 0, tw, th);
+    // Spread each spot over its neighbours, so no squares show.
+    a.globalAlpha = 0.4;
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      a.drawImage(tiny, x, y);
+    b.drawImage(tiny, 0, 0, small.width, small.height);
+    return small;
+  }
+}

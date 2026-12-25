@@ -230,6 +230,9 @@ importers:
       '@dosinex/recall':
         specifier: workspace:*
         version: link:../../packages/recall
+      '@mediapipe/selfie_segmentation':
+        specifier: 0.1.1675465747
+        version: 0.1.1675465747
       '@moonshine-ai/moonshine-wasm':
         specifier: 0.1.6
         version: 0.1.6
@@ -1328,6 +1331,9 @@ packages:
 
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
+
+  '@mediapipe/selfie_segmentation@0.1.1675465747':
+    resolution: {integrity: sha512-IxYxNhwE5VwOm52L1yoFWYLP7q9Pd+NJjzOC5tlepfvEGaY3o9hslhUrx9BgseqdfZtKSDtd/4NfCSMjNzQalA==}
 
   '@modelcontextprotocol/client@2.6.0':
     resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
@@ -5355,6 +5361,8 @@ snapshots:
   '@lukeed/csprng@1.1.0': {}
 
   '@marijn/find-cluster-break@1.0.4': {}
+
+  '@mediapipe/selfie_segmentation@0.1.1675465747': {}
 
   '@modelcontextprotocol/client@2.6.0':
     dependencies:

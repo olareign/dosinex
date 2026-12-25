@@ -10,7 +10,20 @@ import {
   sayTime,
   type Speaker,
 } from "@dosinex/recall";
-import { AppWindow, CircleHelp, Mic, Pause, Play, Radio, Square } from "lucide-react";
+import {
+  AppWindow,
+  CircleHelp,
+  Mic,
+  Monitor,
+  Pause,
+  Play,
+  Radio,
+  SendHorizontal,
+  Square,
+  UserRound,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -22,9 +35,13 @@ import { clock } from "@/lib/words";
 import { useFeedback } from "./feedback";
 import { PlannedView } from "./planned";
 import { Remarks } from "./remarks";
-import { Field, Spinner, useJob } from "./ui";
+import { Spinner, useJob } from "./ui";
 
-const SAID: Record<Speaker, string> = { them: "Other side", me: "You", room: "Heard" };
+const saidBy = (interview: boolean): Record<Speaker, string> => ({
+  them: interview ? "Interviewer" : "Other side",
+  me: "You",
+  room: "Heard in the room",
+});
 /** Listening already waits until they have finished. This only joins lines that arrive together. */
 const SETTLE = 300;
 const BEAT = 30_000;
@@ -98,7 +115,7 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
       helpRef.current(false);
     }, SETTLE);
   }, []);
-  const ear = useCallListener(call.id, hints, onLine);
+  const ear = useCallListener(call.id, hints, voice, onLine);
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
@@ -188,6 +205,18 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
               {ear.state === "on" ? "Pause" : "Carry on"}
             </button>
           )}
+          {on && sample && (
+            <button
+              type="button"
+              className="btn icon"
+              aria-pressed={ear.quiet}
+              aria-label="Turn the interviewer’s voice off"
+              title={ear.quiet ? "Turn the voice on" : "Turn the voice off"}
+              onClick={() => ear.hushed(!ear.quiet)}
+            >
+              {ear.quiet ? <VolumeX size={18} aria-hidden /> : <Volume2 size={18} aria-hidden />}
+            </button>
+          )}
           {on && float.can && (
             <button type="button" className="btn" aria-pressed={float.at !== null} onClick={() => void float.toggle()}>
               <AppWindow size={17} aria-hidden /> {float.at ? "Close small window" : "Small window"}
@@ -230,7 +259,7 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
           </main>,
           float.at.document.body,
         )}
-      <div className="two">
+      <div className="oncall">
         <div className="stack">
           {on || shown ? now : <Ways voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} />}
           {shown && !on && !ending && (
@@ -254,12 +283,15 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
             </section>
           )}
         </div>
-        <aside className="card sideby" aria-label="What was said">
-          <h2>What was said</h2>
-          <Talk lines={ear.lines} now={ear.now} />
+        <aside className="card chat" aria-label="What was said">
+          <header>
+            <h2>What was said</h2>
+            <p className="mut small">Used for your help and remarks. Not kept after the call.</p>
+          </header>
+          <Talk lines={ear.lines} now={ear.now} names={saidBy(sample || call.kind === "interview")} />
           {on && (
             <form
-              className="stack tight"
+              className="compose"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!typed.trim()) return;
@@ -268,45 +300,75 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
                 void help(true);
               }}
             >
-              <Field
-                label="Missed something? Type the question"
-                name="typed"
-                placeholder="How do you handle a tight deadline?"
-                value={typed}
-                max={500}
-                onChange={setTyped}
-              />
-              <button className="btn" type="submit" disabled={!typed.trim()}>
-                Get help with it
-              </button>
+              <label htmlFor="typed">Missed something? Type the question</label>
+              <span>
+                <input
+                  id="typed"
+                  name="typed"
+                  placeholder="How do you handle a tight deadline?"
+                  value={typed}
+                  maxLength={500}
+                  autoComplete="off"
+                  onChange={(e) => setTyped(e.target.value)}
+                />
+                <button type="submit" aria-label="Get help with it" title="Get help with it" disabled={!typed.trim()}>
+                  <SendHorizontal size={19} aria-hidden />
+                </button>
+              </span>
             </form>
           )}
-          <p className="mut small">What was said is used for your help and remarks, and is not kept after the call.</p>
         </aside>
       </div>
     </div>
   );
 }
 
-function Talk({ lines, now }: { lines: CallLine[]; now: Partial<Record<Speaker, string>> }) {
+type Turn = { who: Speaker; said: { text: string; live: boolean }[] };
+/** The call as a conversation: one group of bubbles for each time someone speaks. */
+function Talk({
+  lines,
+  now,
+  names,
+}: {
+  lines: CallLine[];
+  now: Partial<Record<Speaker, string>>;
+  names: Record<Speaker, string>;
+}) {
   const box = useRef<HTMLDivElement>(null);
-  const live = (["them", "room", "me"] as const).filter((w) => now[w]).map((who) => ({ who, text: now[who]! }));
-  const all = [...lines.slice(-40), ...live];
+  const live = (["them", "room", "me"] as const)
+    .filter((w) => now[w])
+    .map((who) => ({ who, text: now[who]!, live: true }));
+  const all = [...lines.slice(-40).map((l) => ({ ...l, live: false })), ...live];
+  const turns: Turn[] = [];
+  for (const { who, ...said } of all) {
+    const last = turns.at(-1);
+    if (last?.who === who) last.said.push(said);
+    else turns.push({ who, said: [said] });
+  }
   const size = all.reduce((n, l) => n + l.text.length, 0);
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [size]);
   return (
-    <div className="talk calltalk" ref={box} role="log" aria-label="What was said" tabIndex={0}>
-      {all.length ? (
-        all.map((l, i) => (
-          <div key={i}>
-            {l.who !== all[i - 1]?.who && <p className="mut small">{SAID[l.who]}</p>}
-            <p className={`said wrap ${l.who === "me" ? "me" : ""}`}>{l.text}</p>
+    <div className="chatlog" ref={box} role="log" aria-label="What was said" tabIndex={0}>
+      {turns.length ? (
+        turns.map((t, i) => (
+          <div key={i} className={`turn ${t.who}`}>
+            <span className={`face ${t.said.at(-1)!.live ? "talking" : ""}`} aria-hidden>
+              {t.who === "me" ? <Mic size={16} /> : t.who === "them" ? <UserRound size={17} /> : <Radio size={16} />}
+            </span>
+            <div>
+              <p className="name">{names[t.who]}</p>
+              {t.said.map((s, k) => (
+                <p key={k} className={`bubble wrap ${s.live ? "live" : ""}`}>
+                  {s.text}
+                </p>
+              ))}
+            </div>
           </div>
         ))
       ) : (
-        <p className="mut">The words show up here as people talk.</p>
+        <p className="mut nothing">The words show up here as people talk.</p>
       )}
     </div>
   );
@@ -352,7 +414,7 @@ function HelpCard({
   );
   return (
     <section className="card nowcard" aria-label="Help" aria-busy={writing} aria-live="polite">
-      <p className="mut wrap">{help.question || "Working out what was asked"}</p>
+      <p className="asked wrap">{help.question || "Working out what was asked"}</p>
       {help.basis && (
         <p>
           <span className={`chip ${help.basis === "memory" ? "okc" : "warnc"}`}>{BASIS_LABEL[help.basis]}</span>
@@ -402,7 +464,8 @@ function Ways({
       <section className="card stack" aria-labelledby="ways">
         <h2 id="ways">{again ? "Carry on with the sample" : "Try it with a made-up interviewer"}</h2>
         <p className="mut">
-          Both voices are written, not spoken, so nothing is listened to. The help comes from your own memory.
+          The interviewer speaks out loud, so turn your sound on. Your answers are made up too, and nothing is listened
+          to. The help comes from your own memory.
         </p>
         <div>
           <button type="button" className="btn primary" disabled={busy} onClick={() => void start("sample")}>
@@ -435,10 +498,25 @@ function Ways({
             </button>
           </div>
         )}
+        {tab && (
+          <div className="way1">
+            <Monitor size={24} aria-hidden />
+            <h3>The call is in an app on this computer</h3>
+            <p className="mut">
+              Zoom, Teams or any other app, with headphones too. Pick “Entire screen” and switch on “Also share system
+              audio”. Recall uses only the sound.
+            </p>
+            <button type="button" className="btn" disabled={busy} onClick={() => void start("computer")}>
+              Choose the screen
+            </button>
+          </div>
+        )}
         <div className="way1">
           <Mic size={24} aria-hidden />
-          <h3>The call is anywhere else</h3>
-          <p className="mut">An app or a phone: put the call on speaker near this device, so both voices are heard.</p>
+          <h3>The call is on speaker</h3>
+          <p className="mut">
+            On this device or a phone beside it. Turn the sound up and leave headphones off, so both voices are heard.
+          </p>
           <button
             type="button"
             className={`btn ${tab ? "" : "primary"}`}

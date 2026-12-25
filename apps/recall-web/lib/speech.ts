@@ -34,14 +34,21 @@ export function speechProblem(err: unknown): string {
   return "Listening could not start on this device. You can type your answer instead.";
 }
 
-export async function listenHere(hints: string[], onProgress: (f: number) => void, heard: Heard): Promise<Listener> {
+export async function listenHere(
+  hints: string[],
+  onProgress: (f: number) => void,
+  heard: Heard,
+  /** How the microphone is opened. The browser's own way takes out what the speakers play. */
+  audio: MediaTrackConstraints | true = true,
+): Promise<Listener> {
   // Ask for the microphone first, so nobody waits for a download only to be refused.
-  (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
+  (await navigator.mediaDevices.getUserMedia({ audio })).getTracks().forEach((t) => t.stop());
   const { MicTranscriber, ModelArch } = await loadEngine();
   const m: Mic = new MicTranscriber()
     // Measured on 23 Dec 2026: the smaller model is clearly worse on Nigerian and Indian accents, and the bigger one
     // is no better for twice the download.
     .modelArch(ModelArch.SmallStreaming)
+    .audioConstraints(audio)
     .onProgress((f) => Number.isFinite(f) && onProgress(f))
     .onText(heard.onText)
     .onLine((l) => l.text.trim() && heard.onLine(l.text.trim()))

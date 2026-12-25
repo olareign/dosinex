@@ -69,7 +69,8 @@ class AppModule {
             limit: (ctx) =>
               Reflect.hasMetadata(OPEN, ctx.getHandler()) && Reflect.getMetadata(OPEN, ctx.getHandler()) !== "app"
                 ? Math.ceil(env.RATE_LIMIT / 6)
-                : env.RATE_LIMIT,
+                : // One page asks for several things, and the main pages are fetched ahead.
+                  env.RATE_LIMIT * 3,
           },
         ]),
       ],

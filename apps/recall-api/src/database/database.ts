@@ -17,7 +17,7 @@ export function pgOptions(connectionString: string): pg.PoolConfig {
   const ssl = /sslmode=(require|verify-full|verify-ca)/.test(connectionString)
     ? { rejectUnauthorized: true }
     : undefined;
-  return { connectionString, ssl, max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000 };
+  return { connectionString, ssl, max: 8, idleTimeoutMillis: 240_000, connectionTimeoutMillis: 10_000 };
 }
 
 export function pgEngine(pool: pg.Pool): Engine {
@@ -100,8 +100,10 @@ export class Database implements OnApplicationShutdown {
   }
   as<T>(accountId: string, fn: (q: Q) => Promise<T>): Promise<T> {
     return this.engine.transaction(async (q) => {
-      await q.query("select set_config('app.account_id', $1, true)", [accountId]);
-      await q.query("set local role recall_app");
+      // Both at once: every trip to the database is felt on every page.
+      await q.query("select set_config('app.account_id', $1, true), set_config('role', 'recall_app', true)", [
+        accountId,
+      ]);
       return fn(q);
     });
   }

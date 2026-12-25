@@ -116,6 +116,22 @@ describe("reading a question out", () => {
     expect((await ben.get(`/v1/questions/${practice.questions[0]!.id}/voice`)).status).toBe(404);
     expect(calls).toEqual([]);
   });
+  it("reads out the sample interviewer, and nothing but our own lines", async () => {
+    const line = (n: string, token = ada.token) =>
+      fetch(`${h.base}/v1/voice/sample/${n}`, {
+        headers: { "x-recall-web": SECRETS.web, Authorization: `Bearer ${token}` },
+      });
+    const res = await line("1");
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(JSON.parse(calls[0]!.body).text).toBe("Tell me about a time something went wrong at work.");
+    calls = [];
+    // Line 2 is the person's own answer; the rest do not exist.
+    for (const n of ["2", "99", "-1", "x"]) expect((await line(n)).status).toBe(404);
+    expect((await line("1", "nobody")).status).toBe(401);
+    expect(calls).toEqual([]);
+    broken = true;
+    expect((await line("0")).status).toBe(204);
+  });
   it("leaves it to the browser when the service fails", async () => {
     broken = true;
     expect((await sound(practice.questions[0]!.id)).status).toBe(204);

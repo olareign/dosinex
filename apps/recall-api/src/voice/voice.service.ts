@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { ListenPass } from "@dosinex/recall";
+import { type ListenPass, SAMPLE_CALL } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import { Database } from "../database/database.js";
 import { notFound } from "../problem.js";
@@ -38,6 +38,15 @@ export class VoiceService {
       return r?.text;
     });
     if (text === undefined) throw notFound("That question");
+    return this.say(me, text, signal);
+  }
+  /** One line of the made-up interviewer. Only our own words, so nobody can have anything else read out. */
+  async sample(me: Account, line: number, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | null> {
+    const said = SAMPLE_CALL[line];
+    if (said?.who !== "them") throw notFound("That line");
+    return this.say(me, said.text, signal);
+  }
+  private async say(me: Account, text: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | null> {
     const voice = await this.providers.voice(me);
     if (!voice || !(await this.db.as(me.id, (q) => takeVoice(q, me, "speak")))) return null;
     try {

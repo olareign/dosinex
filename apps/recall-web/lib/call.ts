@@ -2,7 +2,8 @@
 
 import type { CallLine, Speaker } from "@dosinex/recall";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Heard, type Listener, listenOnline, NotOnline } from "./listen";
+import { type Heard, type Listener, listenOnline, microphone, NotOnline, WHOLE_ROOM } from "./listen";
+import { playSample, type Sample } from "./sample";
 import { listenHere, speechProblem } from "./speech";
 
 /*
@@ -10,42 +11,24 @@ import { listenHere, speechProblem } from "./speech";
  * both are known. Otherwise one microphone hears the whole room. The sound itself is never kept.
  */
 
-export const HEAR = { tab: "Browser tab", mic: "Microphone", sample: "Sample call" } as const;
+export const HEAR = {
+  tab: "Browser tab",
+  computer: "This computer",
+  mic: "Microphone",
+  sample: "Sample call",
+} as const;
 export type Hear = keyof typeof HEAR;
-
-/** Both voices are made up. It uses the same help as a real call. */
-const SAMPLE: [after: number, line: CallLine][] = [
-  [1200, { who: "them", text: "Thanks for joining. I have read your CV, so let's go straight in." }],
-  [2200, { who: "them", text: "Tell me about a time something went wrong at work." }],
-  [
-    9000,
-    {
-      who: "me",
-      text: "One night a job ran twice and some people were paid twice. I stopped it first, so nothing else could go out, and then I found the cause.",
-    },
-  ],
-  [2500, { who: "them", text: "And how do you help someone new on your team?" }],
-  [
-    9000,
-    {
-      who: "me",
-      text: "I sat with a new teammate for half an hour every morning, because they were stuck. In six weeks they finished their first piece of work alone. I learned to ask how people like to be helped.",
-    },
-  ],
-  [2500, { who: "them", text: "Have you ever managed a budget for a large team?" }],
-  [8000, { who: "me", text: "Not yet. The closest I have come is planning the hours for a team of three." }],
-  [2000, { who: "them", text: "Great, that is everything from me. Thank you for your time." }],
-];
 
 class NoSound extends Error {
   override name = "NoSound";
 }
-/** The sound of the tab the person picks. The browser asks them which one, and shows that it is shared. */
-async function tabSound(): Promise<MediaStream> {
+/** The sound of the tab or the whole computer. The browser asks the person which one, and shows that it is shared. */
+async function sharedSound(whole: boolean): Promise<MediaStream> {
   // Chrome only offers sound together with the picture. The picture is never looked at, so it is asked for tiny.
   const s = await navigator.mediaDevices.getDisplayMedia({
-    video: { width: 160, height: 90, frameRate: 1 },
+    video: { width: 160, height: 90, frameRate: 1, ...(whole && { displaySurface: "monitor" }) },
     audio: true,
+    ...(whole && { systemAudio: "include", monitorTypeSurfaces: "include" }),
     selfBrowserSurface: "exclude",
   } as DisplayMediaStreamOptions);
   if (s.getAudioTracks().length) return s;
@@ -57,12 +40,16 @@ export const canHearTabs = () =>
   typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
 function problemOf(err: unknown, hear: Hear): string {
+  if (err instanceof NoSound && hear === "computer")
+    return "Your screen was shared without its sound. Start again, pick “Entire screen” and switch on “Also share system audio”. If that switch is missing, your browser cannot do this yet: use the microphone with the call on speaker.";
   if (err instanceof NoSound)
     return "That tab was shared without its sound. Start again, pick the tab with your call and switch on “Also share tab audio”.";
+  if (hear === "computer" && err instanceof Error && err.name === "NotAllowedError")
+    return "Nothing was shared, so the call cannot be heard. Start again and pick your whole screen, or use the microphone.";
   if (hear === "tab" && err instanceof Error && err.name === "NotAllowedError")
     return "No tab was shared, so nothing can be heard. Start again and pick the tab with your call, or use the microphone.";
-  if (hear === "tab" && err instanceof NotOnline)
-    return "Hearing a tab is not available just now. Use the microphone and put the call on speaker.";
+  if ((hear === "tab" || hear === "computer") && err instanceof NotOnline)
+    return "Hearing a call this way is not available just now. Use the microphone and put the call on speaker.";
   return speechProblem(err).replace("type your answer", "press Help me now after typing the question");
 }
 
@@ -85,7 +72,13 @@ export const forget = (id: string) => {
 };
 
 export type CallState = "off" | "starting" | "on" | "paused";
-export function useCallListener(id: string, hints: string[], onLine: (line: CallLine, all: CallLine[]) => void) {
+export function useCallListener(
+  id: string,
+  hints: string[],
+  /** The account has the natural voice, for the made-up interviewer. */
+  natural: boolean,
+  onLine: (line: CallLine, all: CallLine[]) => void,
+) {
   const [state, setState] = useState<CallState>("off");
   const [lines, setLines] = useState<CallLine[]>([]);
   const [now, setNow] = useState<Partial<Record<Speaker, string>>>({});
@@ -95,6 +88,9 @@ export function useCallListener(id: string, hints: string[], onLine: (line: Call
   const all = useRef<CallLine[]>([]);
   const ends = useRef<(() => void)[]>([]);
   const mutes = useRef<((on: boolean) => void)[]>([]);
+  const sample = useRef<Sample | null>(null);
+  const silent = useRef(false);
+  const [quiet, setQuiet] = useState(false);
   const turn = useRef(0);
   const tell = useRef(onLine);
   useEffect(() => {
@@ -170,25 +166,14 @@ export function useCallListener(id: string, hints: string[], onLine: (line: Call
       };
       try {
         if (hear === "sample") {
-          let at = 0;
-          let timer: ReturnType<typeof setTimeout>;
-          const next = () => {
-            const step = SAMPLE[at++];
-            if (!step) return;
-            timer = setTimeout(() => {
-              add(step[1]);
-              next();
-            }, step[0]);
-          };
-          next();
-          ends.current.push(() => clearTimeout(timer));
-          mutes.current.push((on) => {
-            clearTimeout(timer);
-            if (on) at--;
-            else next();
+          sample.current = playSample(natural, silent.current, {
+            onText: (who, text) => hooks(who).onText(text),
+            onLine: (line) => current() && add(line),
           });
-        } else if (hear === "tab") {
-          const tab = await tabSound();
+          ends.current.push(sample.current.close);
+          mutes.current.push(sample.current.hold);
+        } else if (hear !== "mic") {
+          const tab = await sharedSound(hear === "computer");
           ends.current.push(() => tab.getTracks().forEach((t) => t.stop()));
           if (!current()) return tab.getTracks().forEach((t) => t.stop());
           tab.getAudioTracks()[0]!.addEventListener("ended", hooks("them").onLost);
@@ -200,9 +185,9 @@ export function useCallListener(id: string, hints: string[], onLine: (line: Call
           });
         } else {
           hold(
-            await listenOnline(hints, hooks("room")).catch((err: unknown) => {
+            await listenOnline(hints, hooks("room"), () => microphone(WHOLE_ROOM)).catch((err: unknown) => {
               if (!(err instanceof NotOnline)) throw err;
-              return listenHere(hints, (f) => current() && setProgress(f), hooks("room"));
+              return listenHere(hints, (f) => current() && setProgress(f), hooks("room"), WHOLE_ROOM);
             }),
           );
         }
@@ -215,7 +200,7 @@ export function useCallListener(id: string, hints: string[], onLine: (line: Call
         setState("off");
       }
     },
-    [add, close, hints],
+    [add, close, hints, natural],
   );
   const pause = useCallback((on: boolean) => {
     mutes.current.forEach((mute) => mute(on));
@@ -225,5 +210,11 @@ export function useCallListener(id: string, hints: string[], onLine: (line: Call
     close();
     setState("off");
   }, [close]);
-  return { state, lines, now, seconds, problem, progress, add, start, pause, stop };
+  /** Turns the made-up interviewer's voice off and on. */
+  const hushed = useCallback((on: boolean) => {
+    silent.current = on;
+    setQuiet(on);
+    sample.current?.quiet(on);
+  }, []);
+  return { state, lines, now, seconds, problem, progress, quiet, hushed, add, start, pause, stop };
 }

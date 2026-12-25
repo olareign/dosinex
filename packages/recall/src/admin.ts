@@ -25,6 +25,7 @@ export const RECALL_FEATURES = [
   "cvs",
   "speaking",
   "recorder",
+  "backdrops",
   "online",
   "extension",
   "connect",
@@ -42,6 +43,7 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
   speaking: { label: "Speaking answers aloud", off: "People type their answers" },
   recorder: { label: "Video recorder", off: "People can open saved videos but not record one" },
+  backdrops: { label: "Video backgrounds", off: "People record with their own room behind them" },
   online: { label: "Keeping videos online", off: "Online copies stay and can be opened, and no new ones are kept" },
   extension: { label: "Browser extension", off: "Nobody can connect it, and connected ones show no cues" },
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
@@ -92,6 +94,8 @@ export const RecallSettings = z.object({
     cvs: z.boolean(),
     speaking: z.boolean(),
     recorder: z.boolean().default(true),
+    /** On when missing, so an older dashboard that does not know it can still save. */
+    backdrops: z.boolean().default(true),
     online: z.boolean().default(true),
     /** Off until the owner opens it. The default lets an older dashboard save without knowing about it. */
     extension: z.boolean().default(false),
@@ -133,6 +137,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     cvs: true,
     speaking: true,
     recorder: true,
+    backdrops: true,
     online: true,
     extension: false,
     connect: false,

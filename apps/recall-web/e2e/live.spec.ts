@@ -17,6 +17,17 @@ const shot = (page: Page, name: string, project: string) =>
 test("a call gives help from memory, then remarks, then a practice", async ({ page }, info) => {
   const outside: string[] = [];
   page.on("request", (r) => new URL(r.url()).hostname !== "localhost" && outside.push(r.url()));
+  // What the browser is asked to read out. The demo has no natural voice, so it is always the browser's own.
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    speechSynthesis.speak = (u) => {
+      spoken.push(u.text);
+      setTimeout(() => u.onstart?.(new Event("start") as SpeechSynthesisEvent), 10);
+      setTimeout(() => u.onend?.(new Event("end") as SpeechSynthesisEvent), 900);
+    };
+  });
+  const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
   await demo(page);
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "home", info.project.name);
@@ -33,6 +44,12 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByRole("button", { name: "Play the sample call" }).click();
   const help = page.getByRole("region", { name: "Help" });
   await expect(help.getByText("Tell me about a time something went wrong at work.")).toBeVisible({ timeout: 15_000 });
+  // The interviewer is heard, not only read.
+  expect(await spoken()).toEqual([
+    "Thanks for joining. I have read your CV, so let's go straight in.",
+    "Tell me about a time something went wrong at work.",
+  ]);
+  await expect(page.getByRole("log").getByText("Interviewer")).toBeVisible();
   await expect(help.getByText("From your memory")).toBeVisible();
   await expect(help.getByText("The night payouts ran twice")).toBeVisible();
   // Help is on screen without scrolling, on a phone too.
@@ -48,7 +65,14 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByRole("button", { name: "Get help with it" }).click();
   await expect(help.getByText("Not in your memory or CV")).toBeVisible();
   await page.getByRole("button", { name: "Carry on" }).click();
-  await expect(page.getByText("I stopped it first").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("I stopped it first").first()).toBeVisible({ timeout: 20_000 });
+  // With the voice off, the words still come.
+  await page.getByRole("button", { name: "Turn the interviewer’s voice off" }).click();
+  const before = (await spoken()).length;
+  await expect(page.getByText("And how do you help someone new on your team?").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await spoken()).toHaveLength(before);
 
   await page.getByRole("button", { name: "End", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What went well" })).toBeVisible();
@@ -138,6 +162,27 @@ test("a call can be added ahead of time, moved and deleted", async ({ page }) =>
   await page.getByRole("button", { name: "Delete call", exact: true }).click();
   await expect(page.getByText("Call deleted")).toBeVisible();
   await expect(ahead.getByText("Platform engineer")).toBeHidden();
+});
+
+test("on speaker, the voice from the speakers is not taken out", async ({ page }) => {
+  await demo(page);
+  await page.goto("/live");
+  await page.getByRole("radio", { name: "Meeting or other call" }).click();
+  await page.getByLabel("What is it about").fill("Catch-up with the team");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  await expect(page.getByRole("heading", { name: "How will Recall hear the call?" })).toBeVisible();
+  const asked = await page.evaluate(
+    () =>
+      new Promise<MediaStreamConstraints | undefined>((done) => {
+        navigator.mediaDevices.getUserMedia = (c) => {
+          done(c);
+          return Promise.reject(new DOMException("no", "NotAllowedError"));
+        };
+        [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Use the microphone"))!.click();
+      }),
+  );
+  expect(asked?.audio).toMatchObject({ echoCancellation: false, noiseSuppression: false });
 });
 
 test("a refused microphone says what to do, and a call can be deleted", async ({ page }) => {

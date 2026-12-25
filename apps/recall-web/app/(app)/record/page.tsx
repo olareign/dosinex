@@ -10,8 +10,10 @@ export default async function RecordPage() {
   const me = await requirePerson();
   const open = me.features.recorder && me.plan.access !== "free";
   // Online copies stay reachable after a pass ends or keeping new ones is paused.
-  const online = me.isDemo ? { items: [], most: 0 } : await load<OnlineVideos>("/v1/videos");
-  const stories = open ? (await load<Page<Item>>("/v1/memory/items?state=kept&kind=story&pageSize=50")).items : [];
+  const [online, stories] = await Promise.all([
+    me.isDemo ? { items: [], most: 0 } : load<OnlineVideos>("/v1/videos"),
+    open ? load<Page<Item>>("/v1/memory/items?state=kept&kind=story&pageSize=50").then((p) => p.items) : [],
+  ]);
   return (
     <>
       <div className="head">
@@ -31,6 +33,7 @@ export default async function RecordPage() {
         open={open}
         online={online}
         canKeep={me.online && me.plan.access !== "free"}
+        backdrops={me.features.backdrops}
         stories={stories.map((s) => ({ id: s.id, title: s.title, body: s.body }))}
       >
         {me.features.recorder ? (

@@ -221,6 +221,7 @@ describe("limits and switches", () => {
       practice: false,
       live: true,
       recorder: true,
+      backdrops: true,
       cues: false,
       cvs: false,
       speaking: false,

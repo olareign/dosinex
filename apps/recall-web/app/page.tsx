@@ -1,12 +1,9 @@
-import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Contours } from "@/components/site/art";
 import { Facts, Frame, GoodToKnow, Prices } from "@/components/site/frame";
 import { type Quote, Quotes } from "@/components/site/quotes";
 import { Bring, CueWords, Features, Steps, Welcome } from "@/components/site/scenes";
 import { env } from "@/lib/env";
 import { frontDoor } from "@/lib/front-door";
-import { currentPerson } from "@/lib/session";
 
 /** Placeholders to show the design. A sample never appears on the live site: replace each with a real tester's words. */
 const QUOTES: Quote[] = [
@@ -66,9 +63,8 @@ const QUESTIONS = [
 ] as const;
 
 export default async function LandingPage() {
-  await connection();
-  const [person, door] = await Promise.all([currentPerson().catch(() => null), frontDoor()]);
-  if (person) redirect("/home");
+  // The same for everyone, so a copy can be kept near the visitor (next.config.ts). proxy.ts sends signed-in people home.
+  const door = await frontDoor();
   const { DOSINEX_URL } = env();
   const quotes = QUOTES.filter((q) => !q.sample || !door.live);
   return (

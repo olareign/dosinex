@@ -11,6 +11,29 @@ export type Speaker = (typeof SPEAKERS)[number];
 export const CallLine = z.object({ who: z.enum(SPEAKERS), text: z.string().trim().min(1).max(2000) });
 export type CallLine = z.infer<typeof CallLine>;
 
+/**
+ * The made-up call on the start screen: how long after the line before, and the line. The other side is read out; the
+ * person's own answers are only written.
+ */
+export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
+  { after: 0, who: "them", text: "Thanks for joining. I have read your CV, so let's go straight in." },
+  { after: 500, who: "them", text: "Tell me about a time something went wrong at work." },
+  {
+    after: 3500,
+    who: "me",
+    text: "One night a job ran twice and some people were paid twice. I stopped it first, so nothing else could go out, and then I found the cause.",
+  },
+  { after: 900, who: "them", text: "And how do you help someone new on your team?" },
+  {
+    after: 3500,
+    who: "me",
+    text: "I sat with a new teammate for half an hour every morning, because they were stuck. In six weeks they finished their first piece of work alone. I learned to ask how people like to be helped.",
+  },
+  { after: 900, who: "them", text: "Have you ever managed a budget for a large team?" },
+  { after: 3500, who: "me", text: "Not yet. The closest I have come is planning the hours for a team of three." },
+  { after: 900, who: "them", text: "Great, that is everything from me. Thank you for your time." },
+];
+
 const text = (max: number) =>
   z
     .string()

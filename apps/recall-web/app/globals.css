@@ -1408,6 +1408,11 @@ dialog::backdrop {
   min-height: 120px;
   animation: pulse 1.6s infinite;
 }
+/* Said only when it takes unusually long. */
+.waking {
+  color: var(--mut);
+  animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) 4s backwards;
+}
 /* Lines standing in for words that are still being written. */
 .sk-lines {
   display: grid;
@@ -1918,29 +1923,218 @@ select.input {
 .nowcard.empty p {
   max-width: 44ch;
 }
-.glance {
-  display: grid;
-  gap: 10px;
+.nowcard .asked {
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.3;
+  font-weight: 500;
+  text-wrap: balance;
 }
+/* Glanced at in the middle of a sentence: big words, one thought to a row, nothing around them. */
 .glance li {
-  padding: 11px 16px;
-  border-radius: var(--r2);
-  background: var(--soft);
-  color: var(--softink);
-  font-size: 23px;
+  position: relative;
+  padding: 11px 0 11px 26px;
+  border-top: 1px solid var(--line);
+  font-size: 22px;
   font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.glance li:first-child {
+  border: 0;
+}
+.glance li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: calc(11px + 0.65em - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ac);
+}
 .glance.long li {
-  background: var(--sunk);
-  color: var(--ink);
   font-size: 18px;
 }
-.calltalk {
+.glance.long li::before {
+  background: #d99a1f;
+}
+/* The call as a conversation, beside the help. */
+.oncall {
+  display: grid;
+  gap: 18px;
+}
+.oncall > * {
+  min-width: 0;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.chat > header {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.chatlog {
   flex: 1;
-  min-height: 160px;
-  max-height: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 180px;
+  max-height: 420px;
+  padding: 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--sunk);
+}
+.chatlog:focus-visible {
+  outline-offset: -3px;
+}
+.chatlog .nothing {
+  margin: auto;
+}
+.turn {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: min(92%, 560px);
+}
+.turn > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+}
+.turn.me {
+  flex-direction: row-reverse;
+  align-self: flex-end;
+}
+.turn.me > div {
+  justify-items: end;
+}
+.turn .name {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--mut);
+}
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--softink);
+  background: var(--soft);
+}
+.turn.me .face {
+  color: var(--on);
+  background: var(--ac);
+}
+.face.talking {
+  animation: talking 1.4s infinite;
+}
+@keyframes talking {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ac) 24%, transparent);
+  }
+}
+.bubble {
+  padding: 10px 15px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(48 30 130 / 9%);
+  animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.bubble:last-child {
+  border-bottom-left-radius: 5px;
+}
+.turn.me .bubble {
+  color: var(--on);
+  background: var(--ac);
+}
+.turn.me .bubble:last-child {
+  border-radius: 18px 18px 5px;
+}
+.compose {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.compose label {
+  padding-left: 4px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.compose > span {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  background: var(--card);
+}
+.compose > span:focus-within {
+  outline: 2px solid var(--ac);
+  outline-offset: 1px;
+}
+.compose input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  font-size: 16px;
+  background: none;
+}
+.compose input::placeholder {
+  color: var(--mut);
+  opacity: 1;
+}
+.compose button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--on);
+  background: var(--ac);
+  cursor: pointer;
+}
+.compose button:disabled {
+  color: var(--mut);
+  background: var(--sunk);
+  cursor: default;
+}
+@media (min-width: 1000px) {
+  .oncall {
+    grid-template-columns: minmax(0, 1.3fr) minmax(340px, 1fr);
+    align-items: start;
+  }
+  .chat {
+    position: sticky;
+    top: 78px;
+    height: calc(100dvh - 104px);
+    min-height: 420px;
+  }
+  .demo + .shell .chat {
+    top: 130px;
+    height: calc(100dvh - 156px);
+  }
+  .chatlog {
+    max-height: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .face.talking {
+    animation: none;
+  }
 }
 .ways,
 .halves {
@@ -1997,7 +2191,7 @@ details summary {
     width: 100%;
   }
   .glance li {
-    font-size: 20px;
+    font-size: 19px;
   }
 }
 
@@ -2648,7 +2842,8 @@ dialog[open]::backdrop {
   background: #0d0a24;
   outline: 0;
 }
-.booth > video {
+.booth > video,
+.booth > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2656,7 +2851,7 @@ dialog[open]::backdrop {
   object-fit: cover;
   scale: -1 1;
 }
-.booth > :not(video) {
+.booth > :not(video, canvas) {
   position: relative;
 }
 .booth .btn {
@@ -2708,38 +2903,107 @@ dialog[open]::backdrop {
 }
 .lines {
   display: grid;
-  gap: 8px;
-  width: min(760px, 100%);
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(780px, 100%);
+  max-height: 44dvh;
   margin: 0 auto auto;
-  padding: 16px 22px 18px;
-  border: 0;
   border-radius: 20px;
-  font: inherit;
-  color: #fff;
-  text-align: center;
-  background: rgb(16 10 46 / 78%);
+  background: rgb(16 10 46 / 62%);
+  overflow: hidden;
+}
+/* Read from an arm's length: comfortable, not huge, and enough of it to see what comes next. */
+.script {
+  position: relative;
+  padding: 18px 24px 26px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 25px;
+  line-height: 1.5;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+  mask-image: linear-gradient(transparent, #000 18px calc(100% - 44px), transparent);
+}
+.script::-webkit-scrollbar {
+  display: none;
+}
+.script p + p {
+  margin-top: 0.7em;
+}
+.script p:last-child {
+  padding-bottom: 40px;
+}
+.script span {
   cursor: pointer;
+  transition: color 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.lines .cur {
-  font-size: clamp(25px, 3.1vw, 38px);
-  line-height: 1.24;
-  font-weight: 500;
-  text-wrap: balance;
+.script .done {
+  color: #ffd84d;
 }
-.lines .said {
-  color: #a99cf0;
+.lfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 10px 24px;
+  color: #dcd6fa;
 }
-.lines .nxt {
-  min-height: 1.4em;
-  font-size: clamp(16px, 1.5vw, 20px);
-  color: #cfc8f3;
+.lfoot .btn {
+  min-width: 112px;
 }
 .lines .tag {
-  justify-self: center;
   padding: 3px 12px;
   border-radius: 99px;
   color: #17172b;
   background: #ffd27a;
+}
+/* The demo is switched off in the admin. */
+.mid:has(.nodemo) .explore {
+  display: none;
+}
+/* What is behind the person */
+.places {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgb(16 10 46 / 78%);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.places button {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 5px;
+  width: 88px;
+  padding: 3px 3px 5px;
+  border: 0;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #fff;
+  background: none;
+  cursor: pointer;
+}
+.places button:disabled {
+  cursor: progress;
+}
+.places button span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  background: #3b3560 center / cover;
+}
+.places button .blur {
+  background: radial-gradient(circle at 35% 40%, #b9b3dc, #6d6699 45%, #3b3560);
+}
+.places [aria-pressed="true"] {
+  color: #17172b;
+  background: #fff;
 }
 .count3 {
   position: absolute !important;
@@ -2833,6 +3097,21 @@ dialog[open]::backdrop {
   }
   .bbtns .btn {
     flex: 1 1 40%;
+  }
+  .lines {
+    max-height: 38dvh;
+  }
+  .script {
+    padding: 14px 16px 22px;
+    font-size: 21px;
+  }
+  .lfoot {
+    padding-left: 16px;
+  }
+  .places {
+    margin-inline: -16px;
+    max-width: 100dvw;
+    border-radius: 0;
   }
 }
 

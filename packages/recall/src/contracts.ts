@@ -338,6 +338,8 @@ export type Me = {
     cvs: boolean;
     speaking: boolean;
     recorder: boolean;
+    /** Changing what is behind the person in a video. */
+    backdrops: boolean;
     extension: boolean;
     connect: boolean;
     /** The invitation to get the app. */

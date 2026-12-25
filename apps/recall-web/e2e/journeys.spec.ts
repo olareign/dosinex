@@ -201,6 +201,21 @@ test("signed-out people meet the front door, and unknown pages say so", async ({
   await expect(page.getByText("already used or too old")).toBeVisible();
 });
 
+test("the demo button is the same button before and after the page has finished loading", async ({ page }) => {
+  // Kept from the very first moment it exists. It used to be swapped for a twin, and a tap in between was lost.
+  await page.addInitScript(() => {
+    const look = () => {
+      const w = window as unknown as { first?: Element };
+      w.first ??= document.querySelector(".explore button") ?? undefined;
+      if (!w.first) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto("/sign-in");
+  await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => (window as unknown as { first: Element }).first.isConnected)).toBe(true);
+});
+
 test("the menu folds away, comes back, and marks where you are", async ({ page }) => {
   await demo(page);
   const wide = page.viewportSize()!.width >= 1100;
