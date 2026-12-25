@@ -4,6 +4,13 @@ import { type Quote, Quotes } from "@/components/site/quotes";
 import { Bring, CueWords, Features, Steps, Welcome } from "@/components/site/scenes";
 import { env } from "@/lib/env";
 import { frontDoor } from "@/lib/front-door";
+import { listed } from "@/lib/site";
+
+export const metadata = listed(
+  "/",
+  "Interview practice from your own stories",
+  "Practise job interviews out loud, build answers from work you have really done, and keep short cue words beside you during the call. Start free.",
+);
 
 /** Placeholders to show the design. A sample never appears on the live site: replace each with a real tester's words. */
 const QUOTES: Quote[] = [

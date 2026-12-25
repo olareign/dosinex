@@ -32,9 +32,13 @@ const nextConfig: NextConfig = {
           key: "Permissions-Policy",
           value: "microphone=(self), camera=(self), display-capture=(self), geolocation=()",
         },
-        // A private test: keep every page out of search engines.
-        { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
+    },
+    {
+      // Test addresses stay out of search engines. On the live one each page decides (lib/site.ts).
+      source: "/:path*",
+      missing: [{ type: "host", value: "recall\\.dosinex\\.com" }],
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     },
     {
       // The public pages are the same for everyone. Our host shows its copy at once and makes a new one behind it, so

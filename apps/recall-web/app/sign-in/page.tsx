@@ -19,7 +19,10 @@ const NOTICE: Record<string, string> = {
   deleted: "Your Recall account and everything in it are deleted. Your Dosinex account has not changed.",
 };
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to Dosinex Recall to practise, open your stories and start a live call.",
+};
 
 export default async function SignIn({
   searchParams,

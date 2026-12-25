@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import { Frame, GoodToKnow, Prices } from "@/components/site/frame";
 import { env } from "@/lib/env";
 import { frontDoor } from "@/lib/front-door";
+import { listed } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Pricing",
-  description: "Passes for the days you are interviewing. Nothing renews by itself.",
-};
+export const metadata = listed(
+  "/pricing",
+  "Interview pass prices in naira",
+  "Buy a Dosinex Recall pass for the days you are interviewing and pay in naira. Nothing renews by itself, and your stories stay yours when it ends.",
+);
 const QUESTIONS = [
   [
     "What happens when my pass ends?",

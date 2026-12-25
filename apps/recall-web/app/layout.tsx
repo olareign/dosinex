@@ -6,16 +6,19 @@ import { ConsentNotice } from "@/components/consent";
 import { Feedback } from "@/components/feedback";
 import { AppReady, GetAppCard } from "@/components/install";
 import { MENU_START } from "@/lib/menu";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const font = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: { default: "Dosinex Recall", template: "%s | Dosinex Recall" },
   description: "Practise interviews with your own stories, and keep short cues beside you.",
   appleWebApp: { capable: true, title: "Recall", statusBarStyle: "default", startupImage: launchPictures() },
   // Next writes only the newer name of this. An iPhone reads this one before it shows its first picture.
   other: { "apple-mobile-web-app-capable": "yes" },
+  // The public pages change this for themselves (lib/site.ts).
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {

@@ -359,3 +359,12 @@ name in both `public/sw.js` files.
 
 Tested against stand-ins for Google, not the live reports. After the key is set, open Visitors for each product once and compare it
 with Google Analytics.
+
+## Search engines (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Recall on Google | The front page and pricing may be listed. Every other page says "do not list" | Owner, 25 Dec. The private test is over. The other pages belong to one person |
+| Test addresses | Every address except `recall.dosinex.com` sends `X-Robots-Tag: noindex` | Staging must not appear beside the real site |
+| Titles, descriptions, canonical address, share picture | One helper, `listed()` in `apps/recall-web/lib/site.ts`. A test fails when a listed page is missing from the sitemap | So the page, the sitemap and the link preview never disagree |
+| Google Search Console | One "Domain" property for `dosinex.com`, proved with a DNS record in Cloudflare | It covers Recall and every `name.dosinex.com` page at once |

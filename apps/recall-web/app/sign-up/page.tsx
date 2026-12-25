@@ -6,7 +6,10 @@ import { SignUpForm } from "@/components/door-forms";
 import { env } from "@/lib/env";
 import { currentPerson } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = {
+  title: "Create your account",
+  description: "Create a free Dosinex Recall account and start practising interviews with your own stories.",
+};
 
 export default async function SignUp() {
   // Built for each visitor: the settings and the session are only known then.
