@@ -57,7 +57,7 @@ describe("the waiting list", () => {
     expect(await show({ waiting: true })).toContain("Nobody is waiting");
   });
   it("gives no decision to a role that may only look", async () => {
-    role.now = "manager";
+    role.now = "support";
     people.mockResolvedValue(page([person]));
     const html = await show({ waiting: true });
     expect(html).toContain("Zainab Bello");

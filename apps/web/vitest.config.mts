@@ -11,7 +11,7 @@ export default defineConfig({
     // Tests that start an in-process Postgres (PGlite) need a few seconds when the whole suite runs at once.
     testTimeout: 30_000,
     hookTimeout: 30_000,
-    include: ["**/*.test.ts"],
+    include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**"],
   },
 });
