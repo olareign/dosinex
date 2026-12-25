@@ -16,6 +16,11 @@ export const passName = (days: number) => `${days}-day pass`;
 
 /** Our references at Paystack start with this, so Dosinex knows which product a payment is for. */
 export const PASS_REFERENCE = /^rcl_[a-z0-9]{32}$/;
+/** The pass someone has just paid for. Paystack adds its own `reference` next to ours, so it can arrive as a list. */
+export function returnedPass(param: string | string[] | undefined): string | null {
+  const reference = Array.isArray(param) ? param[0] : param;
+  return reference && PASS_REFERENCE.test(reference) ? reference : null;
+}
 
 export const BuyInput = z.object({
   key: z.string().min(8).max(80),

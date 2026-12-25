@@ -1,4 +1,4 @@
-import { PASS_REFERENCE, type PaymentStatus, passName, type Plan, sayTime } from "@dosinex/recall";
+import { type PaymentStatus, passName, type Plan, returnedPass, sayTime } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -31,7 +31,7 @@ export default async function PlanPage({
   if (!(await currentPerson())) redirect("/sign-up");
   const plan = await load<Plan>("/v1/plan");
   const { pass, access } = plan;
-  const back = PASS_REFERENCE.test(String(reference)) ? String(reference) : null;
+  const back = returnedPass(reference);
   const free = plan.freePracticesLeft;
   return (
     <>
