@@ -2,3 +2,6 @@ public/speech/
 test-results/
 playwright-report/
 .e2e/
+
+# Copied from its package by scripts/copy-speech.mjs on every build
+/public/backdrops/engine/
