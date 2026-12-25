@@ -328,7 +328,8 @@ How an installed app opens, and who is invited to get it. The rules are in `pack
 | How it is made | Two small SVG files with their own motion, drawn as a background from the style sheet | Nothing is added to the page or to normal web visits, and it works offline |
 | First picture | The logo stands whole, then its pieces part and slide back | The phone shows a still logo before any app starts, so the two join up |
 | Motion switched off | A still picture for under a second | House rule |
-| Invitation | From the second visit, or after a finished practice or a published page. Never during a call, a practice, a recording, an assessment or a payment | Owner: it must not disturb |
+| Invitation | From the first visit, on the landing pages and inside. An Android phone whose browser has not offered the one-tap way after 4 seconds gets the two steps. Never during a call, a practice, a recording, an assessment or a payment, and never on a person's own page | Owner, 25 Dec: waiting for a second visit meant it was never seen. A person's page is theirs, not an advert |
+| Phone bar in Recall | It floats, with Live raised in the middle, and holds Home, Practice, Live, Memory and More. Cues moved under More. "Get app" is in the bar at the top until the device has it | Owner, 25 Dec: the old bar was too blunt and the app was hard to find |
 | "Not now" | Quiet for 14 days. The second one is the last. "Get the app" stays in the menu and the footer | Owner |
 | Counting | Each device once, the first time it opens the app from its icon: a random id, the kind of device and the time | An iPhone never says it installed something, so opening is the only fair count. It says nothing about the person |
 | Admin | A switch for the invitation in each product's settings, and the count on both overviews | Owner: everything is managed from the admin |

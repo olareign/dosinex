@@ -72,7 +72,13 @@ export default async function LandingPage() {
   const { DOSINEX_URL } = env();
   const quotes = QUOTES.filter((q) => !q.sample || !door.live);
   return (
-    <Frame here="/" dosinex={DOSINEX_URL} passes={door.passes} top={<Welcome demo={door.demo} />}>
+    <Frame
+      here="/"
+      dosinex={DOSINEX_URL}
+      passes={door.passes}
+      install={door.install}
+      top={<Welcome demo={door.demo} />}
+    >
       <Facts />
       <Features />
       <CueWords />

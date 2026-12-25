@@ -64,13 +64,13 @@ const offer = (page: Page) =>
   );
 const card = (page: Page) => page.getByRole("complementary", { name: "Keep Recall one tap away" });
 
-test("the invitation waits, respects a no, and is always there for someone who asks", async ({ page }) => {
-  await demo(page);
+test("the invitation comes on a first visit, respects a no, and is always there for someone who asks", async ({
+  page,
+}) => {
+  await page.goto("/");
   await offer(page);
-  // A first visit is left alone.
-  await expect(card(page)).toBeHidden();
-  await page.evaluate(() => localStorage.setItem("app-visits", "2"));
-  await page.goto("/home");
+  await expect(card(page)).toBeVisible();
+  await demo(page);
   await offer(page);
   await expect(card(page)).toBeVisible();
   const box = (await card(page).boundingBox())!;
@@ -100,6 +100,51 @@ test("a browser that cannot install says how to do it by hand", async ({ page })
   await expect(card(page)).toBeHidden();
 });
 
+const PHONES = {
+  iphone:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1",
+  android: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36",
+};
+for (const [phone, steps] of [
+  ["iphone", "Add to Home Screen"],
+  ["android", "Add to Home screen"],
+] as const)
+  test(`an ${phone} that has not been offered one tap gets the steps by itself`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL,
+      userAgent: PHONES[phone],
+      viewport: { width: 360, height: 780 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(card(page)).toContainText(steps);
+    const box = (await card(page).boundingBox())!;
+    expect(box.x).toBe(360 - box.x - box.width);
+    await context.close();
+  });
+
+test("a phone page fits its screen, and Live sits in the middle of the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await demo(page);
+  const bar = page.getByRole("navigation", { name: "Main, phone" });
+  const live = (await bar.getByRole("link", { name: "Live" }).boundingBox())!;
+  expect(Math.abs(live.x + live.width / 2 - 180)).toBeLessThan(1);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Practice", "Live", /^Memory/]);
+  for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/record", "/plan", "/account"]) {
+    await page.goto(path);
+    const over = await page.getByRole("main").evaluate(
+      (main) =>
+        [...main.querySelectorAll("*")].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.right > innerWidth;
+        }).length,
+    );
+    expect(over, path).toBe(0);
+  }
+});
+
 const opening = (page: Page) => page.evaluate(() => document.documentElement.dataset.opening);
 test.describe("opened from its icon", () => {
   test.beforeEach(({ page }) =>
@@ -109,13 +154,16 @@ test.describe("opened from its icon", () => {
   test("the scene shows once, goes by itself, and the device is counted once", async ({ page }) => {
     const told: string[] = [];
     page.on("request", (r) => r.url().endsWith("/api/app") && told.push(r.postData()!));
+    // Heard by Recall, not only sent: until then it is right to try again on the next page.
+    const heard = page.waitForResponse((r) => r.url().endsWith("/api/app") && r.ok());
     await page.goto("/sign-in", { waitUntil: "commit" });
     await page.waitForFunction(() => document.documentElement?.dataset.opening === "on");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement, "::before").backgroundImage)).toContain(
       "/opening/light.svg",
     );
     await expect.poll(() => opening(page)).toBeUndefined();
-    await expect.poll(() => told.length).toBe(1);
+    await heard;
+    expect(told).toHaveLength(1);
     expect(Object.keys(JSON.parse(told[0]!) as object).sort()).toEqual(["device", "id"]);
     await page.reload();
     expect(await opening(page)).toBeUndefined();

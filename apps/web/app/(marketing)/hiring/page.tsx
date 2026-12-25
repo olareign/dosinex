@@ -10,7 +10,6 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/hiring" },
-  openGraph: { title: `${TITLE} · Dosinex`, description: DESCRIPTION, url: "/hiring" },
 };
 
 export default function HiringPage() {

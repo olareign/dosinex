@@ -23,6 +23,10 @@ describe("the logo", () => {
     expect(read(file)).toMatch(/<Logo(Mark)?\s/);
   });
 
+  it.each(["app/opengraph-image.tsx", "app/(public)/[slug]/opengraph-image.tsx"])("is on the picture in %s", (file) => {
+    expect(read(file)).toMatch(/OgLogo\(\{ height/);
+  });
+
   it("never loads late: every copy is fetched with the page", () => {
     const logo = read("components/brand/Logo.tsx");
     expect(logo.match(/loading="eager"/g)).toHaveLength(logo.match(/<Image\s/g)!.length);

@@ -41,7 +41,7 @@ export default function HomePage() {
                 "@type": "Organization",
                 name: "Dosinex",
                 url: origin,
-                logo: `${origin}/brand/dosinex-mark.png`,
+                logo: `${origin}/brand/dosinex-mark.png?v=2`,
                 email: "support@dosinex.com",
               },
             ],

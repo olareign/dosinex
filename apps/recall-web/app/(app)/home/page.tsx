@@ -142,7 +142,7 @@ export default async function HomePage() {
           <section aria-labelledby="calls">
             <div className="row">
               <h2 id="calls">Your calls</h2>
-              <span className="btns">
+              <span className="btns end">
                 {next && <PlanCall />}
                 <Link className="link see" href="/live">
                   See all

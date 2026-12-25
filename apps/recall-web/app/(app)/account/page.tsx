@@ -36,7 +36,7 @@ export default async function AccountPage() {
           ) : (
             <p className="mut">None yet.</p>
           )}
-          <Link className="btn" href="/memory/cv" style={{ justifySelf: "start" }}>
+          <Link className="btn start" href="/memory/cv">
             Share a CV
           </Link>
         </section>

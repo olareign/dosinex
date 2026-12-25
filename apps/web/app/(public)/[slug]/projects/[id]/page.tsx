@@ -33,8 +33,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: title },
     description,
-    openGraph: { title, description, type: "article", ...(url ? { images: [{ url, alt: cover.alt }] } : {}) },
-    twitter: { card: url ? "summary_large_image" : "summary", title, description, ...(url ? { images: [url] } : {}) },
+    // Without a picture of its own, a project is shared with its person's card.
+    ...(url && {
+      openGraph: { title, description, type: "article", images: [{ url, alt: cover.alt }] },
+      twitter: { card: "summary_large_image", title, description, images: [url] },
+    }),
   };
 }
 

@@ -19,6 +19,7 @@
   --bad: #b42318;
   --badsoft: #ffecea;
   --bar: #c9d0fb;
+  --dock: 0 12px 32px rgb(48 30 130 / 18%), 0 2px 6px rgb(48 30 130 / 8%);
   --ctl-h: 44px;
   --r: 20px;
   --r2: 12px;
@@ -44,6 +45,7 @@
   --bad: #fda29b;
   --badsoft: #3b1619;
   --bar: #525698;
+  --dock: 0 14px 34px rgb(0 0 0 / 55%);
 }
 * {
   box-sizing: border-box;
@@ -222,6 +224,9 @@ select {
   color: var(--mut);
   opacity: 0.85;
 }
+.btn.start {
+  justify-self: start;
+}
 textarea.input {
   min-height: 130px;
   resize: vertical;
@@ -326,6 +331,11 @@ textarea.input {
 .chip.plain {
   background: var(--sunk);
   color: var(--mut);
+}
+/* On the page itself, beside a title, it needs an edge to be seen. */
+.main .stack > .row > .chip.plain {
+  border: 1px solid var(--rule);
+  background: var(--card);
 }
 .note {
   display: flex;
@@ -692,6 +702,12 @@ ol.bullets {
 .top,
 .tabs {
   display: none;
+}
+/* The app itself never offers the app. */
+@media (display-mode: standalone) {
+  .getbtn {
+    display: none;
+  }
 }
 .demo {
   display: flex;
@@ -1619,43 +1635,155 @@ dialog::backdrop {
   .tabs {
     position: fixed;
     z-index: 20;
-    inset: auto 0 0;
+    inset: auto 12px calc(10px + env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 7px 6px;
+    border: 1px solid var(--line);
+    border-radius: 26px;
     background: var(--card);
-    border-top: 1px solid var(--line);
+    box-shadow: var(--dock);
+  }
+  /* The page fades out behind the bar instead of being cut by it. */
+  .tabs::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: auto 0 0;
+    height: calc(100px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 70%);
+    pointer-events: none;
+  }
+  .tabs::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--card);
   }
   .tabs a,
   .tabs button {
+    position: relative;
+    display: grid;
+    grid-template-rows: 30px 16px;
+    justify-items: center;
+    align-items: center;
+    gap: 3px;
+    height: 50px;
+    margin: 0;
+    padding: 0;
     border: 0;
     background: none;
-    display: grid;
-    justify-items: center;
-    gap: 3px;
-    min-height: 48px;
-    padding-top: 5px;
     font-size: 12px;
     font-weight: 500;
+    line-height: 16px;
     color: var(--mut);
     text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  .tabs a[aria-current="page"],
-  .tabs button[aria-expanded="true"] {
+  .tabs svg {
+    width: 50px;
+    height: 30px;
+    padding: 5px 0;
+    border-radius: 15px;
+    transition: background-color 0.18s;
+  }
+  .tabs :is([aria-current="page"], [aria-expanded="true"]) {
     color: var(--softink);
+    font-weight: 600;
+  }
+  .tabs :is([aria-current="page"], [aria-expanded="true"]) svg {
+    background: var(--soft);
+  }
+  .tabs a:active svg,
+  .tabs button:active svg {
+    background: var(--hl);
+  }
+  .tabs a[href="/live"] svg {
+    align-self: end;
+    width: 54px;
+    height: 54px;
+    padding: 14px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #7a52ff, #4a1fe0);
+    color: #fff;
+    box-shadow:
+      0 0 0 5px var(--card),
+      0 10px 20px rgb(74 31 224 / 34%);
+  }
+  .tabs a[href="/live"][aria-current="page"] svg {
+    background: linear-gradient(160deg, #5a31f4, #3410b4);
+  }
+  .tabs .count {
+    position: absolute;
+    top: -3px;
+    left: calc(50% + 8px);
+    min-width: 20px;
+    margin: 0;
+    padding: 0 5px;
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--card);
+  }
+  .demo {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    padding: 0 12px;
+  }
+  .demo .long {
+    display: none;
+  }
+  .demo button {
+    min-height: 44px;
+    white-space: nowrap;
   }
   .main {
-    padding: 16px 12px 100px;
+    padding: 16px 12px calc(124px + env(safe-area-inset-bottom));
   }
   .card {
     padding: 18px 16px;
   }
-  .btns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  /* Two to a row, the same width and height. Words never break: a long one takes a row to itself, and so does the last
+     of an odd number. */
+  .btn {
+    white-space: nowrap;
   }
-  .btns > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .btns > * {
+    flex: 1 1 calc(50% - 5px);
+  }
+  .row > .btn,
+  .row > .btns.end {
+    flex: none;
+  }
+  .btns.full {
+    flex: 1 1 100%;
+  }
+  .btns.end {
+    flex-wrap: nowrap;
+    gap: 14px;
+  }
+  .btns.end > * {
+    flex: none;
+  }
+  /* A button alone on its line fills it. */
+  .stack > .btn,
+  .stack > .btn.start,
+  .stack > div > .btn:only-child,
+  .note > .btn {
+    justify-self: stretch;
+    width: 100%;
+  }
+  .seg > * {
+    min-height: 44px;
+    line-height: 1.25;
+  }
+  /* Of two choices, the longer one gets the room it needs. */
+  .seg > :first-child:nth-last-child(2),
+  .seg > :first-child:nth-last-child(2) + * {
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
   .cards {
     grid-template-columns: 1fr;
@@ -1668,7 +1796,7 @@ dialog::backdrop {
     min-height: 300px;
   }
   .toasts {
-    bottom: 86px;
+    bottom: calc(112px + env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1689,7 +1817,7 @@ dialog::backdrop {
   .filter {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .filter .input:first-of-type {
+  .filter input.input {
     grid-column: 1 / -1;
   }
   .d-start > div,
@@ -2227,6 +2355,10 @@ dialog[open]::backdrop {
   display: grid;
   align-content: center;
   gap: 14px;
+}
+/* One column that never grows past the card, however long the words in it are. */
+.hear {
+  grid-template-columns: minmax(0, 1fr);
 }
 .whis {
   display: grid;
@@ -2782,6 +2914,7 @@ html[data-theme="dark"][data-opening]::before {
 }
 .getapp .pair {
   display: grid;
+  grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 8px;
@@ -2804,8 +2937,10 @@ html[data-theme="dark"][data-opening]::before {
 @media (max-width: 699px) {
   .getapp {
     right: 12px;
+    left: 12px;
+    width: auto;
   }
   body:has(.tabs) .getapp {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px));
   }
 }

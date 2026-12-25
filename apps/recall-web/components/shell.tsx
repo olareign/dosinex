@@ -53,11 +53,11 @@ const GROUPS: { title?: string; places: Place[] }[] = [
     ],
   },
 ];
+/** On a phone. Live is raised in the middle, because it is what Recall is for. The rest is under More. */
 const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
-  { href: "/live", text: "Live", Icon: Radio },
   { href: "/practice", text: "Practice", Icon: Mic },
-  { href: "/cues", text: "Cues", Icon: NotebookText },
+  { href: "/live", text: "Live", Icon: Radio },
   { href: "/memory", text: "Memory", Icon: BookOpen },
 ];
 
@@ -238,6 +238,9 @@ export function Shell({
         <header className="top">
           <Logo href="/home" />
           <span style={{ display: "flex", gap: 8 }}>
+            <GetApp className="btn getbtn">
+              <Download size={17} aria-hidden /> Get app
+            </GetApp>
             <ThemeButton />
             <Link href="/account" className="btn icon" aria-label="Account">
               <UserRound size={19} aria-hidden />
@@ -248,7 +251,7 @@ export function Shell({
           <div className="inner">{children}</div>
         </main>
         <nav className="tabs" aria-label="Main, phone">
-          <Links places={TABS} />
+          <Links places={TABS} toCheck={toCheck} />
           <button
             type="button"
             aria-expanded={over}
@@ -259,7 +262,7 @@ export function Shell({
             }}
           >
             <Menu size={20} aria-hidden />
-            <span>More</span>
+            <span className="words">More</span>
           </button>
         </nav>
       </div>
@@ -298,7 +301,9 @@ function DemoBar() {
   const { toast, confirm } = useFeedback();
   return (
     <div className="demo" role="region" aria-label="Demo">
-      <span>This is a demo with a made-up person. Nothing here is real.</span>
+      <span>
+        This is a demo<span className="long"> with a made-up person. Nothing here is real</span>.
+      </span>
       <span style={{ display: "flex", gap: 18 }}>
         <button
           type="button"

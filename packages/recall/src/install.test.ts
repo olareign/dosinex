@@ -17,23 +17,30 @@ const ready: InviteFacts = {
   installed: false,
   on: true,
   hasOffer: true,
-  iphone: false,
+  device: "computer",
+  had: false,
+  waited: true,
   asked: false,
-  visits: 2,
-  useful: false,
   noes: 0,
   lastNoAt: 0,
   now: NOW,
 };
 
 describe("the invitation to get the app", () => {
-  it("waits for a second visit, or for something useful on the first", () => {
-    expect(inviteView({ ...ready, visits: 1 })).toBe("hidden");
+  it("comes on the first visit, and a phone without the one-tap way gets the steps", () => {
     expect(inviteView(ready)).toBe("offer");
-    expect(inviteView({ ...ready, visits: 1, useful: true })).toBe("offer");
+    expect(inviteView({ ...ready, hasOffer: false, device: "iphone" })).toBe("iphone");
+    expect(inviteView({ ...ready, hasOffer: false, device: "android" })).toBe("android");
   });
-  it("shows an iPhone its two steps, and leaves browsers that cannot install alone", () => {
-    expect(inviteView({ ...ready, hasOffer: false, iphone: true })).toBe("iphone");
+  it("gives an Android browser a moment to offer one tap, and does not nag someone who has the app", () => {
+    const android = { ...ready, hasOffer: false, device: "android" as const };
+    expect(inviteView({ ...android, waited: false })).toBe("hidden");
+    expect(inviteView({ ...android, had: true })).toBe("hidden");
+    expect(inviteView({ ...android, had: true, asked: true })).toBe("android");
+    // The browser only offers when the app is not there, so it was removed.
+    expect(inviteView({ ...android, had: true, hasOffer: true })).toBe("offer");
+  });
+  it("leaves a computer that cannot install alone", () => {
     expect(inviteView({ ...ready, hasOffer: false })).toBe("hidden");
   });
   it("keeps quiet for 14 days after one no, and for good after two", () => {
@@ -54,14 +61,18 @@ describe("the invitation to get the app", () => {
 });
 
 describe("the browser's own box", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
   const open = (outcome: string) => {
     const heard: Record<string, (e: unknown) => void> = {};
     vi.stubGlobal("window", globalThis);
     vi.stubGlobal("addEventListener", (name: string, f: (e: unknown) => void) => (heard[name] = f));
+    vi.useFakeTimers();
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     vi.stubGlobal("navigator", { userAgent: "Android", maxTouchPoints: 5 });
-    const store = new Map<string, string>([["app-visits", "2"]]);
+    const store = new Map<string, string>();
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),

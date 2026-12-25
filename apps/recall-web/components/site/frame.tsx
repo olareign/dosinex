@@ -1,7 +1,7 @@
 import type { RecallSettings } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
-import { GetApp } from "@/components/install";
+import { GetApp, InviteHere } from "@/components/install";
 import { ThemeButton } from "@/components/ui";
 import { say } from "@/lib/money";
 import { Contours, Rings, Slopes } from "./art";
@@ -18,16 +18,20 @@ export function Frame({
   here,
   dosinex,
   passes,
+  install,
   children,
 }: {
   top: React.ReactNode;
   here: "/" | "/pricing";
   dosinex: string;
   passes: Passes_;
+  /** The admin's switch for the invitation to get the app. */
+  install: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="lp">
+      <InviteHere on={install} />
       <div className="hero">
         <div className="arcs" aria-hidden="true" />
         <div className="w">

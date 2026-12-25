@@ -643,6 +643,7 @@ body:has(.consent) .getapp:not([data-asked]) {
 }
 .getapp .pair {
   display: grid;
+  grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 8px;
@@ -665,6 +666,8 @@ body:has(.consent) .getapp:not([data-asked]) {
 @media (max-width: 699px) {
   .getapp {
     right: 12px;
+    left: 12px;
+    width: auto;
   }
   body:has(.cms-dock, .rs-tabs) .getapp {
     bottom: calc(88px + env(safe-area-inset-bottom, 0px));

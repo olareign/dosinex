@@ -54,29 +54,33 @@ const DAY = 86_400_000;
 export const QUIET_DAYS = 14;
 export const LAST_NO = 2;
 
-/** offer: the browser can install at one tap. iphone: the two steps. menu: any other browser, only when asked. */
-export type InviteView = "hidden" | "offer" | "iphone" | "menu";
+/** An Android browser says it can install only after a tap and about half a minute. Until then a phone shows the steps. */
+export const STEPS_AFTER_MS = 4000;
+
+/** offer: the browser can install at one tap. iphone, android: the steps. menu: a computer, only when asked. */
+export type InviteView = "hidden" | "offer" | "iphone" | "android" | "menu";
 export type InviteFacts = {
   installed: boolean;
   /** An admin has the invitation switched on, and this page is a good place for it. */
   on: boolean;
   hasOffer: boolean;
-  iphone: boolean;
+  device: Device;
+  /** The app has been opened on this device before. Android's browser shares its memory with the app. */
+  had: boolean;
+  /** The browser has had its moment to offer the one-tap way. */
+  waited: boolean;
   /** They pressed "Get the app" themselves. */
   asked: boolean;
-  visits: number;
-  /** They have just finished something: a practice, a page put online. */
-  useful: boolean;
   noes: number;
   lastNoAt: number;
   now: number;
 };
 export function inviteView(f: InviteFacts): InviteView {
   if (f.installed) return "hidden";
-  const way = f.hasOffer ? "offer" : f.iphone ? "iphone" : "menu";
+  const way = f.hasOffer ? "offer" : f.device === "computer" ? "menu" : f.device;
   if (f.asked) return way;
   if (!f.on || way === "menu") return "hidden";
-  if (f.visits < 2 && !f.useful) return "hidden";
+  if (way === "android" && (f.had || !f.waited)) return "hidden";
   if (f.noes >= LAST_NO || (f.noes > 0 && f.now - f.lastNoAt < QUIET_DAYS * DAY)) return "hidden";
   return way;
 }
@@ -114,8 +118,6 @@ export function deviceOf(userAgent: string, touchPoints: number): Device {
 
 // ── In the browser ─────────────────────────────────────────────────────────
 type Offer = Event & { prompt: () => Promise<{ outcome: string } | undefined> };
-const VISITS = "app-visits";
-const USEFUL = "app-useful";
 const NOES = "app-noes";
 const TOLD = "app-told";
 
@@ -125,17 +127,17 @@ const TOLD = "app-told";
  */
 export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
   const memory = new Map<string, string>();
-  const get = (k: string, from: "localStorage" | "sessionStorage" = "localStorage") => {
+  const get = (k: string) => {
     try {
-      return globalThis[from].getItem(k) ?? memory.get(k) ?? null;
+      return localStorage.getItem(k) ?? memory.get(k) ?? null;
     } catch {
       return memory.get(k) ?? null;
     }
   };
-  const set = (k: string, v: string, to: "localStorage" | "sessionStorage" = "localStorage") => {
+  const set = (k: string, v: string) => {
     memory.set(k, v);
     try {
-      globalThis[to].setItem(k, v);
+      localStorage.setItem(k, v);
     } catch {
       // Kept in memory above.
     }
@@ -145,6 +147,7 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
   /** Set by a page where an invitation is welcome. Everywhere else it only comes when asked for. */
   let on = false;
   let done = false;
+  let waited = false;
   const listeners = new Set<() => void>();
   const say = () => listeners.forEach((f) => f());
   const standalone = () =>
@@ -162,10 +165,10 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
       done = true;
       say();
     });
-    if (!get("app-visit", "sessionStorage")) {
-      set("app-visit", "1", "sessionStorage");
-      set(VISITS, String(Number(get(VISITS) ?? 0) + 1));
-    }
+    setTimeout(() => {
+      waited = true;
+      say();
+    }, STEPS_AFTER_MS);
   }
 
   const no = () => set(NOES, `${Number((get(NOES) ?? "0").split(":")[0]) + 1}:${Date.now()}`);
@@ -186,10 +189,10 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
         installed: done || standalone(),
         on,
         hasOffer: offer !== null,
-        iphone: device() === "iphone",
+        device: device(),
+        had: get(TOLD) !== null,
+        waited,
         asked,
-        visits: Number(get(VISITS) ?? 0),
-        useful: get(USEFUL) === "1",
         noes,
         lastNoAt,
         now: Date.now(),
@@ -199,10 +202,6 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
     asked: () => asked,
     ask() {
       asked = true;
-      say();
-    },
-    useful() {
-      set(USEFUL, "1");
       say();
     },
     /** Closing a card they asked for is not a "no". */

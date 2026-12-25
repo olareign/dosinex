@@ -10,7 +10,6 @@ import { issueHref, type PublishState } from "@/content/cms";
 import { Button } from "@/components/sp/Button";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { app } from "@/components/pwa/store";
 import { LocalTime } from "./LocalTime";
 import { MENU_BUTTON_ID, useNavDrawer } from "./NavDrawer";
 import { UnsavedDialog } from "./UnsavedDialog";
@@ -61,8 +60,7 @@ export function TopBar({
   /** Publishes the saved draft and shows what is missing when it is not ready. */
   async function publishDraft() {
     const result = await publishAction();
-    // A page online is the moment to offer the app.
-    if (result.ok) return app.useful();
+    if (result.ok) return;
     const list = Object.entries(result.fieldErrors).map(([path, message]) => ({ href: issueHref(path), message }));
     if (list.length) setProblems(list);
     else setError(result.formError ?? "Publishing failed. Try again.");

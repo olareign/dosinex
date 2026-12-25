@@ -14,6 +14,7 @@ export async function frontDoor(): Promise<{
   passes: RecallSettings["passes"];
   selling: boolean;
   live: boolean;
+  install: boolean;
 }> {
   // Drawn for each visit, never while building: the build has no secrets, and would freeze that day's prices.
   await connection();
@@ -31,6 +32,7 @@ export async function frontDoor(): Promise<{
     connect: door?.connect ?? false,
     passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
     selling: door?.selling ?? false,
+    install: door?.install ?? DEFAULT_RECALL_SETTINGS.features.install,
     live: new URL(DOSINEX_URL).hostname === "dosinex.com",
   };
 }

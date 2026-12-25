@@ -41,6 +41,7 @@ const useView = () => useSyncExternalStore(app.subscribe, app.view, (): InviteVi
 const LINE: Record<Exclude<InviteView, "hidden">, string> = {
   offer: "Opens in one tap, ready the moment a call starts.",
   iphone: "Two taps on an iPhone or iPad:",
+  android: "Two taps on your phone:",
   menu: "Your browser does this from its own menu:",
 };
 
@@ -60,10 +61,20 @@ export function GetAppCard() {
       {view === "iphone" && (
         <ol>
           <li>
-            Open Recall in Safari and tap <strong>Share</strong>
+            Open Recall in Safari and tap <strong>Share</strong> (it may be under •••)
           </li>
           <li>
             Tap <strong>Add to Home Screen</strong>
+          </li>
+        </ol>
+      )}
+      {view === "android" && (
+        <ol>
+          <li>
+            Open Recall in Chrome and tap its menu, <strong>⋮</strong>
+          </li>
+          <li>
+            Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>
           </li>
         </ol>
       )}

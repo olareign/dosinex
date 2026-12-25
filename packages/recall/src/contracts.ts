@@ -346,7 +346,14 @@ export type Me = {
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */
-export type OpenDoor = { demo: boolean; connect: boolean; passes: RecallSettings["passes"]; selling: boolean };
+export type OpenDoor = {
+  demo: boolean;
+  connect: boolean;
+  passes: RecallSettings["passes"];
+  selling: boolean;
+  /** Visitors may be invited to get the app. */
+  install: boolean;
+};
 export type SessionStart = { token: string; expiresAt: string };
 
 const Email = z

@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { initials } from "@/content/derive";
 import { publicSiteUrl } from "@/lib/env";
+import { OgLogo } from "@/lib/og-logo";
 import { loadOgPhoto } from "@/lib/og-photo";
 import { getPublished } from "@/lib/site";
 
@@ -31,6 +32,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       ].filter(Boolean)
     : [];
 
+  const logo = await OgLogo({ height: 40 });
   return new ImageResponse(
     <div
       style={{
@@ -64,7 +66,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       </div>
       {/* 1200 - 2 x 72 padding - 360 photo - 64 gap: a fixed width is what makes long names wrap instead of running off the card */}
       <div style={{ display: "flex", flexDirection: "column", width: 632, marginLeft: 64 }}>
-        <div style={{ display: "flex", fontSize: 24, letterSpacing: 6, opacity: 0.8 }}>DOSINEX</div>
+        {logo}
         <div
           style={{
             display: "flex",

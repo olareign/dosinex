@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { publicSiteUrl } from "@/lib/env";
+import { OgLogo } from "@/lib/og-logo";
 
-// The link preview for the landing page and the other marketing pages: it speaks for the product. A person's own page
+// The link preview for the landing page and every page without its own: it speaks for the product. A person's own page
 // has its own card with their photo (see app/(public)/[slug]/opengraph-image.tsx).
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -15,7 +14,7 @@ const TOOLS = ["Projects", "CV layouts", "Enquiries", "Insights"];
 
 export default async function Image() {
   const host = publicSiteUrl().host;
-  const logoSrc = `data:image/png;base64,${await readFile(join(process.cwd(), "public/brand/dosinex-logo.png"), "base64")}`;
+  const logo = await OgLogo({ height: 52 });
   return new ImageResponse(
     <div
       style={{
@@ -29,18 +28,7 @@ export default async function Image() {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", flexGrow: 1 }}>
-        {/* The logo's blue letters need a light ground; the card's indigo would swallow them. */}
-        <div
-          style={{
-            display: "flex",
-            alignSelf: "flex-start",
-            padding: "16px 28px",
-            borderRadius: 20,
-            background: "#ffffff",
-          }}
-        >
-          <img src={logoSrc} alt="Dosinex" width={Math.round(52 * (720 / 152))} height={52} />
-        </div>
+        {logo}
         <div style={{ display: "flex", marginTop: 40, maxWidth: 620, fontSize: 70, fontWeight: 800, lineHeight: 1.04 }}>
           Your work, your CV and your enquiries on one page
         </div>

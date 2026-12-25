@@ -51,7 +51,7 @@ export default async function MemoryPage({
           <h1>Keep only what is true</h1>
           <p className="mut">Recall uses what you keep, and nothing else.</p>
         </div>
-        <div className="btns">
+        <div className="btns full">
           <AddItem />
           <Link className="btn primary" href="/memory/add">
             <Plus size={18} aria-hidden /> Add history

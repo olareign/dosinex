@@ -244,6 +244,7 @@ describe("limits and switches", () => {
       connect: false,
       passes: SHIPPED.passes,
       selling: false,
+      install: true,
     });
     await save({
       features: { ...SHIPPED.features, demo: false, practice: false },
@@ -254,6 +255,7 @@ describe("limits and switches", () => {
       connect: false,
       passes: SHIPPED.passes,
       selling: false,
+      install: true,
     });
     expect((await h.as(null).post("/v1/auth/demo")).status).toBe(404);
     // Open again with practice paused: the demo still shows the whole product.

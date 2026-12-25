@@ -37,7 +37,6 @@ import { answerLive } from "@/lib/live";
 import { useSpeech } from "@/lib/speech";
 import { clock, highlight } from "@/lib/words";
 import { useFeedback } from "./feedback";
-import { app } from "./install";
 import { Field, Spinner, useJob } from "./ui";
 
 const last = (q: Question): Answer | undefined => q.answers.at(-1);
@@ -87,7 +86,6 @@ export function Session({
       () => finishPractice(practice.id),
       (p) => {
         setPractice(p);
-        app.useful();
         go(-1);
       },
     );

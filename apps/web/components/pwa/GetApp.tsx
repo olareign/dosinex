@@ -21,6 +21,7 @@ export function InviteHere({ on }: { on: boolean }) {
 const LINE: Record<Exclude<InviteView, "hidden">, string> = {
   offer: "Opens in one tap, straight to your dashboard.",
   iphone: "Two taps on an iPhone or iPad:",
+  android: "Two taps on your phone:",
   menu: "Your browser does this from its own menu:",
 };
 
@@ -40,10 +41,20 @@ export function GetAppCard() {
       {view === "iphone" && (
         <ol>
           <li>
-            Open Dosinex in Safari and tap <strong>Share</strong>
+            Open Dosinex in Safari and tap <strong>Share</strong> (it may be under •••)
           </li>
           <li>
             Tap <strong>Add to Home Screen</strong>
+          </li>
+        </ol>
+      )}
+      {view === "android" && (
+        <ol>
+          <li>
+            Open Dosinex in Chrome and tap its menu, <strong>⋮</strong>
+          </li>
+          <li>
+            Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>
           </li>
         </ol>
       )}

@@ -38,6 +38,7 @@ export class AuthController {
       connect: await this.connect.isOpen(),
       passes: saved.settings.passes,
       selling: saved.settings.features.passes,
+      install: saved.settings.features.install,
     };
   }
   /** Counts a device that opened the app from its icon. The device made the id, so sending it again changes nothing. */
