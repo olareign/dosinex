@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 /* Recall must feel quick: the frame of a page shows before the server answers, and a page just seen comes back at once. */
 const demo = async (page: Page) => {

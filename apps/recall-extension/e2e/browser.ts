@@ -152,6 +152,10 @@ export const test = base.extend<{ first: string[]; ext: Loaded }>({
       ignoreDefaultArgs: ["--disable-extensions"],
       args: ["--enable-unsafe-extension-debugging", "--window-size=1200,860", "--use-fake-device-for-media-stream"],
     });
+    // The browser's own voice comes out of the computer even when the browser is muted.
+    await context.addInitScript(() => {
+      if ("speechSynthesis" in globalThis) speechSynthesis.speak = () => undefined;
+    });
     const cdp = await context.browser()!.newBrowserCDPSession();
     const load = (path: string) =>
       (cdp as unknown as { send: (m: string, p: object) => Promise<{ id: string }> }).send("Extensions.loadUnpacked", {

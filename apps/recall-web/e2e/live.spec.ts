@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 /* A call from start to remarks. The sample call uses the same help and the same remarks as a real one. */
 const fits = async (page: Page) =>

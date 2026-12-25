@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 /* Signing up and in on Recall's own pages, with a stand-in for Dosinex, which keeps the passwords. */
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

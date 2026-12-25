@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { signToken } from "@dosinex/recall/tokens";
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 /* A stand-in AI app connects the way real ones do. Switches the feature on for everyone, so it runs last. */
 

@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 const ANSWER =
   "One night our payout job restarted and some sellers were paid twice. I stopped the queue first. Then I added a key to every payout. It has not happened again, and I learned to test restarts on purpose.";

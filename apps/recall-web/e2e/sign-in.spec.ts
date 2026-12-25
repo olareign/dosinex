@@ -1,5 +1,6 @@
 import { signToken } from "@dosinex/recall/tokens";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./quiet";
 
 // One after another: the stand-in for Dosinex signs in one person at a time.
 test.describe.configure({ mode: "serial" });

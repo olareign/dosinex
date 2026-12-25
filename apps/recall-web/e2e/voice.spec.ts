@@ -1,4 +1,5 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { test } from "./quiet";
 
 /* Listening online, with a stand-in at the other end of the line and Chrome's pretend microphone. */
 const PERSON: Record<string, string> = { phone: "efe@example.com", desktop: "femi@example.com" };

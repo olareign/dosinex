@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./quiet";
 
 test("the landing and pricing pages read well on every screen, in both colours", async ({ page }) => {
   const errors: string[] = [];

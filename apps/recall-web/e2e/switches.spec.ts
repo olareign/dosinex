@@ -1,5 +1,6 @@
 import { signToken } from "@dosinex/recall/tokens";
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect } from "@playwright/test";
+import { test } from "./quiet";
 
 // Changes settings everyone shares, so it runs by itself, last (see playwright.config.ts).
 // Both change what everyone sees, so one waits for the other.

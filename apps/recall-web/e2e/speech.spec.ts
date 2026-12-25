@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./quiet";
 
 /*
  * The real listener with a real voice clip in place of the microphone. It downloads the language files, so it runs only

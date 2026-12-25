@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./quiet";
 
 // The browser's own test camera and microphone stand in for a person.
 const demo = async (page: Page) => {
