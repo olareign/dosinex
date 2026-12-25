@@ -5,7 +5,7 @@ import "@/styles/home.css";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Your page is free for good. Pro passes for when you are applying, and a monthly plan for hiring teams, paid in naira.",
+    "Your page is free for good. Starter, Plus and Elite for when you are applying, and a monthly plan for hiring teams, paid in naira.",
   alternates: { canonical: "/pricing" },
 };
 

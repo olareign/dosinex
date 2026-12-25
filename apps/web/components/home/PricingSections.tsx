@@ -1,6 +1,5 @@
 import { shownPlans } from "@/lib/plans";
-import Link from "next/link";
-import { formatNaira } from "@/content/billing";
+import { PlanCards } from "./PlanCards";
 
 export function PricingHead() {
   return (
@@ -24,8 +23,8 @@ export function PricingHead() {
           Free pages, paid plans for tailoring and hiring
         </h1>
         <p style={{ margin: "0", maxWidth: "620px", color: "var(--muted)", fontSize: "19px" }}>
-          Your page stays free. Professionals buy a pass when they are applying; hiring teams pay monthly after a free
-          trial. In naira, through Paystack.
+          Your page stays free. Professionals choose Starter, Plus or Elite when they are applying; hiring teams pay
+          monthly after a free trial. In naira, through Paystack.
         </p>
         <div
           style={{
@@ -40,278 +39,18 @@ export function PricingHead() {
           <span>Card</span>
           <span>Bank transfer</span>
           <span>USSD</span>
-          <span>No auto-renewal on passes</span>
+          <span>No auto-renewal</span>
         </div>
       </div>
     </section>
   );
 }
 
-export async function PricingPlans() {
-  const { products, recruiter, free, pro, lead, talent } = await shownPlans();
+export function PricingPlans() {
   return (
     <section style={{ padding: "24px 0 96px" }}>
-      <div
-        className="hm-wrap hm-stack-sm"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-          gap: "20px",
-          alignItems: "stretch",
-        }}
-      >
-        <article
-          className="hm-card"
-          style={{ padding: "32px", display: "grid", gridTemplateRows: "auto auto auto 1fr auto", gap: "16px" }}
-        >
-          <span style={{ color: "var(--muted)", fontSize: "14px", fontWeight: "600" }}>For everyone</span>
-          <b style={{ fontSize: "22px" }}>Free</b>
-          <div>
-            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>₦0</b>
-            <div style={{ color: "var(--muted)", fontSize: "14px" }}>for good</div>
-          </div>
-          <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Your page, CV downloads and enquiries</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>AI tailoring, {free.aiRunsPerDay} a day</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Keep {free.savedCvs} tailored CVs</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Choose whether hiring teams can find you</span>
-            </div>
-          </div>
-          <Link href="/signup" className="hm-btn hm-btn-ghost">
-            Create your page
-          </Link>
-        </article>
-        <article
-          className="hm-card"
-          style={{
-            padding: "32px",
-            display: "grid",
-            gridTemplateRows: "auto auto auto 1fr auto",
-            gap: "16px",
-            border: "2px solid var(--brand)",
-            boxShadow: "var(--shadow)",
-            position: "relative",
-          }}
-        >
-          <span
-            className="hm-chip"
-            style={{
-              position: "absolute",
-              top: "-14px",
-              left: "32px",
-              background: "var(--brand)",
-              color: "var(--on-brand)",
-            }}
-          >
-            Most popular
-          </span>
-          <span style={{ color: "var(--muted)", fontSize: "14px", fontWeight: "600" }}>
-            For professionals applying now
-          </span>
-          <b style={{ fontSize: "22px" }}>Pro pass</b>
-          <div>
-            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(lead.amountKobo)}</b>
-            <div style={{ color: "var(--muted)", fontSize: "14px" }}>for {lead.days} days</div>
-            <div style={{ display: "flex", gap: "6px", marginTop: "10px" }}>
-              {talent.map((p) => (
-                <span
-                  key={p.id}
-                  className="hm-chip"
-                  style={p.id === lead.id ? undefined : { background: "var(--sunken)", color: "var(--muted)" }}
-                >
-                  {formatNaira(p.amountKobo)} · {p.days} days
-                </span>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Everything in Free</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Up to {pro.aiRunsPerDay} AI tailorings a day</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Keep {pro.savedCvs} tailored CVs, one per application</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Buying early adds the days on top</span>
-            </div>
-          </div>
-          <Link href="/signup" className="hm-btn hm-btn-primary">
-            Create your page
-          </Link>
-        </article>
-        <article
-          className="hm-card"
-          id="hiring"
-          style={{ padding: "32px", display: "grid", gridTemplateRows: "auto auto auto 1fr auto", gap: "16px" }}
-        >
-          <span style={{ color: "var(--muted)", fontSize: "14px", fontWeight: "600" }}>For hiring teams</span>
-          <b style={{ fontSize: "22px" }}>Recruiter</b>
-          <div>
-            <b style={{ fontSize: "48px", letterSpacing: "-.03em" }}>{formatNaira(products.recruiter_30.amountKobo)}</b>
-            <div style={{ color: "var(--muted)", fontSize: "14px" }}>
-              a month after a {recruiter.trialDays}-day free trial
-            </div>
-          </div>
-          <div style={{ display: "grid", gap: "10px", alignContent: "start" }}>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Search people who chose to be found</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Evidence and gaps for every match</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Shortlist, compare and keep notes</span>
-            </div>
-            <div className="hm-tick">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                aria-hidden="true"
-              >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              <span>Message people directly</span>
-            </div>
-          </div>
-          <Link href="/signup?as=recruiter" className="hm-btn hm-btn-ghost">
-            Start hiring
-          </Link>
-        </article>
+      <div className="hm-wrap">
+        <PlanCards />
       </div>
     </section>
   );
@@ -323,10 +62,10 @@ export async function PricingCompare() {
     <section style={{ padding: "0 0 96px" }}>
       <div className="hm-wrap" style={{ display: "grid", gap: "28px" }}>
         <h2 style={{ margin: "0", fontSize: "34px", letterSpacing: "-.025em", fontWeight: "600" }}>
-          Free and Pro, side by side
+          Free and paid, side by side
         </h2>
         <div className="hm-card" style={{ overflow: "hidden", padding: "0" }}>
-          <div className="hm-table-scroll" role="region" aria-label="Free and Pro plan comparison" tabIndex={0}>
+          <div className="hm-table-scroll" role="region" aria-label="Free and paid plan comparison" tabIndex={0}>
             <table>
               <thead>
                 <tr style={{ background: "var(--sunken)" }}>
@@ -335,7 +74,7 @@ export async function PricingCompare() {
                     Free
                   </th>
                   <th scope="col" className="hm-c">
-                    Pro pass
+                    Starter, Plus and Elite
                   </th>
                 </tr>
               </thead>
@@ -392,9 +131,9 @@ export function PricingFaq() {
         </h2>
         <div className="hm-stack-sm" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
           <div className="hm-card" style={{ padding: "24px" }}>
-            <b>Does Pro renew automatically?</b>
+            <b>Do plans renew automatically?</b>
             <p style={{ margin: "8px 0 0", color: "var(--muted)" }}>
-              No. You pay once for 7, 30 or 90 days. Nothing is charged again unless you buy again.
+              No. You pay once: Starter is 7 days, Plus 30 and Elite 90. Nothing is charged again unless you buy again.
             </p>
           </div>
           <div className="hm-card" style={{ padding: "24px" }}>

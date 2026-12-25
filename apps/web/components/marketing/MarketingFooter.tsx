@@ -40,7 +40,7 @@ export async function MarketingFooter() {
           </li>
           <li>
             <b>Pro from {formatNaira(from.amountKobo)}</b>
-            <span>A pass for when you are applying. It never renews by itself.</span>
+            <span>Starter, Plus or Elite, for when you are applying. Never renews by itself.</span>
           </li>
           <li>
             <b>{formatNaira(products.recruiter_30.amountKobo)} a month</b>

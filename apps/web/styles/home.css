@@ -561,3 +561,196 @@
     outline-offset: 2px;
   }
 }
+
+/* Plans by name. A switch changes the cards between professionals and hiring teams. */
+.hm .hm-plans-all {
+  display: grid;
+  gap: 36px;
+  scroll-margin-top: 96px;
+}
+.hm .hm-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-self: center;
+  width: min(340px, 100%);
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: var(--sunken);
+  box-sizing: border-box;
+}
+/* The pill that slides under the chosen word. */
+.hm .hm-switch::before {
+  content: "";
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  width: calc(50% - 5px);
+  border-radius: 999px;
+  background: var(--brand);
+  box-shadow: var(--shadow-sm);
+}
+.hm .hm-switch[data-side="recruiters"]::before {
+  transform: translateX(100%);
+}
+.hm .hm-switch label {
+  position: relative;
+  cursor: pointer;
+}
+.hm .hm-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.hm .hm-switch span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.hm .hm-switch input:checked + span {
+  color: var(--on-brand);
+}
+.hm .hm-switch input:focus-visible + span {
+  outline: 2px solid var(--brand);
+  outline-offset: 7px;
+}
+.hm .hm-panel {
+  display: grid;
+  gap: 20px;
+}
+.hm .hm-panel[data-on="false"] {
+  display: none;
+}
+.hm .hm-plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.hm .hm-plans--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(820px, 100%);
+  margin-inline: auto;
+}
+.hm .hm-plan {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 18px;
+  padding: 28px 24px 24px;
+}
+.hm .hm-plan--main {
+  /* A thicker edge, taken off the padding so its lines still sit level with the cards beside it. */
+  padding: 27px 23px 23px;
+  border: 2px solid var(--brand);
+  box-shadow: var(--shadow);
+}
+.hm .hm-plan-flag {
+  position: absolute;
+  top: -14px;
+  left: 22px;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.hm .hm-plan-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 0;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+.hm .hm-plan-price {
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.hm .hm-plan-per,
+.hm .hm-plans-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.hm .hm-plans-note {
+  text-align: center;
+}
+.hm .hm-plan-points {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 1100px) {
+  /* Both lists hold the same place, so the page below does not move when they change over. */
+  .hm .hm-panels {
+    display: grid;
+  }
+  .hm .hm-panel {
+    grid-area: 1 / 1;
+    grid-template-rows: 1fr auto;
+  }
+  .hm .hm-panel[data-on="false"] {
+    display: grid;
+    visibility: hidden;
+  }
+}
+@media (max-width: 1099px) {
+  .hm .hm-plans {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 619px) {
+  .hm .hm-switch {
+    width: 100%;
+  }
+  .hm .hm-plans {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hm .hm-switch::before {
+    transition: transform var(--enter) var(--enter-ease);
+  }
+  .hm .hm-switch span {
+    transition: color var(--enter) var(--enter-ease);
+  }
+  /* Each side arrives from its own side of the switch, one card just behind the other. */
+  .hm .hm-panel[data-on="true"] .hm-plan,
+  .hm .hm-panel[data-on="true"] .hm-plans-note {
+    animation: plan-in var(--enter) var(--enter-ease) backwards;
+  }
+  .hm .hm-panel[data-side="professionals"] {
+    --from: -18px;
+  }
+  .hm .hm-panel[data-side="recruiters"] {
+    --from: 18px;
+  }
+  .hm .hm-panel .hm-plan:nth-child(2) {
+    animation-delay: var(--enter-step);
+  }
+  .hm .hm-panel .hm-plan:nth-child(3) {
+    animation-delay: calc(2 * var(--enter-step));
+  }
+  .hm .hm-panel .hm-plan:nth-child(4) {
+    animation-delay: calc(3 * var(--enter-step));
+  }
+}
+@keyframes plan-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
