@@ -2676,6 +2676,17 @@ details summary {
     font-size: 19px;
   }
 }
+/* The narrowest phones: six names in a row still need air between them. */
+@media (max-width: 379px) {
+  .calldock button {
+    min-width: 44px;
+    font-size: 11px;
+  }
+  .calldock button > span {
+    width: 44px;
+    height: 44px;
+  }
+}
 
 @media (min-width: 700px) {
   /* The demo bar stays in view, and the sidebar starts below it. */

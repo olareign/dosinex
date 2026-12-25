@@ -24,7 +24,20 @@ const controlsAtTheBottom = async (page: Page) => {
   expect(at.y + at.height).toBeGreaterThan(height - 60);
 };
 
+/** The names under the buttons, measured as text, since a name can be wider than its button. */
+const namesApart = (page: Page) =>
+  page.getByRole("toolbar", { name: "Call controls" }).evaluate((bar) => {
+    const at = [...bar.querySelectorAll("button")].map((b) => {
+      const words = document.createRange();
+      words.selectNodeContents(b);
+      return words.getBoundingClientRect();
+    });
+    return Math.min(...at.slice(1).map((r, i) => r.left - at[i]!.right));
+  });
+
 test("a call gives help from memory, then remarks, then a practice", async ({ page }, info) => {
+  // It plays a whole sample call, which alone takes most of the usual limit.
+  test.setTimeout(90_000);
   const outside: string[] = [];
   page.on("request", (r) => new URL(r.url()).hostname !== "localhost" && outside.push(r.url()));
   // What the browser is asked to read out. The demo has no natural voice, so it is always the browser's own.
@@ -83,6 +96,12 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await fits(page);
   await shot(page, "screenshot", info.project.name);
   await controlsAtTheBottom(page);
+  const size = page.viewportSize()!;
+  if (info.project.name === "phone") await page.setViewportSize({ width: 360, height: 740 });
+  expect(await namesApart(page)).toBeGreaterThan(2);
+  await fits(page);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-dock.png` });
+  await page.setViewportSize(size);
   await page.getByRole("button", { name: "Carry on" }).click();
   await expect(page.getByText("I stopped it first").first()).toBeVisible({ timeout: 20_000 });
   // With the voice off, the words still come.
