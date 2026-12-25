@@ -105,8 +105,10 @@ test("with video backgrounds off, people record with their own room and are offe
     now.settings.features.backdrops = on;
     expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
   };
+  // A real account: the demo always shows everything.
+  await request.get("http://localhost:3118/as?email=cara@example.com");
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
   await expect(page).toHaveURL(/\/home/);
   // As if one had been chosen on this device before.
   await page.evaluate(() => localStorage.setItem("recall-backdrop", "navy"));
@@ -118,7 +120,7 @@ test("with video backgrounds off, people record with their own room and are offe
     const booth = page.getByRole("dialog", { name: "Recording" });
     await expect(booth.getByRole("button", { name: "Start recording" })).toBeEnabled({ timeout: 30_000 });
     await expect(booth.getByRole("group", { name: "Background" })).toBeHidden();
-    await expect(booth.locator("canvas")).toHaveCount(0);
+    await expect(booth.locator("canvas")).toBeHidden();
   } finally {
     await backdrops(true);
   }

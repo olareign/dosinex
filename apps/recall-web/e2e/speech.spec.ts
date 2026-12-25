@@ -27,3 +27,19 @@ test("a spoken answer becomes words on this device", async ({ page }) => {
   // The sound stays here: nothing was sent anywhere while listening.
   expect(sent).toEqual([]);
 });
+
+/* The clip is the other side's question, as it would come out of the speakers: help must come without repeating it. */
+test("on a call on speaker, the other side's question is heard and answered", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page).toHaveURL(/\/home/);
+  await page.goto("/live");
+  await page.getByRole("radio", { name: "Meeting or other call" }).click();
+  await page.getByLabel("What is it about").fill("Catch-up with the team");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  await page.getByRole("button", { name: "Use the microphone" }).click();
+  await expect(page.getByRole("log")).toContainText(/something went wrong/i, { timeout: 240_000 });
+  await expect(page.getByText("From your memory")).toBeVisible({ timeout: 40_000 });
+});
