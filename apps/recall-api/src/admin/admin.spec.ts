@@ -227,6 +227,7 @@ describe("limits and switches", () => {
       cvs: false,
       speaking: false,
       extension: false,
+      desktop: false,
       connect: false,
     });
     expect((await ada.post("/v1/practices", job("two"))).body.code).toBe("PAUSED");

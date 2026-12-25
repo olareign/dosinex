@@ -435,3 +435,14 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | What arrived | Beside the app in Account: how many items, and a link to check them | Owner |
 | Doing it again | Offered after a new pass is bought, and always in Account | Owner: it is a thing done once, and again now and then |
 | Keeping the API awake for it | Not needed. Opening Recall to connect wakes it for 15 minutes | Owner: it is rarely used |
+
+## Recall: desktop app (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Tool | Electron. Tauri or a native app may follow later | Owner: capturing sound is the heart of it, and it is not worth the debugging risk now |
+| What is in it | The website itself, and little else | One call screen to look after, and website releases reach the app at once |
+| The card | The extension's card, unchanged, in a floating window that never takes the keyboard | They cannot drift apart |
+| Starting to listen | One press, with no question about what to share | The app may answer for the person, who installed it for this |
+| Switch | "Desktop app" in the admin, off at first | Everything is managed from the admin |
+| Closing during a call | Asks first | Without that the window refuses to close and says nothing |

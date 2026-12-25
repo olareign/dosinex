@@ -55,6 +55,7 @@ export class HomeController {
         screenshots: features.screenshots,
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
+        desktop: now.desktop,
         connect,
         install: now.install,
       },

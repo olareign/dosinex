@@ -1,0 +1,5 @@
+{
+  "extends": "../recall-extension/tsconfig.json",
+  "compilerOptions": { "types": ["node", "chrome"] },
+  "include": ["src", "e2e", "*.ts"]
+}

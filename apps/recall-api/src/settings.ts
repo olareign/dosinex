@@ -34,6 +34,7 @@ const CLOSED: Record<
     | "claude"
     | "speaking"
     | "extension"
+    | "desktop"
     | "connect"
     | "demo"
     | "emails"

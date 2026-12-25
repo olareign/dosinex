@@ -350,6 +350,8 @@ export type Me = {
     /** Sending a picture of the screen during a call. */
     screenshots: boolean;
     extension: boolean;
+    /** The desktop app may take part in calls. */
+    desktop: boolean;
     connect: boolean;
     /** The invitation to get the app. */
     install: boolean;

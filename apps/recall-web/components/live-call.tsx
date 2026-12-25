@@ -48,11 +48,14 @@ export function LiveCall({
   first,
   voice,
   shots,
+  desktop,
   extensions,
 }: {
   first: Call;
   voice: boolean;
   shots: boolean;
+  /** The desktop app may take part. */
+  desktop: boolean;
   /** The browser extensions that may take part. */
   extensions: string[];
 }) {
@@ -72,7 +75,7 @@ export function LiveCall({
   return call.ended ? (
     <Remarks call={call} />
   ) : (
-    <OnCall call={call} voice={voice} see={shots} extensions={extensions} ended={setCall} />
+    <OnCall call={call} voice={voice} see={shots} desktop={desktop} extensions={extensions} ended={setCall} />
   );
 }
 
@@ -80,6 +83,7 @@ function OnCall({
   call,
   voice,
   see,
+  desktop,
   extensions,
   ended,
 }: {
@@ -87,6 +91,7 @@ function OnCall({
   voice: boolean;
   /** Screenshots are on offer. */
   see: boolean;
+  desktop: boolean;
   extensions: string[];
   ended: (c: Call) => void;
 }) {
@@ -182,6 +187,7 @@ function OnCall({
   const pressed = useRef<(p: CardPress) => void>(() => undefined);
   const ears = useEars(
     extensions,
+    desktop,
     useCallback((p: CardPress) => pressed.current(p), []),
   );
   const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt, ears.listen);
@@ -192,17 +198,19 @@ function OnCall({
   const { start } = ear;
   /** The extension can hear the call's tab, so nothing has to be shared. */
   const tab = voice && !sample ? ears.tab : null;
-  const tabNow = useRef(tab);
+  /** The desktop app hears every app on the computer. */
+  const app = voice && !sample && ears.app;
+  const heardAlready = useRef(false);
   useEffect(() => {
-    tabNow.current = tab;
-  }, [tab]);
+    heardAlready.current = app || tab !== null;
+  }, [app, tab]);
   const share = useSyncExternalStore(never, canShare, () => false) && voice && !sample;
   useEffect(() => {
     const t = setTimeout(
       () => {
         // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
         // Without the online listener the first call is a large download, which is never started unasked.
-        if (wasJustOpened(call.id) && voice && !sample && !tabNow.current && (!canShare() || wasOnSpeaker()))
+        if (wasJustOpened(call.id) && voice && !sample && !heardAlready.current && (!canShare() || wasOnSpeaker()))
           void start("mic");
         // An installed extension needs a moment to say which tab it can hear.
       },
@@ -231,7 +239,7 @@ function OnCall({
   const taking = useRef(false);
   /** The card must not cover what the screenshot is of. */
   const uncovered = async () => {
-    if (!ears.tab) return screen.snap();
+    if (!ears.tab && !ears.app) return screen.snap();
     ears.clear(true);
     try {
       await new Promise((r) => setTimeout(r, 500));
@@ -353,7 +361,7 @@ function OnCall({
     if (key === "shot") void shoot();
     else if (key === "help") void help(true);
     else if (key === "pause") ear.pause(ear.state === "on");
-    else if (key === "float") void (float.can && float.toggle());
+    else if (key === "float") void (float.can && !ears.app && float.toggle());
     else if (shown?.points) void copy(shown.code?.text ?? [...shown.points, shown.say].filter(Boolean).join("\n"));
   };
   useCallKeys(on && keys, float.at, press);
@@ -365,7 +373,10 @@ function OnCall({
       else void end();
     };
   });
-  const { show, front } = ears;
+  const { show, front, keys: takeKeys } = ears;
+  useEffect(() => {
+    if (ears.app) takeKeys(on && keys);
+  }, [ears.app, keys, on, takeKeys]);
   const note = failed || ear.problem || (left === 0 ? "Your live time is used up. Press End to see your remarks." : "");
   useEffect(() => {
     show(
@@ -387,8 +398,8 @@ function OnCall({
   }, [ear.state, note, on, see, seconds, show, shown, writing]);
   // Once everything is allowed and heard, back to the call. The answers are on the card there.
   useEffect(() => {
-    if (on) front();
-  }, [front, on]);
+    if (on && !sample) front();
+  }, [front, on, sample]);
   const dock = {
     on,
     paused: ear.state === "paused",
@@ -478,6 +489,7 @@ function OnCall({
               sample={sample}
               share={share}
               tab={tab}
+              app={app}
               busy={ear.state === "starting"}
               again={!!shown}
               start={start}
@@ -515,7 +527,7 @@ function OnCall({
               </ul>
             </section>
           )}
-          {on && float.can && !float.at && (
+          {on && float.can && !ears.app && !float.at && (
             <section className="card floathint">
               <AppWindow size={22} aria-hidden />
               <div>
@@ -592,7 +604,7 @@ function OnCall({
       {(on || ear.lines.length > 0) && (
         <Dock
           {...dock}
-          float={float.can ? { open: float.at !== null, toggle: () => void float.toggle() } : undefined}
+          float={float.can && !ears.app ? { open: float.at !== null, toggle: () => void float.toggle() } : undefined}
           end={() => void end()}
         />
       )}
@@ -704,6 +716,7 @@ function Ready({
   sample,
   share,
   tab,
+  app,
   busy,
   start,
   onSpeaker,
@@ -717,6 +730,8 @@ function Ready({
   share: boolean;
   /** The site whose tab the extension can hear. */
   tab: string | null;
+  /** The desktop app hears the whole computer. */
+  app: boolean;
   busy: boolean;
   start: (hear: Hear) => Promise<void>;
   onSpeaker: () => void;
@@ -746,9 +761,11 @@ function Ready({
       <p className="mut">
         {tab
           ? `Recall hears your call on ${tab} through the extension, and you through your microphone. The answers show on a card there.`
-          : share
-            ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
-            : "Keep the call on speaker, so both voices are heard."}
+          : app
+            ? "Recall hears your call in any app, and you through your microphone. The answers show on a card above your call."
+            : share
+              ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
+              : "Keep the call on speaker, so both voices are heard."}
       </p>
       <button
         type="button"
@@ -763,7 +780,7 @@ function Ready({
           My call is somewhere else
         </button>
       )}
-      {share && !tab && (
+      {share && !tab && !app && (
         <button type="button" className="linkish" disabled={busy} onClick={onSpeaker}>
           My call is on speaker
         </button>

@@ -20,6 +20,7 @@ export default async function LiveCallPage({ params }: { params: Promise<{ id: s
       first={await load<Call>(`/v1/calls/${encodeURIComponent(id)}`)}
       voice={voice}
       shots={features.screenshots}
+      desktop={features.desktop}
       extensions={features.extension ? env().RECALL_EXTENSION_IDS : NONE}
     />
   );

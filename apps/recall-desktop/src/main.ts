@@ -1,0 +1,301 @@
+import { CARD_PRESSES, type CardPress, type CardView, FromPage, type ToPage } from "@dosinex/recall/extension";
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+  type WebFrameMain,
+} from "electron";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ToCard } from "../../recall-extension/src/live";
+import type { CardPlace } from "../../recall-extension/src/store";
+import { type Box, CARD_WIDTH, cornerOf, onScreen, sized, whereTo } from "./rules";
+
+/*
+ * Recall's website in its own window, with two things a browser cannot give it: the sound of any app without a question
+ * each time, and an answer card above every other app. Listening, answers and remarks all stay the website's work.
+ */
+
+const MAC = process.platform === "darwin";
+const file = (name: string) => join(import.meta.dirname, name);
+const safe = { contextIsolation: true, sandbox: true, nodeIntegration: false } as const;
+
+let home: BrowserWindow | null = null;
+let card: BrowserWindow | null = null;
+let view: CardView | null = null;
+
+// ── What is kept on this computer: where the card was, and how see-through ──
+
+type Kept = { place: CardPlace; at: { x: number; y: number } | null };
+const keptIn = () => join(app.getPath("userData"), "card.json");
+let kept: Kept = { place: { x: 1, y: 1, solid: 70 }, at: null };
+function recallKept(): void {
+  try {
+    const k = JSON.parse(readFileSync(keptIn(), "utf8")) as Partial<Kept>;
+    const numbers = [k.place?.x, k.place?.y, k.place?.solid, k.at?.x ?? 0, k.at?.y ?? 0];
+    if (numbers.every(Number.isFinite)) kept = { place: k.place!, at: k.at ?? null };
+  } catch {
+    // The first time, or a damaged file. The usual place is fine.
+  }
+}
+function keep(change: Partial<Kept>): void {
+  kept = { ...kept, ...change };
+  try {
+    writeFileSync(keptIn(), JSON.stringify(kept));
+  } catch (err) {
+    console.warn("[recall] the card's place was not kept:", err instanceof Error ? err.message : "unknown");
+  }
+}
+
+// ── The card ────────────────────────────────────────────────────────────────
+
+const areaOf = (b: Box): Box => screen.getDisplayMatching(b).workArea;
+const toCard = (m: ToCard) => card?.webContents.send("card", m);
+
+function openCard(): void {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const size = { x: 0, y: 0, width: CARD_WIDTH, height: 200 };
+  const from = kept.at ? { ...size, ...kept.at } : cornerOf(size, kept.place, area);
+  const win = new BrowserWindow({
+    ...onScreen(from, kept.at ? areaOf(from) : area),
+    title: "Recall answers",
+    // On a Mac a panel floats above full-screen apps, and pressing it leaves the call in front.
+    ...(MAC && { type: "panel" }),
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    acceptFirstMouse: true,
+    show: false,
+    webPreferences: { ...safe, preload: file("overlay.cjs"), backgroundThrottling: false },
+  });
+  card = win;
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.once("did-finish-load", () => {
+    if (!view || win.isDestroyed()) return;
+    toCard({ view, place: kept.place, app: true });
+    // Without taking the keyboard from the call.
+    win.showInactive();
+  });
+  win.on("moved", () => {
+    const { x, y } = win.getBounds();
+    keep({ at: { x, y } });
+  });
+  win.on("closed", () => {
+    if (card === win) card = null;
+  });
+  void win.loadFile(file("card.html"));
+}
+function show(next: CardView | null): void {
+  const first = !view;
+  view = next;
+  keys();
+  if (!next) card?.close();
+  else if (first || !card) openCard();
+  else toCard({ view: next, place: undefined });
+}
+
+ipcMain.on("card", (e, m: unknown) => {
+  if (!card || e.sender !== card.webContents || typeof m !== "object" || m === null) return;
+  const c = m as Partial<{ card: CardPress; place: CardPlace }>;
+  if (c.place) {
+    const { x, y } = c.place;
+    // The slider and the arrow keys both report the place. Only the arrows change the corner.
+    if (x !== kept.place.x || y !== kept.place.y) {
+      const now = card.getBounds();
+      card.setBounds(cornerOf(now, { x, y }, areaOf(now)));
+    }
+    keep({ place: c.place });
+  }
+  if (c.card && CARD_PRESSES.includes(c.card)) press(c.card);
+});
+ipcMain.on("tall", (e, height: unknown) => {
+  if (!card || e.sender !== card.webContents || typeof height !== "number" || !Number.isFinite(height)) return;
+  card.setBounds(sized(card.getBounds(), height, areaOf(card.getBounds())));
+});
+
+// ── Recall's page ───────────────────────────────────────────────────────────
+
+const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
+const tell = (m: ToPage) => home?.webContents.send("page", m);
+function toFront(): void {
+  if (!home) return;
+  if (home.isMinimized()) home.restore();
+  home.show();
+  home.focus();
+}
+function press(what: CardPress): void {
+  // Ending asks to be sure, and then shows the remarks: both on Recall's page.
+  if (what === "end") toFront();
+  tell({ press: what });
+}
+
+/** The same keys as on Recall's page. Taken from other apps only during a call, and only when the person wants them. */
+const KEYS: Record<string, CardPress> = { "Alt+S": "shot", "Alt+A": "help", "Alt+P": "pause" };
+let keysWanted = false;
+function keys(): void {
+  const on = keysWanted && view !== null;
+  for (const [key, what] of Object.entries(KEYS)) {
+    if (!on) globalShortcut.unregister(key);
+    else if (!globalShortcut.isRegistered(key) && !globalShortcut.register(key, () => press(what)))
+      console.warn(`[recall] another app already uses ${key}`);
+  }
+}
+
+ipcMain.on("page", (e, message: unknown) => {
+  if (e.sender !== home?.webContents || !isRecall(e.senderFrame)) return;
+  const read = FromPage.safeParse(message);
+  if (!read.success) return;
+  const m = read.data;
+  if ("show" in m) show(m.show);
+  else if ("clear" in m) toCard({ clear: m.clear });
+  // Out of the way, so the call is what the person sees.
+  else if ("front" in m) home.minimize();
+  else if ("keys" in m) {
+    keysWanted = m.keys;
+    keys();
+  }
+});
+
+/** Says what to switch on, and opens the place to do it. */
+async function askFor(what: "Microphone" | "ScreenCapture"): Promise<void> {
+  const name = what === "Microphone" ? "Microphone" : "Screen & System Audio Recording";
+  const { response } = await dialog.showMessageBox({
+    type: "info",
+    message:
+      what === "Microphone" ? "Recall needs your microphone" : "Recall needs to hear your call and see screenshots",
+    detail: `Open your Mac's settings, turn on Dosinex Recall under ${name}, then open Recall again.`,
+    buttons: ["Open settings", "Not now"],
+    cancelId: 1,
+  });
+  if (response === 0)
+    await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${what}`);
+}
+
+function permissions(): void {
+  const ses = session.defaultSession;
+  const allowed = new Set(["media", "display-capture", "clipboard-sanitized-write", "fullscreen"]);
+  ses.setPermissionCheckHandler((_, permission, origin) => {
+    try {
+      return allowed.has(permission) && new URL(origin).origin === __RECALL_URL__;
+    } catch {
+      return false;
+    }
+  });
+  ses.setPermissionRequestHandler((contents, permission, done, details) => {
+    if (contents !== home?.webContents || !allowed.has(permission)) return done(false);
+    if (new URL(details.requestingUrl).origin !== __RECALL_URL__) return done(false);
+    const sound = permission === "media" && "mediaTypes" in details && details.mediaTypes?.includes("audio");
+    if (!MAC || !sound) return done(true);
+    void systemPreferences.askForMediaAccess("microphone").then((yes) => {
+      done(yes);
+      if (!yes) void askFor("Microphone");
+    });
+  });
+  // The whole computer's sound, and the screen the person is working on for screenshots. Asked once, by the computer.
+  ses.setDisplayMediaRequestHandler((request, done) => {
+    // An empty answer is a refusal, which the page explains in its own words.
+    const refuse = () => done(null as unknown as Electron.Streams);
+    if (!isRecall(request.frame) || !request.userGesture) return refuse();
+    const here = String(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id);
+    desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).then(
+      (all) => {
+        const video = all.find((s) => s.display_id === here) ?? all[0];
+        if (!video) return refuse();
+        done({ video, audio: "loopback" });
+      },
+      () => {
+        refuse();
+        if (MAC) void askFor("ScreenCapture");
+      },
+    );
+  });
+}
+
+function openHome(): void {
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 380,
+    minHeight: 560,
+    title: "Dosinex Recall",
+    icon: file("icon.png"),
+    backgroundColor: "#141032",
+    // It goes on listening while it is minimised.
+    webPreferences: { ...safe, preload: file("page.cjs"), backgroundThrottling: false },
+  });
+  home = win;
+  const { webContents: web } = win;
+  const stay = (e: { preventDefault: () => void }, url: string) => {
+    if (url === "recall:again") {
+      e.preventDefault();
+      return void win.loadURL(`${__RECALL_URL__}/home`);
+    }
+    const to = whereTo(url, __RECALL_URL__, __DOSINEX_URL__);
+    if (to === "here") return;
+    e.preventDefault();
+    if (to === "browser") void shell.openExternal(url);
+  };
+  web.on("will-navigate", (e) => stay(e, e.url));
+  web.on("will-redirect", (e) => stay(e, e.url));
+  web.setWindowOpenHandler(({ url }) => {
+    const to = whereTo(url, __RECALL_URL__, __DOSINEX_URL__);
+    if (to !== "nowhere") void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  // The page that showed the card is gone, and its call with it.
+  web.on("did-start-navigation", (e) => {
+    if (e.isMainFrame && !e.isSameDocument) show(null);
+  });
+  // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
+  web.on("will-prevent-unload", (e) => {
+    toFront();
+    const leave = dialog.showMessageBoxSync(win, {
+      type: "question",
+      message: "Leave this page?",
+      detail: "Something here is not finished, such as a call or a recording.",
+      buttons: ["Stay", "Leave"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (leave === 1) e.preventDefault();
+  });
+  web.on("render-process-gone", () => show(null));
+  web.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
+    // -3: another page was opened before this one arrived.
+    if (isMainFrame && code !== -3) void win.loadFile(file("offline.html"));
+  });
+  win.on("closed", () => {
+    home = null;
+    show(null);
+  });
+  // The website sends new visitors to its own front page.
+  void win.loadURL(`${__RECALL_URL__}/home`);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", toFront);
+  app.on("window-all-closed", () => app.quit());
+  app.on("activate", () => (home ? toFront() : openHome()));
+  app.on("will-quit", () => globalShortcut.unregisterAll());
+  void app.whenReady().then(() => {
+    recallKept();
+    permissions();
+    openHome();
+  });
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@dosinex/recall-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dosinex Recall for Mac and Windows: hears a call in any app, and shows the answers on a card above it.",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "vite build",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "pack": "vite build && node scripts/pack.mjs",
+    "prebuild": "pnpm --filter @dosinex/recall build",
+    "pretest": "pnpm --filter @dosinex/recall build",
+    "pretypecheck": "pnpm --filter @dosinex/recall build"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@playwright/test": "^1.65.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.4",
+    "electron": "45.8.2",
+    "typescript": "^5.9.3",
+    "vite": "8.3.8",
+    "vitest": "^5.0.2"
+  },
+  "dependencies": {
+    "@dosinex/recall": "workspace:*"
+  }
+}

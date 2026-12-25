@@ -29,6 +29,7 @@ export const RECALL_FEATURES = [
   "screenshots",
   "online",
   "extension",
+  "desktop",
   "connect",
   "demo",
   "emails",
@@ -50,6 +51,10 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   extension: {
     label: "Browser extension",
     off: "Nobody can connect it, connected ones show no cues, and it cannot hear a call",
+  },
+  desktop: {
+    label: "Desktop app",
+    off: "The app still opens Recall, but shows no card and calls are shared as in a browser",
   },
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
@@ -105,6 +110,7 @@ export const RecallSettings = z.object({
     online: z.boolean().default(true),
     /** Off until the owner opens it. The default lets an older dashboard save without knowing about it. */
     extension: z.boolean().default(false),
+    desktop: z.boolean().default(false),
     /** Off when missing, so an older dashboard that does not know it can still save. */
     connect: z.boolean().default(false),
     demo: z.boolean(),
@@ -147,6 +153,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     screenshots: true,
     online: true,
     extension: false,
+    desktop: false,
     connect: false,
     demo: true,
     emails: true,

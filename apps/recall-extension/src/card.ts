@@ -34,6 +34,7 @@ pre{margin:0 0 8px;padding:10px;border-radius:10px;background:rgb(0 0 0 / 45%);f
 .t button{background:rgb(66 58 120 / 80%);min-height:40px;padding:6px 4px}.t .p{background:#5a31f4}.t .e{background:#b42318}
 label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.5px}input{flex:1;accent-color:#b9a8ff;min-height:24px}
 .small .b,.small .t,.small label{display:none}.out label,.out .go,.out .less{display:none}
+.app{width:380px;max-height:460px;backdrop-filter:none}.app .bar,.app .grip{app-region:drag}.app .less{app-region:no-drag}.app .go{display:none}
 [hidden]{display:none!important}`;
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -101,7 +102,7 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   const share = (n: number) => Math.min(1, Math.max(0, n));
   let from: { x: number; y: number; left: number; top: number } | null = null;
   bar.addEventListener("pointerdown", (e) => {
-    if (outside || !e.isTrusted || (e.target as Element).closest(".go,.less")) return;
+    if (outside || card.classList.contains("app") || !e.isTrusted || (e.target as Element).closest(".go,.less")) return;
     from = { x: e.clientX, y: e.clientY, left: host.offsetLeft, top: host.offsetTop };
     bar.setPointerCapture(e.pointerId);
   });
@@ -204,6 +205,7 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   chrome.runtime.onMessage.addListener((m: ToCard, sender) => {
     if (sender.id !== chrome.runtime.id) return;
     if ("view" in m) {
+      if (m.app) card.classList.add("app");
       if (m.place) {
         at = m.place;
         solid.value = String(at.solid);

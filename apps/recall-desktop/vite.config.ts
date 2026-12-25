@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { defineConfig } from "vitest/config";
+
+/** RECALL_URL and DOSINEX_URL: the Recall this build opens, and where its people sign in. */
+const origin = (value: string | undefined, usual: string) => {
+  const url = new URL(value || usual).origin;
+  if (!url.startsWith("https://") && !url.startsWith("http://localhost:"))
+    throw new Error(`${url} must start with https:// (or http://localhost: on your own computer)`);
+  return url;
+};
+const here = (path: string) => new URL(path, import.meta.url);
+
+export default defineConfig({
+  define: {
+    __RECALL_URL__: JSON.stringify(origin(process.env.RECALL_URL, "https://recall.dosinex.com")),
+    __DOSINEX_URL__: JSON.stringify(origin(process.env.DOSINEX_URL, "https://dosinex.com")),
+  },
+  ssr: { noExternal: true },
+  build: {
+    outDir: process.env.OUT_DIR || "dist",
+    emptyOutDir: true,
+    ssr: true,
+    target: "node24",
+    minify: false,
+    rollupOptions: {
+      input: {
+        main: "src/main.ts",
+        page: "src/page.ts",
+        overlay: "src/overlay.ts",
+        frame: "src/frame.ts",
+        // The very card the browser extension shows, so the two can never drift apart.
+        card: "../recall-extension/src/card.ts",
+      },
+      external: ["electron", /^node:/],
+      output: { format: "cjs", entryFileNames: "[name].cjs", chunkFileNames: "[name].cjs" },
+    },
+  },
+  plugins: [
+    {
+      name: "files",
+      generateBundle() {
+        const emit = (fileName: string, from: string) =>
+          this.emitFile({ type: "asset", fileName, source: readFileSync(here(from)) });
+        emit("card.html", "src/card.html");
+        emit("offline.html", "src/offline.html");
+        emit("icon.png", "../recall-extension/public/icons/128.png");
+      },
+    },
+  ],
+  test: { include: ["src/**/*.test.ts"] },
+});

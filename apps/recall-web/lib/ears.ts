@@ -1,11 +1,19 @@
 "use client";
 
-import { CALL_PORT, type CardPress, type CardView, type FromPage, type ToPage } from "@dosinex/recall/extension";
+import {
+  CALL_PORT,
+  type CardPress,
+  type CardView,
+  type DesktopBridge,
+  type FromPage,
+  type ToPage,
+} from "@dosinex/recall/extension";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /*
- * The browser extension's part in a live call. It lends this page the sound of the tab the person opened Recall on, so
- * nothing has to be shared, and it shows the answers on a card there. Without the extension nothing here happens.
+ * Who else takes part in a live call. The browser extension lends this page the sound of the tab the person opened
+ * Recall on, so nothing has to be shared, and shows the answers on a card there. The desktop app answers this page's
+ * request for the computer's sound by itself, and shows the same card above every app. Without them nothing here happens.
  */
 
 type Port = {
@@ -21,10 +29,13 @@ const runtime = () => (globalThis as { chrome?: { runtime?: Runtime } }).chrome?
 /** The extension sleeps when nothing is said for half a minute. */
 const STILL = 20_000;
 const MOST_WAIT = 5000;
+const desktopApp = () => (globalThis as { recallDesktop?: DesktopBridge }).recallDesktop;
 
-export function useEars(ids: readonly string[], onPress: (p: CardPress) => void) {
+export function useEars(ids: readonly string[], desktop: boolean, onPress: (p: CardPress) => void) {
   /** The site whose tab can be heard. */
   const [tab, setTab] = useState<string | null>(null);
+  /** This page is open in the desktop app. */
+  const [app, setApp] = useState(false);
   const port = useRef<Port | null>(null);
   const answer = useRef<((stream: string | null) => void) | null>(null);
   const shown = useRef<CardView | null>(null);
@@ -40,8 +51,28 @@ export function useEars(ids: readonly string[], onPress: (p: CardPress) => void)
     }
   }, []);
 
+  useEffect(() => {
+    const bridge = desktop ? desktopApp() : undefined;
+    if (!bridge) return;
+    const stop = bridge.on((m) => "press" in m && press.current(m.press));
+    port.current = {
+      postMessage: bridge.post,
+      disconnect: () => bridge.post({ show: null }),
+      onMessage: { addListener: () => undefined },
+      onDisconnect: { addListener: () => undefined },
+    };
+    const known = setTimeout(() => setApp(true));
+    return () => {
+      clearTimeout(known);
+      stop();
+      port.current?.disconnect();
+      port.current = null;
+    };
+  }, [desktop]);
+
   const wanted = ids.join();
   useEffect(() => {
+    if (desktopApp()) return;
     let over = false;
     let later: ReturnType<typeof setTimeout> | undefined;
     const connect = () => {
@@ -119,5 +150,6 @@ export function useEars(ids: readonly string[], onPress: (p: CardPress) => void)
   );
   const clear = useCallback((on: boolean) => say({ clear: on }), [say]);
   const front = useCallback(() => say({ front: true }), [say]);
-  return { tab, listen, show, clear, front };
+  const keys = useCallback((on: boolean) => say({ keys: on }), [say]);
+  return { tab, app, listen, show, clear, front, keys };
 }

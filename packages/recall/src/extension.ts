@@ -83,7 +83,12 @@ export const FromPage = z.union([
   z.object({ front: z.literal(true) }),
   z.object({ listen: z.literal(true) }),
   z.object({ still: z.literal(true) }),
+  // Whether the person wants shortcuts. Only the desktop app takes them from other apps.
+  z.object({ keys: z.boolean() }),
 ]);
 export type FromPage = z.infer<typeof FromPage>;
 /** To Recall's page. `tab` is the site the person opened Recall on; `stream` names its sound, for that page only. */
 export type ToPage = { tab: string | null } | { stream: string | null } | { press: CardPress };
+
+/** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */
+export type DesktopBridge = { post: (m: FromPage) => void; on: (hear: (m: ToPage) => void) => () => void };
