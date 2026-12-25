@@ -177,3 +177,149 @@ test("nobody is told to talk before the microphone is open", async ({ page }, in
   await page.evaluate(() => dispatchEvent(new Event("open-it")));
   await expect(page.getByText("Start talking. Your first words are kept.")).toBeVisible({ timeout: 25_000 });
 });
+
+/** A real call on speaker, with a stand-in that tells voices apart. */
+async function onSpeaker(page: Page, project: string) {
+  await page.context().addCookies([{ name: "visitor", value: PERSON[project]!, url: "http://localhost:3118" }]);
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await expect(page).toHaveURL(/\/home/);
+  await page.goto("/live");
+  await page.getByLabel("Job title").fill("Ward nurse");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  await page.getByRole("button", { name: "Use the microphone" }).click();
+}
+
+test("on speaker, the two voices land on their own sides, and the person can put it right", async ({ page }, info) => {
+  let line: WebSocketRoute | undefined;
+  let address = "";
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    address = ws.url();
+    line = ws;
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+  });
+  let n = 0;
+  const say = (...said: [string | null, string][]) => {
+    const segment_index = n++;
+    const words = said.flatMap(([speaker_id, text]) => text.split(" ").map((w) => ({ text: w, speaker_id })));
+    line!.send(
+      JSON.stringify({ message_type: "committed_transcript", segment_index, text: said.map((s) => s[1]).join(" ") }),
+    );
+    line!.send(JSON.stringify({ message_type: "diarized_transcript", segment_index, words }));
+  };
+  await onSpeaker(page, info.project.name);
+  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeVisible({ timeout: 25_000 });
+  expect(new URL(address).searchParams.get("diarize")).toBe("true");
+  say([null, "Hello"]);
+  await expect(page.getByText("Say it once more")).toBeVisible();
+  say(["speaker_1", "Hello, I am ready for my interview."]);
+  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeHidden();
+  const log = page.getByRole("log");
+  // The test sentence is not part of the call.
+  await expect(log).not.toContainText("ready for my interview");
+
+  say(["speaker_0", "How do you hand over a busy ward?"]);
+  say(["speaker_1", "I go bed by bed."], ["speaker_0", "Good."]);
+  say([null, "And after that?"]);
+  const left = log.locator(".turn.them");
+  const right = log.locator(".turn.me");
+  await expect(left).toContainText(["How do you hand over a busy ward?", "Good."]);
+  await expect(right).toContainText(["I go bed by bed."]);
+  const x = async (at: typeof left) => (await at.first().locator(".bubble").boundingBox())!;
+  const [l, r] = [await x(left), await x(right)];
+  expect(l.x).toBeLessThan(r.x);
+  expect(l.x + l.width).toBeLessThan(r.x + r.width);
+
+  await log.getByRole("group", { name: "Who said this?" }).getByRole("button", { name: "Interviewer" }).click();
+  await expect(left).toContainText(["How do you hand over a busy ward?", "Good.", "And after that?"]);
+  await page.getByRole("button", { name: "Swap sides" }).click();
+  await expect(right).toContainText(["How do you hand over a busy ward?", "Good."]);
+  await page.getByRole("button", { name: "Swap sides" }).click();
+  // Two voices that were one person all along.
+  line!.send(
+    JSON.stringify({ message_type: "speakers_merged", from_speaker_id: "speaker_1", to_speaker_id: "speaker_2" }),
+  );
+  say(["speaker_2", "Then I ask what worries them."]);
+  await expect(right).toContainText(["I go bed by bed.", "Then I ask what worries them."]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("a call on speaker carries on when voices cannot be told apart", async ({ page }, info) => {
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    if (ws.url().includes("diarize")) return void ws.close();
+    tell(ws, "session_started");
+    let once = false;
+    ws.onMessage(() => {
+      if (!once) tell(ws, "committed_transcript", "Thanks for joining us today.");
+      once = true;
+    });
+  });
+  await onSpeaker(page, info.project.name);
+  await expect(page.getByRole("log")).toContainText("Thanks for joining us today.", { timeout: 25_000 });
+  await expect(page.getByRole("heading", { name: "Which voice is yours?" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "Who said this?" })).toBeHidden();
+});
+
+test("a screenshot is asked for once, then sent with one press, or taken as a photo", async ({ page }, info) => {
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+  });
+  const phone = info.project.name === "phone";
+  await page.addInitScript((noScreen) => {
+    const asked: unknown[] = [];
+    Object.assign(window, { asked });
+    // A made-up screen, larger than what is sent. A phone's browser has no such thing.
+    MediaDevices.prototype.getDisplayMedia = noScreen
+      ? (undefined as never)
+      : async (o) => {
+          asked.push(o);
+          const c = document.createElement("canvas");
+          c.width = 2560;
+          c.height = 1440;
+          const g = c.getContext("2d")!;
+          setInterval(() => ((g.fillStyle = "#fff"), g.fillRect(0, 0, 2560, 1440)), 50);
+          return c.captureStream(10);
+        };
+  }, phone);
+  const sent: { picture?: { type: string; data: string } }[] = [];
+  page.on("request", (q) => {
+    if (q.url().endsWith("/help")) sent.push(q.postDataJSON() as (typeof sent)[0]);
+  });
+  await onSpeaker(page, info.project.name);
+  await page.getByRole("button", { name: "Skip, the call has started" }).click({ timeout: 25_000 });
+  const press = page.getByRole("button", { name: "Screenshot", exact: true });
+  await press.click();
+  const chooser = async () => {
+    const waiting = page.waitForEvent("filechooser");
+    await page.getByLabel("Choose a picture").click();
+    await (await waiting).setFiles("public/opening/exercise.jpg");
+  };
+  if (phone) {
+    await expect(page.getByLabel("Take a photo")).toBeAttached();
+    await chooser();
+  }
+  // This test has no AI, so nothing can look at it. The picture is still there to send again.
+  const log = page.getByRole("log");
+  await expect(log.getByText("Not read")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be read just now" })).toBeVisible();
+  await log.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]!.picture).toEqual(sent[0]!.picture);
+  expect(sent[0]!.picture!.type).toBe("image/jpeg");
+  expect(sent[0]!.picture!.data).toMatch(/^\/9j\//);
+  if (phone) return;
+  await expect(page.getByText(/^Screenshots show the/)).toBeVisible();
+  await press.click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked.length)).toBe(1);
+  const width = await page.evaluate(async (d) => {
+    const i = new Image();
+    i.src = `data:image/jpeg;base64,${d}`;
+    await i.decode();
+    return i.width;
+  }, sent[2]!.picture!.data);
+  expect(width).toBe(1920);
+});

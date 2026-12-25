@@ -42,6 +42,7 @@ const CLOSED: Record<
   >,
   string
 > = {
+  screenshots: "Screenshots are paused for now. You can still type the question.",
   practice: "New practices are paused for now. Your old ones are still here to read.",
   live: "Live calls are paused for now. Your old remarks are still here to read.",
   cues: "New cue cards are paused for now. The ones you saved are still here.",

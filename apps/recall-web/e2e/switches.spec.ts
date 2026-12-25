@@ -125,3 +125,25 @@ test("with video backgrounds off, people record with their own room and are offe
     await backdrops(true);
   }
 });
+
+test("with screenshots off, the call has no button for them", async ({ page, request }) => {
+  const set = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.screenshots = on;
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  await request.get("http://localhost:3118/as?email=cara@example.com");
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await expect(page).toHaveURL(/\/home/);
+  await set(false);
+  try {
+    await page.goto("/live");
+    await page.getByRole("button", { name: "Try a sample call" }).click();
+    await page.getByRole("button", { name: "Play the sample call" }).click();
+    await expect(page.getByRole("button", { name: "Help me now" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Screenshot" })).toBeHidden();
+  } finally {
+    await set(true);
+  }
+});

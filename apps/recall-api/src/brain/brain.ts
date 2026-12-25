@@ -6,6 +6,7 @@ import type {
   CueCard,
   Feedback,
   ItemKind,
+  Picture,
   Remarks,
   Writer,
 } from "@dosinex/recall";
@@ -49,7 +50,15 @@ export type FeedbackInput = {
 export type FeedbackResult = Feedback & { followUp: string | null; followUpSay: string };
 
 type OnCall = { kind: CallKind; title: string; company: string; about: string };
-export type HelpAsk = OnCall & { items: KnownItem[]; lines: CallLine[]; asked: boolean };
+export type HelpAsk = OnCall & {
+  items: KnownItem[];
+  lines: CallLine[];
+  asked: boolean;
+  /** Something on the screen to answer. */
+  picture?: Picture;
+  /** The made-up call, whose exercise is known without looking. */
+  sample?: boolean;
+};
 export type RemarksAsk = OnCall & { lines: CallLine[]; items: KnownItem[] };
 
 export interface Brain {

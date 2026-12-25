@@ -31,8 +31,39 @@ export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
   },
   { after: 900, who: "them", text: "Have you ever managed a budget for a large team?" },
   { after: 3500, who: "me", text: "Not yet. The closest I have come is planning the hours for a team of three." },
+  {
+    after: 900,
+    who: "them",
+    text: "Last one. I have put a short exercise on the screen. Take a moment, then talk me through it.",
+  },
+  {
+    after: 12_000,
+    who: "me",
+    text: "I would count every letter first, then go through the text again and stop at the first one I counted once.",
+  },
   { after: 900, who: "them", text: "Great, that is everything from me. Thank you for your time." },
 ];
+
+/** The line of the sample call that shows an exercise, and the answer to that exercise when no AI can look at it. */
+export const SAMPLE_EXERCISE = SAMPLE_CALL.findIndex((l) => l.text.includes("on the screen"));
+export const SAMPLE_ANSWER = {
+  question: "Find the first letter that appears only once",
+  points: [
+    "Count how often each letter appears",
+    "Go through the text again, in order",
+    "Return the first letter counted once",
+  ],
+  say: "I count every letter first. Then I walk through the text again and stop at the first letter with a count of one. It reads the text twice, so the time grows in step with its length.",
+  code: {
+    language: "JavaScript",
+    text: `function firstUnique(text) {
+  const seen = new Map();
+  for (const c of text) seen.set(c, (seen.get(c) ?? 0) + 1);
+  for (const c of text) if (seen.get(c) === 1) return c;
+  return null;
+}`,
+  },
+} as const;
 
 const text = (max: number) =>
   z
@@ -73,23 +104,48 @@ export type GapInput = z.infer<typeof GapInput>;
 /** Trying the help from the home page. */
 export const TryInput = z.object({ question: text(300).min(3, "Type a question") });
 
-export const HelpInput = z.object({
+/** What fits through every door on the way, after the browser has made the picture smaller. */
+export const PICTURE_MOST = 3_000_000;
+/** A screenshot, or a photo of a screen. Read once to write the answer and never stored. */
+export const Picture = z.object({
+  type: z.enum(["image/jpeg", "image/png", "image/webp"], "Use a JPG, PNG or WebP picture"),
+  data: z
+    .base64("That picture could not be read")
+    .min(100, "That picture is empty")
+    .max(PICTURE_MOST, "That picture is too large"),
+});
+export type Picture = z.infer<typeof Picture>;
+const HelpBody = z.object({
   key: Key,
   /** The person pressed the button, so there is always an answer. Otherwise only a real question gets one. */
   asked: z.boolean().default(false),
   /** The last few lines, oldest first. */
-  lines: z.array(CallLine).min(1, "Nothing was said yet").max(12),
+  lines: z.array(CallLine).max(12).default([]),
+  /** Something on the screen that needs an answer, such as an exercise. */
+  picture: Picture.optional(),
+});
+export const HelpInput = HelpBody.refine((i) => i.picture || i.lines.length, {
+  path: ["lines"],
+  message: "Nothing was said yet",
 });
 export type HelpInput = z.infer<typeof HelpInput>;
+export const HELP_BASIS = {
+  memory: "From your memory",
+  none: "Not in your memory or CV",
+  screen: "From your screenshot",
+} as const;
+export type HelpBasis = keyof typeof HELP_BASIS;
 export type CallHelp = {
   question: string;
-  basis: "memory" | "none";
+  basis: HelpBasis;
   /** The kept item it comes from. */
   item: { id: string; title: string } | null;
   /** A few words each, to glance at. */
   points: string[];
   /** One way to say it. Empty when it could not be said from the person's own facts. */
   say: string;
+  /** Only when a screenshot asked for code. */
+  code?: { language: string; text: string } | null;
 };
 export type CallMoment = CallHelp & { id: string; writtenBy: Writer; createdAt: string };
 /** One line of the reply while help is being written. `done: null` means it was not a question after all. */

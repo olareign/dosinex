@@ -17,6 +17,7 @@ import {
   MoveCallInput,
   OpenCallInput,
   type Page,
+  type Picture,
   PlanCallInput,
   type PlannedCall,
   type Practice,
@@ -63,12 +64,16 @@ const toMoment = (r: Row): CallMoment => ({
   item: r.item_id ? { id: r.item_id as string, title: r.item_title as string } : null,
   points: r.points as string[],
   say: r.say as string,
+  ...(r.code ? { code: r.code as NonNullable<CallMoment["code"]> } : {}),
   writtenBy: r.written_by as CallMoment["writtenBy"],
   createdAt: iso(r.created_at),
 });
 /** The sample asks three questions; a few more can be typed. */
 const SAMPLE_HELP = 8;
 const ahead = (r: Row) => r.planned_for !== null && r.started_at === null;
+/** The first bytes say what a file really is, whatever it was called. */
+const SIGNS = { "image/jpeg": /^\/9j\//, "image/png": /^iVBORw0KGgo/, "image/webp": /^UklGR.{8}XRUJQ/ } as const;
+const isPicture = (p: Picture) => SIGNS[p.type].test(p.data.slice(0, 40));
 const notYet = () => new ApiProblem(409, "NOT_STARTED", "Start this call first.");
 /** A story counts only while the person still keeps it. */
 const ready = (r: Row, kept: Map<string, string>): LikelyQuestion[] =>
@@ -400,6 +405,8 @@ export class CallsService {
     onPart?: (part: Partial<CallHelp>) => void,
   ): Promise<CallMoment | null> {
     const input = read(HelpInput, body);
+    if (input.picture && !isPicture(input.picture))
+      throw new ApiProblem(400, "BAD_PICTURE", "That picture could not be read. Take it again.");
     return this.once.run(`${me.id}:${input.key}`, async () => {
       const moment = (q: Q) =>
         q.query(
@@ -413,6 +420,7 @@ export class CallsService {
         if (!had && ahead(call)) throw notYet();
         if (!had && call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
         if (!had) {
+          if (input.picture) await need(q, me, "screenshots");
           await takeHelp(q, me);
           if (call.sample ? Number(call.helped) >= SAMPLE_HELP : (await countTime(q, me, id, 0)) === 0)
             throw new ApiProblem(
@@ -438,6 +446,8 @@ export class CallsService {
             items,
             lines: input.lines,
             asked: input.asked,
+            picture: input.picture,
+            sample: call.sample as boolean,
           },
           onPart &&
             ((part) => {
@@ -446,14 +456,28 @@ export class CallsService {
             }),
         ),
       );
+      if (!result && input.picture)
+        throw by === "ai"
+          ? new ApiProblem(
+              422,
+              "NOTHING_SEEN",
+              "No question was found in that screenshot. Bring the question into view and take it again.",
+            )
+          : new ApiProblem(
+              503,
+              "NO_SIGHT",
+              "The screenshot could not be read just now. Take it again, or type the question.",
+            );
       if (!result) return null;
       // How long someone waited, and nothing about what was said.
       if (by === "ai")
-        console.info(`[help] first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`);
+        console.info(
+          `[help]${input.picture ? " screenshot," : ""} first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
+        );
       const [saved] = await this.db.as(me.id, async (q) => {
         await q.query(
-          `insert into call_moments (account_id, call_id, request_key, question, item_id, basis, points, say, written_by)
-           values ($1, $2, $3, $4, (select id from items where id = $5 and account_id = $1), $6, $7::jsonb, $8, $9)
+          `insert into call_moments (account_id, call_id, request_key, question, item_id, basis, points, say, written_by, code)
+           values ($1, $2, $3, $4, (select id from items where id = $5 and account_id = $1), $6, $7::jsonb, $8, $9, $10::jsonb)
            on conflict (account_id, request_key) do nothing`,
           [
             me.id,
@@ -465,6 +489,7 @@ export class CallsService {
             JSON.stringify(result.points),
             result.say,
             by,
+            result.code ? JSON.stringify(result.code) : null,
           ],
         );
         return moment(q);
@@ -561,8 +586,8 @@ export class CallsService {
           ).map((m) => ({
             question: m.question as string,
             itemId: m.item_id as string | null,
-            approach: m.basis === "none" ? (m.points as string[]).slice(0, 3) : [],
-            say: m.basis === "none" ? (m.say as string) : "",
+            approach: m.basis !== "memory" ? (m.points as string[]).slice(0, 3) : [],
+            say: m.basis !== "memory" ? (m.say as string) : "",
           }));
       for (const [n, one] of chosen.entries()) {
         const helped = helpedWith.find((m) => m.question.toLowerCase() === one.question.toLowerCase());

@@ -222,6 +222,7 @@ describe("limits and switches", () => {
       live: true,
       recorder: true,
       backdrops: true,
+      screenshots: true,
       cues: false,
       cvs: false,
       speaking: false,

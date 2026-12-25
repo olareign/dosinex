@@ -3,6 +3,7 @@
  * meanwhile, and what was said before it was ready is sent first. So nobody waits, and no first word is lost.
  */
 import type { ListenPass } from "@dosinex/recall";
+import { type Run, runsOf, type Word } from "./voices";
 
 /** Online listening is not on offer now, before a word was heard. The device can take over. */
 export class NotOnline extends Error {
@@ -13,12 +14,17 @@ export type Heard = {
   onOpen: () => void;
   /** The words still being worked out. */
   onText: (text: string) => void;
-  /** A finished stretch of speech. */
-  onLine: (text: string) => void;
+  /** A finished stretch of speech. `part` names it, for when its voices are known a moment later. */
+  onLine: (text: string, part?: string) => void;
+  /** Who said what in a stretch that was already told. */
+  onVoices?: (part: string, runs: Run[]) => void;
+  /** Two voices turned out to be one person. */
+  onSame?: (from: string, to: string) => void;
   /** Listening ended by itself. */
   onLost: () => void;
 };
-export type Listener = { mute: (on: boolean) => void; stop: () => Promise<void>; close: () => void };
+/** `apart`: voices are being told apart. */
+export type Listener = { apart?: boolean; mute: (on: boolean) => void; stop: () => Promise<void>; close: () => void };
 
 const MOST_TERMS = 100;
 const MOST_LETTERS = 1000;
@@ -41,7 +47,15 @@ const base64 = (piece: Int16Array): string => {
   for (const b of new Uint8Array(piece.buffer, piece.byteOffset, piece.byteLength)) s += String.fromCharCode(b);
   return btoa(s);
 };
-type Told = { message_type?: string; text?: string; error?: unknown };
+type Told = {
+  message_type?: string;
+  text?: string;
+  error?: unknown;
+  segment_index?: number;
+  words?: Word[];
+  from_speaker_id?: string;
+  to_speaker_id?: string;
+};
 /** About a minute of sound waiting for a connection. Older sound is let go. */
 const MOST_WAITING = 600;
 const TRIES = 3;
@@ -79,7 +93,13 @@ export const WHOLE_ROOM: MediaTrackConstraints = {
 };
 export const microphone = (audio = ONE_PERSON) => navigator.mediaDevices.getUserMedia({ audio });
 
-export async function listenOnline(hints: string[], heard: Heard, open = () => microphone()): Promise<Listener> {
+export async function listenOnline(
+  hints: string[],
+  heard: Heard,
+  open = () => microphone(),
+  /** Several people share this sound, so say which voice each word is in. */
+  apart = false,
+): Promise<Listener> {
   // Refused or missing: the person is told, and no other listener would do better.
   const media = await open();
   let sound = new AudioContext(NO_SPEAKER);
@@ -122,14 +142,17 @@ export async function listenOnline(hints: string[], heard: Heard, open = () => m
     waiting.push(piece);
     if (waiting.length > MOST_WAITING) waiting.shift();
   };
-  const line = (text: string) => {
+  const line = (text: string, part?: string) => {
     live = "";
     heard.onText("");
-    if (text.trim()) heard.onLine(text.trim());
+    if (text.trim()) heard.onLine(text.trim(), part);
   };
   const connect = async (address?: string): Promise<void> => {
     const at = new URL(address ?? (await pass()));
     for (const t of terms(hints)) at.searchParams.append("keyterms", t);
+    if (apart) at.searchParams.set("diarize", "true");
+    // Voices are numbered from nought again on every connection.
+    const session = crypto.randomUUID().slice(0, 8);
     const ws = new WebSocket(at);
     await new Promise<void>((ready, fail) => {
       const slow = setTimeout(() => (ws.close(), fail(new NotOnline("slow"))), 8000);
@@ -149,12 +172,17 @@ export async function listenOnline(hints: string[], heard: Heard, open = () => m
           heard.onText(live);
         } else if (m.message_type === "committed_transcript") {
           // At the end an empty reply must not wipe out words the person already saw.
-          line(ending ? m.text || live : (m.text ?? ""));
+          line(ending ? m.text || live : (m.text ?? ""), `${session}/${m.segment_index}`);
           // A stretch finished just before stopping can arrive first, so wait a moment for the last one.
           if (ending) {
             clearTimeout(settle);
             settle = setTimeout(ending, 250);
           }
+        } else if (m.message_type === "diarized_transcript") {
+          if (m.words) heard.onVoices?.(`${session}/${m.segment_index}`, runsOf(m.words, session));
+        } else if (m.message_type === "speakers_merged") {
+          if (m.from_speaker_id && m.to_speaker_id)
+            heard.onSame?.(`${session}:${m.from_speaker_id}`, `${session}:${m.to_speaker_id}`);
         } else if (m.error !== undefined) {
           console.error("[speech]", m.message_type);
           ws.close();
@@ -222,7 +250,13 @@ export async function listenOnline(hints: string[], heard: Heard, open = () => m
     await wire();
     heard.onOpen();
     guard = setInterval(() => void check(), 1000);
-    await connect(await address);
+    await connect(await address).catch((err: unknown) => {
+      // Hearing the call matters more than knowing who spoke.
+      if (!apart || over) throw err;
+      console.warn("[speech] voices cannot be told apart, listening without");
+      apart = false;
+      return connect();
+    });
   };
   let late: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -237,6 +271,7 @@ export async function listenOnline(hints: string[], heard: Heard, open = () => m
     clearTimeout(late);
   }
   return {
+    apart,
     mute(on) {
       muted = on;
       if (!on && !socket) void again();

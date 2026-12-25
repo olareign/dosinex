@@ -14,6 +14,16 @@ const shot = (page: Page, name: string, project: string) =>
     ? page.screenshot({ path: `${process.env.SHOTS}/${project}-${name}.png`, fullPage: true })
     : undefined;
 
+/** Like a video call: in the middle, at the bottom of the screen, on every size of screen. */
+const controlsAtTheBottom = async (page: Page) => {
+  const at = (await page.getByRole("toolbar", { name: "Call controls" }).boundingBox())!;
+  const main = (await page.locator("main").first().boundingBox())!;
+  const { height } = page.viewportSize()!;
+  expect(Math.abs(at.x + at.width / 2 - (main.x + main.width / 2))).toBeLessThan(12);
+  expect(at.y + at.height).toBeLessThanOrEqual(height);
+  expect(at.y + at.height).toBeGreaterThan(height - 60);
+};
+
 test("a call gives help from memory, then remarks, then a practice", async ({ page }, info) => {
   const outside: string[] = [];
   page.on("request", (r) => new URL(r.url()).hostname !== "localhost" && outside.push(r.url()));
@@ -64,6 +74,15 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByLabel("Missed something? Type the question").fill("Have you ever flown a helicopter?");
   await page.getByRole("button", { name: "Get help with it" }).click();
   await expect(help.getByText("Not in your memory or CV")).toBeVisible();
+  // One press sends the screen straight to Recall: nothing to paste, and the answer comes with its code.
+  await page.getByRole("button", { name: "Screenshot" }).click();
+  await expect(help.getByText("From your screenshot")).toBeVisible();
+  await expect(help.getByText("function firstUnique(text) {")).toBeVisible();
+  await expect(page.getByRole("log").getByAltText("Your screenshot")).toBeVisible();
+  await expect(page.getByRole("log").getByText("Answer is ready")).toBeVisible();
+  await fits(page);
+  await shot(page, "screenshot", info.project.name);
+  await controlsAtTheBottom(page);
   await page.getByRole("button", { name: "Carry on" }).click();
   await expect(page.getByText("I stopped it first").first()).toBeVisible({ timeout: 20_000 });
   // With the voice off, the words still come.
@@ -203,4 +222,51 @@ test("a refused microphone says what to do, and a call can be deleted", async ({
   await page.getByRole("button", { name: "Delete this call" }).click();
   await page.getByRole("button", { name: "Delete call", exact: true }).click();
   await expect(page.getByText("Call deleted")).toBeVisible();
+});
+
+test("the shortcuts do what the buttons do, and can be turned off", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "A phone has no keyboard");
+  await demo(page);
+  await page.goto("/live");
+  await page.getByRole("button", { name: "Try a sample call" }).click();
+  await page.getByRole("button", { name: "Play the sample call" }).click();
+  const help = page.getByRole("region", { name: "Help" });
+  await expect(page.getByRole("status").filter({ hasText: "Listening" }).first()).toBeVisible();
+  await page.keyboard.press("Alt+KeyP");
+  await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
+  await page.keyboard.press("Alt+KeyS");
+  await expect(help.getByText("From your screenshot")).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("Alt+KeyC");
+  await expect(page.getByText("Copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("function firstUnique(text) {");
+
+  await page.getByText("Keyboard shortcuts").click();
+  await page.getByRole("checkbox", { name: "Use these shortcuts" }).uncheck();
+  await page.keyboard.press("Alt+KeyP");
+  await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
+});
+
+test("the floating window has the help and the controls", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "Phones have no floating window");
+  await demo(page);
+  await page.goto("/live");
+  await page.getByRole("button", { name: "Try a sample call" }).click();
+  await page.getByRole("button", { name: "Play the sample call" }).click();
+  await page.getByRole("button", { name: "Float over other apps" }).first().click();
+  const inside = (js: string) =>
+    page.evaluate(
+      (code) =>
+        new Function("d", `return ${code}`)(
+          (window as unknown as { documentPictureInPicture: { window: Window } }).documentPictureInPicture.window
+            .document,
+        ) as string,
+      js,
+    );
+  await expect.poll(() => inside("d.querySelector('.calldock')?.innerText ?? ''")).toContain("Screenshot");
+  await inside(
+    "[...d.querySelectorAll('.calldock button')].find((b) => b.innerText.includes('Screenshot')).click() ?? ''",
+  );
+  await expect.poll(() => inside("d.body.innerText")).toContain("From your screenshot");
+  expect(await inside("String(d.documentElement.scrollWidth <= d.documentElement.clientWidth)")).toBe("true");
 });

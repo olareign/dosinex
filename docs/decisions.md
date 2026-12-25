@@ -368,3 +368,22 @@ with Google Analytics.
 | Test addresses | Every address except `recall.dosinex.com` sends `X-Robots-Tag: noindex` | Staging must not appear beside the real site |
 | Titles, descriptions, canonical address, share picture | One helper, `listed()` in `apps/recall-web/lib/site.ts`. A test fails when a listed page is missing from the sitemap | So the page, the sitemap and the link preview never disagree |
 | Google Search Console | One "Domain" property for `dosinex.com`, proved with a DNS record in Cloudflare | It covers Recall and every `name.dosinex.com` page at once |
+
+## Recall: the call as a chat, and screenshots (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Layout | The other side on the left, the person on the right, with sound rings from the corner of whoever speaks | Owner approved the mock-up |
+| Controls | Help me now, Screenshot, Pause, Float and End in one bar at the bottom centre. On a phone it takes the place of the menu while on a call | Owner: "like a real interview chat" |
+| Telling voices apart on speaker | The listening service labels voices (`diarize=true`). Whose is whose comes from one sentence said before the call, else from who asks the questions. Swap sides and "Who said this?" correct it | A label is only a number, and starts afresh on every connection |
+| Without voice labels | The call is heard as before, with no sides | Hearing the call matters more than knowing who spoke |
+| Screenshot | One press takes it and sends it. The browser asks once which screen, then the same one is used for the call. A phone takes a photo | Owner: no pasting |
+| The picture | Made smaller in the browser (1920 px, JPG), read once by Claude, never stored. A failed one waits in the page to be sent again | Same promise as for the sound |
+| Its answer | Marked "From your screenshot", with code when asked for. It never counts as a gap in someone's memory | It is not about their experience |
+| No AI | The screenshot says it could not be read. Only the sample exercise has a ready answer | A guess would be worse than nothing |
+| Shortcuts | Alt or Option with S, A, P, W, C. They go by the place of the key and can be turned off | A page hears keys only while it or its floating window is in front. Keys that work everywhere need the extension or a desktop app |
+| Over other apps | The floating window (Chrome and Edge on a computer). A page cannot leave itself out of a shared whole screen | A switch for that needs a desktop app. Open question for the owner |
+| Admin | "Screenshots on a call" in Recall's features | Everything is managed from the admin |
+
+Tested with stand-ins for the listening service and for Claude, and with Chrome really capturing another tab. Not tested: two real people on one
+speaker, a real screenshot answered by live Claude, and a real phone.

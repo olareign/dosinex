@@ -1,4 +1,11 @@
-import type { CallKind, CallLine, HelpLine, Remarks } from "@dosinex/recall";
+import {
+  type CallKind,
+  type CallLine,
+  type HelpLine,
+  PICTURE_MOST,
+  type Remarks,
+  SAMPLE_ANSWER,
+} from "@dosinex/recall";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Brain, HelpAsk } from "../brain/brain.js";
 import { ClaudeBrain, type ClaudeClient } from "../brain/claude-brain.js";
@@ -47,7 +54,11 @@ const help = async (who: Person, id: string, body: object) => {
     .filter(Boolean)
     .map((l) => JSON.parse(l) as HelpLine);
   const last = lines.at(-1);
-  return { status: res.status, done: last && "done" in last ? last.done : undefined };
+  return {
+    status: res.status,
+    done: last && "done" in last ? last.done : undefined,
+    code: last && "problem" in last ? last.problem.code : (last as { code?: string } | undefined)?.code,
+  };
 };
 
 describe("a live call", () => {
@@ -131,6 +142,66 @@ describe("a live call", () => {
     expect((await h.admin().put("/v1/admin/settings", { settings: off, version })).status).toBe(200);
     expect((await ada.post("/v1/calls", start())).body.code).toBe("PAUSED");
     expect((await ada.get("/v1/me")).body.features.live).toBe(false);
+  });
+});
+
+describe("a screenshot on a call", () => {
+  // The first bytes of a JPG, then nothing in particular.
+  const picture = { type: "image/jpeg", data: `/9j/${"A".repeat(400)}` };
+  let gina: Person;
+  beforeAll(async () => {
+    const now = (await h.admin().get("/v1/admin/settings")).body;
+    now.settings.features.live = true;
+    await h.admin().put("/v1/admin/settings", now);
+    await h.admin().post("/v1/admin/people", { email: "gina@example.com" });
+    gina = await h.signIn("gina@example.com");
+  });
+  const sampleCall = async () => (await gina.post("/v1/calls", start({ sample: true }))).body.id as string;
+
+  it("answers the sample exercise with code, once for each press, and keeps no picture", async () => {
+    const id = await sampleCall();
+    const body = { key: key(), picture };
+    const first = await help(gina, id, body);
+    expect(first.done).toMatchObject({ basis: "screen", item: null, question: SAMPLE_ANSWER.question });
+    expect(first.done?.code).toEqual(SAMPLE_ANSWER.code);
+    expect((await help(gina, id, body)).done).toEqual(first.done);
+    const { moments, marks } = (await gina.get(`/v1/calls/${id}`)).body;
+    expect(moments).toEqual([first.done]);
+    // It did not come from their own work, and it is no gap in their memory either.
+    expect(marks).toMatchObject([{ known: false }]);
+    const kept = await h.db.system((q) => q.query("select to_jsonb(m) as m from call_moments m"));
+    expect(JSON.stringify(kept)).not.toContain("AAAAAAAA");
+  });
+
+  it("says so when nothing can look at it, and refuses what is no picture", async () => {
+    const id = await open(gina);
+    expect((await help(gina, id, { picture })).code).toBe("NO_SIGHT");
+    expect((await gina.get(`/v1/calls/${id}`)).body.moments).toEqual([]);
+    for (const bad of [
+      { type: "image/png", data: picture.data },
+      { type: "image/svg+xml", data: picture.data },
+      { type: "image/jpeg", data: "" },
+      { type: "image/jpeg", data: "not base64 at all ".repeat(20) },
+      { type: "image/jpeg", data: `/9j/${"A".repeat(PICTURE_MOST)}` },
+    ])
+      expect((await help(gina, id, { picture: bad })).status, bad.type).toBe(400);
+    expect((await help(gina, id, { lines: [] })).status).toBe(400);
+    expect((await help(bola, id, { picture })).status).toBe(404);
+  });
+
+  it("can be switched off by an admin, while typed questions still work", async () => {
+    const id = await sampleCall();
+    const set = async (on: boolean) => {
+      const now = (await h.admin().get("/v1/admin/settings")).body;
+      now.settings.features.screenshots = on;
+      expect((await h.admin().put("/v1/admin/settings", now)).status).toBe(200);
+    };
+    await set(false);
+    expect((await help(gina, id, { picture })).code).toBe("PAUSED");
+    expect((await gina.get("/v1/me")).body.features.screenshots).toBe(false);
+    expect((await help(gina, id, { lines: [them(ASKED)] })).done).not.toBeNull();
+    await set(true);
+    expect((await help(gina, id, { picture })).done).not.toBeNull();
   });
 });
 
@@ -309,6 +380,35 @@ describe("Claude on a call", () => {
     expect(new Set(parts.map((p) => JSON.stringify(p))).size).toBe(parts.length);
     expect(stream.mock.calls[0]![0].system[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(meter).toHaveBeenCalledWith("help", { input: 110, output: 5 });
+  });
+  it("shows a screenshot to Claude, keeps code whole, and marks the answer as from the screen", async () => {
+    const code = "def first(t):\n    return next((c for c in t if t.count(c) == 1), None)";
+    const parsed_output = {
+      question: "Find the first letter that appears once",
+      itemId: "",
+      points: ["Count each letter", "When I worked at Acme I did this"],
+      say: "I would count each letter first.",
+      language: "Python",
+      code: `${code}\n`,
+    };
+    const parse = vi.fn(async (_: { messages: { content: { type: string }[] }[] }) => ({
+      stop_reason: "end_turn",
+      parsed_output,
+    }));
+    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const picture = { type: "image/png" as const, data: "iVBORw0KGgo" };
+    expect(await b.help({ ...ask, picture })).toEqual({
+      question: parsed_output.question,
+      basis: "screen",
+      item: null,
+      points: ["Count each letter"],
+      say: parsed_output.say,
+      code: { language: "Python", text: code },
+    });
+    expect(parse.mock.calls[0]![0].messages[0]!.content[0]).toEqual({
+      type: "image",
+      source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo" },
+    });
   });
   it("answers null when nothing was asked", async () => {
     const parsed_output = { question: "", itemId: "", points: [], say: "" };

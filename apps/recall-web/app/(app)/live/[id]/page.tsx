@@ -10,6 +10,13 @@ export const unstable_dynamicStaleTime = 0;
 
 export default async function LiveCallPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { voice } = await requirePerson();
-  return <LiveCall key={id} first={await load<Call>(`/v1/calls/${encodeURIComponent(id)}`)} voice={voice} />;
+  const { voice, features } = await requirePerson();
+  return (
+    <LiveCall
+      key={id}
+      first={await load<Call>(`/v1/calls/${encodeURIComponent(id)}`)}
+      voice={voice}
+      shots={features.screenshots}
+    />
+  );
 }

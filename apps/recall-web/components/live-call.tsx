@@ -1,62 +1,67 @@
 "use client";
 
 import {
-  BASIS_LABEL,
   type Call,
   type CallHelp,
-  type CallLine,
   type CallMoment,
+  HELP_BASIS,
   mayBeQuestion,
+  type Picture,
+  SAMPLE_CALL,
+  SAMPLE_EXERCISE,
   sayTime,
-  type Speaker,
 } from "@dosinex/recall";
-import {
-  AppWindow,
-  CircleHelp,
-  Mic,
-  Monitor,
-  Pause,
-  Play,
-  Radio,
-  SendHorizontal,
-  Square,
-  UserRound,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { AppWindow, Copy, Mic, Monitor, Play, Radio, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { beatCall, endCall } from "@/lib/actions";
 import { canHearTabs, forget, type Hear, useCallListener } from "@/lib/call";
+import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
+import { canSee, type Snap, snapFile, useScreen } from "@/lib/shot";
+import type { HeardLine } from "@/lib/voices";
 import { clock } from "@/lib/words";
+import { CallChat, type Shot, VoiceCheck } from "./call-chat";
+import { Dock, Keys, PictureSheet } from "./call-dock";
 import { useFeedback } from "./feedback";
 import { PlannedView } from "./planned";
 import { Remarks } from "./remarks";
 import { Spinner, useJob } from "./ui";
 
-const saidBy = (interview: boolean): Record<Speaker, string> => ({
-  them: interview ? "Interviewer" : "Other side",
-  me: "You",
-  room: "Heard in the room",
-});
 /** Listening already waits until they have finished. This only joins lines that arrive together. */
 const SETTLE = 300;
 const BEAT = 30_000;
 
-export function LiveCall({ first, voice }: { first: Call; voice: boolean }) {
+/** The exercise in the made-up call. */
+const EXERCISE = "/opening/exercise.jpg";
+/** A person who closes the browser's own question about sharing has not run into a problem. */
+const refused = (err: unknown) =>
+  err instanceof Error && ["NotAllowedError", "AbortError", "InvalidStateError"].includes(err.name);
+
+export function LiveCall({ first, voice, shots }: { first: Call; voice: boolean; shots: boolean }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
   if (call.plannedFor && first.plannedFor) return <PlannedView call={first} started={setCall} />;
-  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} ended={setCall} />;
+  return call.ended ? <Remarks call={call} /> : <OnCall call={call} voice={voice} see={shots} ended={setCall} />;
 }
 
-function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c: Call) => void }) {
+function OnCall({
+  call,
+  voice,
+  see,
+  ended,
+}: {
+  call: Call;
+  voice: boolean;
+  /** Screenshots are on offer. */
+  see: boolean;
+  ended: (c: Call) => void;
+}) {
   const { sample } = call;
   const router = useRouter();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const [moments, setMoments] = useState<CallMoment[]>(call.moments);
   /** Help that is being written right now. */
   const [writing, setWriting] = useState<Partial<CallHelp> | null>(null);
@@ -66,34 +71,59 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
   const going = useRef(false);
   const again = useRef<{ asked: boolean } | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const said = useRef<CallLine[]>([]);
+  const said = useRef<HeardLine[]>([]);
   const helpRef = useRef<(asked: boolean) => void>(() => undefined);
+  const [shots, setShots] = useState<Shot[]>([]);
+  /** Screenshots waiting to be sent, or to be sent again. They live only here. */
+  const pictures = useRef(new Map<string, Picture>());
+  const queue = useRef<string[]>([]);
+  const [helped, setHelped] = useState<ReadonlySet<number>>(new Set());
 
   const help = useCallback(
     async (asked: boolean) => {
       clearTimeout(settle.current);
-      const lines = said.current.slice(-10);
-      if (!lines.length) return;
-      // One at a time. A question asked meanwhile is next.
+      // One at a time. What comes meanwhile is next, screenshots first.
       if (going.current) {
-        again.current = { asked: asked || !!again.current?.asked };
+        if (asked || !queue.current.length) again.current = { asked: asked || !!again.current?.asked };
         return;
       }
+      const shot = queue.current.shift();
+      const picture = shot && pictures.current.get(shot);
+      const lines = said.current.slice(-10).map(({ who, text }) => ({ who, text }));
+      if (!lines.length && !picture) return;
+      const about = said.current.findLast((l) => l.who !== "me")?.id;
+      const mark = (state: Shot["state"]) => setShots((all) => all.map((s) => (s.id === shot ? { ...s, state } : s)));
       going.current = true;
       setFailed("");
-      if (asked) setWriting({});
-      const r = await helpLive(call.id, { key: crypto.randomUUID(), asked, lines }, (part) => setWriting(part));
+      if (asked || picture) setWriting({});
+      if (picture) mark("reading");
+      const r = await helpLive(
+        call.id,
+        { key: crypto.randomUUID(), asked, lines, ...(picture && { picture }) },
+        (part) => setWriting(part),
+      );
       going.current = false;
       setWriting(null);
       if (r.ok) {
         const made = r.data;
         if (made) setMoments((m) => [...m, made]);
+        if (picture) {
+          pictures.current.delete(shot!);
+          mark("ready");
+        } else if (made && about !== undefined) setHelped((h) => new Set(h).add(about));
         else if (asked) setFailed("Nothing was asked yet. Press it again after a question.");
       } else if (r.code === "SIGN_IN") return router.push("/sign-in?ended=1");
-      else setFailed(r.message);
+      else {
+        if (picture) mark("failed");
+        setFailed(r.message);
+      }
       const next = again.current;
       again.current = null;
-      if (next) helpRef.current(next.asked);
+      if (queue.current.length || next) {
+        // A question that waited behind a screenshot still gets its turn.
+        if (queue.current.length && next) again.current = next;
+        helpRef.current(next?.asked ?? false);
+      }
     },
     [call.id, router],
   );
@@ -103,24 +133,77 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
   useEffect(() => () => clearTimeout(settle.current), []);
 
   const [hints] = useState(call.hints);
-  const asking = useRef(false);
-  const onLine = useCallback((line: CallLine, all: CallLine[]) => {
+  const asking = useRef<number[]>([]);
+  const onLine = useCallback((line: HeardLine, all: HeardLine[]) => {
     said.current = all;
     if (line.who === "me") return;
-    asking.current ||= mayBeQuestion(line.text);
-    if (!asking.current) return;
+    if (mayBeQuestion(line.text)) asking.current.push(line.id);
+    if (!asking.current.length) return;
     clearTimeout(settle.current);
     settle.current = setTimeout(() => {
-      asking.current = false;
-      helpRef.current(false);
+      const ids = asking.current;
+      asking.current = [];
+      // By now it may be known that the person asked it themselves.
+      if (said.current.some((l) => ids.includes(l.id) && l.who !== "me")) helpRef.current(false);
     }, SETTLE);
   }, []);
-  const ear = useCallListener(call.id, hints, voice, onLine);
+  const screen = useScreen();
+  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
 
   const on = ear.state === "on" || ear.state === "paused";
+  const [sheet, setSheet] = useState(false);
+  const { seconds } = ear;
+  const send = (snap: Snap) => {
+    const id = crypto.randomUUID();
+    pictures.current.set(id, snap.picture);
+    queue.current.push(id);
+    setShots((all) => [
+      ...all,
+      { id, thumb: snap.thumb, after: said.current.at(-1)?.id ?? 0, at: seconds, state: "reading" },
+    ]);
+    void help(false);
+  };
+  const taking = useRef(false);
+  /** Takes the picture and sends it, in one press. */
+  const shoot = async (from?: File) => {
+    if (!see || taking.current) return;
+    if (!from && !sample && !canSee()) return setSheet(true);
+    setSheet(false);
+    taking.current = true;
+    try {
+      send(
+        from
+          ? await snapFile(from)
+          : sample
+            ? await fetch(EXERCISE)
+                .then((r) => r.blob())
+                .then(snapFile)
+            : await screen.snap(),
+      );
+    } catch (err) {
+      if (refused(err))
+        setFailed("No screen was shared, so there is no screenshot. Click the Screenshot button and pick one.");
+      else {
+        console.error("[screenshot]", err instanceof Error ? `${err.name}: ${err.message}` : "unknown");
+        setFailed(
+          from
+            ? "That picture could not be opened. Try another one."
+            : "The screenshot could not be taken. Press Screenshot again and pick the screen once more.",
+        );
+        if (!from) screen.close();
+      }
+    } finally {
+      taking.current = false;
+    }
+  };
+  const resend = (id: string) => {
+    if (!pictures.current.has(id)) return;
+    queue.current.push(id);
+    void help(false);
+  };
   const float = useFloat();
   /** Live time left on the pass, once the server has said so. */
   const [left, setLeft] = useState<number | null>(null);
@@ -150,6 +233,7 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
       if (!yes) return;
     }
     ear.stop();
+    screen.close();
     float.close();
     run(
       () => endCall(call.id, { seconds: ear.seconds, lines: ear.lines.slice(-3000) }),
@@ -174,7 +258,38 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
 
   const shown = writing ?? moments.at(-1);
   const earlier = writing ? moments : moments.slice(0, -1);
-  const now = <HelpCard help={shown} writing={writing !== null} listening={on} />;
+  const copy = async (what: string) => {
+    // Only the window in front may use the clipboard.
+    const from = float.at?.document.hasFocus() ? float.at : window;
+    await from.navigator.clipboard.writeText(what).then(
+      () => toast("Copied"),
+      () => toast("It could not be copied. Select it and copy it yourself.", true),
+    );
+  };
+  const now = <HelpCard help={shown} writing={writing !== null} listening={on} copy={(c) => void copy(c)} />;
+  const [keys] = useKeysWanted();
+  const press = (key: CallKey) => {
+    if (key === "shot") void shoot();
+    else if (key === "help") void help(true);
+    else if (key === "pause") ear.pause(ear.state === "on");
+    else if (key === "float") void (float.can && float.toggle());
+    else if (shown?.points) void copy(shown.code?.text ?? [...shown.points, shown.say].filter(Boolean).join("\n"));
+  };
+  useCallKeys(on && keys, float.at, press);
+  const dock = {
+    on,
+    paused: ear.state === "paused",
+    ending,
+    shots: see,
+    voice: sample ? { off: ear.quiet, toggle: () => ear.hushed(!ear.quiet) } : undefined,
+    help: () => void help(true),
+    shot: () => void shoot(),
+    pause: () => ear.pause(ear.state === "on"),
+  };
+  const other = sample || call.kind === "interview" ? "Interviewer" : "Other side";
+  const last = ear.lines.at(-1);
+  // The made-up interviewer has just put an exercise on the screen.
+  const exercise = sample && see && !shots.length && last?.text === SAMPLE_CALL[SAMPLE_EXERCISE]?.text;
   return (
     <div className="stack">
       <div className="callbar">
@@ -192,41 +307,6 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
                   ? `Paused, ${clock(ear.seconds)}`
                   : "Not listening"}
           </p>
-        </div>
-        <div className="btns">
-          {on && (
-            <button type="button" className="btn primary" onClick={() => void help(true)}>
-              <CircleHelp size={18} aria-hidden /> Help me now
-            </button>
-          )}
-          {on && (
-            <button type="button" className="btn" onClick={() => ear.pause(ear.state === "on")}>
-              {ear.state === "on" ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
-              {ear.state === "on" ? "Pause" : "Carry on"}
-            </button>
-          )}
-          {on && sample && (
-            <button
-              type="button"
-              className="btn icon"
-              aria-pressed={ear.quiet}
-              aria-label="Turn the interviewer’s voice off"
-              title={ear.quiet ? "Turn the voice on" : "Turn the voice off"}
-              onClick={() => ear.hushed(!ear.quiet)}
-            >
-              {ear.quiet ? <VolumeX size={18} aria-hidden /> : <Volume2 size={18} aria-hidden />}
-            </button>
-          )}
-          {on && float.can && (
-            <button type="button" className="btn" aria-pressed={float.at !== null} onClick={() => void float.toggle()}>
-              <AppWindow size={17} aria-hidden /> {float.at ? "Close small window" : "Small window"}
-            </button>
-          )}
-          {(on || ear.lines.length > 0) && (
-            <button type="button" className="btn endb" disabled={ending} onClick={() => void end()}>
-              {ending ? <Spinner /> : <Square size={15} aria-hidden />} {ending ? "Writing your remarks" : "End"}
-            </button>
-          )}
         </div>
       </div>
       {(failed || ear.problem) && (
@@ -252,18 +332,32 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
       {float.at &&
         createPortal(
           <main className="floaty">
+            {last && (
+              <p className="lastsaid wrap">
+                <b>{last.who === "me" ? "You" : last.who === "them" ? other : "Heard"}</b> {last.text}
+              </p>
+            )}
+            {failed && (
+              <p className="note warnn" role="alert">
+                {failed}
+              </p>
+            )}
             {now}
-            <button type="button" className="btn primary" onClick={() => void help(true)}>
-              <CircleHelp size={18} aria-hidden /> Help me now
-            </button>
+            <Dock {...dock} voice={undefined} />
           </main>,
           float.at.document.body,
         )}
       <div className="oncall">
         <div className="stack">
-          {on || shown ? now : <Ways voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} />}
+          {ear.checking ? (
+            <VoiceCheck again={ear.checking === "again"} skip={ear.checked} />
+          ) : on || shown ? (
+            now
+          ) : (
+            <Ways see={see} voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} />
+          )}
           {shown && !on && !ending && (
-            <Ways voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} again />
+            <Ways see={see} voice={voice} sample={sample} busy={ear.state === "starting"} start={ear.start} again />
           )}
           {earlier.length > 0 && (
             <section className="card" aria-labelledby="earlier">
@@ -282,13 +376,49 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
               </ul>
             </section>
           )}
+          {on && float.can && !float.at && (
+            <section className="card floathint">
+              <AppWindow size={22} aria-hidden />
+              <div>
+                <h2>Keep Recall over your other apps</h2>
+                <p className="mut">
+                  A small window with your help and these controls stays on top of the call. If you share your whole
+                  screen, others can see it.
+                </p>
+              </div>
+              <button type="button" className="btn" onClick={() => void float.toggle()}>
+                Float over other apps
+              </button>
+            </section>
+          )}
+          {on && see && !sample && canSee() && (
+            <p className="mut small looks">
+              {screen.what
+                ? `Screenshots show ${screen.what}. Only when you press it, and the picture is not kept.`
+                : "The first screenshot asks which tab, window or screen to look at. After that, one press is enough."}{" "}
+              {screen.what && (
+                <button type="button" onClick={() => void screen.choose().catch(() => undefined)}>
+                  Look at another one
+                </button>
+              )}
+            </p>
+          )}
+          {on && <Keys />}
         </div>
         <aside className="card chat" aria-label="What was said">
-          <header>
-            <h2>What was said</h2>
-            <p className="mut small">Used for your help and remarks. Not kept after the call.</p>
-          </header>
-          <Talk lines={ear.lines} now={ear.now} names={saidBy(sample || call.kind === "interview")} />
+          <CallChat
+            lines={ear.lines}
+            now={ear.now}
+            shots={shots}
+            helped={helped}
+            other={other}
+            apart={ear.apart}
+            listening={ear.state === "on"}
+            hint={exercise ? "Press Screenshot, and Recall reads the exercise for you" : undefined}
+            onSwap={ear.swap}
+            onSay={ear.say}
+            onAgain={resend}
+          />
           {on && (
             <form
               className="compose"
@@ -317,59 +447,17 @@ function OnCall({ call, voice, ended }: { call: Call; voice: boolean; ended: (c:
               </span>
             </form>
           )}
+          <p className="mut small kept">Used for your help and remarks. Not kept after the call.</p>
         </aside>
       </div>
-    </div>
-  );
-}
-
-type Turn = { who: Speaker; said: { text: string; live: boolean }[] };
-/** The call as a conversation: one group of bubbles for each time someone speaks. */
-function Talk({
-  lines,
-  now,
-  names,
-}: {
-  lines: CallLine[];
-  now: Partial<Record<Speaker, string>>;
-  names: Record<Speaker, string>;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const live = (["them", "room", "me"] as const)
-    .filter((w) => now[w])
-    .map((who) => ({ who, text: now[who]!, live: true }));
-  const all = [...lines.slice(-40).map((l) => ({ ...l, live: false })), ...live];
-  const turns: Turn[] = [];
-  for (const { who, ...said } of all) {
-    const last = turns.at(-1);
-    if (last?.who === who) last.said.push(said);
-    else turns.push({ who, said: [said] });
-  }
-  const size = all.reduce((n, l) => n + l.text.length, 0);
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [size]);
-  return (
-    <div className="chatlog" ref={box} role="log" aria-label="What was said" tabIndex={0}>
-      {turns.length ? (
-        turns.map((t, i) => (
-          <div key={i} className={`turn ${t.who}`}>
-            <span className={`face ${t.said.at(-1)!.live ? "talking" : ""}`} aria-hidden>
-              {t.who === "me" ? <Mic size={16} /> : t.who === "them" ? <UserRound size={17} /> : <Radio size={16} />}
-            </span>
-            <div>
-              <p className="name">{names[t.who]}</p>
-              {t.said.map((s, k) => (
-                <p key={k} className={`bubble wrap ${s.live ? "live" : ""}`}>
-                  {s.text}
-                </p>
-              ))}
-            </div>
-          </div>
-        ))
-      ) : (
-        <p className="mut nothing">The words show up here as people talk.</p>
+      {(on || ear.lines.length > 0) && (
+        <Dock
+          {...dock}
+          float={float.can ? { open: float.at !== null, toggle: () => void float.toggle() } : undefined}
+          end={() => void end()}
+        />
       )}
+      <PictureSheet open={sheet} close={() => setSheet(false)} chosen={(f) => void shoot(f)} />
     </div>
   );
 }
@@ -381,19 +469,39 @@ const Points = ({ help }: { help: Partial<CallHelp> }) => (
         <li key={p}>{p}</li>
       ))}
     </ul>
+    {help.code && <Code code={help.code} />}
     {help.say && <p className="mut wrap">{help.say}</p>}
   </div>
 );
+
+const Code = ({ code, copy }: { code: NonNullable<CallHelp["code"]>; copy?: (code: string) => void }) => (
+  <div className="code arrive">
+    <pre tabIndex={0} aria-label="Code">
+      <code>{code.text}</code>
+    </pre>
+    <div>
+      <span className="mut small">{code.language}</span>
+      {copy && (
+        <button type="button" className="btn" onClick={() => copy(code.text)}>
+          <Copy size={16} aria-hidden /> Copy code
+        </button>
+      )}
+    </div>
+  </div>
+);
+const CHIP = { memory: "okc", none: "warnc", screen: "seenc" } as const;
 
 /** What to glance at: large words first, then one way to say it. */
 function HelpCard({
   help,
   writing,
   listening,
+  copy,
 }: {
   help: Partial<CallHelp> | undefined;
   writing: boolean;
   listening: boolean;
+  copy: (what: string) => void;
 }) {
   if (!help)
     return (
@@ -417,12 +525,12 @@ function HelpCard({
       <p className="asked wrap">{help.question || "Working out what was asked"}</p>
       {help.basis && (
         <p>
-          <span className={`chip ${help.basis === "memory" ? "okc" : "warnc"}`}>{BASIS_LABEL[help.basis]}</span>
+          <span className={`chip ${CHIP[help.basis]}`}>{HELP_BASIS[help.basis]}</span>
           {help.item && <span className="mut small"> {help.item.title}</span>}
         </p>
       )}
       {help.points ? (
-        <ul className={`glance ${help.basis === "none" ? "long" : ""}`}>
+        <ul className={`glance ${help.basis === "none" ? "long" : help.basis === "screen" ? "numbered" : ""}`}>
           {help.points.map((p) => (
             <li key={p} className="arrive">
               {p}
@@ -432,9 +540,10 @@ function HelpCard({
       ) : (
         soon(3)
       )}
+      {help.code && <Code code={help.code} copy={copy} />}
       {help.say ? (
         <div className="better arrive">
-          <p className="mut small">One way to say it</p>
+          <p className="mut small">{help.code ? "One way to explain it" : "One way to say it"}</p>
           <p className="wrap">{help.say}</p>
         </div>
       ) : (
@@ -451,7 +560,9 @@ function Ways({
   busy,
   start,
   again,
+  see,
 }: {
+  see: boolean;
   voice: boolean;
   sample: boolean;
   busy: boolean;
@@ -504,7 +615,8 @@ function Ways({
             <h3>The call is in an app on this computer</h3>
             <p className="mut">
               Zoom, Teams or any other app, with headphones too. Pick “Entire screen” and switch on “Also share system
-              audio”. Recall uses only the sound.
+              audio”.{" "}
+              {see ? "Recall looks at the screen only when you press Screenshot." : "Recall uses only the sound."}
             </p>
             <button type="button" className="btn" disabled={busy} onClick={() => void start("computer")}>
               Choose the screen
@@ -539,7 +651,10 @@ function Ways({
 type PipWindow = Window & {
   documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> };
 };
-/** A small window that stays above other apps, in browsers that have one. Anyone who sees the screen sees it too. */
+/**
+ * A small window that stays above other apps, in browsers that have one. Nothing hides it: anyone who sees the whole
+ * screen sees it too.
+ */
 function useFloat() {
   const [at, setAt] = useState<Window | null>(null);
   const can = useSyncExternalStore(
@@ -556,7 +671,7 @@ function useFloat() {
   useEffect(() => close, [close]);
   const toggle = async () => {
     if (open.current) return close();
-    const w = await (window as PipWindow).documentPictureInPicture!.requestWindow({ width: 420, height: 460 });
+    const w = await (window as PipWindow).documentPictureInPicture!.requestWindow({ width: 420, height: 560 });
     const from = document.documentElement;
     w.document.documentElement.className = from.className;
     w.document.documentElement.dataset.theme = from.dataset.theme;

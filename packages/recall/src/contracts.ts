@@ -340,6 +340,8 @@ export type Me = {
     recorder: boolean;
     /** Changing what is behind the person in a video. */
     backdrops: boolean;
+    /** Sending a picture of the screen during a call. */
+    screenshots: boolean;
     extension: boolean;
     connect: boolean;
     /** The invitation to get the app. */

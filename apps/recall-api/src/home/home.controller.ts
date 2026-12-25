@@ -52,6 +52,7 @@ export class HomeController {
         speaking: features.speaking,
         recorder: features.recorder,
         backdrops: features.backdrops,
+        screenshots: features.screenshots,
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
         connect,

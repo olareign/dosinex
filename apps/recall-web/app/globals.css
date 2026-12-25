@@ -12,6 +12,8 @@
   --soft: #ece7ff;
   --softink: #4a24d8;
   --hl: #e6dfff;
+  --them: #1f55c4;
+  --themsoft: #e3ecff;
   --ok: #157a45;
   --oksoft: #e8f8ef;
   --warn: #8a5410;
@@ -38,6 +40,8 @@
   --soft: #2f2a66;
   --softink: #ddd4ff;
   --hl: #3a3478;
+  --them: #8fb6ff;
+  --themsoft: #1f3158;
   --ok: #6ee7a0;
   --oksoft: #12331f;
   --warn: #fcd34d;
@@ -327,6 +331,10 @@ textarea.input {
 .chip.warnc {
   background: var(--warnsoft);
   color: var(--warn);
+}
+.chip.seenc {
+  background: var(--themsoft);
+  color: var(--them);
 }
 .chip.plain {
   background: var(--sunk);
@@ -1972,90 +1980,505 @@ select.input {
   padding: 0;
   overflow: hidden;
 }
-.chat > header {
-  padding: 18px 20px 14px;
+.chat .kept {
+  padding: 0 20px 14px;
+}
+/* Who is on which side. */
+.sides {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--line);
 }
-.chatlog {
-  flex: 1;
+.sides > div:not(.bars) {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 180px;
-  max-height: 420px;
-  padding: 18px 20px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--sunk);
-}
-.chatlog:focus-visible {
-  outline-offset: -3px;
-}
-.chatlog .nothing {
-  margin: auto;
-}
-.turn {
-  display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 10px;
-  max-width: min(92%, 560px);
-}
-.turn > div {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
+  flex: 1 1 0;
   min-width: 0;
 }
-.turn.me {
-  flex-direction: row-reverse;
-  align-self: flex-end;
+.sides > .r {
+  justify-content: flex-end;
+  text-align: right;
 }
-.turn.me > div {
-  justify-items: end;
+.sides p {
+  font-weight: 500;
+  line-height: 1.35;
 }
-.turn .name {
-  padding: 0 4px;
+.sides small {
+  display: block;
   font-size: 13px;
+  font-weight: 400;
   color: var(--mut);
 }
 .face {
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--them);
+  background: var(--themsoft);
+}
+.face.me {
+  color: var(--on);
+  background: var(--ac);
+}
+.bars {
+  --c: var(--them);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+}
+.bars.tiny {
+  height: 14px;
+}
+.bars.me {
+  --c: var(--ac);
+}
+.bars i {
+  width: 3px;
+  border-radius: 3px;
+  background: var(--rule);
+}
+.bars.go i {
+  background: var(--c);
+  animation: bar 0.9s ease-in-out infinite alternate;
+}
+@keyframes bar {
+  from {
+    transform: scaleY(0.3);
+  }
+}
+/* Sound travels out from the corner of whoever is speaking, behind the words. */
+.stagebox {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sunk);
+}
+.rings {
+  --c: var(--them);
+  --step: 220px;
+  position: absolute;
+  bottom: -150px;
+  left: 0;
+  opacity: 0.45;
+  transition: opacity 0.34s;
+  pointer-events: none;
+}
+.rings.me {
+  --c: var(--ac);
+  left: auto;
+  right: 0;
+}
+.rings.on {
+  opacity: 1;
+}
+.rings i {
+  --o: calc(0.36 - 0.045 * var(--n));
+  position: absolute;
+  width: calc(var(--n) * var(--step));
+  aspect-ratio: 1;
+  border: 1.5px solid var(--c);
+  border-radius: 50%;
+  opacity: var(--o);
+  transform: translate(-50%, -50%);
+}
+.rings.on i {
+  animation: ring 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  animation-delay: calc(var(--n) * 0.16s);
+}
+@keyframes ring {
+  0%,
+  100% {
+    opacity: calc(var(--o) * 0.7);
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  35% {
+    opacity: calc(var(--o) * 2.6);
+  }
+}
+.chatlog {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 240px;
+  max-height: 420px;
+  padding: 8px 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chatlog:focus-visible {
+  outline-offset: -3px;
+}
+.chatlog .nothing {
+  margin: auto;
+  text-align: center;
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.turn.first {
+  margin-top: 12px;
+}
+.turn.me {
+  align-items: flex-end;
+}
+/* On a small pill of its own, so the rings never cross the words. */
+.turn .name {
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 13px;
+  color: var(--mut);
+  background: var(--sunk);
+}
+.bubble {
+  max-width: min(84%, 560px);
+  padding: 11px 16px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--card);
+  box-shadow:
+    0 1px 2px rgb(48 30 130 / 10%),
+    0 6px 18px rgb(48 30 130 / 7%);
+  transform-origin: 0 100%;
+  animation: pop 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.turn.me .bubble {
+  border-radius: 20px 20px 6px;
+  color: var(--on);
+  background: var(--ac);
+  transform-origin: 100% 100%;
+}
+/* Nobody can tell whose words these are, so they take neither side. */
+.turn.room {
+  align-items: center;
+}
+.turn.room .bubble {
+  border: 1.5px dashed var(--rule);
+  border-radius: 20px;
+  box-shadow: none;
+  transform-origin: 50% 100%;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+}
+.bubble .word {
+  animation: word 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes word {
+  from {
+    opacity: 0.12;
+  }
+}
+.turn.me .bubble.shot {
+  display: grid;
+  gap: 4px;
+  width: min(300px, 84%);
+  padding: 6px;
+}
+.shot img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border-radius: 14px;
+  object-fit: cover;
+  object-position: top;
+  background: #fff;
+}
+.shot span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px;
+  font-size: 14px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--softink);
+  background: var(--soft);
+  animation: pop 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.pill.okc {
+  color: var(--ok);
+  background: var(--oksoft);
+}
+.pill.badc {
+  color: var(--bad);
+  background: var(--badsoft);
+}
+.pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.chatlog > .pill {
+  align-self: center;
+  margin-top: 10px;
+  text-align: center;
+}
+.askwho {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(270px, 100%);
+  text-align: center;
+}
+.askwho > span {
+  grid-column: 1 / -1;
+}
+.swap,
+.looks button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--softink);
+  background: none;
+  cursor: pointer;
+}
+.swap {
+  border-top: 1px solid var(--line);
+}
+.looks {
+  padding: 0 4px;
+}
+.looks button {
+  padding: 0;
+  text-decoration: underline;
+}
+.voicecheck {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  overflow: hidden;
+}
+.voicecheck > p {
+  max-width: 44ch;
+}
+.voicecheck .say {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.rings.centred {
+  --c: var(--ac);
+  --step: 62px;
+  position: relative;
+  inset: auto;
+  display: grid;
+  place-items: center;
+  height: 250px;
+}
+.rings.centred i {
+  width: calc(80px + var(--n) * var(--step) * 0.7);
+  left: 50%;
+  top: 50%;
+}
+.rings.centred .face {
+  width: 88px;
+  height: 88px;
+}
+.floathint {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: start;
+}
+.floathint > svg {
+  margin-top: 2px;
+  color: var(--ac);
+}
+.floathint h2 {
+  font-size: 17px;
+}
+.floathint .btn {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 6px;
+}
+.keys {
+  padding-block: 8px;
+}
+.keys dl {
+  display: grid;
+  gap: 9px;
+  margin: 6px 0 14px;
+}
+.keys dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+}
+kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--mut);
+  background: var(--sunk);
+}
+.glance.numbered {
+  counter-reset: step;
+}
+.glance.numbered li {
+  counter-increment: step;
+  padding-left: 32px;
+  font-size: 18px;
+}
+.glance.numbered li::before {
+  content: counter(step) ".";
+  top: 11px;
+  width: auto;
+  height: auto;
+  color: var(--softink);
+  background: none;
+}
+.code {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.code pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: var(--r2);
+  font:
+    14px/1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  background: var(--sunk);
+}
+.code > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+/* The controls, at the bottom in the middle, as on a video call. */
+.calldock {
+  position: sticky;
+  z-index: 13;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  justify-self: center;
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 9px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: var(--dock);
+}
+.calldock button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-width: 84px;
+  padding: 2px;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--ink);
+  background: none;
+  cursor: pointer;
+}
+.calldock button > span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   color: var(--softink);
   background: var(--soft);
+  transition: background-color 0.18s;
 }
-.turn.me .face {
+.calldock button:hover > span,
+.calldock button[aria-pressed="true"] > span {
+  background: var(--hl);
+}
+.calldock .primaryc > span {
   color: var(--on);
   background: var(--ac);
 }
-.face.talking {
-  animation: talking 1.4s infinite;
+.calldock .primaryc:hover > span {
+  background: color-mix(in srgb, var(--ac) 88%, var(--ink));
 }
-@keyframes talking {
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ac) 24%, transparent);
-  }
+.calldock .hang > span,
+.calldock .hang:hover > span {
+  color: #fff;
+  background: #c62a1c;
 }
-.bubble {
-  padding: 10px 15px;
-  border-radius: 18px;
-  background: var(--card);
-  box-shadow: 0 1px 2px rgb(48 30 130 / 9%);
-  animation: rise 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+.calldock .hang svg:not(.spin) {
+  rotate: 135deg;
 }
-.bubble:last-child {
-  border-bottom-left-radius: 5px;
+.calldock button:disabled {
+  cursor: default;
 }
-.turn.me .bubble {
-  color: var(--on);
-  background: var(--ac);
+.sheet {
+  gap: 10px;
 }
-.turn.me .bubble:last-child {
-  border-radius: 18px 18px 5px;
+.sheet[open] {
+  display: grid;
+}
+.filebtn {
+  position: relative;
+  cursor: pointer;
+}
+.filebtn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.filebtn:focus-within {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
 }
 .compose {
   display: grid;
@@ -2119,12 +2542,12 @@ select.input {
   .chat {
     position: sticky;
     top: 78px;
-    height: calc(100dvh - 104px);
-    min-height: 420px;
+    height: calc(100dvh - 222px);
+    min-height: 440px;
   }
   .demo + .shell .chat {
     top: 130px;
-    height: calc(100dvh - 156px);
+    height: calc(100dvh - 274px);
   }
   .chatlog {
     max-height: none;
@@ -2132,7 +2555,10 @@ select.input {
 }
 @media (prefers-reduced-motion: reduce) {
   .bubble,
-  .face.talking {
+  .bubble .word,
+  .pill,
+  .bars.go i,
+  .rings.on i {
     animation: none;
   }
 }
@@ -2181,14 +2607,70 @@ details summary {
   min-height: 0;
   padding: 16px;
 }
+.floaty .glance li {
+  padding-block: 8px;
+  font-size: 17px;
+}
+.floaty .code pre {
+  font-size: 13px;
+}
+.floaty .calldock {
+  bottom: 8px;
+  margin-top: auto;
+}
+.lastsaid {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--mut);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lastsaid b {
+  font-weight: 500;
+  color: var(--ink);
+}
 @media (max-width: 699px) {
   /* The page already has a bar at the top here. */
   .callbar {
     position: static;
     padding: 0;
   }
-  .callbar .btns {
+  /* On a call its own controls take the place of the menu, as in any calling app. */
+  .shell:has(.calldock.on) .tabs {
+    display: none;
+  }
+  .main:has(.calldock.on) {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  .calldock:not(.on) {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .calldock {
+    gap: 0;
     width: 100%;
+    justify-content: space-around;
+    padding-inline: 4px;
+  }
+  .calldock button {
+    flex: 0 1 auto;
+    min-width: 48px;
+    padding-inline: 0;
+    font-size: 12px;
+  }
+  .chatlog {
+    padding-inline: 12px;
+  }
+  .rings {
+    --step: 168px;
+  }
+  /* A phone has neither a keyboard nor a floating window, so the talk comes straight after the help. */
+  .keys,
+  .floathint {
+    display: none;
+  }
+  .rings.centred {
+    --step: 62px;
   }
   .glance li {
     font-size: 19px;

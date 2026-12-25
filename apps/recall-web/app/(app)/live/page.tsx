@@ -58,6 +58,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
             <ul className="bullets">
               <li>If you share your screen, Recall can be seen on it.</li>
               <li>Reminders come from your own work. Anything else is marked “Not in your memory or CV”.</li>
+              <li>A screenshot is read once to answer it, and never kept.</li>
               <li>The sound is not kept, and what was said is let go after your remarks are written.</li>
             </ul>
           </section>

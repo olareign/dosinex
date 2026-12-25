@@ -8,6 +8,7 @@ import {
   type Part,
   PART_SIGNS as IS,
   type Remarks,
+  SAMPLE_ANSWER,
   sentences,
 } from "@dosinex/recall";
 import type {
@@ -458,6 +459,9 @@ export class RulesBrain implements Brain {
   }
 
   async help(ask: HelpAsk): Promise<CallHelp | null> {
+    // Rules cannot look at a picture. The sample call always shows the same exercise, so its answer is known.
+    if (ask.picture)
+      return ask.sample ? { ...SAMPLE_ANSWER, points: [...SAMPLE_ANSWER.points], basis: "screen", item: null } : null;
     const theirs = ask.lines.filter((l) => l.who !== "me");
     const question =
       [...theirs].reverse().find((l) => mayBeQuestion(l.text))?.text ?? (ask.asked ? theirs.at(-1)?.text : "");

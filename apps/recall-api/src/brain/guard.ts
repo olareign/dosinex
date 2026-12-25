@@ -140,7 +140,7 @@ export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partia
 const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
 /** Help on a call. From memory: only facts of the person's own. Without memory: never something they "did". */
 export function checkHelp(
-  h: { question: string; itemId: string; points: string[]; say: string },
+  h: { question: string; itemId: string; points: string[]; say: string; language?: string; code?: string },
   ask: HelpAsk,
   /** False while it is still being written: nothing is put in place of what has not arrived yet. */
   whole = true,
@@ -154,14 +154,17 @@ export function checkHelp(
       .map((p) => cut(p, max))
       .filter((p) => p && ok(p))
       .slice(0, 4);
+  const code = h.code?.trim() && { language: cut(h.language ?? "", 40), text: h.code.trimEnd().slice(0, 8000) };
+  const extra = code ? { code } : {};
   if (!item) {
     const points = list(160, (p) => !claims(p));
     return {
       question,
-      basis: "none",
+      basis: ask.picture ? "screen" : "none",
       item: null,
       points,
       say: keep(h.say, 1200, (s) => !claims(s)) || (whole ? fromPoints(points) : ""),
+      ...extra,
     };
   }
   const facts = `${ask.items.map(factsOf).join(" ")} ${frame}`;
