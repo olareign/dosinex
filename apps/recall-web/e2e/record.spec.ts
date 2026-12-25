@@ -257,7 +257,11 @@ test("a background that breaks starts again by itself, and if it cannot, says so
   const boxes = await places
     .getByRole("button")
     .evaluateAll((all) => all.map((b) => [b.getBoundingClientRect(), b.firstElementChild!.getBoundingClientRect()]));
-  for (const [b, pic] of boxes) expect(pic!.width).toBeLessThanOrEqual(b!.width);
+  for (const [b, pic] of boxes) {
+    expect(pic!.width).toBeLessThanOrEqual(b!.width);
+    expect(pic!.height).toBeCloseTo(boxes[0]![1]!.height, 0);
+    expect(b!.height).toBeCloseTo(boxes[0]![0]!.height, 0);
+  }
   const breakIt = (times: number) =>
     page.evaluate((n) => {
       type E = { prototype: { send: (o: unknown) => Promise<void> } };

@@ -788,7 +788,7 @@ function Booth({
                 onClick={() => void dress(b.id)}
               >
                 <span
-                  className={b.id}
+                  className={b.id === "blur" ? "blur" : undefined}
                   style={
                     b.id === "none" || b.id === "blur" ? undefined : { backgroundImage: `url(${pictureOf(b.id)})` }
                   }
