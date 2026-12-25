@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   email: "ada@example.com" as string | null,
   slug: "ada-obi" as string | null,
   plan: "free" as "free" | "pro",
+  isDemo: false,
   key: "sk-ant-test" as string | undefined,
   groqKey: "gsk-test" as string | undefined,
   poolRoom: true as boolean | null,
@@ -35,7 +36,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/activity", () => ({ recordActivity: state.activity }));
 vi.mock("@/lib/auth", () => ({ auth: async () => (state.email ? { user: { email: state.email } } : null) }));
 vi.mock("@/lib/accounts", () => ({
-  getUserRecord: async () => (state.slug ? { slug: state.slug, plan: state.plan } : null),
+  getUserRecord: async () => (state.slug ? { slug: state.slug, plan: state.plan, isDemo: state.isDemo } : null),
 }));
 vi.mock("@/lib/env", () => ({
   env: () => ({ ANTHROPIC_API_KEY: state.key, GROQ_API_KEY: state.groqKey, GROQ_DAILY_LIMIT: 40 }),
@@ -85,6 +86,7 @@ beforeEach(() => {
     email: "ada@example.com",
     slug: "ada-obi",
     plan: "free",
+    isDemo: false,
     key: "sk-ant-test",
     groqKey: "gsk-test",
     poolRoom: true,
@@ -147,6 +149,12 @@ describe("POST /api/tailor", () => {
     await post({ text: "x" });
     expect(state.tailor).toHaveBeenCalledWith(filled, "job text", { engine: "groq" });
     expect(state.taken).toHaveBeenCalledWith("groq");
+  });
+
+  it("keeps the public demo on the standard engine, even though it shows a paid plan", async () => {
+    Object.assign(state, { plan: "pro", isDemo: true });
+    await post({ text: "x" });
+    expect(state.tailor).toHaveBeenCalledWith(filled, "job text", { engine: "groq" });
   });
 
   it("writes with Claude for a Pro account, with its own larger allowance", async () => {

@@ -75,6 +75,15 @@ describe("demo seed", () => {
     expect(await discoverableCandidates(true)).toHaveLength(DEMO_PEOPLE.length);
     expect(await recruiters().shortlist(DEMO_RECRUITER_EMAIL)).toHaveLength(2);
   });
+
+  it("puts the demo professional on Plus, with a payment to open and no real receipt number used", async () => {
+    await seedDemo(NOW);
+    expect((await users().get(DEMO_TALENT_EMAIL))?.proUntil).toBe("2026-12-19T10:00:00.000Z");
+    const paid = await db().query("select product, receipt_no from payments where email = $1 and status = 'paid'", [
+      DEMO_TALENT_EMAIL,
+    ]);
+    expect(paid).toEqual([{ product: "talent_30", receipt_no: null }]);
+  });
 });
 
 describe("demo assessments", () => {

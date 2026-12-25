@@ -59,6 +59,20 @@ export class MyBillingController {
     return { items: await this.billing.history(caller.email, n), paymentsOn: this.paymentsOn };
   }
 
+  /** What the person is on now, for the tag on their dashboard. */
+  @Get("plan")
+  async plan(@CurrentCaller() caller: Caller) {
+    return { tag: await this.billing.plan(caller.email) };
+  }
+
+  /** One paid payment as a receipt. Someone else's, a missing one and an unpaid one all answer 404. */
+  @Get("payments/:reference/receipt")
+  async receipt(@CurrentCaller() caller: Caller, @Param("reference") reference: string) {
+    const receipt = REF.test(reference) ? await this.billing.receipt(caller.email, reference) : null;
+    if (!receipt) throw new NotFoundException();
+    return receipt;
+  }
+
   /** Settles the caller's own checkout after Paystack sends them back. Someone else's reference answers 404. */
   @Post("payments/:reference/settle")
   @HttpCode(200)

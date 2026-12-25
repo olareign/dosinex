@@ -21,10 +21,10 @@ export default async function ReferralsPage() {
   const earned = [
     me.cashOpenKobo > 0 && { value: formatNaira(me.cashOpenKobo), label: "To be sent to you", tone: "due" },
     me.cashPaidKobo > 0 && { value: formatNaira(me.cashPaidKobo), label: "Already sent to you", tone: "done" },
-    me.creditKobo > 0 && { value: formatNaira(me.creditKobo), label: "Credit for your next pass", tone: "done" },
+    me.creditKobo > 0 && { value: formatNaira(me.creditKobo), label: "Credit for your next plan", tone: "done" },
     me.discounts.length > 0 && {
       value: `${Math.max(...me.discounts)}% off`,
-      label: me.discounts.length > 1 ? `Your next pass, and ${me.discounts.length - 1} more` : "Your next pass",
+      label: me.discounts.length > 1 ? `Your next plan, and ${me.discounts.length - 1} more` : "Your next plan",
       tone: "done",
     },
     me.daysGiven > 0 && { value: `${me.daysGiven} days`, label: "Free Pro time added", tone: "done" },
@@ -35,7 +35,7 @@ export default async function ReferralsPage() {
       <h1 className="cms-title">Refer people</h1>
       <p className="ref-lead">
         You get <b>{describeReward(rules)}</b> you refer. It counts{" "}
-        {rules.countsOn === "signup" ? "as soon as they join" : "when they first pay for a pass"}.
+        {rules.countsOn === "signup" ? "as soon as they join" : "when they first pay for a plan"}.
       </p>
 
       <section className="cms-section" aria-labelledby="ref-code">

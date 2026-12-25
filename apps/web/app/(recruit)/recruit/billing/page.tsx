@@ -4,6 +4,7 @@ import { PaymentResult } from "@/components/billing/PaymentResult";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { recruiterAccess } from "@/content/billing";
 import { paymentHistory, settleMine, type SettleResult } from "@/lib/billing-api";
+import { returnedReference } from "@/lib/billing-return";
 import { getRecruitContext } from "@/lib/recruit-context";
 import { allowanceWindow } from "@/content/assessments";
 import { hiring } from "@/lib/store";
@@ -14,14 +15,14 @@ import "@/styles/billing.css";
 
 export const metadata = { title: "Plan" };
 
-type Props = { searchParams: Promise<{ reference?: string }> };
+type Props = { searchParams: Promise<{ reference?: string | string[] }> };
 
 export default async function RecruiterBillingPage({ searchParams }: Props) {
-  const { reference } = await searchParams;
+  const reference = returnedReference((await searchParams).reference);
   const { email, recruiter } = await getRecruitContext();
 
   let result: SettleResult | null = null;
-  if (reference && reference.length <= 100) {
+  if (reference) {
     result = await settleMine(email, reference);
   }
   const access = recruiterAccess(result?.state === "paid" ? { ...recruiter, paidUntil: result.until } : recruiter);
@@ -42,7 +43,13 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
           <p>What you are on, what is left this month, and your receipts.</p>
         </div>
       </div>
-      {result && <PaymentResult result={result} payment={history.find((p) => p.reference === reference)} />}
+      {result && (
+        <PaymentResult
+          result={result}
+          payment={history.find((p) => p.reference === reference)}
+          base="/recruit/billing"
+        />
+      )}
       <section className="rc-block" aria-labelledby="use-h">
         <h2 id="use-h">{w.resetsAt ? "This month" : "Your trial"}</h2>
         <div className="hr-row" style={{ justifyContent: "space-between" }}>
@@ -103,7 +110,7 @@ export default async function RecruiterBillingPage({ searchParams }: Props) {
         />
         <p className="rc-dim">Need several recruiters on one account? Email us for a team plan.</p>
       </section>
-      {history.length > 0 && <PaymentHistory payments={history} />}
+      {history.length > 0 && <PaymentHistory payments={history} base="/recruit/billing" />}
     </main>
   );
 }

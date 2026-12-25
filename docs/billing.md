@@ -13,6 +13,22 @@
 5. Wrong amount or currency: row goes to `review`, nothing is granted, logged for a person to check.
 6. Paystack not answering: row stays `pending`; the webhook answers 503 so Paystack retries.
 
+## Plan names, the tag and receipts
+
+- Professionals buy **Pro Starter** (7 days), **Pro Plus** (30) or **Pro Elite** (90). The names live in `PRODUCTS`
+  (`packages/shared/src/billing.ts`) and are used everywhere: Plan, landing page, pricing, emails, admin. Prices are set
+  in Admin, Plans & features, and every page follows them.
+- `planTag()` in the same file decides the tag on the dashboard: the longest pass still running, and nothing once
+  `pro_until` has passed. Someone moved to Pro by hand gets a plain "Pro" tag with no countdown.
+- A payment gets its receipt number (`RCT-000001`) in the statement that marks it paid (`payments.store.ts`), so numbers
+  have no gaps and an unpaid checkout never takes one. Payments made before numbers existed were numbered by
+  `0020_receipts.sql`. Demo payments have none.
+- `GET v1/me/billing/plan` and `GET v1/me/billing/payments/:reference/receipt` answer for the caller only; anything else
+  is 404. The PDF is `/api/receipts/[reference]` on the site (private, never cached). Admin, Payments shows and searches
+  the number.
+- Paystack adds its own `reference` to our return address, so the page receives it twice. `returnedReference()` reads the
+  first; reading it as one value made a successful payment say "We could not find that payment" (25 December 2026).
+
 ## Setup
 
 - `PAYSTACK_SECRET_KEY` in Vercel (sk_live_ in production). A test or malformed key switches payments off with an error in the logs; the rest of the site keeps running.

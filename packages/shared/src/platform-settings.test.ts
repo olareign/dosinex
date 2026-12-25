@@ -30,7 +30,7 @@ describe("platform settings", () => {
     next.features.tailoring = false;
     expect(pricedProducts(next).talent_30.amountKobo).toBe(4_000_00);
     expect(describeChanges(DEFAULT_SETTINGS, next)).toEqual([
-      "Pro for 30 days: ₦3,000 to ₦4,000",
+      "Pro Plus: ₦3,000 to ₦4,000",
       "Free projects: no limit to 4",
       "AI CV tailoring: switched off",
     ]);

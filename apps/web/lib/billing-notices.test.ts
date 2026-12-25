@@ -120,8 +120,8 @@ describe("paid notices", () => {
     expect(await sendPaidNotices(now)).toBe(2);
     expect(await sendPaidNotices(now)).toBe(0);
     expect(to()).toEqual(["ann@dosinex.test", "olu@dosinex.test"]);
-    expect(state.mails[0]).toMatchObject({ subject: "₦3,000 received: Pro for 30 days" });
-    expect(state.mails[0]!.text).toContain("ada paid ₦3,000 for Pro for 30 days on");
+    expect(state.mails[0]).toMatchObject({ subject: "₦3,000 received: Pro Plus" });
+    expect(state.mails[0]!.text).toContain("ada paid ₦3,000 for Pro Plus on");
     expect(state.mails[0]!.text).toContain("dsx_1");
   });
   it("says nothing about old, unpaid or demo payments", async () => {

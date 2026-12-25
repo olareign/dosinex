@@ -214,9 +214,9 @@ export function PriceSummary() {
     {
       id: "pro",
       for: "For professionals applying now",
-      name: "Pro pass",
+      name: "Pro Plus",
       amount: formatNaira(PRODUCTS.talent_30.amountKobo),
-      per: `for 30 days, or ${formatNaira(PRODUCTS.talent_7.amountKobo)} for 7. Never renews by itself.`,
+      per: `for 30 days, or ${formatNaira(PRODUCTS.talent_7.amountKobo)} for 7 with Starter. Never renews by itself.`,
       points: [
         "Everything in Free",
         `Up to ${PRO_GROQ_DAILY_RUNS} AI tailorings a day`,

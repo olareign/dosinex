@@ -18,6 +18,7 @@ import { getCmsContext } from "@/lib/cms-data";
 import { myInvites } from "@/lib/hiring";
 import { shownPlans } from "@/lib/plans";
 import "@/styles/cms.css";
+import "@/styles/plan-tag.css";
 import "@/styles/shell.css";
 import "@/styles/referrals.css";
 
@@ -33,7 +34,7 @@ const NAV_COLLECTIONS: CollectionName[] = [
 ];
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const { email, account, draft, published, unread, weekViews } = await getCmsContext();
+  const { email, account, draft, published, unread, weekViews, planTag } = await getCmsContext();
   const referralsOn = Boolean(await referralRules());
   const { features } = await shownPlans();
   // Invitations still waiting for an answer or a start, shown as a count beside Assessments.
@@ -120,6 +121,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
               updatedAt={draft.updatedAt}
               labels={labels}
               locked={locked}
+              plan={planTag}
               user={{
                 name: draft.profile.name,
                 slug: account.slug,

@@ -36,7 +36,10 @@ const nextConfig: NextConfig = {
     },
   ],
   // The CV renderer reads its fonts from disk at request time, which file tracing cannot see.
-  outputFileTracingIncludes: { "/api/cv/[slug]": ["./lib/fonts/**/*"] },
+  outputFileTracingIncludes: {
+    "/api/cv/[slug]": ["./lib/fonts/**/*"],
+    "/api/receipts/*": ["./lib/fonts/**/*", "./public/brand/dosinex-logo.png"],
+  },
   images: {
     // Site photos and certificate scans live in Cloudinary, under this account's own path only.
     remotePatterns: cloudName

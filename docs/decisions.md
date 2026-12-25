@@ -387,3 +387,15 @@ with Google Analytics.
 
 Tested with stand-ins for the listening service and for Claude, and with Chrome really capturing another tab. Not tested: two real people on one
 speaker, a real screenshot answered by live Claude, and a real phone.
+
+## Plan names, tags and receipts (25 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Names | Starter (7 days), Plus (30), Elite (90) | Owner, 25 Dec. The landing page shows the same names and prices as the Plan page |
+| Tag | A metal coin: bronze, silver, gold, with a ring that runs down | Owner asked for something realistic and useful. It says the plan and the time left, and goes when the plan ends |
+| Two plans at once | The tag shows the longer one | A bigger plan should show the moment it is bought |
+| Receipt numbers | One series for professionals and recruiters, given in the settling statement | No gaps, even when the webhook and the return page arrive together |
+| Landing and pricing | One switch between Professionals and Recruiters; the cards change over | Owner, 25 Dec, instead of two lists on one page. What each plan includes is still to be reviewed |
+| VAT | Not mentioned on receipts | Dosinex does not charge it yet |
+| Demo | The demo professional is on Plus, but its AI stays on the free engine | Anyone can step into the demo, and the paid engine costs money |

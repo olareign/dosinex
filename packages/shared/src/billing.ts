@@ -24,7 +24,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   talent_7: {
     id: "talent_7",
     audience: "talent",
-    name: "Pro for 7 days",
+    name: "Pro Starter",
     days: 7,
     amountKobo: 1_500_00,
     blurb: "For one application this week.",
@@ -32,7 +32,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   talent_30: {
     id: "talent_30",
     audience: "talent",
-    name: "Pro for 30 days",
+    name: "Pro Plus",
     days: 30,
     amountKobo: 3_000_00,
     blurb: "For a month of applying.",
@@ -40,7 +40,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   talent_90: {
     id: "talent_90",
     audience: "talent",
-    name: "Pro for 90 days",
+    name: "Pro Elite",
     days: 90,
     amountKobo: 7_500_00,
     blurb: "For a full job search. Best value.",
@@ -99,3 +99,74 @@ export function recruiterAccess(
 
 /** Paystack references we create: unique, and recognisably ours in their dashboard. */
 export const newReference = (): string => `dsx_${crypto.randomUUID().replaceAll("-", "")}`;
+
+/** The receipt's number as printed. A payment settled before numbers existed has none, and shows its reference only. */
+export const receiptLabel = (no: number): string => `RCT-${String(no).padStart(6, "0")}`;
+
+/* ── What a person is on now: the metal tag on their dashboard ── */
+
+/** Bought passes by length, and `pro` for someone moved to Pro by hand, who has no end date. */
+export const PLAN_TIERS = ["starter", "plus", "elite", "pro"] as const;
+export type PlanTier = (typeof PLAN_TIERS)[number];
+
+const TIER: Partial<Record<ProductId, Exclude<PlanTier, "pro">>> = {
+  talent_7: "starter",
+  talent_30: "plus",
+  talent_90: "elite",
+};
+export const TIER_NAMES: Record<PlanTier, string> = { starter: "Starter", plus: "Plus", elite: "Elite", pro: "Pro" };
+export const tierOf = (product: ProductId): PlanTier | null => TIER[product] ?? null;
+
+export type PaidPass = { reference: string; product: ProductId; settledAt: string };
+export type PassSpan = PaidPass & { from: string; until: string };
+
+/** The days each pass covers. One bought early starts where the one before it ends, the same way settling adds days. */
+export function passSpans(passes: readonly PaidPass[]): PassSpan[] {
+  let end: Date | null = null;
+  return [...passes]
+    .sort((a, b) => a.settledAt.localeCompare(b.settledAt))
+    .map((p) => {
+      const paid = new Date(p.settledAt);
+      const from: Date = end && end > paid ? end : paid;
+      const until = extendFrom(end, paid, PRODUCTS[p.product].days);
+      end = until;
+      return { ...p, from: from.toISOString(), until: until.toISOString() };
+    });
+}
+
+export type PlanTag = {
+  tier: PlanTier;
+  name: string;
+  /** None for someone moved to Pro by hand. */
+  until?: string;
+  /** Part days count as a day, so it says 1 until the very end. */
+  daysLeft?: number;
+  /** How much of the time is still left, from 1 to 0: what the ring around the tag shows. */
+  left: number;
+};
+
+/**
+ * The tag for the plan someone is on, or null when they are not on one, so it goes the moment a plan ends. With more
+ * than one pass still to run it is the longest of them, so buying a bigger plan shows at once.
+ */
+export function planTag(
+  account: { plan: "free" | "pro"; proUntil?: string },
+  passes: readonly PaidPass[],
+  now: Date = new Date(),
+): PlanTag | null {
+  if (!isPro(account, now)) return null;
+  if (account.plan === "pro" || !account.proUntil) return { tier: "pro", name: TIER_NAMES.pro, left: 1 };
+  const running = passSpans(passes).filter((s) => TIER[s.product] && new Date(s.until) > now);
+  const biggest = [...running].sort((a, b) => PRODUCTS[b.product].days - PRODUCTS[a.product].days)[0];
+  const tier = biggest ? TIER[biggest.product]! : "pro";
+  const end = new Date(account.proUntil).getTime();
+  const start = running[0] ? new Date(running[0].from).getTime() : now.getTime();
+  const remaining = end - now.getTime();
+  return {
+    tier,
+    name: TIER_NAMES[tier],
+    until: account.proUntil,
+    daysLeft: Math.ceil(remaining / DAY_MS),
+    left: Math.min(1, Math.max(0, remaining / Math.max(1, end - start))),
+  };
+}

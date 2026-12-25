@@ -54,4 +54,35 @@ describe("migrate", () => {
     await expect(user("4", "C@x.com", "cat")).rejects.toMatchObject({ code: "23514" });
     await expect(user("5", "d@x.com", "Bad Slug")).rejects.toMatchObject({ code: "23514" });
   });
+
+  it("numbers payments made before receipts existed in the order they were paid, and carries on from there", async () => {
+    const files = readMigrations();
+    const receipts = files.find((f) => f.name.startsWith("0020"))!;
+    const db = await testDb();
+    // Back to just before that migration, with payments already in place.
+    await db.batch([
+      { text: "drop index payments_receipt_no" },
+      { text: "alter table payments drop column receipt_no" },
+      { text: "drop table receipt_counter" },
+      { text: "delete from schema_migrations where name = $1", params: [receipts.name] },
+    ]);
+    const paid = (ref: string, email: string, status: string, settled: string | null) =>
+      db.query(
+        `insert into payments (reference, email, product, amount_kobo, status, created_at, settled_at)
+         values ($1, $2, 'talent_7', 150000, $3, '2026-12-01', $4)`,
+        [ref, email, status, settled],
+      );
+    await paid("late", "a@x.com", "paid", "2026-12-20");
+    await paid("early", "b@x.com", "paid", "2026-12-10");
+    await paid("never", "a@x.com", "failed", null);
+    await paid("demo", "tolu@demo.dosinex.invalid", "paid", "2026-12-05");
+    expect(await migrate(db, files)).toEqual([receipts.name]);
+    expect(await db.query("select reference, receipt_no from payments order by reference")).toEqual([
+      { reference: "demo", receipt_no: null },
+      { reference: "early", receipt_no: 1 },
+      { reference: "late", receipt_no: 2 },
+      { reference: "never", receipt_no: null },
+    ]);
+    expect(await db.query("select last_no from receipt_counter")).toEqual([{ last_no: 2 }]);
+  });
 });

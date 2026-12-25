@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { applyRewards, type OpenReward } from "@dosinex/shared";
-import { formatNaira, type Product } from "@/content/billing";
+import { formatNaira, tierOf, type Product } from "@/content/billing";
+import { PlanCoin } from "./PlanCoin";
 
 /** `key` names one press of a button, so pressing twice opens one checkout. A failed try comes back with a new one. */
 export type BuyState = { error?: string; key?: string };
@@ -42,8 +43,13 @@ export function BuyPlans({
       <ul className="bill-plans">
         {plans.map((p) => (
           <li key={p.id} className={`bill-plan${p.id === featured ? " bill-plan--featured" : ""}`}>
-            <h3>{p.name}</h3>
-            <p className="bill-price">{formatNaira(p.payKobo)}</p>
+            <div className="bill-plan-head">
+              {tierOf(p.id) && <PlanCoin tier={tierOf(p.id)!} size={44} />}
+              <h3>{p.name}</h3>
+            </div>
+            <p className="bill-price">
+              {formatNaira(p.payKobo)} <small>for {p.days} days</small>
+            </p>
             {p.offKobo > 0 && (
               <p className="bill-off">
                 {formatNaira(p.offKobo)} off {formatNaira(p.amountKobo)} from your referrals
@@ -66,8 +72,8 @@ export function BuyPlans({
         ))}
       </ul>
       <p className="bill-fine">
-        You pay on Paystack&apos;s secure page by card, bank transfer or USSD. A pass does not renew by itself: nothing
-        is charged again unless you buy again. Buying before a pass ends adds the days on top.
+        You pay on Paystack&apos;s secure page by card, bank transfer or USSD. A plan does not renew by itself: nothing
+        is charged again unless you buy again. Buying before a plan ends adds the days on top.
       </p>
     </div>
   );

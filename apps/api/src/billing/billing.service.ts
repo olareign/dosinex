@@ -1,5 +1,14 @@
-import { newReference, PRODUCTS, ProductId, type Audience } from "@dosinex/shared/billing";
-import { applyRewards, countReferral, readSettings, spendableRewards } from "@dosinex/shared";
+import {
+  newReference,
+  passSpans,
+  planTag,
+  PRODUCTS,
+  ProductId,
+  type Audience,
+  type PaidPass,
+  type PlanTag,
+} from "@dosinex/shared/billing";
+import { applyRewards, countReferral, iso, readSettings, spendableRewards } from "@dosinex/shared";
 import type { Db } from "@dosinex/shared";
 import { initializeTransaction, PaystackError, verifyTransaction, type PaystackDeps } from "./paystack.js";
 import { paymentStore, type PaymentRecord } from "./payments.store.js";
@@ -24,6 +33,11 @@ export type SettleResult =
 
 /** Where each audience is sent back to after paying. Only these, so a caller can never send people elsewhere. */
 export const RETURN_PATHS: Record<Audience, string> = { talent: "/dashboard/billing", recruiter: "/recruit/billing" };
+
+export type Receipt = { payment: PaymentRecord; from: string; until: string };
+
+const asPasses = (paid: PaymentRecord[]): PaidPass[] =>
+  paid.map((p) => ({ reference: p.reference, product: p.product, settledAt: p.settledAt ?? p.createdAt }));
 
 export type Buyer = { email: string; audience: Audience; isDemo: boolean };
 
@@ -104,6 +118,25 @@ export class BillingService {
 
   history(email: string, limit: number): Promise<PaymentRecord[]> {
     return this.payments.listFor(email, limit);
+  }
+
+  /** The tag for the plan the person is on now; null when they are not on one, or have no professional's account. */
+  async plan(email: string, now = new Date()): Promise<PlanTag | null> {
+    const [u] = await this.db.query<{ plan: "free" | "pro"; pro_until: unknown }>(
+      "select plan, pro_until from users where email = $1",
+      [email],
+    );
+    if (!u) return null;
+    const account = { plan: u.plan, ...(u.pro_until ? { proUntil: iso(u.pro_until) } : {}) };
+    return planTag(account, asPasses(await this.payments.paidFor(email)), now);
+  }
+
+  /** The caller's own payment as a receipt, with the days it covers. Only money that arrived has one. */
+  async receipt(email: string, reference: string): Promise<Receipt | null> {
+    const paid = await this.payments.paidFor(email);
+    const payment = paid.find((p) => p.reference === reference);
+    const span = passSpans(asPasses(paid)).find((s) => s.reference === reference);
+    return payment && span ? { payment, from: span.from, until: span.until } : null;
   }
 
   /** Settles one checkout from Paystack's own answer. Safe to call any number of times, from anywhere, at once. */

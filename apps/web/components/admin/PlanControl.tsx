@@ -43,7 +43,7 @@ export function PlanControl({ slug, plan }: { slug: string; plan: UserPlan }) {
         body={
           choice === "pro"
             ? "They get everything in Pro until you change it back. Nothing is charged."
-            : "They keep what they made, with Free limits from now on. A pass they paid for still runs to its end."
+            : "They keep what they made, with Free limits from now on. A plan they paid for still runs to its end."
         }
         confirmLabel={`Move to ${LABEL[choice]}`}
         pendingLabel="Saving…"

@@ -25,6 +25,9 @@ role, one sent message (so Messages and the reply rate show), and one assessment
 24-hour reminder, with submitted, in-progress and not-started attempts. The demo professional has an open invitation.
 Nothing is emailed (reminders skip demo people), AI marking uses the same daily limit, and reset clears it all.
 
+The demo professional is eight days into Pro Plus, so the plan tag, the Plan page and a receipt can be seen, with one
+payment that did not go through. Its AI tailoring stays on the free engine.
+
 ## What is verified
 
 12 tests in `lib/demo.test.ts` (seed, idempotent seed, isolation both ways, opt-in, Featured/sitemap, reserved address,

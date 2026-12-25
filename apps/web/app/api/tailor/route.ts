@@ -35,7 +35,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!account) return NextResponse.json({ error: "Sign in again to tailor your CV." }, { status: 401 });
   const keys = env();
   // Pro accounts get Claude when it is switched on; everyone else, and Pro without a Claude key, gets the standard engine.
-  const pro = isPro(account);
+  // The public demo stays on the standard engine: Claude's runs are paid for, and anyone can step into the demo.
+  const pro = isPro(account) && !account.isDemo;
   const engine = pickEngine(pro ? "pro" : "free", {
     claude: Boolean(keys.ANTHROPIC_API_KEY),
     groq: Boolean(keys.GROQ_API_KEY),

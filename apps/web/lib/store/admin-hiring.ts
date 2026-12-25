@@ -81,6 +81,7 @@ export type AdminPayment = {
   status: PaymentStatusName;
   createdAt: string;
   settledAt: string | null;
+  receiptNo: number | null;
 };
 export type MemberHiring = {
   invites: { assessmentId: string; title: string; company: string; status: StoredStatus; sentAt: string }[];
@@ -169,6 +170,7 @@ const toPayment = (r: Raw): AdminPayment => ({
   status: r.status as PaymentStatusName,
   createdAt: iso(r.created_at),
   settledAt: isoOrNull(r.settled_at),
+  receiptNo: r.receipt_no ? Number(r.receipt_no) : null,
 });
 
 const RECRUITERS = `select ${idOf("rc.email")} as id, rc.email, rc.name, rc.company, rc.created_at, rc.trial_until,
@@ -190,7 +192,7 @@ const ASSESSMENTS = `select a.id, a.title, r.title as role_title, ${idOf("rc.ema
 
 const PAYMENTS = `select p.reference, p.email, coalesce(u.name, rc.name) as name, u.slug,
     case when rc.email is null then null else ${idOf("rc.email")} end as recruiter_id,
-    p.product, p.amount_kobo, p.status, p.created_at, p.settled_at
+    p.product, p.amount_kobo, p.status, p.created_at, p.settled_at, p.receipt_no
   from payments p left join users u on u.email = p.email left join recruiters rc on rc.email = p.email
   where p.email not like $1`;
 
@@ -327,7 +329,7 @@ export function adminHiringStore(db: () => Db): AdminHiringStore {
     },
     payments: (query) =>
       paged(
-        `select * from (${PAYMENTS}) t where ($2::text is null or concat_ws(' ', name, reference) ilike $2)
+        `select * from (${PAYMENTS}) t where ($2::text is null or concat_ws(' ', name, 'RCT-' || lpad(receipt_no::text, 6, '0'), reference) ilike $2)
            and ($3::text is null or status = $3) and ($4::text is null or product = $4)`,
         [DEMO_EMAIL_LIKE, like(query.q), query.status ?? null, query.product ?? null],
         "created_at desc, reference",

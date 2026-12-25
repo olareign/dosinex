@@ -24,7 +24,7 @@ const toNumber = (text: string) => (/^\s*\d+(\.\d{1,2})?\s*$/.test(text) ? Numbe
 const REWARDS: Record<ReferralSettings["reward"], { label: string; hint: string }> = {
   fixed: { label: "A fixed amount", hint: "The same naira amount for every person" },
   percent: { label: "Share of payment", hint: "A percentage of what the person first pays" },
-  discount: { label: "Money off a plan", hint: "A percentage off the referrer's next pass" },
+  discount: { label: "Money off a plan", hint: "A percentage off the referrer's next plan" },
   free_days: { label: "A free plan", hint: "Free Pro time after referring enough people" },
 };
 
@@ -140,7 +140,7 @@ export function ReferralSettingsForm({ saved, version }: { saved: PlatformSettin
           <div className="ad-ref-numbers">
             {draft.reward === "fixed" && number("fixedKobo", "Amount for each person", "500", "₦")}
             {draft.reward === "percent" && number("percent", "Share of the first payment (%)", "10")}
-            {draft.reward === "discount" && number("discountPercent", "Money off the next pass (%)", "20")}
+            {draft.reward === "discount" && number("discountPercent", "Money off the next plan (%)", "20")}
             {draft.reward === "free_days" && [
               number("everyReferrals", "People to refer", "5"),
               number("freeDays", "Free days of Pro", "30"),
@@ -160,7 +160,7 @@ export function ReferralSettingsForm({ saved, version }: { saved: PlatformSettin
           {money &&
             group("How the money is given", [
               choice("payout", "cash", "You send it", "You transfer the money, then mark it as paid below"),
-              choice("payout", "credit", "Credit on Dosinex", "It comes off their next pass by itself"),
+              choice("payout", "credit", "Credit on Dosinex", "It comes off their next plan by itself"),
             ])}
           {parsed.success && (
             <p className="ad-ref-says">

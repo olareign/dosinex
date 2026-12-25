@@ -1,5 +1,5 @@
 import "server-only";
-import type { ProductId } from "@/content/billing";
+import type { PlanTag, ProductId } from "@/content/billing";
 import { recordActivity } from "./activity";
 import { api, ApiError } from "./api";
 import { sendPaidNotices } from "./billing-notices";
@@ -13,11 +13,16 @@ export type PaymentRecord = {
   email: string;
   product: ProductId;
   amountKobo: number;
+  /** What referral rewards took off. */
+  discountKobo?: number;
   currency: string;
   status: PaymentStatus;
   createdAt: string;
   settledAt?: string;
+  receiptNo?: number;
 };
+
+export type Receipt = { payment: PaymentRecord; from: string; until: string };
 
 export type SettleResult =
   | { state: "paid"; until: string; product: ProductId; email?: string }
@@ -52,6 +57,19 @@ export async function checkout(email: string, product: unknown, key?: string): P
 
 export const paymentHistory = (email: string, limit = 10) =>
   api<{ items: PaymentRecord[]; paymentsOn: boolean }>(email, "v1/me/billing/payments", { query: { limit } });
+
+/** The tag for the plan the person is on now, or null. */
+export const myPlan = async (email: string) => (await api<{ tag: PlanTag | null }>(email, "v1/me/billing/plan")).tag;
+
+/** The person's own paid payment as a receipt, or null. */
+export async function myReceipt(email: string, reference: string): Promise<Receipt | null> {
+  try {
+    return await api<Receipt>(email, `v1/me/billing/payments/${encodeURIComponent(reference)}/receipt`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
 
 /** Settles the person's own checkout after Paystack sends them back. Someone else's reference reads as unknown. */
 export async function settleMine(email: string, reference: string): Promise<SettleResult> {

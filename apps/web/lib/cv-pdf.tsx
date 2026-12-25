@@ -1,10 +1,9 @@
 import "server-only";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { Children, Fragment, type ReactNode } from "react";
-import { Document, Font, Link, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Link, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { displayUrl, leadProjects, type CvModel, type CvProject } from "@/content/cv";
 import { DEFAULT_CV_TEMPLATE, type CvTemplateId } from "@/content/cv-templates";
+import "./pdf-fonts";
 import { CV_LAYOUTS, type CvLayout, type CvSection } from "./cv-layouts";
 
 /*
@@ -13,32 +12,6 @@ import { CV_LAYOUTS, type CvLayout, type CvSection } from "./cv-layouts";
  * contact details in the body (not a header or footer), plain "•" bullets, and no images, icons, tables,
  * text boxes or coloured backgrounds.
  */
-
-// Embedded rather than the built-in Helvetica/Times: those cannot draw the Yoruba dot-below letters (Ọ, ẹ, ṣ) or
-// the Naira sign, and print them as the wrong characters. Tinos and Arimo have the same metrics, so layouts match.
-// The folder is traced into the serverless bundle by next.config.ts.
-// The server runs from the app folder (apps/web) in dev, in tests and on Vercel; the repo-root candidate covers hosts
-// that start from the monorepo root. A missing folder fails loudly rather than with a PDF full of wrong characters.
-const FONT_DIR = [
-  path.join(process.cwd(), "lib", "fonts"),
-  path.join(process.cwd(), "apps", "web", "lib", "fonts"),
-].find((dir) => existsSync(path.join(dir, "Arimo-Regular.ttf")));
-if (!FONT_DIR) throw new Error(`CV fonts not found; looked in ${process.cwd()}/lib/fonts. See lib/fonts/README.md.`);
-const fontFile = (name: string) => path.join(FONT_DIR, name);
-for (const family of ["Arimo", "Tinos"]) {
-  Font.register({
-    family,
-    fonts: [
-      { src: fontFile(`${family}-Regular.ttf`) },
-      { src: fontFile(`${family}-Bold.ttf`), fontWeight: "bold" },
-      { src: fontFile(`${family}-Italic.ttf`), fontStyle: "italic" },
-    ],
-  });
-}
-
-// Never split words across lines. Automatic hyphenation breaks "backend" into "back-" and "end" in the
-// PDF's text, so an ATS keyword search for it fails.
-Font.registerHyphenationCallback((word) => [word]);
 
 /** Space between entries. Applied only between siblings: a trailing margin on the last entry can push a section's box
  * past the page edge and make react-pdf emit an empty extra page. */

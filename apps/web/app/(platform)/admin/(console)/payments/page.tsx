@@ -5,7 +5,7 @@ import { PaymentTag } from "@/components/admin/badges";
 import { Pager } from "@/components/admin/Pager";
 import { checkPaymentAction } from "@/app/(platform)/admin/actions";
 import { LocalTime } from "@/components/cms/LocalTime";
-import { formatNaira, PRODUCT_IDS, PRODUCTS } from "@/content/billing";
+import { formatNaira, PRODUCT_IDS, PRODUCTS, receiptLabel } from "@/content/billing";
 import { PAGE_SIZE, paymentsQuery, type SearchParams } from "@/lib/admin-query";
 import { requireAdmin } from "@/lib/admin-session";
 import { adminHiring } from "@/lib/store";
@@ -36,7 +36,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
             type="search"
             name="q"
             defaultValue={query.q}
-            placeholder="Name or payment reference"
+            placeholder="Name, receipt or payment reference"
           />
         </label>
         <label className="ad-field">
@@ -103,6 +103,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
                       <b>{p.name}</b>
                     )}
                     {seesContact && <small>{p.email}</small>}
+                    {p.receiptNo && <small>{receiptLabel(p.receiptNo)}</small>}
                     <small className="ad-ref">{p.reference}</small>
                   </td>
                   <td data-label="Plan">{PRODUCTS[p.product].name}</td>

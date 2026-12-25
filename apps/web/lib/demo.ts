@@ -6,6 +6,7 @@ import {
   DEMO_TALENT_EMAIL,
   DEMO_EMAIL_DOMAIN,
 } from "@/content/demo-seed";
+import { PRODUCTS } from "@/content/billing";
 import { setReferralCode } from "@dosinex/shared";
 import { DEMO_SLUG_PREFIX, Site, UserRecord } from "@/content/schemas";
 import { db } from "./db";
@@ -87,8 +88,30 @@ export async function seedDemo(now: Date = new Date()): Promise<void> {
     );
   }
 
+  await seedPlan(now);
   await seedReferrals(now);
   await seedHiring(now);
+}
+
+/**
+ * Tolu is eight days into Plus, so the demo shows the plan's tag, a receipt and a payment that did not go through. Added
+ * directly: no real payment can stand behind it. It has no receipt number, because those belong to real payments.
+ */
+async function seedPlan(now: Date): Promise<void> {
+  const at = (daysAgo: number) => new Date(now.getTime() - daysAgo * DAY_MS).toISOString();
+  const plus = PRODUCTS.talent_30;
+  await db().batch([
+    {
+      text: `insert into payments (reference, email, product, amount_kobo, status, created_at, settled_at)
+             values ('dsx_00000000000000000000000000de3001', $1, $2, $3, 'paid', $4, $4), ('dsx_00000000000000000000000000de3002', $1, 'talent_7', $5, 'failed', $6, $6)
+             on conflict do nothing`,
+      params: [DEMO_TALENT_EMAIL, plus.id, plus.amountKobo, at(8), PRODUCTS.talent_7.amountKobo, at(9)],
+    },
+    {
+      text: "update users set pro_until = $2 where email = $1 and is_demo and pro_until is null",
+      params: [DEMO_TALENT_EMAIL, at(8 - plus.days)],
+    },
+  ]);
 }
 
 /** Referrals in each state, seen only while an Owner has referrals switched on. Demo codes work for nobody else. */

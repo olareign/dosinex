@@ -151,11 +151,11 @@ export const USE_CASES: readonly UseCase[] = [
 export const FAQS = [
   {
     q: "Is it really free?",
-    a: "Yes. Your page, CV downloads, enquiries and standard AI tailoring stay free. Pro is an optional pass for when you are applying a lot.",
+    a: "Yes. Your page, CV downloads, enquiries and standard AI tailoring stay free. Starter, Plus and Elite are optional, for when you are applying a lot.",
   },
   {
     q: "Does Pro renew automatically?",
-    a: "No. You pay once for 7, 30 or 90 days through Paystack. Nothing is charged again unless you buy again, and buying before a pass ends adds the days on top.",
+    a: "No. You pay once for 7, 30 or 90 days through Paystack. Nothing is charged again unless you buy again, and buying before a plan ends adds the days on top.",
   },
   {
     q: "Can recruiters see my profile?",
@@ -186,7 +186,7 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: "What you get", href: "/product" },
       { label: "Tailor your CV", href: "/product#how-it-works" },
-      { label: "Pro passes", href: "/pricing" },
+      { label: "Professional plans", href: "/pricing" },
       { label: "Featured pages", href: "/featured" },
       { label: CTA.page.label, href: CTA.page.href },
     ],

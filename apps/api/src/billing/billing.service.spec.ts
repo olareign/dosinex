@@ -99,7 +99,9 @@ describe("checkout", () => {
         [JSON.stringify(value)],
       );
 
-    await save({ prices: { talent_30: { amountKobo: 450_000, onSale: true }, talent_7: { amountKobo: 100_000, onSale: false } } });
+    await save({
+      prices: { talent_30: { amountKobo: 450_000, onSale: true }, talent_7: { amountKobo: 100_000, onSale: false } },
+    });
     expect(await billing.checkout(EMAIL, "talent_30")).toMatchObject({ ok: true });
     const [row] = await db.query<{ amount_kobo: number }>("select amount_kobo from payments");
     expect(row!.amount_kobo).toBe(450_000);
@@ -212,5 +214,56 @@ describe("webhook signature", () => {
     expect(isValidSignature("sk_test_abc", body + " ", sig)).toBe(false);
     expect(isValidSignature("sk_test_other", body, sig)).toBe(false);
     expect(isValidSignature("sk_test_abc", body, null)).toBe(false);
+  });
+});
+
+describe("receipts and the plan tag", () => {
+  const receiptNos = async () =>
+    (await db.query<{ receipt_no: number | null }>("select receipt_no from payments order by reference")).map(
+      (r) => r.receipt_no,
+    );
+
+  it("numbers paid payments in order with no gaps, however many calls race, and never an unpaid one", async () => {
+    await addUser();
+    for (const r of ["dsx_1", "dsx_2", "dsx_3", "dsx_4"]) await pending("talent_7", r);
+    const good = svc(paystack({ status: "success", amount: 150000 }));
+    await Promise.all([good.settle("dsx_1", () => NOW), good.settle("dsx_1", () => NOW)]);
+    await svc(paystack({ status: "failed", amount: 150000 })).settle("dsx_2", () => NOW);
+    await svc(paystack({ status: "success", amount: 1 })).settle("dsx_3", () => NOW);
+    await good.settle("dsx_4", () => NOW);
+    expect(await receiptNos()).toEqual([1, null, null, 2]);
+  });
+  it("still settles, and carries on the numbers, if the counter was ever lost", async () => {
+    await addUser();
+    await pending("talent_7", "dsx_1");
+    await pending("talent_7", "dsx_2");
+    const good = svc(paystack({ status: "success", amount: 150000 }));
+    await good.settle("dsx_1", () => NOW);
+    await db.query("delete from receipt_counter");
+    expect(await good.settle("dsx_2", () => NOW)).toMatchObject({ state: "paid" });
+    expect(await receiptNos()).toEqual([1, 2]);
+  });
+  it("shows a receipt to the person who paid and to nobody else, and only once it is paid", async () => {
+    await addUser();
+    await pending("talent_7", "dsx_1");
+    const s = svc(paystack({ status: "success", amount: 150000 }));
+    expect(await s.receipt(EMAIL, "dsx_1")).toBeNull();
+    await s.settle("dsx_1", () => NOW);
+    expect(await s.receipt(EMAIL, "dsx_1")).toMatchObject({
+      payment: { reference: "dsx_1", amountKobo: 150000, receiptNo: 1 },
+      from: NOW.toISOString(),
+      until: "2026-12-04T10:00:00.000Z",
+    });
+    expect(await s.receipt("someone@else.com", "dsx_1")).toBeNull();
+  });
+  it("gives a tag as soon as the payment settles, and takes it away when the plan ends", async () => {
+    await addUser();
+    const s = svc(paystack({ status: "success", amount: 150000 }));
+    expect(await s.plan(EMAIL, NOW)).toBeNull();
+    await pending("talent_7", "dsx_1");
+    await s.settle("dsx_1", () => NOW);
+    expect(await s.plan(EMAIL, NOW)).toMatchObject({ tier: "starter", daysLeft: 7, left: 1 });
+    expect(await s.plan(EMAIL, new Date("2026-12-04T10:00:00.000Z"))).toBeNull();
+    expect(await s.plan("nobody@else.com", NOW)).toBeNull();
   });
 });

@@ -84,7 +84,7 @@ export default async function AdminUser({ params }: { params: Promise<{ slug: st
             </div>
             {record.proUntil && (
               <div>
-                <dt>Paid pass ends</dt>
+                <dt>Paid plan ends</dt>
                 <dd>
                   <LocalTime iso={record.proUntil} format="datetime" />
                 </dd>

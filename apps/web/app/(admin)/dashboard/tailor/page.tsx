@@ -17,15 +17,17 @@ export default async function TailorPage() {
   const { account, draft } = await getCmsContext();
   const keys = env();
   const pro = isPro(account);
+  // The same rule as the tailoring route: the demo shows a paid plan but stays on the standard engine.
+  const paidAi = pro && !account.isDemo;
   const settings = await currentSettings();
   const engine = settings.features.tailoring
-    ? pickEngine(pro ? "pro" : "free", { claude: Boolean(keys.ANTHROPIC_API_KEY), groq: Boolean(keys.GROQ_API_KEY) })
+    ? pickEngine(paidAi ? "pro" : "free", { claude: Boolean(keys.ANTHROPIC_API_KEY), groq: Boolean(keys.GROQ_API_KEY) })
     : null;
-  const runs = engine ? runsFor(settings, allowanceFor(engine, pro)) : 0;
+  const runs = engine ? runsFor(settings, allowanceFor(engine, paidAi)) : 0;
   const [saved, undo, quota] = await Promise.all([
     listTailored(account.slug),
     tailoredUndo(account.slug),
-    engine ? tailorQuota(allowanceFor(engine, pro), account.slug, runs) : Promise.resolve(null),
+    engine ? tailorQuota(allowanceFor(engine, paidAi), account.slug, runs) : Promise.resolve(null),
   ]);
 
   const facts: TailorFacts = {

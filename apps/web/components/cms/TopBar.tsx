@@ -7,6 +7,8 @@ import { useState, useTransition } from "react";
 import { LogoMark } from "@/components/brand/Logo";
 import { publishAction, signOutAction } from "@/app/(admin)/dashboard/actions";
 import { issueHref, type PublishState } from "@/content/cms";
+import { PlanBadge } from "@/components/billing/PlanBadge";
+import type { PlanTag } from "@/content/billing";
 import { Button } from "@/components/sp/Button";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -27,7 +29,7 @@ function crumbs(pathname: string, labels: Record<string, string>): { href: strin
   const out = [{ href: "/dashboard", label: "Dashboard" }];
   if (parts[0]) out.push({ href: `/dashboard/${parts[0]}`, label: labels[parts[0]] ?? parts[0] });
   // Deep pages are editors ("Edit"), except where the page only shows something, like an assessment invite.
-  const DETAIL: Record<string, string> = { assessments: "Invite" };
+  const DETAIL: Record<string, string> = { assessments: "Invite", billing: "Receipt" };
   if (parts[1]) {
     out.push({ href: pathname, label: parts[1] === "new" ? "New" : (DETAIL[parts[0]!] ?? "Edit") });
   }
@@ -40,11 +42,14 @@ export function TopBar({
   labels,
   locked = false,
   user,
+  plan,
 }: {
   user: { name: string; slug: string; avatar?: string; live: boolean };
   state: PublishState;
   updatedAt: string;
   labels: Record<string, string>;
+  /** The plan they are on, if any. */
+  plan?: PlanTag | null;
   /** Held on the setup guide: there is nothing to preview or publish yet. */
   locked?: boolean;
 }) {
@@ -127,6 +132,7 @@ export function TopBar({
           <span className="sp-annot cms-saved">
             Draft saved <LocalTime iso={updatedAt} format="time" />
           </span>
+          {plan && <PlanBadge tag={plan} />}
         </div>
         <ThemeToggle className="cms-topbar-theme" />
         {!locked && (

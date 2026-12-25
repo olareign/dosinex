@@ -2,33 +2,46 @@ import type { PaymentRecord, SettleResult } from "@/lib/billing-api";
 import { CountPurchase } from "@/components/consent/CountPurchase";
 import { PRODUCTS } from "@/content/billing";
 import { LocalTime } from "@/components/cms/LocalTime";
+import Link from "next/link";
+import { RefreshOnce } from "./RefreshOnce";
 
 /** What happened to the checkout the person has just come back from. `payment` is its record, once there is one. */
-export function PaymentResult({ result, payment }: { result: SettleResult; payment?: PaymentRecord }) {
+export function PaymentResult({
+  result,
+  payment,
+  base,
+}: {
+  result: SettleResult;
+  payment?: PaymentRecord;
+  /** The Plan page, which receipts live under. */
+  base: string;
+}) {
   return (
     <>
       {payment?.status === "paid" && (
         <CountPurchase reference={payment.reference} amountKobo={payment.amountKobo} item={payment.product} />
       )}
-      <Outcome result={result} />
+      {result.state === "paid" && <RefreshOnce />}
+      <Outcome result={result} receipt={payment?.status === "paid" ? `${base}/${payment.reference}` : undefined} />
     </>
   );
 }
 
 /** In words they can act on. */
-function Outcome({ result }: { result: SettleResult }) {
+function Outcome({ result, receipt }: { result: SettleResult; receipt?: string }) {
+  const link = receipt && <Link href={receipt}>See your receipt</Link>;
   switch (result.state) {
     case "paid":
       return (
         <p className="cms-notice bill-ok" role="status">
           Payment received. {PRODUCTS[result.product].name} is active until{" "}
-          <LocalTime iso={result.until} format="date" />.
+          <LocalTime iso={result.until} format="date" />. {link}
         </p>
       );
     case "already":
       return result.status === "paid" ? (
         <p className="cms-notice bill-ok" role="status">
-          This payment is already on your account.
+          Payment received. {PRODUCTS[result.product].name} is on your account. {link}
         </p>
       ) : result.status === "failed" ? (
         <p className="sp-alert" role="alert">

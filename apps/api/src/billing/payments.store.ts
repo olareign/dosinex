@@ -21,6 +21,8 @@ export type PaymentRecord = {
   status: PaymentStatus;
   createdAt: string;
   settledAt?: string;
+  /** Its place in the receipt series. Only paid ones have it. */
+  receiptNo?: number;
 };
 
 type Row = {
@@ -34,10 +36,11 @@ type Row = {
   status: PaymentStatus;
   created_at: unknown;
   settled_at: unknown;
+  receipt_no: number | null;
 };
 
 const COLUMNS =
-  "reference, email, product, amount_kobo, discount_kobo, reward_count, currency, status, created_at, settled_at";
+  "reference, email, product, amount_kobo, discount_kobo, reward_count, currency, status, created_at, settled_at, receipt_no";
 
 const toRecord = (r: Row): PaymentRecord => ({
   reference: r.reference,
@@ -50,6 +53,7 @@ const toRecord = (r: Row): PaymentRecord => ({
   status: r.status,
   createdAt: iso(r.created_at),
   ...(r.settled_at ? { settledAt: iso(r.settled_at) } : {}),
+  ...(r.receipt_no ? { receiptNo: r.receipt_no } : {}),
 });
 
 export interface PaymentStore {
@@ -65,6 +69,8 @@ export interface PaymentStore {
   }): Promise<PaymentRecord>;
   get(reference: string): Promise<PaymentRecord | null>;
   listFor(email: string, limit?: number): Promise<PaymentRecord[]>;
+  /** Every payment that went through, oldest first: what the person's plan is worked out from. */
+  paidFor(email: string): Promise<PaymentRecord[]>;
   /** Pending -> paid, adding the product's days to the account. Null if not pending, or if its rewards were spent elsewhere. */
   settle(args: { reference: string; providerId: string; now: Date }): Promise<string | null>;
   /** Pending -> failed or review. False when it was no longer pending. */
@@ -106,6 +112,13 @@ export function paymentStore(db: () => Db): PaymentStore {
       );
       return rows.map(toRecord);
     },
+    async paidFor(email) {
+      const rows = await db().query<Row>(
+        `select ${COLUMNS} from payments where email = $1 and status = 'paid' order by settled_at, reference`,
+        [email.toLowerCase()],
+      );
+      return rows.map(toRecord);
+    },
     async settle({ reference, providerId, now }) {
       const existing = await this.get(reference);
       if (!existing || existing.status !== "pending") return null;
@@ -116,10 +129,20 @@ export function paymentStore(db: () => Db): PaymentStore {
           ? { table: "users", column: "pro_until" }
           : { table: "recruiters", column: "paid_until" };
       const rows = await db().query<{ until: unknown }>(
-        `with claimed as (
-           update payments set status = 'paid', settled_at = $2, provider_id = $3
+        // `open` locks the row, so of two callers only one goes on, and only that one takes the next receipt number.
+        `with open as (
+           select reference from payments
            where reference = $1 and status = 'pending'
              and reward_count = (select count(*) from referral_rewards where payment_ref = $1 and status = 'open')
+           for update
+         ), numbered as (
+           insert into receipt_counter as c (id, last_no)
+             select 1, (select coalesce(max(receipt_no), 0) + 1 from payments) from open
+             on conflict (id) do update set last_no = c.last_no + 1
+           returning last_no
+         ), claimed as (
+           update payments set status = 'paid', settled_at = $2, provider_id = $3, receipt_no = numbered.last_no
+           from numbered where reference = $1 and status = 'pending'
            returning email
          ), spent as (
            update referral_rewards set status = 'used', settled_at = $2
