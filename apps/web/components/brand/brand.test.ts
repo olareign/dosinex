@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (file: string) => readFileSync(file, "utf8");
@@ -25,6 +25,16 @@ describe("the logo", () => {
 
   it.each(["app/opengraph-image.tsx", "app/(public)/[slug]/opengraph-image.tsx"])("is on the picture in %s", (file) => {
     expect(read(file)).toMatch(/OgLogo\(\{ height/);
+  });
+
+  it("stays on every shared link: a page that describes its own link must bring its own picture", () => {
+    const pages = readdirSync("app", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith("page.tsx"));
+    const own = pages.filter((f) => read(`app/${f}`).includes("openGraph:"));
+    for (const f of own)
+      expect(
+        existsSync(`app/${f.replace("page.tsx", "opengraph-image.tsx")}`) || read(`app/${f}`).includes("images:"),
+        f,
+      ).toBe(true);
   });
 
   it("never loads late: every copy is fetched with the page", () => {
