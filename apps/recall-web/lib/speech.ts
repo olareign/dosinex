@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Heard, type Listener, listenOnline, NotOnline } from "./listen";
+import { type Heard, type Listener, listenOnline, NotOnline, terms } from "./listen";
 
 /*
  * Turning speech into words. Online when the account has it: it starts at once and copes far better with accents. On
@@ -10,8 +10,10 @@ import { type Heard, type Listener, listenOnline, NotOnline } from "./listen";
  */
 
 type Engine = typeof import("@moonshine-ai/moonshine-wasm");
-type Mic = InstanceType<Engine["MicTranscriber"]>;
 let engine: Promise<Engine> | undefined;
+/** One listener has one set of words and one sound, so they share a name. */
+const ID = "recall";
+const MOST_LAST = 8000;
 // Served as plain files (scripts/copy-speech.mjs), because the engine starts its own workers from beside itself.
 const loadEngine = (): Promise<Engine> => {
   engine ??= import(
@@ -41,40 +43,81 @@ export async function listenHere(
   /** How the microphone is opened. The browser's own way takes out what the speakers play. */
   audio: MediaTrackConstraints | true = true,
 ): Promise<Listener> {
+  const open = () => navigator.mediaDevices.getUserMedia({ audio });
   // Ask for the microphone first, so nobody waits for a download only to be refused.
-  (await navigator.mediaDevices.getUserMedia({ audio })).getTracks().forEach((t) => t.stop());
-  const { MicTranscriber, ModelArch } = await loadEngine();
-  const m: Mic = new MicTranscriber()
-    // Measured on 23 Dec 2026: the smaller model is clearly worse on Nigerian and Indian accents, and the bigger one
-    // is no better for twice the download.
-    .modelArch(ModelArch.SmallStreaming)
-    .audioConstraints(audio)
-    .onProgress((f) => Number.isFinite(f) && onProgress(f))
-    .onText(heard.onText)
-    .onLine((l) => l.text.trim() && heard.onLine(l.text.trim()))
-    .onError((err) => {
-      console.error("[speech]", err.name);
-      heard.onLost();
-    });
+  (await open()).getTracks().forEach((t) => t.stop());
+  const { SttWorkerHost, ModelArch } = await loadEngine();
+  // In a worker of its own. The library's own microphone helper works the words out on the page, which then stands still:
+  // on an ordinary laptop a video recorded meanwhile had one picture a second.
+  const engine = new SttWorkerHost(`${location.origin}/speech/`);
+  let media: MediaStream | null = null;
+  let sound: AudioContext | null = null;
+  let node: AudioWorkletNode | null = null;
+  let muted = false;
+  let over = false;
+  const release = () => {
+    media?.getTracks().forEach((t) => t.stop());
+    media = null;
+    if (sound && sound.state !== "closed") void sound.close();
+  };
+  const close = () => {
+    over = true;
+    release();
+    engine.close();
+  };
   try {
-    await m.load();
-    if (hints.length) m.setKeyterms(hints);
-    await m.start();
+    engine.onProgress = (_, loaded, total) => total && onProgress(Math.min(1, loaded / total));
+    const names = terms(hints).filter((h) => !h.includes(","));
+    await engine.loadTranscriber({
+      transcriberId: ID,
+      // Measured on 23 Dec 2026: the smaller model is clearly worse on Nigerian and Indian accents, and the bigger one
+      // is no better for twice the download.
+      modelArch: ModelArch.SmallStreaming,
+      source: { kind: "catalog", language: "en" },
+      ...(names.length && { options: { keyterms: names.join(",") } }),
+    });
+    await engine.createStream(ID, ID);
+    engine.setListener(ID, {
+      onLineTextChanged: (e) => over || heard.onText(e.line.text),
+      onLineCompleted: (e) => over || (e.line.text.trim() && heard.onLine(e.line.text.trim())),
+      onError: (e) => {
+        if (over) return;
+        console.error("[speech]", e.error.name);
+        heard.onLost();
+      },
+    });
+    await engine.start(ID);
+    media = await open();
+    sound = new AudioContext();
+    await sound.audioWorklet.addModule("/mic.js");
+    node = new AudioWorkletNode(sound, "mic", { numberOfOutputs: 0 });
+    node.port.onmessage = (e: MessageEvent<Int16Array | "flushed">) => {
+      if (over || muted || e.data === "flushed") return;
+      engine.addAudio(
+        ID,
+        Float32Array.from(e.data, (v) => v / 32768),
+        16_000,
+      );
+    };
+    sound.createMediaStreamSource(media).connect(node);
+    // Started long after the press that asked for it, so some browsers leave it waiting.
+    void sound.resume();
   } catch (err) {
-    m.close();
+    close();
     throw err;
   }
   return {
-    mute: (on) => m.mute(on),
+    mute: (on) => (muted = on),
     stop: async () => {
-      await m.stop().catch(() => undefined);
-      m.close();
+      // The last tenth of a second is still in the microphone's hands.
+      node?.port.postMessage("flush");
+      await new Promise((r) => setTimeout(r, 60));
+      release();
+      // A slow device may still be working out the last sentence. What was heard so far is kept either way.
+      await Promise.race([engine.stop(ID).catch(() => undefined), new Promise((r) => setTimeout(r, MOST_LAST))]);
+      close();
     },
-    close: () =>
-      void m
-        .stop()
-        .catch(() => undefined)
-        .finally(() => m.close()),
+    close,
   };
 }
 

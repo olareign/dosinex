@@ -35,7 +35,8 @@ const BACK = 20;
 
 export const glideFrom = (at: number, time: number, pace = CALM): Glide => ({
   at,
-  heard: at,
+  // The script stops part of the way through a word, but only whole words can be recognised.
+  heard: Math.floor(at),
   heardAt: time,
   spokeAt: 0,
   since: time,

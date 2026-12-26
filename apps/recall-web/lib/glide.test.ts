@@ -97,3 +97,12 @@ describe("gliding at a steady pace", () => {
     expect(g.at).toBeCloseTo(30, 5);
   });
 });
+
+describe("carrying on after a pause", () => {
+  it("still follows the voice from a place in the middle of a word", () => {
+    const words = "hello i am tobi and i build payment systems for small shops".split(" ");
+    const g = hear(glideFrom(5.37, 0), words, "i build payment", 500);
+    expect(g.heard).toBe(8);
+    expect(g.at).toBe(5.37);
+  });
+});

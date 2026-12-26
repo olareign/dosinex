@@ -51,6 +51,21 @@ const loadPicture = async (id: Backdrop) => {
   return picture;
 };
 
+/**
+ * What the engine is shown. It only ever looks at a small picture, so a full one was slow for nothing: on an ordinary
+ * laptop the page, the script and the film all stuttered. It has one way of looking for wide pictures and one for others.
+ */
+export function lookAt(w: number, h: number): { w: number; h: number; model: 0 | 1 } {
+  const scale = 256 / Math.max(w, h);
+  return { w: Math.round(w * scale), h: Math.round(h * scale), model: w > h ? 1 : 0 };
+}
+
+/**
+ * How long after one picture began the next may begin. Finding the person holds up the whole page, so at least a third of
+ * the time is left for the script and the buttons. A slow device gets fewer pictures instead of a page that hangs.
+ */
+export const spacing = (took: number) => Math.min(200, Math.max(33, took * 1.5));
+
 /** The part of a picture that fills a frame of another shape, cut evenly from both sides. */
 export function cover(w: number, h: number, toW: number, toH: number) {
   const scale = Math.max(toW / w, toH / h);
@@ -65,6 +80,10 @@ export class Stage {
   private readonly pen: CanvasRenderingContext2D;
   private readonly tiny = document.createElement("canvas");
   private readonly small = document.createElement("canvas");
+  /** The camera's picture the engine is working on, so the person is cut out of that one and not of a later one. */
+  private readonly frame = document.createElement("canvas");
+  private readonly look = document.createElement("canvas");
+  private model: 0 | 1 = 1;
   private engine: Engine | null = null;
   private place: Backdrop = "none";
   private picture: HTMLImageElement | null = null;
@@ -107,7 +126,7 @@ export class Stage {
       const Engine = (globalThis as Loaded).SelfieSegmentation;
       if (!Engine) throw new Error("the background engine is missing");
       const engine = new Engine({ locateFile: (f) => HOME + f });
-      engine.setOptions({ modelSelection: 0, selfieMode: false });
+      engine.setOptions({ modelSelection: this.model, selfieMode: false });
       engine.onResults((r) => this.draw(r.segmentationMask));
       await engine.initialize();
       if (this.over) return void engine.close();
@@ -120,10 +139,13 @@ export class Stage {
   /** One picture after another, never two at once, and only when the camera has a new one. */
   private async run(): Promise<void> {
     let last = -1;
+    let next = 0;
     while (!this.over) {
       await new Promise((r) => requestAnimationFrame(r));
       const { videoWidth: w, videoHeight: h, currentTime, readyState } = this.camera;
       if (this.over || !w || readyState < 2 || currentTime === last) continue;
+      // A few milliseconds early is on time: the screen only asks every 16.
+      if (this.place !== "none" && performance.now() < next - 8) continue;
       last = currentTime;
       // Changing the size wipes the canvas, so only when it is another camera or the phone was turned.
       if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
@@ -131,10 +153,12 @@ export class Stage {
         this.pen.drawImage(this.camera, 0, 0, w, h);
         continue;
       }
+      const began = performance.now();
       try {
         // Being started again after a failure. The last picture stays meanwhile, so the real room is never shown.
         if (!this.engine) await this.start();
-        await this.engine?.send({ image: this.camera });
+        await this.engine?.send({ image: this.shot(w, h) });
+        next = began + spacing(performance.now() - began);
       } catch (err) {
         if (this.over) return;
         console.error("[backdrop]", err instanceof Error ? err.message.slice(0, 120) : "stopped");
@@ -150,16 +174,31 @@ export class Stage {
       }
     }
   }
+  /** Keeps this moment, and gives the small copy of it that the engine looks at. */
+  private shot(w: number, h: number): HTMLCanvasElement {
+    const { frame, look } = this;
+    const to = lookAt(w, h);
+    if (frame.width !== w || frame.height !== h) Object.assign(frame, { width: w, height: h });
+    if (look.width !== to.w || look.height !== to.h) Object.assign(look, { width: to.w, height: to.h });
+    if (to.model !== this.model) {
+      this.model = to.model;
+      this.engine?.setOptions({ modelSelection: to.model, selfieMode: false });
+    }
+    frame.getContext("2d")!.drawImage(this.camera, 0, 0, w, h);
+    look.getContext("2d")!.drawImage(frame, 0, 0, to.w, to.h);
+    return look;
+  }
   private draw(mask: Mask): void {
     if (this.over || this.place === "none") return;
     const { pen, canvas } = this;
     const { width: w, height: h } = canvas;
     pen.save();
     pen.globalCompositeOperation = "copy";
+    pen.imageSmoothingQuality = "high";
     pen.drawImage(mask, 0, 0, w, h);
     // The person, only where the mask says so.
     pen.globalCompositeOperation = "source-in";
-    pen.drawImage(this.camera, 0, 0, w, h);
+    pen.drawImage(this.frame, 0, 0, w, h);
     // And the place, only where the person is not.
     pen.globalCompositeOperation = "destination-over";
     if (this.picture) {
@@ -181,7 +220,7 @@ export class Stage {
     const b = small.getContext("2d")!;
     a.imageSmoothingQuality = b.imageSmoothingQuality = "high";
     a.globalAlpha = 1;
-    a.drawImage(this.camera, 0, 0, tw, th);
+    a.drawImage(this.frame, 0, 0, tw, th);
     // Spread each spot over its neighbours, so no squares show.
     a.globalAlpha = 0.4;
     for (const [x, y] of [

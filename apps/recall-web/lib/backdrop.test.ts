@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BACKDROPS, cover, isBackdrop, pictureOf } from "./backdrop";
+import { BACKDROPS, cover, isBackdrop, lookAt, pictureOf, spacing } from "./backdrop";
 
 describe("the places behind the person", () => {
   it("has a picture for each, light enough for a phone", () => {
@@ -21,5 +21,24 @@ describe("the places behind the person", () => {
     expect(tall.h).toBe(900);
     expect(tall.w).toBeCloseTo(506.25);
     expect(tall.x).toBeCloseTo((1600 - 506.25) / 2);
+  });
+});
+
+describe("the time between pictures", () => {
+  it("is a film's usual speed on a quick device, and leaves a slow one time for the page", () => {
+    expect(spacing(5)).toBe(33);
+    expect(spacing(30)).toBe(45);
+    expect(spacing(1000)).toBe(200);
+  });
+});
+
+describe("the small picture the engine looks at", () => {
+  it("is never the camera's full size, and keeps its shape", () => {
+    expect(lookAt(1280, 720)).toEqual({ w: 256, h: 144, model: 1 });
+    expect(lookAt(1920, 1080)).toEqual({ w: 256, h: 144, model: 1 });
+  });
+  it("looks another way at a phone held upright", () => {
+    expect(lookAt(720, 1280)).toEqual({ w: 144, h: 256, model: 0 });
+    expect(lookAt(480, 480)).toEqual({ w: 256, h: 256, model: 0 });
   });
 });
