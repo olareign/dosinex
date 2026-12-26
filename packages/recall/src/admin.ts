@@ -37,30 +37,121 @@ export const RECALL_FEATURES = [
   "passes",
 ] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
-export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: string }> = {
-  claude: { label: "Claude", off: "Recall uses its own simple questions and feedback" },
-  practice: { label: "Practice", off: "People can read old practices but not start one" },
-  live: { label: "Live calls", off: "People can read old remarks but not start a call" },
-  cues: { label: "Cue cards", off: "Saved cards stay, and no new ones are made" },
-  cvs: { label: "CVs from Dosinex", off: "CVs already shared stay, and no new ones come in" },
-  speaking: { label: "Speaking answers aloud", off: "People type their answers" },
-  recorder: { label: "Video recorder", off: "People can open saved videos but not record one" },
-  backdrops: { label: "Video backgrounds", off: "People record with their own room behind them" },
-  screenshots: { label: "Screenshots on a call", off: "People type a question that is on the screen" },
-  online: { label: "Keeping videos online", off: "Online copies stay and can be opened, and no new ones are kept" },
+/** `on` and `off` say what people get either way. `needs` is a feature that has to be on for this one to do anything. */
+export const RECALL_FEATURE_LABEL: Record<
+  RecallFeature,
+  { label: string; on: string; off: string; needs?: RecallFeature }
+> = {
+  claude: {
+    label: "Claude",
+    on: "Writes answers, questions and feedback",
+    off: "Recall uses its own simple questions and feedback",
+  },
+  practice: {
+    label: "Practice",
+    on: "Mock interviews with questions and feedback",
+    off: "People can read old practices but not start one",
+  },
+  live: {
+    label: "Live calls",
+    on: "Hear a call and get answers during it",
+    off: "People can read old remarks but not start a call",
+  },
+  cues: {
+    label: "Cue cards",
+    on: "Turn a story into a few words to remember",
+    off: "Saved cards stay, and no new ones are made",
+  },
+  cvs: {
+    label: "CVs from Dosinex",
+    on: "Bring in a CV made in Dosinex",
+    off: "CVs already shared stay, and no new ones come in",
+  },
+  speaking: {
+    label: "Speaking answers aloud",
+    on: "Say an answer instead of typing it",
+    off: "People type their answers",
+    needs: "practice",
+  },
+  recorder: {
+    label: "Video recorder",
+    on: "Record a video with a script to follow",
+    off: "People can open saved videos but not record one",
+  },
+  backdrops: {
+    label: "Video backgrounds",
+    on: "Change what is behind the person",
+    off: "People record with their own room behind them",
+    needs: "recorder",
+  },
+  screenshots: {
+    label: "Screenshots on a call",
+    on: "Send a picture of the screen and get the answer",
+    off: "People type a question that is on the screen",
+    needs: "live",
+  },
+  online: {
+    label: "Keeping videos online",
+    on: "Keep a copy that opens on any device",
+    off: "Online copies stay and can be opened, and no new ones are kept",
+  },
   extension: {
     label: "Browser extension",
+    on: "Hears a call in Chrome and shows an answer card on it",
     off: "It cannot be downloaded or connected, and connected ones show no cues and hear no call",
   },
   desktop: {
     label: "Desktop app",
+    on: "Hears a call in any app and shows a card above it",
     off: "It cannot be downloaded. The app still opens Recall, but shows no card",
   },
-  connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
-  demo: { label: "Public demo", off: "The demo button is hidden" },
-  emails: { label: "Emails to people", off: "Nobody gets a welcome, a receipt or a reminder that a pass is ending" },
-  install: { label: "Invitation to get the app", off: "Nobody is invited. “Get the app” stays in the menu" },
-  passes: { label: "Selling passes", off: "Nobody can buy, and nobody needs a pass" },
+  connect: {
+    label: "Direct connection to AI apps",
+    on: "Claude and others can send career history here",
+    off: "People copy the prompt, and connected apps stop working",
+  },
+  demo: { label: "Public demo", on: "Anyone can look around without signing up", off: "The demo button is hidden" },
+  emails: {
+    label: "Emails to people",
+    on: "A welcome, receipts and pass reminders",
+    off: "Nobody gets a welcome, a receipt or a reminder that a pass is ending",
+  },
+  install: {
+    label: "Invitation to get the app",
+    on: "Suggests the desktop app on computers and the home screen on phones",
+    off: "Nobody is invited. “Get the app” stays in the menu",
+  },
+  passes: {
+    label: "Selling passes",
+    on: "People buy a pass for real calls",
+    off: "Nobody can buy, and nobody needs a pass",
+  },
+};
+/** How the switches are sorted in the dashboard. Every feature is in exactly one group. */
+export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: RecallFeature[] }[] = [
+  {
+    title: "Live calls",
+    about: "Help while an interview is going on.",
+    features: ["live", "screenshots", "extension", "desktop"],
+  },
+  { title: "Practice", about: "Getting ready before an interview.", features: ["practice", "speaking"] },
+  { title: "Video", about: "Recording a video of yourself.", features: ["recorder", "backdrops", "online"] },
+  {
+    title: "Memory and cues",
+    about: "What Recall knows, and the cards made from it.",
+    features: ["cues", "cvs"],
+  },
+  { title: "AI", about: "What writes the answers, and the AI apps people use.", features: ["claude", "connect"] },
+  {
+    title: "Visitors and payments",
+    about: "Joining, paying and hearing from Recall.",
+    features: ["demo", "install", "emails", "passes"],
+  },
+];
+/** Switched on, and so is whatever it needs. */
+export const featureWorks = (on: Record<RecallFeature, boolean>, name: RecallFeature): boolean => {
+  const { needs } = RECALL_FEATURE_LABEL[name];
+  return on[name] && (!needs || on[needs]);
 };
 
 const whole = (min: number, max: number) => {

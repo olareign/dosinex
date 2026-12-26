@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminRole } from "@dosinex/shared";
-import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
+import { DEFAULT_RECALL_SETTINGS, RECALL_FEATURE_LABEL, RECALL_FEATURES } from "@dosinex/recall/admin";
 
 const people = vi.fn();
 const role: { now: AdminRole } = { now: "owner" };
@@ -61,10 +61,27 @@ describe("the list of people", () => {
   });
 });
 
-it("keeps the switch for selling passes beside the prices, once", () => {
-  const html = renderToStaticMarkup(<RecallSettingsForm saved={DEFAULT_RECALL_SETTINGS} version={0} />);
-  expect(html.split("Selling passes").length - 1).toBeLessThanOrEqual(2);
-  const passes = html.slice(html.indexOf("<h2>Passes</h2>"), html.indexOf("Daily limits"));
-  expect(passes).toContain("<b>Selling passes</b>");
-  expect(html.slice(html.indexOf("<h2>Features</h2>"))).not.toContain("<b>Selling passes</b>");
+describe("plans and features", () => {
+  const html = (saved = DEFAULT_RECALL_SETTINGS) =>
+    renderToStaticMarkup(<RecallSettingsForm saved={saved} version={0} />);
+  it("shows every feature with a switch, and says what turning one off did", () => {
+    const page = html();
+    for (const name of RECALL_FEATURES)
+      expect(page).toContain(`<b>${RECALL_FEATURE_LABEL[name].label.replace("&", "&amp;")}</b>`);
+    expect(page).toContain("Off. It cannot be downloaded or connected");
+    expect(page).not.toContain("Off. People type their answers");
+  });
+  it("locks a feature whose other half is off, and says which one it needs", () => {
+    const { features } = DEFAULT_RECALL_SETTINGS;
+    const page = html({ ...DEFAULT_RECALL_SETTINGS, features: { ...features, live: false } });
+    expect(page).toContain("Needs Live calls to be on.");
+    expect(page.split('disabled=""').length).toBe(html().split('disabled=""').length + 1);
+  });
+  it("keeps the selling switch beside the prices, and the limits that Usage links to", () => {
+    const page = html();
+    expect(page.slice(page.indexOf('id="panel-passes"'), page.indexOf('id="panel-limits"'))).toContain(
+      "Selling passes",
+    );
+    for (const id of ["videos", "cap"]) expect(page.slice(page.indexOf('id="panel-limits"'))).toContain(`id="${id}"`);
+  });
 });

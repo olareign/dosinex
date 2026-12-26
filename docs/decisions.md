@@ -460,3 +460,12 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Before the stores | Downloads from a GitHub release, tagged "Not published yet", with the steps past each computer's warning | Owner: friends can test now, before paying for the stores and signing |
 | Switches | "Desktop app" and "Browser extension" also decide whether each is offered for download | One feature, one switch |
 | Opening scene | The desktop app plays the same one as the phone app | Owner |
+
+## Recall: Plans & features in tabs and groups (2026-12-26)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Layout | Three tabs (Features, Passes and prices, Limits) in one form, so unsaved edits survive changing tab | Owner: one long list was hard to use |
+| Groups | `RECALL_FEATURE_GROUPS` in the shared package, with a test that every feature is in exactly one | A new feature cannot go missing from the dashboard |
+| A feature that needs another | Its switch is locked and names the one it needs; its own saved position stays | On, but doing nothing, would mislead |
+| Selling passes | One switch shown in two places: its group and beside the prices | Found from either side |

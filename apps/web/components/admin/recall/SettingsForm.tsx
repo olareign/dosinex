@@ -2,13 +2,38 @@
 
 import {
   describeRecallChanges,
+  featureWorks,
   LIMIT_KEYS,
   LIMIT_LABEL,
+  type LimitKey,
+  RECALL_FEATURE_GROUPS,
   RECALL_FEATURE_LABEL,
   RECALL_FEATURES,
+  type RecallFeature,
   RecallSettings,
 } from "@dosinex/recall/admin";
-import { useState } from "react";
+import {
+  GraduationCap,
+  Banknote,
+  Camera,
+  Cloud,
+  FileText,
+  Image as Picture,
+  Link2,
+  type LucideIcon,
+  Mail,
+  Mic,
+  MonitorDown,
+  PlayCircle,
+  Puzzle,
+  Radio,
+  Search,
+  Smartphone,
+  Sparkles,
+  StickyNote,
+  Video,
+} from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { saveRecallSettingsAction } from "@/app/(platform)/admin/recall-actions";
 import { AdminDialog } from "@/components/admin/Dialog";
 import { Button } from "@/components/sp/Button";
@@ -51,13 +76,78 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
     monthlyCapCents: small(d.text.monthlyCapCents),
   });
 
+const ICON: Record<RecallFeature, LucideIcon> = {
+  live: Radio,
+  screenshots: Camera,
+  extension: Puzzle,
+  desktop: MonitorDown,
+  practice: GraduationCap,
+  speaking: Mic,
+  recorder: Video,
+  backdrops: Picture,
+  online: Cloud,
+  cues: StickyNote,
+  cvs: FileText,
+  claude: Sparkles,
+  connect: Link2,
+  demo: PlayCircle,
+  install: Smartphone,
+  emails: Mail,
+  passes: Banknote,
+};
+const LIMIT_ABOUT: Record<LimitKey, string> = {
+  sort: "Times pasted history can be sorted into memory.",
+  practice: "Mock interviews that can be started.",
+  answer: "Practice answers that get feedback.",
+  cue: "Cue cards that can be made from a story.",
+  call: "Live calls that can be started.",
+};
+const TABS = [
+  { id: "features", label: "Features" },
+  { id: "passes", label: "Passes and prices" },
+  { id: "limits", label: "Limits" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+/** Where a mistake is, so the tab that holds it can say so. */
+const tabOf = (path: string): Tab => (/^(passes|nairaPerDollar)/.test(path) ? "passes" : "limits");
+const SHOW = ["all", "on", "off"] as const;
+
 export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; version: number }) {
   const [draft, setDraft] = useState(() => toDraft(saved));
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("features");
+  const [find, setFind] = useState("");
+  const [show, setShow] = useState<(typeof SHOW)[number]>("all");
+  const tabs = useRef<HTMLDivElement>(null);
   const parsed = fromDraft(saved, draft);
   const problems = new Map(parsed.success ? [] : parsed.error.issues.map((i) => [i.path.join("."), i.message]));
   const changes = parsed.success ? describeRecallChanges(saved, parsed.data) : [];
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved));
+
+  const wrong = new Set([...problems.keys()].map(tabOf));
+
+  // Usage & cost links straight to one of the limits.
+  useEffect(() => {
+    const follow = () => {
+      const id = location.hash.slice(1);
+      if (id !== "videos" && id !== "cap") return;
+      setTab("limits");
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "center" }));
+    };
+    follow();
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  }, []);
+
+  const byKey = (e: KeyboardEvent) => {
+    const at = TABS.findIndex((t) => t.id === tab);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = TABS[(to + TABS.length) % TABS.length]!;
+    setTab(next.id);
+    tabs.current?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
+  };
 
   const field = (path: string, label: string, sign?: "$" | "₦", hidden?: boolean) => (
     <div className="sp-field" key={path}>
@@ -86,99 +176,249 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
     </div>
   );
 
-  const toggle = (name: (typeof RECALL_FEATURES)[number]) => (
-    <li key={name}>
-      <label>
-        <span>
-          <b>{RECALL_FEATURE_LABEL[name].label}</b>
-          <small>When off: {RECALL_FEATURE_LABEL[name].off}</small>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          className="ad-switch"
-          checked={draft.features[name]}
-          onChange={(e) => setDraft((d) => ({ ...d, features: { ...d.features, [name]: e.target.checked } }))}
-        />
-      </label>
-    </li>
+  const limit = (path: string, label: string, about: string, sign?: "$" | "₦", id?: string) => (
+    <div className="adr-line" key={path} id={id}>
+      <span>
+        <b>{label}</b>
+        <small>{about}</small>
+      </span>
+      {field(path, label, sign, true)}
+    </div>
   );
+  const flip = (name: RecallFeature, describedBy?: string) => (
+    <input
+      type="checkbox"
+      role="switch"
+      className="ad-switch"
+      aria-label={RECALL_FEATURE_LABEL[name].label}
+      aria-describedby={describedBy}
+      checked={draft.features[name]}
+      disabled={blocked(name)}
+      onChange={(e) => setDraft((d) => ({ ...d, features: { ...d.features, [name]: e.target.checked } }))}
+    />
+  );
+  const blocked = (name: RecallFeature) => {
+    const { needs } = RECALL_FEATURE_LABEL[name];
+    return !!needs && !draft.features[needs];
+  };
+  const card = (name: RecallFeature) => {
+    const { label, on, off, needs } = RECALL_FEATURE_LABEL[name];
+    const Icon = ICON[name];
+    return (
+      <li key={name}>
+        <label className="adr-feature" data-off={!featureWorks(draft.features, name) || undefined}>
+          <Icon aria-hidden />
+          <span>
+            <b>{label}</b>
+            <small id={`about-${name}`} data-needs={blocked(name) || undefined}>
+              {blocked(name)
+                ? `Needs ${RECALL_FEATURE_LABEL[needs!].label} to be on.`
+                : draft.features[name]
+                  ? `${on}.`
+                  : `Off. ${off}.`}
+            </small>
+          </span>
+          {flip(name, `about-${name}`)}
+        </label>
+      </li>
+    );
+  };
+
+  const working = RECALL_FEATURES.filter((name) => featureWorks(draft.features, name)).length;
+  const counts = { all: RECALL_FEATURES.length, on: working, off: RECALL_FEATURES.length - working };
+  const wanted = find.trim().toLowerCase();
+  const groups = RECALL_FEATURE_GROUPS.map((g) => ({
+    ...g,
+    on: g.features.filter((name) => featureWorks(draft.features, name)).length,
+    seen: g.features.filter(
+      (name) =>
+        (show === "all" || featureWorks(draft.features, name) === (show === "on")) &&
+        `${RECALL_FEATURE_LABEL[name].label} ${RECALL_FEATURE_LABEL[name].on} ${g.title}`
+          .toLowerCase()
+          .includes(wanted),
+    ),
+  })).filter((g) => g.seen.length);
+  const panel = (id: Tab) => ({
+    id: `panel-${id}`,
+    role: "tabpanel",
+    "aria-labelledby": `tab-${id}`,
+    hidden: tab !== id,
+    className: "adr-panel",
+  });
 
   return (
     <>
       <form
-        className="ad-plans"
+        className="ad-plans adr-settings"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           if (changes.length) setOpen(true);
         }}
       >
-        <section className="ad-card">
-          <h2>Passes</h2>
-          <p className="ad-note">
-            {saved.features.passes
-              ? "On sale now. A new price applies to the next person who buys."
-              : "Nothing is on sale yet. Turn on the switch below to start."}
-          </p>
-          <ul className="ad-features">{toggle("passes")}</ul>
-          <div className="adr-four">
-            {saved.passes.map((p, i) => (
-              <div key={p.days} className="adr-pass">
-                <h3>{p.days === 1 ? "1 day" : `${p.days} days`}</h3>
-                {field(`passes.${i}.usdCents`, `${p.days}-day pass in dollars`, "$", true)}
-                {field(`passes.${i}.ngnKobo`, `${p.days}-day pass in naira`, "₦", true)}
-              </div>
-            ))}
-          </div>
-          <div className="adr-short">{field("nairaPerDollar", "Naira to one dollar")}</div>
-          <p className="ad-hint">Only for adding up totals here.</p>
-        </section>
-
-        <section className="ad-card">
-          <h2>Daily limits for each person</h2>
-          <p className="ad-note">A limit stops new use until tomorrow. Nothing saved is removed.</p>
-          <div className="adr-four">{LIMIT_KEYS.map((k) => field(`limits.${k}`, LIMIT_LABEL[k]))}</div>
-        </section>
-
-        <section className="ad-card" id="videos">
-          <h2>Videos kept online</h2>
-          <p className="ad-note">
-            How many one person may keep at a time. A lower number deletes nothing. It only stops new ones.
-          </p>
-          <div className="adr-short">{field("onlineVideos", "Online videos for each person")}</div>
-        </section>
-
-        <section className="ad-card" id="cap">
-          <h2>Monthly Claude limit</h2>
-          <p className="ad-note">
-            For everyone together. When it is used up, Recall uses its built-in questions and feedback until the 1st.
-          </p>
-          <div className="adr-short">{field("monthlyCapCents", "Limit in dollars", "$")}</div>
-        </section>
-
-        <section className="ad-card">
-          <h2>Features</h2>
-          <ul className="ad-features">
-            {RECALL_FEATURES.filter((name) => name !== "passes").map((name) => toggle(name))}
-          </ul>
-        </section>
-
-        <div className="ad-savebar">
-          <span role="status">
-            {!parsed.success
-              ? "Fix the fields marked above."
-              : changes.length
-                ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} not saved`
-                : "Everything is saved."}
-          </span>
-          <Button onClick={() => setDraft(toDraft(saved))} disabled={!dirty}>
-            Undo changes
-          </Button>
-          <Button type="submit" variant="primary" disabled={!changes.length}>
-            Save changes
-          </Button>
+        <div className="adr-tabs" role="tablist" aria-label="Plans and features" ref={tabs} onKeyDown={byKey}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-controls={`panel-${t.id}`}
+              aria-selected={tab === t.id}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+              {wrong.has(t.id) && <span className="ad-chip ad-chip--red">Fix</span>}
+            </button>
+          ))}
         </div>
+
+        <section {...panel("features")}>
+          <div className="adr-tools">
+            <span className="adr-find">
+              <Search aria-hidden />
+              <input
+                type="search"
+                className="sp-input"
+                aria-label="Find a feature"
+                placeholder="Find a feature"
+                maxLength={60}
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                // Return here would otherwise ask to save.
+                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+              />
+            </span>
+            <div className="adr-show" role="group" aria-label="Show">
+              {SHOW.map((s) => (
+                <button key={s} type="button" aria-pressed={show === s} onClick={() => setShow(s)}>
+                  {{ all: "All", on: "On", off: "Off" }[s]} {counts[s]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="adr-groups">
+            {groups.map((g) => (
+              <section key={g.title} className="adr-group">
+                <div>
+                  <h2>{g.title}</h2>
+                  <p>{g.about}</p>
+                  <span>
+                    {g.on} of {g.features.length} on
+                  </span>
+                </div>
+                <ul>{g.seen.map(card)}</ul>
+              </section>
+            ))}
+            {!groups.length && (
+              <div className="adr-nothing" role="status">
+                <p>No feature matches that.</p>
+                <Button
+                  onClick={() => {
+                    setFind("");
+                    setShow("all");
+                  }}
+                >
+                  Show all features
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section {...panel("passes")}>
+          <div className="ad-card">
+            <label className="adr-line">
+              <span>
+                <b>Selling passes</b>
+                <small id="about-selling">
+                  {draft.features.passes
+                    ? "Real calls need a pass, and people can buy one."
+                    : "Nothing is on sale. Everyone can use Recall for free."}
+                </small>
+              </span>
+              {flip("passes", "about-selling")}
+            </label>
+          </div>
+          <div className="ad-card">
+            <div>
+              <h2>Prices</h2>
+              <p className="ad-note">A new price applies to the next person who buys.</p>
+            </div>
+            <div className="adr-prices">
+              <div aria-hidden="true">
+                <span>Pass</span>
+                <span>Dollars</span>
+                <span>Naira</span>
+                <span>Works out at</span>
+              </div>
+              {saved.passes.map((p, i) => {
+                const cents = small(draft.text[`passes.${i}.usdCents`]);
+                return (
+                  <div key={p.days}>
+                    <b>{p.days === 1 ? "1 day" : `${p.days} days`}</b>
+                    {field(`passes.${i}.usdCents`, `${p.days}-day pass in dollars`, "$", true)}
+                    {field(`passes.${i}.ngnKobo`, `${p.days}-day pass in naira`, "₦", true)}
+                    <span>{Number.isNaN(cents) ? "" : `$${(cents / p.days / 100).toFixed(2)} a day`}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="ad-card adr-limits">
+            {limit("nairaPerDollar", "Naira to one dollar", "Only for adding up totals in this dashboard.", "₦")}
+          </div>
+        </section>
+
+        <section {...panel("limits")}>
+          <div className="ad-card">
+            <div>
+              <h2>Daily limits for each person</h2>
+              <p className="ad-note">A limit stops new use until tomorrow. Nothing saved is removed.</p>
+            </div>
+            <div className="adr-limits">
+              {LIMIT_KEYS.map((k) => limit(`limits.${k}`, LIMIT_LABEL[k], LIMIT_ABOUT[k]))}
+            </div>
+          </div>
+          <div className="ad-card">
+            <h2>For Recall as a whole</h2>
+            <div className="adr-limits">
+              {limit(
+                "monthlyCapCents",
+                "Monthly Claude limit",
+                "For everyone together. When it is used up, Recall uses its built-in questions and feedback until the 1st.",
+                "$",
+                "cap",
+              )}
+              {limit(
+                "onlineVideos",
+                "Online videos for each person",
+                "How many one person may keep at a time. A lower number deletes nothing. It only stops new ones.",
+                undefined,
+                "videos",
+              )}
+            </div>
+          </div>
+        </section>
+
+        {dirty && (
+          <div className="ad-savebar">
+            <span role="status">
+              {!parsed.success
+                ? `Fix the fields marked in ${TABS.filter((t) => wrong.has(t.id))
+                    .map((t) => t.label)
+                    .join(" and ")}.`
+                : changes.length
+                  ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} not saved`
+                  : "Nothing to save."}
+            </span>
+            <Button onClick={() => setDraft(toDraft(saved))}>Undo changes</Button>
+            <Button type="submit" variant="primary" disabled={!changes.length}>
+              Save changes
+            </Button>
+          </div>
+        )}
       </form>
       <AdminDialog
         open={open}
