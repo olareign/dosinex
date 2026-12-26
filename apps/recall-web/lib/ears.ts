@@ -36,6 +36,7 @@ export function useEars(ids: readonly string[], desktop: boolean, onPress: (p: C
   const [tab, setTab] = useState<string | null>(null);
   /** This page is open in the desktop app. */
   const [app, setApp] = useState(false);
+  const [tags, setTags] = useState(false);
   const port = useRef<Port | null>(null);
   const answer = useRef<((stream: string | null) => void) | null>(null);
   const shown = useRef<CardView | null>(null);
@@ -61,7 +62,10 @@ export function useEars(ids: readonly string[], desktop: boolean, onPress: (p: C
       onMessage: { addListener: () => undefined },
       onDisconnect: { addListener: () => undefined },
     };
-    const known = setTimeout(() => setApp(true));
+    const known = setTimeout(() => {
+      setApp(true);
+      setTags(bridge.tags === true);
+    });
     return () => {
       clearTimeout(known);
       stop();
@@ -151,5 +155,5 @@ export function useEars(ids: readonly string[], desktop: boolean, onPress: (p: C
   const clear = useCallback((on: boolean) => say({ clear: on }), [say]);
   const front = useCallback(() => say({ front: true }), [say]);
   const keys = useCallback((on: boolean) => say({ keys: on }), [say]);
-  return { tab, app, listen, show, clear, front, keys };
+  return { tab, app, tags, listen, show, clear, front, keys };
 }

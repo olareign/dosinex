@@ -5,7 +5,7 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
 export const CARD_WIDTH = 404;
-const MOST = 484;
+const MOST = 564;
 const LEAST = 60;
 
 /** Recall stays in the app. Everything else, Dosinex too, opens in the person's own browser, or not at all. */
@@ -19,6 +19,15 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
   if (url.origin === recall) return "here";
   return url.protocol === "https:" ? "browser" : "nowhere";
 }
+
+/**
+ * Whether this computer is known to leave a window out of a shared screen when asked. From macOS 15 many apps capture it
+ * anyway, and the ways before that are only known from what Apple and Microsoft write. Nothing is here until it was
+ * tried with real screen sharing (docs/recall-desktop.md).
+ */
+const TRIED: readonly { platform: string; major: number }[] = [];
+export const keepsOut = (platform: string, version: string, tried = TRIED): boolean =>
+  tried.some((t) => t.platform === platform && t.major === Number.parseInt(version, 10));
 
 const within = (n: number, low: number, high: number) => Math.round(Math.min(Math.max(n, low), Math.max(low, high)));
 /** Keeps the whole card on a screen, such as after a second screen was unplugged. */

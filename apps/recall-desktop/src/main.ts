@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import { type Box, CARD_WIDTH, cornerOf, onScreen, sized, whereTo } from "./rules";
+import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, sized, whereTo } from "./rules";
 
 /*
  * Recall's website in its own window, with two things a browser cannot give it: the sound of any app without a question
@@ -30,6 +30,11 @@ const safe = { contextIsolation: true, sandbox: true, nodeIntegration: false } a
 let home: BrowserWindow | null = null;
 let card: BrowserWindow | null = null;
 let view: CardView | null = null;
+/** The small "AI notes on" window that people the screen is shared with always see. */
+let tag: BrowserWindow | null = null;
+let tagShows = false;
+/** Whether they see the card too. Every call starts with no. */
+let othersSee = false;
 
 // ── What is kept on this computer: where the card was, and how see-through ──
 
@@ -58,42 +63,109 @@ function keep(change: Partial<Kept>): void {
 
 const areaOf = (b: Box): Box => screen.getDisplayMatching(b).workArea;
 const toCard = (m: ToCard) => card?.webContents.send("card", m);
+const others = () =>
+  view?.hide ? { see: othersSee, sure: keepsOut(process.platform, process.getSystemVersion()) } : undefined;
 
-function openCard(): void {
+/** On top of every app, full-screen ones too, without being an app window of its own. */
+const FLOATS = {
+  // On a Mac a panel floats above full-screen apps, and pressing it leaves the call in front.
+  ...(MAC && { type: "panel" }),
+  frame: false,
+  transparent: true,
+  hasShadow: false,
+  resizable: false,
+  maximizable: false,
+  minimizable: false,
+  fullscreenable: false,
+  skipTaskbar: true,
+  alwaysOnTop: true,
+  acceptFirstMouse: true,
+  show: false,
+} as const;
+function locked(win: BrowserWindow): void {
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+}
+
+/** The card is only ever left out of a shared screen while the tag is on it, saying that Recall is in use. */
+function guard(): void {
+  if (!card || !view) return;
+  const out = view.hide && !othersSee && tagShows;
+  card.setContentProtection(out);
+  if (out || !card.isContentProtected()) return;
+  // macOS 26 does not let a window back in once it was left out, so a new one takes its place.
+  const was = card;
+  const box = was.getBounds();
+  openCard(box);
+  was.destroy();
+}
+/** The tag follows the card to another screen, since that may be the shared one, and never leaves it. */
+function keepTagNear(): void {
+  if (!tag || !card) return;
+  const now = tag.getBounds();
+  const to = onScreen(now, areaOf(card.getBounds()));
+  if (to.x !== now.x || to.y !== now.y) tag.setBounds(to);
+}
+function openTag(): void {
+  const area = screen.getDisplayNearestPoint(kept.at ?? screen.getCursorScreenPoint()).workArea;
+  const size = { width: 160, height: 44 };
+  const win = new BrowserWindow({
+    ...{ ...size, x: Math.round(area.x + (area.width - size.width) / 2), y: area.y + 12 },
+    ...FLOATS,
+    title: "AI notes on",
+    focusable: false,
+    webPreferences: safe,
+  });
+  tag = win;
+  locked(win);
+  win.webContents.once("did-finish-load", () => {
+    if (win.isDestroyed()) return;
+    win.showInactive();
+    tagShows = true;
+    keepTagNear();
+    guard();
+  });
+  win.on("moved", keepTagNear);
+  win.on("closed", () => {
+    if (tag !== win) return;
+    tag = null;
+    tagShows = false;
+    // Until the next word from the page brings it back, everybody sees the card.
+    guard();
+  });
+  void win.loadFile(file("tag.html"));
+}
+function closeTag(): void {
+  const was = tag;
+  tag = null;
+  tagShows = false;
+  was?.destroy();
+}
+
+function openCard(place?: Box): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const size = { x: 0, y: 0, width: CARD_WIDTH, height: 200 };
   const from = kept.at ? { ...size, ...kept.at } : cornerOf(size, kept.place, area);
   const win = new BrowserWindow({
-    ...onScreen(from, kept.at ? areaOf(from) : area),
+    ...(place ?? onScreen(from, kept.at ? areaOf(from) : area)),
     title: "Recall answers",
-    // On a Mac a panel floats above full-screen apps, and pressing it leaves the call in front.
-    ...(MAC && { type: "panel" }),
-    frame: false,
-    transparent: true,
-    hasShadow: false,
-    resizable: false,
-    maximizable: false,
-    minimizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    acceptFirstMouse: true,
-    show: false,
+    ...FLOATS,
     webPreferences: { ...safe, preload: file("overlay.cjs"), backgroundThrottling: false },
   });
   card = win;
-  win.setAlwaysOnTop(true, "screen-saver");
-  win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  locked(win);
   win.webContents.once("did-finish-load", () => {
     if (!view || win.isDestroyed()) return;
-    toCard({ view, place: kept.place, app: true });
+    toCard({ view, place: kept.place, app: true, others: others() });
+    guard();
     // Without taking the keyboard from the call.
     win.showInactive();
   });
   win.on("moved", () => {
     const { x, y } = win.getBounds();
     keep({ at: { x, y } });
+    keepTagNear();
   });
   win.on("closed", () => {
     if (card === win) card = null;
@@ -103,15 +175,19 @@ function openCard(): void {
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
+  if (first) othersSee = false;
   keys();
+  if (!next?.hide) closeTag();
+  else if (!tag) openTag();
+  guard();
   if (!next) card?.close();
   else if (first || !card) openCard();
-  else toCard({ view: next, place: undefined });
+  else toCard({ view: next, place: undefined, app: true, others: others() });
 }
 
 ipcMain.on("card", (e, m: unknown) => {
   if (!card || e.sender !== card.webContents || typeof m !== "object" || m === null) return;
-  const c = m as Partial<{ card: CardPress; place: CardPlace }>;
+  const c = m as Partial<{ card: CardPress; place: CardPlace; others: boolean }>;
   if (c.place) {
     const { x, y } = c.place;
     // The slider and the arrow keys both report the place. Only the arrows change the corner.
@@ -120,6 +196,11 @@ ipcMain.on("card", (e, m: unknown) => {
       card.setBounds(cornerOf(now, { x, y }, areaOf(now)));
     }
     keep({ place: c.place });
+  }
+  if (typeof c.others === "boolean" && view) {
+    othersSee = c.others;
+    guard();
+    toCard({ view, place: undefined, app: true, others: others() });
   }
   if (c.card && CARD_PRESSES.includes(c.card)) press(c.card);
 });
@@ -172,12 +253,14 @@ ipcMain.on("page", (e, message: unknown) => {
 });
 
 /** Says what to switch on, and opens the place to do it. */
-async function askFor(what: "Microphone" | "ScreenCapture"): Promise<void> {
-  const name = what === "Microphone" ? "Microphone" : "Screen & System Audio Recording";
+async function askFor(what: "Microphone" | "Camera" | "ScreenCapture"): Promise<void> {
+  const name = what === "ScreenCapture" ? "Screen & System Audio Recording" : what;
   const { response } = await dialog.showMessageBox({
     type: "info",
     message:
-      what === "Microphone" ? "Recall needs your microphone" : "Recall needs to hear your call and see screenshots",
+      what === "ScreenCapture"
+        ? "Recall needs to hear your call and see screenshots"
+        : `Recall needs your ${what.toLowerCase()}`,
     detail: `Open your Mac's settings, turn on Dosinex Recall under ${name}, then open Recall again.`,
     buttons: ["Open settings", "Not now"],
     cancelId: 1,
@@ -199,12 +282,21 @@ function permissions(): void {
   ses.setPermissionRequestHandler((contents, permission, done, details) => {
     if (contents !== home?.webContents || !allowed.has(permission)) return done(false);
     if (new URL(details.requestingUrl).origin !== __RECALL_URL__) return done(false);
-    const sound = permission === "media" && "mediaTypes" in details && details.mediaTypes?.includes("audio");
-    if (!MAC || !sound) return done(true);
-    void systemPreferences.askForMediaAccess("microphone").then((yes) => {
-      done(yes);
-      if (!yes) void askFor("Microphone");
-    });
+    const wants = permission === "media" && "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
+    if (!MAC || !wants.length) return done(true);
+    void (async () => {
+      // One after the other: the Mac shows one question at a time.
+      for (const [type, name] of [
+        ["audio", "Microphone"],
+        ["video", "Camera"],
+      ] as const) {
+        if (!wants.includes(type)) continue;
+        if (await systemPreferences.askForMediaAccess(type === "audio" ? "microphone" : "camera")) continue;
+        done(false);
+        return askFor(name);
+      }
+      done(true);
+    })();
   });
   // The whole computer's sound, and the screen the person is working on for screenshots. Asked once, by the computer.
   ses.setDisplayMediaRequestHandler((request, done) => {

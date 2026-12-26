@@ -35,6 +35,7 @@ const CLOSED: Record<
     | "speaking"
     | "extension"
     | "desktop"
+    | "hiddenCard"
     | "connect"
     | "demo"
     | "emails"

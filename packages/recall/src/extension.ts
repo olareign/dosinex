@@ -71,6 +71,8 @@ export const CardView = z.object({
   say: short,
   note: short,
   shots: z.boolean(),
+  /** The desktop app may keep the card out of a shared screen, with a tag in its place. An older website never asks. */
+  hide: z.boolean().default(false),
 });
 export type CardView = z.infer<typeof CardView>;
 export const CARD_PRESSES = ["help", "shot", "pause", "end"] as const;
@@ -91,4 +93,9 @@ export type FromPage = z.infer<typeof FromPage>;
 export type ToPage = { tab: string | null } | { stream: string | null } | { press: CardPress };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */
-export type DesktopBridge = { post: (m: FromPage) => void; on: (hear: (m: ToPage) => void) => () => void };
+export type DesktopBridge = {
+  post: (m: FromPage) => void;
+  on: (hear: (m: ToPage) => void) => () => void;
+  /** It has the "AI notes on" tag, and can ask the computer to keep the card out of a shared screen. Since 0.1.2. */
+  tags?: true;
+};

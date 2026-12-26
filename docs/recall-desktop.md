@@ -44,6 +44,20 @@ half a minute, without sound.
 Once Apple and Microsoft have checked the app, or a store lists the extension, set it to true in `PUBLISHED`: the "Not published yet"
 tag goes. Then shorten the steps too.
 
+## What others see on a shared screen
+
+An admin can switch this off: "Hidden cue card" in Plans & features. While it is on:
+
+- The app asks the computer to leave the card out of a shared screen. Others see a small "AI notes on" tag, in a window of its own
+  that stays on the card's screen for the whole call. **The card is only ever left out while the tag is up** (`guard` in `main.ts`).
+- "Show card to others" is on the card. Turning it on asks first and starts on Cancel. Every call starts with it off.
+- **It may not work.** From macOS 15 many meeting apps capture such a window anyway. The card says so on every computer that is not
+  in `TRIED` (`rules.ts`), and that list is empty until somebody has tried it.
+- The browser extension's card is part of the call's page, so it cannot be left out. It says others can see it.
+
+**To try a computer:** share the whole screen in a real call in Zoom, Teams and Meet, and look from a second device. Add the system
+and its main version to `TRIED` only if the card was missing in all three and the tag was there.
+
 ## What the computer asks for
 
 On a Mac: the microphone, and "Screen & System Audio Recording", once each. After the second, Recall must be opened again. Sound
@@ -56,4 +70,4 @@ needs macOS 14.2 or later. Windows only has its microphone switch.
 - Windows: the code is written for it, but it has only run on a Mac.
 - Signing and updates by itself. Without signing, a computer that downloaded it warns before opening it. The download page
   shows how to get past that.
-- Hiding the card from a shared screen is not built. It cannot be promised on a newer Mac, where many apps capture it anyway.
+- Keeping the card out of a shared screen was not tried with real screen sharing on any computer. See below.

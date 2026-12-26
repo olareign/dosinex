@@ -352,6 +352,8 @@ export type Me = {
     extension: boolean;
     /** The desktop app may take part in calls. */
     desktop: boolean;
+    /** The desktop app may keep the card out of a shared screen. */
+    hiddenCard: boolean;
     connect: boolean;
     /** The invitation to get the app. */
     install: boolean;

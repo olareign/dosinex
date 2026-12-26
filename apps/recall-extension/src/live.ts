@@ -14,9 +14,12 @@ import { type CardPlace, getLocal, getSession, saveCard, setSession } from "./st
  */
 
 /** From the card, back to here. */
-export type FromCard = { card: CardPress } | { place: CardPlace };
+export type FromCard = { card: CardPress } | { place: CardPlace } | { others: boolean };
+/** Whether people the screen is shared with see the card. `sure`: this computer is known to keep a window out of it. */
+export type Others = { see: boolean; sure: boolean };
 /** `app`: the card is in the desktop app, in a window of its own that the computer moves. */
-export type ToCard = { view: CardView; place: CardPlace | undefined; app?: true } | { clear: boolean } | { gone: true };
+export type ToCard =
+  { view: CardView; place: CardPlace | undefined; app?: true; others?: Others | undefined } | { clear: boolean } | { gone: true };
 
 let page: chrome.runtime.Port | undefined;
 let view: CardView | null = null;

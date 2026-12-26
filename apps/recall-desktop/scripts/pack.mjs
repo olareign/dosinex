@@ -122,6 +122,7 @@ try {
       win32metadata: { CompanyName: "Dosinex", FileDescription: "Dosinex Recall", ProductName: "Dosinex Recall" },
       extendInfo: {
         NSMicrophoneUsageDescription: "Recall listens to you during a call, to help you answer.",
+        NSCameraUsageDescription: "Recall films you when you record a video of yourself.",
         NSAudioCaptureUsageDescription: "Recall listens to the other side of your call, in any app.",
         NSScreenCaptureUsageDescription: "Recall takes a picture of your screen when you press Screenshot.",
       },

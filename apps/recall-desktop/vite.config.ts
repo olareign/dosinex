@@ -41,6 +41,7 @@ export default defineConfig({
         const emit = (fileName: string, from: string) =>
           this.emitFile({ type: "asset", fileName, source: readFileSync(here(from)) });
         emit("card.html", "src/card.html");
+        emit("tag.html", "src/tag.html");
         emit("offline.html", "src/offline.html");
         emit("icon.png", "../recall-extension/public/icons/128.png");
       },

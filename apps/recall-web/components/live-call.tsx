@@ -49,6 +49,7 @@ export function LiveCall({
   voice,
   shots,
   desktop,
+  hide,
   extensions,
 }: {
   first: Call;
@@ -56,6 +57,8 @@ export function LiveCall({
   shots: boolean;
   /** The desktop app may take part. */
   desktop: boolean;
+  /** It may keep its card out of a shared screen. */
+  hide: boolean;
   /** The browser extensions that may take part. */
   extensions: string[];
 }) {
@@ -75,7 +78,15 @@ export function LiveCall({
   return call.ended ? (
     <Remarks call={call} />
   ) : (
-    <OnCall call={call} voice={voice} see={shots} desktop={desktop} extensions={extensions} ended={setCall} />
+    <OnCall
+      call={call}
+      voice={voice}
+      see={shots}
+      desktop={desktop}
+      hide={hide}
+      extensions={extensions}
+      ended={setCall}
+    />
   );
 }
 
@@ -84,6 +95,7 @@ function OnCall({
   voice,
   see,
   desktop,
+  hide,
   extensions,
   ended,
 }: {
@@ -92,6 +104,7 @@ function OnCall({
   /** Screenshots are on offer. */
   see: boolean;
   desktop: boolean;
+  hide: boolean;
   extensions: string[];
   ended: (c: Call) => void;
 }) {
@@ -392,10 +405,11 @@ function OnCall({
             say: cut(shown?.say),
             note: cut(note),
             shots: see,
+            hide,
           }
         : null,
     );
-  }, [ear.state, note, on, see, seconds, show, shown, writing]);
+  }, [ear.state, hide, note, on, see, seconds, show, shown, writing]);
   // Once everything is allowed and heard, back to the call. The answers are on the card there.
   useEffect(() => {
     if (on && !sample) front();
@@ -490,6 +504,7 @@ function OnCall({
               share={share}
               tab={tab}
               app={app}
+              tagged={hide && ears.tags}
               busy={ear.state === "starting"}
               again={!!shown}
               start={start}
@@ -722,7 +737,10 @@ function Ready({
   onSpeaker,
   again,
   see,
+  tagged,
 }: {
+  /** People the screen is shared with see a tag that says Recall is on. */
+  tagged: boolean;
   see: boolean;
   voice: boolean;
   sample: boolean;
@@ -760,9 +778,9 @@ function Ready({
       <h2 id="ready">{busy ? "Starting to listen" : again ? "Carry on listening" : "Ready for your call"}</h2>
       <p className="mut">
         {tab
-          ? `Recall hears your call on ${tab} through the extension, and you through your microphone. The answers show on a card there.`
+          ? `Recall hears your call on ${tab} through the extension, and you through your microphone. The answers show on a card there, which others see if you share that tab or your whole screen.`
           : app
-            ? "Recall hears your call in any app, and you through your microphone. The answers show on a card above your call."
+            ? `Recall hears your call in any app, and you through your microphone. The answers show on a card above your call. If you share your whole screen, others see ${tagged ? "a small “AI notes on” tag, and the card tells you whether they can see it too" : "the card too"}.`
             : share
               ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
               : "Keep the call on speaker, so both voices are heard."}

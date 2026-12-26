@@ -480,3 +480,23 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Dosinex's `/api/recall/open` | Kept for one more release, unused | Remove it once this has been live for a while |
 | Desktop app, signed out | Opens on Recall's sign-in page. The website decides from the app's name in the browser's own label, so apps already installed get it too | Owner: an app should not open on a website's front page |
 | Installers | A disk image for each kind of Mac and one Setup program for Windows, made by electron-builder from the same packed app | Owner: friends found the zips confusing. For this person only, so Windows asks for no administrator password |
+
+## Recall: the cue card on a shared screen (2026-12-26)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Who sees the card | The person does. Others do not, unless "Show card to others" is turned on. Desktop app only | Owner: keeps the focus on the interview when the whole screen is shared. Replaces "nothing hides Recall from a shared screen" for the card's answers |
+| An "AI notes on" tag | Always on the shared screen while the card is left out. The app cannot do one without the other | Recall cannot check that the other side agreed to AI help, so its use is always in plain sight |
+| Turning it on | Asks first, starts on Cancel. Off for every new call | Owner: nobody shows their answers by accident |
+| Where it may not work | The card says others may see it, on every computer not tried yet | Newer Macs let apps capture such a window. Nobody is told it is hidden before that is known |
+| Admin | "Hidden cue card", on when missing, needs "Desktop app" | Everything is managed from the admin |
+
+## Recall: recording a video stays smooth (2026-12-26)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Listening on the device | Runs in a worker (`SttWorkerHost`), fed by our own `mic.js`. Practice and calls use the same listener | The library's microphone helper works on the page itself. On a 2020 laptop the page fell to 2 pictures a second and the film was unusable. Now 60, and a film of 30 |
+| Finding the person | Shown a 256-pixel copy, at most 30 times a second, and never more than two thirds of the time | The engine only looks at a small picture. A full one halved the speed of the page |
+| Which picture is cut out | The one the engine looked at, not a later one | The edges trailed behind a moving person |
+| After a pause | The voice is matched from a whole word | The place could be part of the way through a word, and following stopped with an error |
+| Camera in the desktop app | The Mac is asked for it, and a refusal is explained | Only the microphone was asked for |

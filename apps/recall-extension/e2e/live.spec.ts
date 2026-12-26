@@ -63,6 +63,9 @@ test("hears the call's tab with nothing to share, and answers on the card there"
 
   const card = call.locator("#dosinex-recall-card");
   await expect(card.getByText("Listening for a question")).toBeVisible();
+  // A web page cannot keep it out of a shared screen, so it says so and offers no switch.
+  await expect(card.getByText("Others see this card if you share this tab or your whole screen.")).toBeVisible();
+  await expect(card.getByRole("switch")).toBeHidden();
   await expect.poll(() => call.evaluate(() => document.visibilityState)).toBe("visible");
   await panel.sees("Recall is listening");
 

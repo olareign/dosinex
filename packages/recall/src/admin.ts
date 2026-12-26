@@ -30,6 +30,7 @@ export const RECALL_FEATURES = [
   "online",
   "extension",
   "desktop",
+  "hiddenCard",
   "connect",
   "demo",
   "emails",
@@ -105,6 +106,12 @@ export const RECALL_FEATURE_LABEL: Record<
     on: "Hears a call in any app and shows a card above it",
     off: "It cannot be downloaded. The app still opens Recall, but shows no card",
   },
+  hiddenCard: {
+    label: "Hidden cue card",
+    on: "The desktop app keeps the card out of a shared screen. Others see an “AI notes on” tag instead",
+    off: "Everybody sees the card when the whole screen is shared",
+    needs: "desktop",
+  },
   connect: {
     label: "Direct connection to AI apps",
     on: "Claude and others can send career history here",
@@ -132,7 +139,7 @@ export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: Re
   {
     title: "Live calls",
     about: "Help while an interview is going on.",
-    features: ["live", "screenshots", "extension", "desktop"],
+    features: ["live", "screenshots", "extension", "desktop", "hiddenCard"],
   },
   { title: "Practice", about: "Getting ready before an interview.", features: ["practice", "speaking"] },
   { title: "Video", about: "Recording a video of yourself.", features: ["recorder", "backdrops", "online"] },
@@ -200,6 +207,8 @@ export const RecallSettings = z.object({
     /** Off until the owner opens it. The default lets an older dashboard save without knowing about it. */
     extension: z.boolean().default(false),
     desktop: z.boolean().default(false),
+    /** On when missing, so an older dashboard that does not know it can still save. */
+    hiddenCard: z.boolean().default(true),
     /** Off when missing, so an older dashboard that does not know it can still save. */
     connect: z.boolean().default(false),
     demo: z.boolean(),
@@ -242,6 +251,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     online: true,
     extension: false,
     desktop: false,
+    hiddenCard: true,
     connect: false,
     demo: true,
     emails: true,

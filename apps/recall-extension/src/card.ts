@@ -1,5 +1,5 @@
 import type { CardPress, CardView } from "@dosinex/recall/extension";
-import type { FromCard, ToCard } from "./live";
+import type { FromCard, Others, ToCard } from "./live";
 import type { CardPlace } from "./store";
 
 /*
@@ -33,8 +33,16 @@ pre{margin:0 0 8px;padding:10px;border-radius:10px;background:rgb(0 0 0 / 45%);f
 .t{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:10px 16px 14px;border-top:1px solid rgb(255 255 255 / 16%)}
 .t button{background:rgb(66 58 120 / 80%);min-height:40px;padding:6px 4px}.t .p{background:#5a31f4}.t .e{background:#b42318}
 label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.5px}input{flex:1;accent-color:#b9a8ff;min-height:24px}
-.small .b,.small .t,.small label{display:none}.out label,.out .go,.out .less{display:none}
-.app{width:380px;max-height:460px;backdrop-filter:none}.app .bar,.app .grip{app-region:drag}.app .less{app-region:no-drag}.app .go{display:none}
+.w{margin:0;padding:0 16px 8px;font-size:12.5px;line-height:1.4;color:#ece7ff}.w.see{color:#fcd34d}
+.s{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;border-radius:0;font-size:14px;text-align:left;min-height:40px}
+.s i{width:40px;height:24px;border-radius:12px;background:#77728f;position:relative;flex:none}
+.s i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.s[aria-checked=true] i{background:#7c5cff}.s[aria-checked=true] i::after{left:19px}
+.a{padding:6px 16px 16px}.a h2{margin:0 0 8px;font-size:17px;font-weight:600;line-height:1.35}.a p{margin:0 0 14px}
+.a div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a button{min-height:44px;background:rgb(66 58 120 / 80%)}.a .p{background:#5a31f4}
+.asking .less,.asking .s,.asking .w,.asking .b,.asking .t,.asking label{display:none}
+.small .b,.small .t,.small label,.small .s,.small .w{display:none}.out label,.out .go,.out .less{display:none}
+.app{width:380px;max-height:540px;backdrop-filter:none}.app .bar,.app .grip{app-region:drag}.app .less{app-region:no-drag}.app .go{display:none}
 [hidden]{display:none!important}`;
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -87,7 +95,52 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   solid.max = "100";
   const fade = make("label", "", "Background");
   fade.append(solid);
-  card.append(bar, body, fade, tools);
+
+  /** Who else sees the card. In the desktop app it can be kept out of a shared screen; on a web page it cannot. */
+  const lets = make("button", "s", "Show card to others");
+  lets.setAttribute("role", "switch");
+  lets.append(make("i"));
+  lets.hidden = true;
+  const who = make("p", "w see");
+  const ask = make("div", "a");
+  ask.hidden = true;
+  ask.setAttribute("role", "alertdialog");
+  ask.setAttribute("aria-label", "Show your cue card to others?");
+  const no = make("button", "", "Cancel");
+  const yes = make("button", "p", "Show it to them");
+  const pick = make("div");
+  pick.append(no, yes);
+  ask.append(
+    make("h2", "", "Show your cue card to others?"),
+    make("p", "", "People on the call will be able to see this card and your answers if you share your whole screen."),
+    pick,
+  );
+  const asking = (on: boolean) => {
+    ask.hidden = !on;
+    card.classList.toggle("asking", on);
+    (on ? no : lets).focus();
+  };
+  press(lets, () => (lets.getAttribute("aria-checked") === "true" ? send({ others: false }) : asking(true)));
+  press(no, () => asking(false));
+  press(yes, () => {
+    send({ others: true });
+    asking(false);
+  });
+  ask.addEventListener("keydown", (e) => e.key === "Escape" && asking(false));
+  const told = (app: boolean, others: Others | undefined) => {
+    lets.hidden = !others;
+    lets.setAttribute("aria-checked", String(others?.see ?? true));
+    // Never says it is hidden where that is not known to work.
+    who.classList.toggle("see", !others || others.see || !others.sure);
+    who.textContent = !others
+      ? `Others see this card if you share ${app ? "" : "this tab or "}your whole screen.`
+      : others.see
+        ? "Others see this card if you share your whole screen."
+        : others.sure
+          ? "Kept out of your shared screen. Others see “AI notes on”."
+          : "Others see “AI notes on”. On this computer they may see this card too, so share only the call’s window.";
+  };
+  card.append(bar, lets, who, ask, body, fade, tools);
   root.append(card);
 
   let at: CardPlace = { x: 1, y: 1, solid: 70 };
@@ -210,6 +263,7 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
         at = m.place;
         solid.value = String(at.solid);
       } else if (!host.isConnected) solid.value = String(at.solid);
+      told(!!m.app, m.others);
       draw(m.view);
       if (host.isConnected) return;
       document.documentElement.append(host);

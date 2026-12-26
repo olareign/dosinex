@@ -56,6 +56,7 @@ export class HomeController {
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
         extension: now.extension,
         desktop: now.desktop,
+        hiddenCard: features.hiddenCard,
         connect,
         install: now.install,
       },

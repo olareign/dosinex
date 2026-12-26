@@ -21,6 +21,7 @@ export default async function LiveCallPage({ params }: { params: Promise<{ id: s
       voice={voice}
       shots={features.screenshots}
       desktop={features.desktop}
+      hide={features.hiddenCard}
       extensions={features.extension ? env().RECALL_EXTENSION_IDS : NONE}
     />
   );
