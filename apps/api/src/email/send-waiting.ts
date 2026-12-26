@@ -13,6 +13,8 @@ export async function askToSend(
   const res = await fetchFn(new URL(SEND_WAITING_PATH, env.PUBLIC_WEB_URL), {
     method: "POST",
     headers: { Authorization: `Bearer ${signSendWaiting(env.INTERNAL_API_SECRET)}` },
+    // A redirect would turn this into a page visit that sends nothing and looks fine.
+    redirect: "error",
     signal: AbortSignal.timeout(65_000),
   });
   if (!res.ok) throw new Error(`The web app answered ${res.status}`);

@@ -27,6 +27,7 @@ describe("asking the web app to send what is waiting", () => {
     expect(await sendWaitingIfDue(db, env, fetchFn)).toBe(true);
     const [url, init] = fetchFn.mock.calls[0];
     expect(String(url)).toBe("https://dosinex.test/api/mail/send-waiting");
+    expect(init.redirect).toBe("error");
     expect(isSendWaiting(init.headers.Authorization.slice(7), secret)).toBe(true);
   });
   it("fails out loud when the web app does not answer well, so the queue tries again", async () => {
