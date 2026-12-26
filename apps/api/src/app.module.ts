@@ -10,6 +10,7 @@ import { BillingModule } from "./billing/billing.module.js";
 import { LeadsModule } from "./leads/leads.module.js";
 import { RecallModule } from "./recall/recall.module.js";
 import { RedisModule } from "./redis/redis.module.js";
+import { WaitingEmailsModule } from "./email/waiting-emails.module.js";
 import { RemindersModule } from "./reminders/reminders.module.js";
 import { MediaModule } from "./media/media.module.js";
 import { MediaPurgeModule } from "./media/media-purge.module.js";
@@ -23,6 +24,7 @@ function jobModules(): DynamicModule[] {
   return [
     BullModule.forRoot({ connection: { url: env.REDIS_URL, maxRetriesPerRequest: null } }),
     { module: RemindersModule },
+    { module: WaitingEmailsModule },
     { module: MediaPurgeModule },
   ];
 }

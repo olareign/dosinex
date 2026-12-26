@@ -1,10 +1,10 @@
 import "server-only";
 import { DEMO_EMAIL_DOMAIN } from "@/content/demo-seed";
 import { createResetToken, RESET_TOKEN_MINUTES, resolveEmail, type CredStore, type KV } from "./credential-store";
-import type { sendEmail } from "./email";
+import type { Email } from "./email";
 import { passwordChangedEmail, passwordResetEmail } from "./email-templates";
 
-type Send = typeof sendEmail;
+type Send = (email: Email) => Promise<unknown>;
 
 type RequestDeps = {
   /** Where reset tokens live. */
@@ -49,7 +49,7 @@ export async function requestPasswordReset(identifier: string, deps: RequestDeps
       expiresInMinutes: RESET_TOKEN_MINUTES,
       ...(deps.recall && { recall: { frame: deps.origin.replace(/\/$/, "") } }),
     });
-    await deps.send({ to: email, ...content });
+    await deps.send({ to: email, ...content, nowOnly: true });
   } catch (err) {
     console.error("[auth] password reset request failed:", err instanceof Error ? err.message : err);
   }

@@ -5,8 +5,9 @@ import { type AdminRole, can, formatNaira } from "@dosinex/shared";
 import { cache } from "react";
 import { listAccounts, viewsBySlug, type AccountRow } from "./admin";
 import { fromRecall, recallAdmin } from "./recall-admin";
+import { gmailSetup } from "./gmail";
 import { currentSettings } from "./plans";
-import { admin as adminStoreOf, adminAccounts, installs } from "./store";
+import { admin as adminStoreOf, adminAccounts, installs, outgoing } from "./store";
 import type { PaymentSummary } from "./store/admin";
 import type { AdminRecord, HistoryEntry } from "./store/admins";
 
@@ -20,7 +21,7 @@ export type Tone = "red" | "amber" | "green" | "blue" | "grey";
 export type Attention = {
   id: string;
   /** What kind of thing it is, in the words of the menu. */
-  kind: "Payments" | "Team" | "Recall";
+  kind: "Payments" | "Team" | "Recall" | "Emails";
   at: string;
   title: string;
   note: string;
@@ -30,6 +31,7 @@ export type Attention = {
   href?: string;
 };
 
+export type EmailTrouble = { stopped: number; gmailBroken: boolean };
 const NO_COUNTS: RecallCounts = { failedEmails: 0 };
 
 /** Dosinex runs on Nigerian time, which has no summer change: always one hour ahead of UTC. */
@@ -59,6 +61,7 @@ export function attentionFrom(
   team: AdminRecord[] | null,
   now: Date,
   recall: RecallCounts = NO_COUNTS,
+  emails: EmailTrouble | null = null,
 ): Attention[] {
   const { failedEmails } = recall;
   const items: Attention[] = [];
@@ -95,6 +98,28 @@ export function attentionFrom(
       tone: "red",
       href: "/admin/recall/emails?state=failed",
     });
+  if (emails?.stopped)
+    items.push({
+      id: "emails",
+      kind: "Emails",
+      at: now.toISOString(),
+      title: emails.stopped === 1 ? "1 email did not go out" : `${emails.stopped} emails did not go out`,
+      note: "See why, then send it again or remove it.",
+      label: "Needs a check",
+      tone: "red",
+      href: "/admin/emails",
+    });
+  if (emails?.gmailBroken)
+    items.push({
+      id: "gmail",
+      kind: "Emails",
+      at: now.toISOString(),
+      title: "The Gmail backup cannot sign in",
+      note: "Emails over the daily limit wait instead of going out. Check the address and the app password.",
+      label: "Fix soon",
+      tone: "amber",
+      href: "/admin/emails",
+    });
   for (const a of team ?? []) {
     const s = teamStatus(a, now);
     if (a.status !== "invited" || (s.tone !== "red" && s.tone !== "amber")) continue;
@@ -125,6 +150,18 @@ const teamFor = cache(async (allowed: boolean): Promise<AdminRecord[] | null> =>
   allowed ? adminAccounts().list() : null,
 );
 
+/** Null when they may not see it, or when it cannot be read: the shell must never fail because of it. */
+export const emailTrouble = cache(async (role: AdminRole): Promise<EmailTrouble | null> => {
+  if (!can(role, "system.manage")) return null;
+  try {
+    const { stopped, login } = await outgoing().counts(new Date());
+    return { stopped, gmailBroken: login > 0 || gmailSetup().state === "wrong" };
+  } catch (err) {
+    console.error("[email] could not read the waiting list:", err instanceof Error ? err.message : err);
+    return null;
+  }
+});
+
 /** The shell is on every page, so a sleeping Recall may only hold it up for a moment. No answer means no number. */
 const RECALL_WAIT_MS = 1500;
 export const recallCounts = cache(async (role: AdminRole, email: string): Promise<RecallCounts> => {
@@ -142,12 +179,13 @@ export const recallCounts = cache(async (role: AdminRole, email: string): Promis
 
 /** What needs this person, for the header's bell, the menu's counts and the overview. Read once per request. */
 export async function getAttention(admin: AdminRecord): Promise<Attention[]> {
-  const [payments, team, recall] = await Promise.all([
+  const [payments, team, recall, emails] = await Promise.all([
     paymentsFor(can(admin.role, "payments.view")),
     teamFor(can(admin.role, "team.manage")),
     recallCounts(admin.role, admin.email),
+    emailTrouble(admin.role),
   ]);
-  return attentionFrom(payments, team, new Date(), recall);
+  return attentionFrom(payments, team, new Date(), recall, emails);
 }
 
 export type Trend = { label: string; days: number[]; total: number; before: number };

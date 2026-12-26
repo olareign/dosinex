@@ -117,6 +117,15 @@ describe("payments", () => {
 });
 
 describe("attentionFrom", () => {
+  it("shows emails that did not go out, and a Gmail backup that cannot sign in", () => {
+    const from = (stopped: number, gmailBroken: boolean) =>
+      attentionFrom(null, null, NOW, undefined, { stopped, gmailBroken }).map((i) => [i.title, i.tone]);
+    expect(from(0, false)).toEqual([]);
+    expect(from(2, true)).toEqual([
+      ["2 emails did not go out", "red"],
+      ["The Gmail backup cannot sign in", "amber"],
+    ]);
+  });
   it("puts what needs you now first, and is empty when all is well", () => {
     const review = [{ reference: "c", name: "Tolu Ade", amountKobo: 100_000, at: ago(3) }];
     const items = attentionFrom(

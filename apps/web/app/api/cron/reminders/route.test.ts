@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const SECRET = "s".repeat(40);
 const jobs = vi.hoisted(() => ({ hiring: vi.fn(), plans: vi.fn(), paid: vi.fn(), passes: vi.fn(), recall: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: () => ({ CRON_SECRET: SECRET, DATABASE_URL: "postgresql://x" }) }));
+vi.mock("@/lib/waiting-emails", () => ({ sendWaiting: async () => ({ sent: 6, left: 0 }) }));
 vi.mock("@/lib/hiring", () => ({ sendReminders: jobs.hiring }));
 vi.mock("@/lib/billing-notices", () => ({ sendPlanReminders: jobs.plans, sendPaidNotices: jobs.paid }));
 vi.mock("@/lib/recall-paid", () => ({ tellAboutPasses: jobs.passes, sendRecallEmails: jobs.recall }));
@@ -24,13 +25,21 @@ describe("GET /api/cron/reminders", () => {
     expect(jobs.hiring).not.toHaveBeenCalled();
   });
   it("runs every kind of email and counts them", async () => {
-    expect(await (await call()).json()).toEqual({ ok: true, sent: 1, plans: 2, paid: 3, passes: 4, recall: 5 });
+    expect(await (await call()).json()).toEqual({
+      ok: true,
+      waiting: 6,
+      sent: 1,
+      plans: 2,
+      paid: 3,
+      passes: 4,
+      recall: 5,
+    });
   });
   it("carries on when one kind fails, and says so", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     jobs.plans.mockRejectedValue(new Error("no table"));
     const res = await call();
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ ok: false, sent: 1, paid: 3, passes: 4, recall: 5 });
+    expect(await res.json()).toEqual({ ok: false, waiting: 6, sent: 1, paid: 3, passes: 4, recall: 5 });
   });
 });

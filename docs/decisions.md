@@ -518,3 +518,15 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Recorded video | The camera's best up to 1080p, more detail a second, and 1080p with a chosen place even from a 720p camera | Owner: it looked poor |
 | Places behind the person | Drawn again at 1080p and sharp; the outline is smoothed, then tightened | Owner: same |
 | Largest video kept online | 300 MB, from 150 | Five minutes at the new quality |
+
+## Emails: a backup for the daily limit (26 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| When Resend is full | Gmail takes over at once | Owner: an email must not fail because of the limit |
+| Which failures go to Gmail | Only 429 | After any other, the email may already have gone |
+| When both are full | Waits in Postgres, encrypted | A free Redis forgets everything when it restarts. Redis only says when to look |
+| Who sends by Gmail | The web app on Vercel | Render's free servers block Gmail's ports |
+| Links that run out | Never wait | An old link is worse than none |
+| No clear answer | Never repeated by itself | Better one email late than two |
+| Who sees the page | Owners | It lists people's addresses |

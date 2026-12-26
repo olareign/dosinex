@@ -1,5 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { Db } from "@dosinex/shared";
+import { countSent, keepForLater } from "@dosinex/shared/outgoing";
 import { AppConfig, type Env } from "../config/app-config.js";
+import { DB } from "../database/database.module.js";
+import { askToSend } from "./send-waiting.js";
 
 export type Email = {
   to: string;
@@ -10,7 +14,10 @@ export type Email = {
   key?: string;
 };
 
-/** The one way the API sends email. `off` sends nothing (and says so), `console` prints, `resend` delivers. */
+/**
+ * The one way the API sends email. `off` sends nothing (and says so), `console` prints, `resend` delivers. When Resend's
+ * limit is reached the email is kept for the web app to send, which counts as sent: it will not be lost.
+ */
 export interface Mailer {
   send(email: Email): Promise<"sent" | "off">;
 }
@@ -28,9 +35,17 @@ export class MailError extends Error {
   }
 }
 
+type After = {
+  /** Resend took it. */
+  sent?: () => Promise<void>;
+  /** Resend's limit is reached: keep the email for later. */
+  full?: (email: Email) => Promise<void>;
+};
+
 export function createMailer(
   env: Pick<Env, "EMAIL_TYPE" | "RESEND_API_KEY" | "RESEND_FROM">,
   fetchFn: typeof fetch = fetch,
+  after: After = {},
 ): Mailer {
   return {
     async send(email) {
@@ -57,7 +72,16 @@ export function createMailer(
       });
       // This key already went out with slightly different words: the person has their email.
       if (res.status === 409 && email.key && (await errorName(res)) === "invalid_idempotent_request") return "sent";
+      if (res.status === 429 && after.full) {
+        try {
+          await after.full(email);
+          return "sent";
+        } catch (err) {
+          console.error("[email] could not keep an email for later:", err instanceof Error ? err.message : err);
+        }
+      }
       if (!res.ok) throw new MailError(`Resend responded ${res.status}`, res.status);
+      await after.sent?.();
       return "sent";
     },
   };
@@ -71,8 +95,20 @@ async function errorName(res: Response): Promise<unknown> {
 @Injectable()
 export class MailerService implements Mailer {
   private readonly mailer: Mailer;
-  constructor(@Inject(AppConfig) config: AppConfig) {
-    this.mailer = createMailer(config.env);
+  constructor(@Inject(AppConfig) { env }: AppConfig, @Inject(DB) db: Db) {
+    this.mailer = createMailer(env, fetch, {
+      sent: () => countSent(db, "resend"),
+      full: async (email) => {
+        await keepForLater(db, env.INTERNAL_API_SECRET, email, { nextAt: new Date(), why: "limit" });
+        // Straight away when it can be. The job, or the daily one, picks it up when it cannot.
+        void askToSend(env).catch((err: unknown) =>
+          console.error(
+            "[email] could not ask for waiting emails to be sent:",
+            err instanceof Error ? err.message : err,
+          ),
+        );
+      },
+    });
   }
   send(email: Email) {
     return this.mailer.send(email);

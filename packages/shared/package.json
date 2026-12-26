@@ -38,6 +38,10 @@
     "./tickets": {
       "types": "./dist/tickets.d.ts",
       "default": "./dist/tickets.js"
+    },
+    "./outgoing": {
+      "types": "./dist/outgoing.d.ts",
+      "default": "./dist/outgoing.js"
     }
   },
   "files": [

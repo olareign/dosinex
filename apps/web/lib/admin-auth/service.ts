@@ -30,7 +30,7 @@ export const DEVICE_MS = 30 * 24 * 60 * MINUTE;
 const INVITE_MS = 24 * 60 * MINUTE;
 const RESET_MS = 60 * MINUTE;
 
-type Send = (email: { to: string; subject: string; text: string; html: string }) => Promise<void>;
+type Send = (email: { to: string; subject: string; text: string; html: string; nowOnly?: boolean }) => Promise<unknown>;
 
 export type AdminAuthDeps = {
   store: AdminAccountStore;
@@ -88,7 +88,9 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
   async function sendInvite(a: { email: string; name: string; role: AdminRole }, token: string, invitedBy: string) {
     const url = inviteUrl(token);
     try {
-      await send({ to: a.email, ...adminInviteEmail({ url, name: a.name, role: roleName(a.role), invitedBy }) });
+      // It runs out in a day. When it cannot go now, the inviter gets the link to pass on instead.
+      const content = adminInviteEmail({ url, name: a.name, role: roleName(a.role), invitedBy });
+      await send({ to: a.email, ...content, nowOnly: true });
       return { ok: true as const, emailed: true };
     } catch (err) {
       console.error("[admin] invitation email failed:", err instanceof Error ? err.message : err);
@@ -289,7 +291,11 @@ export function adminAuth({ store, keys, send, origin, now = () => new Date() }:
         now(),
       );
       try {
-        await send({ to: admin.email, ...adminResetEmail({ url: `${base}/admin/reset?token=${token}` }) });
+        await send({
+          to: admin.email,
+          ...adminResetEmail({ url: `${base}/admin/reset?token=${token}` }),
+          nowOnly: true,
+        });
       } catch (err) {
         console.error("[admin] reset email failed:", err instanceof Error ? err.message : err);
       }

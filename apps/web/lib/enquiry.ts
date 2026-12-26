@@ -1,6 +1,6 @@
 import "server-only";
 import { isDemoSlug, LeadInput, type Lead, type Site } from "@/content/schemas";
-import { sendEmail } from "./email";
+import { sendEmail, type Email } from "./email";
 import { enquiryEmail } from "./email-templates";
 import { publicSiteUrl } from "./env";
 import { addLead, SiteError } from "./site";
@@ -15,7 +15,7 @@ type Deps = {
   getSite: (slug: string) => Promise<Site | null>;
   /** Returns true when this sender may submit now. */
   allow: () => Promise<boolean>;
-  send?: typeof sendEmail;
+  send?: (email: Email) => Promise<unknown>;
   now?: Date;
 };
 

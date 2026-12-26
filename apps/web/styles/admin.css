@@ -2014,3 +2014,43 @@ a.ad-kpi:hover b {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── Emails ─────────────────────────────────────────────────────────────── */
+.ad-mail p,
+.ad-mail ol {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ad-mail ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+.ad-mail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ad-mail-to {
+  display: block;
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .ad-mail-to {
+    min-width: 140px;
+  }
+  .ad-mail-list .ad-row-action {
+    width: 1%;
+    white-space: normal;
+  }
+  .ad-mail-list .ad-row-action > .sp-btn {
+    margin: 2px 0;
+    white-space: nowrap;
+  }
+}

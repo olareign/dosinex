@@ -44,6 +44,7 @@
     "lucide-react": "^1.48.0",
     "next": "catalog:",
     "next-auth": "5.0.0-beta.32",
+    "nodemailer": "^11.4.0",
     "pg": "^8.23.1",
     "qrcode-generator": "^2.0.4",
     "react": "19.2.8",

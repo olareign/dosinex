@@ -80,6 +80,7 @@ Set these in Vercel → Project → Settings → Environment Variables for **Pro
 | `AUTH_SECRET`                                        | `npx auth secret`                                                                         |
 | `AUTH_RESEND_KEY`                                    | **Required in production**: the app refuses to serve without it                           |
 | `RESEND_FROM`                                        | e.g. `Dosinex <no-reply@your-verified-domain>` (the domain must be verified in Resend)    |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD`                   | optional backup sender when Resend's limit is reached; see `docs/email.md`                |
 | `NEXT_PUBLIC_SITE_URL`                               | the production URL, `https://dosinex.com` (links, sitemap, canonical and OG, email links) |
 | `ADMIN_ENCRYPTION_KEY`                               | switches on `/admin`; different per environment, never changed afterwards                 |
 | `BLOB_READ_WRITE_TOKEN`                              | added automatically when you connect a Vercel Blob store                                  |

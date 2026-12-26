@@ -15,6 +15,12 @@ const EnvSchema = z
     AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters (run `npx auth secret`)"),
     AUTH_RESEND_KEY: optional(z.string()),
     RESEND_FROM: optional(z.string()).transform((v) => v ?? "Dosinex <onboarding@resend.dev>"),
+    /**
+     * The backup sender for when Resend's limit is reached: a Gmail address and its 16-letter app password. A mistake
+     * here only switches the backup off (see lib/gmail.ts), it never stops the site.
+     */
+    GMAIL_USER: optional(z.string()),
+    GMAIL_APP_PASSWORD: optional(z.string()),
     /** Image and document uploads: `cloudinary://<api_key>:<api_secret>@<cloud_name>` from the Cloudinary dashboard. */
     CLOUDINARY_URL: optional(
       z.string().transform((raw, ctx) => {

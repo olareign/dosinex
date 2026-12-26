@@ -4,6 +4,7 @@ import { AdminRole } from "@dosinex/shared";
 import { CollectionNameSchema, Slug, UserPlan, type CollectionName } from "../content/schemas";
 import { PRODUCT_IDS } from "../content/billing";
 import { ASSESSMENT_STATUSES, PAYMENT_STATUSES, RECRUITER_STATUSES } from "./store/admin-hiring";
+import { OUTGOING_STATES } from "./outgoing-states";
 import { ACTIVITY_TYPES, type ActivityType } from "./activity-types";
 
 /*
@@ -116,6 +117,12 @@ export const recallRange = (sp: SearchParams): Range => RANGES.find((d) => Strin
 export const referralsQuery = (sp: SearchParams) => ({
   q: text(sp.q) ?? "",
   owedOnly: first(sp.owed) === "1",
+  page: pageOf(sp),
+});
+
+export const outgoingQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  state: OUTGOING_STATES.find((s) => s === first(sp.state)),
   page: pageOf(sp),
 });
 

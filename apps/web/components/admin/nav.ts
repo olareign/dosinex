@@ -44,6 +44,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/team", label: "Team", icon: ShieldCheck, needs: "team.manage", group: true, shared: true },
   { href: "/admin/activity", label: "Activity", icon: Activity, needs: "activity.view" },
   { href: "/admin/history", label: "Admin history", icon: History, needs: "history.view", shared: true },
+  { href: "/admin/emails", label: "Emails", icon: Mail, needs: "system.manage" },
   { href: "/admin/system", label: "System", icon: ServerCog, needs: "system.manage", shared: true },
 ];
 
