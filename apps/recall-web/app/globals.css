@@ -2899,6 +2899,9 @@ dialog[open]::backdrop {
   border: 0;
   min-width: 0;
 }
+.passes[data-n="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .passes label {
   position: relative;
   display: grid;
@@ -2999,8 +3002,15 @@ dialog[open]::backdrop {
   }
 }
 @media (max-width: 699px) {
+  .passes[data-n="3"] {
+    grid-template-columns: 1fr 1fr;
+  }
   .passes label {
     padding: 14px;
+  }
+  /* An odd one out fills its row. */
+  .passes label:nth-of-type(odd):last-of-type {
+    grid-column: 1 / -1;
   }
   .passes .price {
     font-size: 23px;

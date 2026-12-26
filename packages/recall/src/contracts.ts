@@ -1,4 +1,4 @@
-import type { RecallSettings } from "./admin.js";
+import type { Pass } from "./admin.js";
 import { z } from "zod";
 import type { CallHelp, CallSummary, PlannedCall } from "./call.js";
 import type { PlanNow } from "./pass.js";
@@ -363,7 +363,8 @@ export type Me = {
 export type OpenDoor = {
   demo: boolean;
   connect: boolean;
-  passes: RecallSettings["passes"];
+  /** Only the ones on sale. */
+  passes: Pass[];
   selling: boolean;
   /** Visitors may be invited to get the app. */
   install: boolean;

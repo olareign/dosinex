@@ -1,6 +1,6 @@
 "use client";
 
-import { type PassPayment, type Plan, PASS_GIVES, passName, type SettleState } from "@dosinex/recall";
+import { type PassPayment, type Plan, passName, type SettleState } from "@dosinex/recall";
 import { Check, Info, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,10 +22,9 @@ export const Refused = ({ message, pass }: { message: string; pass: boolean }) =
   </div>
 );
 
-type Days = keyof typeof PASS_GIVES;
 export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: boolean; first?: number }) {
   const { busy, run } = useJob();
-  const [days, setDays] = useState<Days>((passes.find((p) => p.days === first) ?? passes[1]!).days);
+  const [days, setDays] = useState((passes.find((p) => p.days === first) ?? passes[1] ?? passes[0]!).days);
   const [problem, setProblem] = useState("");
   // One key for one choice, so pressing twice opens one checkout.
   const key = useRef("");
@@ -50,10 +49,9 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
       }}
     >
       {problem && <Refused message={problem} pass={false} />}
-      <fieldset className="passes">
+      <fieldset className="passes" data-n={passes.length}>
         <legend className="sr">How long</legend>
         {passes.map((p) => {
-          const gives = PASS_GIVES[p.days];
           return (
             <label key={p.days}>
               <input
@@ -71,9 +69,9 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
               <span className="price">{say("ngn", p.ngnKobo)}</span>
               <span className="mut small">about {say("usd", p.usdCents)}</span>
               <span className="gives">
-                <b>{gives.liveHours} hours</b> of live help
+                <b>{p.liveHours} hours</b> of live help
               </span>
-              <span className="gives">{gives.practices} practices</span>
+              <span className="gives">{p.practices} practices</span>
               <Check className="tick" size={16} aria-hidden />
             </label>
           );

@@ -1,4 +1,5 @@
 import type { OpenDoor } from "@dosinex/recall";
+import { passesOnSale } from "@dosinex/recall/admin";
 import { AppInstalled } from "@dosinex/recall/install";
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Post } from "@nestjs/common";
 import { ConnectService } from "../connect/connect.service.js";
@@ -36,7 +37,7 @@ export class AuthController {
     return {
       demo,
       connect: await this.connect.isOpen(),
-      passes: saved.settings.passes,
+      passes: passesOnSale(saved.settings.passes),
       selling: saved.settings.features.passes,
       install: saved.settings.features.install,
       desktop: saved.settings.features.desktop,

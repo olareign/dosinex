@@ -1,15 +1,19 @@
 import { z } from "zod";
-import type { RecallSettings } from "./admin.js";
+import type { Pass } from "./admin.js";
 
 /* Passes: what each one gives, and what a person has now. Prices are set in the admin dashboard. */
 
 export const PASS_DAYS = [1, 7, 30, 90] as const;
 export type PassDays = (typeof PASS_DAYS)[number];
-export const PASS_GIVES: Record<PassDays, { liveHours: number; practices: number }> = {
-  1: { liveHours: 3, practices: 3 },
-  7: { liveHours: 12, practices: 8 },
-  30: { liveHours: 45, practices: 25 },
-  90: { liveHours: 120, practices: 70 },
+/**
+ * What a pass gives, and whether it can be bought, until an admin says otherwise. A pass already sold keeps what it was
+ * sold with. 90 days is not sold any more, and stays here for the people who may have one.
+ */
+export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number }> = {
+  1: { onSale: true, liveHours: 3, practices: 3 },
+  7: { onSale: true, liveHours: 12, practices: 8 },
+  30: { onSale: true, liveHours: 20, practices: 25 },
+  90: { onSale: false, liveHours: 45, practices: 70 },
 };
 export const FREE_PRACTICES = 2;
 export const passName = (days: number) => `${days}-day pass`;
@@ -60,7 +64,8 @@ export type PlanNow = {
 };
 export type Plan = PlanNow & {
   freePracticesLeft: number;
-  passes: RecallSettings["passes"];
+  /** Only the ones on sale. */
+  passes: Pass[];
   payments: PassPayment[];
 };
 export type SettleState = { state: PaymentStatus; days: PassDays };

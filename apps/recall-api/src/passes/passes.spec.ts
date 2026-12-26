@@ -124,6 +124,29 @@ describe("buying a pass", () => {
     expect((await buy(7, { site: "javascript:alert(1)" })).status).toBe(400);
   });
 
+  it("does not sell a pass that was taken off sale, and does not offer it", async () => {
+    expect((await plan()).passes.map((p) => p.days)).toEqual([1, 7, 30]);
+    expect((await h.as(null).get("/v1/open")).body.passes.map((p: { days: number }) => p.days)).toEqual([1, 7, 30]);
+    expect((await buy(90)).body.code).toBe("NOT_ON_SALE");
+    expect(await sql("select 1 from passes")).toEqual([]);
+  });
+
+  it("gives what the admin set, and a pass already sold keeps what it was sold with", async () => {
+    await pay(7);
+    const { body } = await h.admin().get("/v1/admin/settings");
+    const { passes } = body.settings as RecallSettings;
+    const change = async (liveHours: number, practices: number) => {
+      const now = (await h.admin().get("/v1/admin/settings")).body;
+      now.settings.passes[1] = { ...passes[1], liveHours, practices };
+      expect((await h.admin().put("/v1/admin/settings", now)).status).toBe(200);
+    };
+    await change(5, 2);
+    expect((await plan()).pass).toMatchObject({ practices: 8, liveSeconds: 12 * 3600 });
+    await pay(7);
+    expect((await plan()).pass).toMatchObject({ practices: 10, liveSeconds: 17 * 3600 });
+    await change(12, 8);
+  });
+
   it("belongs to one person: to anyone else the payment does not exist", async () => {
     const reference = await pay(7);
     const ben = await h.signIn("other@example.com");
@@ -143,7 +166,7 @@ describe("buying a pass", () => {
     await pay(7);
     await pay(30);
     const { pass } = await plan();
-    expect(pass).toMatchObject({ practices: 33, liveSeconds: 57 * 3600 });
+    expect(pass).toMatchObject({ practices: 33, liveSeconds: 32 * 3600 });
     expect(Math.round((Date.parse(pass!.endsAt) - Date.now()) / 86_400_000)).toBe(37);
   });
 });

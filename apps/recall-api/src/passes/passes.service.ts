@@ -3,7 +3,6 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   BuyInput,
   FREE_PRACTICES,
-  PASS_GIVES,
   type PassDays,
   type PassNow,
   type PassPayment,
@@ -14,7 +13,7 @@ import {
   SettleInput,
   type SettleState,
 } from "@dosinex/recall";
-import type { PassSold } from "@dosinex/recall/admin";
+import { type PassSold, passesOnSale } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { LettersService } from "../letters/letters.service.js";
@@ -168,7 +167,7 @@ export class PassesService {
       return {
         ...now,
         freePracticesLeft: await freeLeft(q, me.id),
-        passes: settings.passes,
+        passes: passesOnSale(settings.passes),
         payments: payments.map(toPayment),
       };
     });
@@ -194,8 +193,13 @@ export class PassesService {
       const { settings } = await readSettings(q);
       if (!settings.features.passes)
         throw new ApiProblem(403, "NOT_SELLING", "Passes are not on sale yet. You can use Recall without one for now.");
-      const price = settings.passes.find((p) => p.days === input.days)!;
-      const gives = PASS_GIVES[input.days];
+      const pass = settings.passes.find((p) => p.days === input.days)!;
+      if (!pass.onSale)
+        throw new ApiProblem(
+          409,
+          "NOT_ON_SALE",
+          "That pass is not sold any more. Refresh the page and choose another.",
+        );
       await q.query(
         `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds)
          values ($1, $2, $3, $4, $5, $6, $7) on conflict (account_id, request_key) do nothing`,
@@ -205,9 +209,9 @@ export class PassesService {
           `rcl_${randomUUID().replaceAll("-", "")}`,
           input.days,
           // Fixed here: a price changed while someone is paying does not change what they were asked for.
-          price.ngnKobo,
-          gives.practices,
-          gives.liveHours * 3600,
+          pass.ngnKobo,
+          pass.practices,
+          pass.liveHours * 3600,
         ],
       );
       const [r] = await q.query("select * from passes where account_id = $1 and request_key = $2", [me.id, input.key]);
@@ -317,11 +321,12 @@ export class PassesService {
   /** A made-up pass for the demo's made-up person. Its reference keeps it out of every sum. */
   async startDemo(me: Account): Promise<void> {
     await this.db.system(async (q) => {
+      const month = (await readSettings(q)).settings.passes[2];
       await q.query("delete from passes where account_id = $1", [me.id]);
       await q.query(
         `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status, starts_at, ends_at, settled_at, created_at)
          values ($1, 'demo', $2, 30, 2300000, $3, $4, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days')`,
-        [me.id, `demo_${randomUUID()}`, PASS_GIVES[30].practices, PASS_GIVES[30].liveHours * 3600],
+        [me.id, `demo_${randomUUID()}`, month.practices, month.liveHours * 3600],
       );
     });
   }

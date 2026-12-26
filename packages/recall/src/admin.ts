@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { InstallCount } from "./install.js";
-import { type PassDays, PASS_DAYS, PAYMENT_STATUS, type PassPayment } from "./pass.js";
+import { type PassDays, PASS_DAYS, PASS_SHIPPED, PAYMENT_STATUS, type PassPayment } from "./pass.js";
 
 /*
  * The one description of what passes between the Dosinex admin dashboard and Recall's API. Admins see names, status
@@ -159,9 +159,13 @@ const whole = (min: number, max: number) => {
   const say = `Use a whole number from ${min.toLocaleString("en")} to ${max.toLocaleString("en")}`;
   return z.number({ error: say }).int(say).min(min, say).max(max, say);
 };
-const pass = (days: 1 | 7 | 30 | 90) =>
+const pass = <D extends PassDays>(days: D) =>
   z.object({
     days: z.literal(days),
+    // With defaults, so settings saved before these existed still work.
+    onSale: z.boolean().default(PASS_SHIPPED[days].onSale),
+    liveHours: whole(1, 500).default(PASS_SHIPPED[days].liveHours),
+    practices: whole(1, 500).default(PASS_SHIPPED[days].practices),
     usdCents: z
       .number({ error: "Use an amount from $1 to $1,000" })
       .int()
@@ -174,8 +178,20 @@ const pass = (days: 1 | 7 | 30 | 90) =>
       .max(100_000_000, "Use an amount from ₦100 to ₦1,000,000"),
   });
 
+const PASS = [pass(1), pass(7), pass(30), pass(90)] as const;
+const Passes = z.tuple(PASS);
+const ONE_PASS = z.discriminatedUnion("days", PASS);
+export type Pass = z.infer<typeof ONE_PASS>;
+/** The passes people can buy. Fills in what an older API leaves out. */
+export function passesOnSale(passes: readonly unknown[]): Pass[] {
+  return passes.flatMap((p) => ONE_PASS.safeParse(p).data ?? []).filter((p) => p.onSale);
+}
+
 export const RecallSettings = z.object({
-  passes: z.tuple([pass(1), pass(7), pass(30), pass(90)]),
+  passes: Passes.refine(
+    (all) => all.some((p) => p.onSale),
+    "Keep at least one pass on sale, or switch off Selling passes",
+  ),
   /** Only for adding up totals in the dashboard. */
   nairaPerDollar: whole(100, 100_000),
   limits: z.object({
@@ -224,10 +240,10 @@ export type RecallSettings = z.infer<typeof RecallSettings>;
 
 export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   passes: [
-    { days: 1, usdCents: 400, ngnKobo: 450_000 },
-    { days: 7, usdCents: 900, ngnKobo: 1_000_000 },
-    { days: 30, usdCents: 1900, ngnKobo: 2_300_000 },
-    { days: 90, usdCents: 4000, ngnKobo: 4_600_000 },
+    { days: 1, ...PASS_SHIPPED[1], usdCents: 400, ngnKobo: 450_000 },
+    { days: 7, ...PASS_SHIPPED[7], usdCents: 900, ngnKobo: 1_000_000 },
+    { days: 30, ...PASS_SHIPPED[30], usdCents: 1900, ngnKobo: 2_300_000 },
+    { days: 90, ...PASS_SHIPPED[90], usdCents: 4000, ngnKobo: 4_600_000 },
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },
@@ -264,6 +280,9 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
     const name = `${p.days}-day pass`;
     add(name, `$${money(was.usdCents)}`, `$${money(p.usdCents)}`);
     add(name, `₦${money(was.ngnKobo)}`, `₦${money(p.ngnKobo)}`);
+    add(`${name}, live hours`, String(was.liveHours), String(p.liveHours));
+    add(`${name}, practices`, String(was.practices), String(p.practices));
+    add(name, was.onSale ? "on sale" : "not on sale", p.onSale ? "on sale" : "not on sale");
   });
   add("Naira to one dollar", a.nairaPerDollar.toLocaleString("en"), b.nairaPerDollar.toLocaleString("en"));
   for (const k of LIMIT_KEYS) add(`${LIMIT_LABEL[k]} a day`, String(a.limits[k]), String(b.limits[k]));

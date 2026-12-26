@@ -1,3 +1,4 @@
+import { passesOnSale } from "@dosinex/recall/admin";
 import { type Connections, type PaymentStatus, passName, type Plan, returnedPass, sayTime } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -93,7 +94,7 @@ export default async function PlanPage({
         {plan.selling && (
           <section className="card stack" aria-labelledby="buy">
             <h2 id="buy">{pass ? "Add more time" : "Choose a pass"}</h2>
-            <BuyPass passes={plan.passes} has={pass !== null} first={Number(days) || undefined} />
+            <BuyPass passes={passesOnSale(plan.passes)} has={pass !== null} first={Number(days) || undefined} />
           </section>
         )}
         {plan.payments.length > 0 && (

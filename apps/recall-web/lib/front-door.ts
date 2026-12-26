@@ -1,5 +1,5 @@
 import "server-only";
-import { DEFAULT_RECALL_SETTINGS, type RecallSettings } from "@dosinex/recall/admin";
+import { DEFAULT_RECALL_SETTINGS, type Pass, passesOnSale } from "@dosinex/recall/admin";
 import type { OpenDoor } from "@dosinex/recall";
 import { connection } from "next/server";
 import { env } from "./env";
@@ -11,7 +11,7 @@ import { env } from "./env";
 export async function frontDoor(): Promise<{
   demo: boolean;
   connect: boolean;
-  passes: RecallSettings["passes"];
+  passes: Pass[];
   selling: boolean;
   live: boolean;
   install: boolean;
@@ -31,7 +31,7 @@ export async function frontDoor(): Promise<{
   return {
     demo: DEMO_ENABLED && (door?.demo ?? true),
     connect: door?.connect ?? false,
-    passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
+    passes: passesOnSale(door?.passes ?? DEFAULT_RECALL_SETTINGS.passes),
     selling: door?.selling ?? false,
     install: door?.install ?? DEFAULT_RECALL_SETTINGS.features.install,
     desktop: door?.desktop ?? false,

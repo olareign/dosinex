@@ -1,7 +1,6 @@
 "use client";
 
-import { PASS_GIVES } from "@dosinex/recall";
-import type { RecallSettings } from "@dosinex/recall/admin";
+import type { Pass } from "@dosinex/recall/admin";
 import Link from "next/link";
 import { useState } from "react";
 import { type Currency, say } from "@/lib/money";
@@ -9,7 +8,7 @@ import { Ico, Pic } from "./pic";
 
 const PICK = 30;
 
-export function Passes({ passes, selling }: { passes: RecallSettings["passes"]; selling: boolean }) {
+export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }) {
   const [currency, setCurrency] = useState<Currency>("usd");
   return (
     <>
@@ -25,9 +24,8 @@ export function Passes({ passes, selling }: { passes: RecallSettings["passes"]; 
           </button>
         ))}
       </div>
-      <div className="pg">
+      <div className="pg" data-n={passes.length}>
         {passes.map((p, i) => {
-          const gives = PASS_GIVES[p.days];
           const unit = p.days === 1 ? "day" : "days";
           const price = currency === "usd" ? p.usdCents : p.ngnKobo;
           return (
@@ -42,16 +40,16 @@ export function Passes({ passes, selling }: { passes: RecallSettings["passes"]; 
                 <div className="bd">
                   <strong>{say(currency, price)}</strong>
                   <span className="m">
-                    {p.days === 1 ? "An interview tomorrow" : `${say(currency, price / p.days)} a day`}
+                    {p.days === 1 ? "For one interview" : `${say(currency, price / p.days)} a day`}
                   </span>
                   <ul>
                     <li>
                       <Ico name="mic-48" />
-                      {gives.practices} practices
+                      {p.practices} practices
                     </li>
                     <li>
                       <Ico name="headset-48" />
-                      {gives.liveHours} live hours
+                      {p.liveHours} live hours
                     </li>
                     <li>
                       <Ico name="text-bullet-list-square-48" />

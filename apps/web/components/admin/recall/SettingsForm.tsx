@@ -39,15 +39,18 @@ import { AdminDialog } from "@/components/admin/Dialog";
 import { Button } from "@/components/sp/Button";
 
 /** Numbers stay as typed, so a half-typed one is never rewritten under the person's cursor. */
-type Draft = { text: Record<string, string>; features: RecallSettings["features"] };
+type Draft = { text: Record<string, string>; features: RecallSettings["features"]; onSale: boolean[] };
 
 const toDraft = (s: RecallSettings): Draft => ({
   features: { ...s.features },
+  onSale: s.passes.map((p) => p.onSale),
   text: {
     ...Object.fromEntries(
       s.passes.flatMap((p, i) => [
         [`passes.${i}.usdCents`, String(p.usdCents / 100)],
         [`passes.${i}.ngnKobo`, String(p.ngnKobo / 100)],
+        [`passes.${i}.liveHours`, String(p.liveHours)],
+        [`passes.${i}.practices`, String(p.practices)],
       ]),
     ),
     ...Object.fromEntries(LIMIT_KEYS.map((k) => [`limits.${k}`, String(s.limits[k])])),
@@ -69,6 +72,9 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
       days: p.days,
       usdCents: small(d.text[`passes.${i}.usdCents`]),
       ngnKobo: small(d.text[`passes.${i}.ngnKobo`]),
+      liveHours: toNumber(d.text[`passes.${i}.liveHours`]),
+      practices: toNumber(d.text[`passes.${i}.practices`]),
+      onSale: d.onSale[i],
     })),
     limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, toNumber(d.text[`limits.${k}`])])),
     nairaPerDollar: toNumber(d.text.nairaPerDollar),
@@ -101,6 +107,13 @@ const LIMIT_ABOUT: Record<LimitKey, string> = {
   answer: "Practice answers that get feedback.",
   cue: "Cue cards that can be made from a story.",
   call: "Live calls that can be started.",
+};
+/** Said beside a number when the row of headings has no room. */
+const SHORT: Record<string, string> = {
+  usdCents: "Dollars",
+  ngnKobo: "Naira",
+  liveHours: "Live hours",
+  practices: "Practices",
 };
 const TABS = [
   { id: "features", label: "Features" },
@@ -150,7 +163,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
   };
 
   const field = (path: string, label: string, sign?: "$" | "₦", hidden?: boolean) => (
-    <div className="sp-field" key={path}>
+    <div className="sp-field" key={path} data-short={SHORT[path.split(".")[2] ?? ""]}>
       <label htmlFor={path} className={hidden ? "sp-visually-hidden" : undefined}>
         {label}
       </label>
@@ -343,24 +356,50 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
           </div>
           <div className="ad-card">
             <div>
-              <h2>Prices</h2>
-              <p className="ad-note">A new price applies to the next person who buys.</p>
+              <h2>Passes</h2>
+              <p className="ad-note">
+                A change applies to the next person who buys. Anyone who has a pass keeps what they paid for.
+              </p>
+              {problems.has("passes") && (
+                <p className="ad-problem" role="alert">
+                  {problems.get("passes")}.
+                </p>
+              )}
             </div>
             <div className="adr-prices">
               <div aria-hidden="true">
                 <span>Pass</span>
                 <span>Dollars</span>
                 <span>Naira</span>
-                <span>Works out at</span>
+                <span>Live hours</span>
+                <span>Practices</span>
+                <span>On sale</span>
               </div>
               {saved.passes.map((p, i) => {
                 const cents = small(draft.text[`passes.${i}.usdCents`]);
                 return (
                   <div key={p.days}>
-                    <b>{p.days === 1 ? "1 day" : `${p.days} days`}</b>
+                    <b>
+                      {p.days === 1 ? "1 day" : `${p.days} days`}
+                      {!Number.isNaN(cents) && <small>{`$${(cents / p.days / 100).toFixed(2)} a day`}</small>}
+                    </b>
                     {field(`passes.${i}.usdCents`, `${p.days}-day pass in dollars`, "$", true)}
                     {field(`passes.${i}.ngnKobo`, `${p.days}-day pass in naira`, "₦", true)}
-                    <span>{Number.isNaN(cents) ? "" : `$${(cents / p.days / 100).toFixed(2)} a day`}</span>
+                    {field(`passes.${i}.liveHours`, `Live hours in the ${p.days}-day pass`, undefined, true)}
+                    {field(`passes.${i}.practices`, `Practices in the ${p.days}-day pass`, undefined, true)}
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="ad-switch"
+                      aria-label={`${p.days}-day pass on sale`}
+                      checked={draft.onSale[i]}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          onSale: d.onSale.map((on, at) => (at === i ? e.target.checked : on)),
+                        }))
+                      }
+                    />
                   </div>
                 );
               })}

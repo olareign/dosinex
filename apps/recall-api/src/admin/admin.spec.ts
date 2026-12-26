@@ -204,7 +204,7 @@ describe("limits and switches", () => {
       demo: true,
       connect: false,
       desktop: false,
-      passes: SHIPPED.passes,
+      passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
       install: true,
     });
@@ -216,7 +216,7 @@ describe("limits and switches", () => {
       demo: false,
       connect: false,
       desktop: false,
-      passes: SHIPPED.passes,
+      passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
       install: true,
     });
@@ -237,7 +237,13 @@ describe("limits and switches", () => {
       );
       expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     }
-    for (const bad of [{ monthlyCapCents: 0 }, { nairaPerDollar: 1.5 }, { nairaPerDollar: 0 }])
+    for (const bad of [
+      { passes: SHIPPED.passes.map((p) => ({ ...p, onSale: false })) },
+      { passes: SHIPPED.passes.map((p) => ({ ...p, liveHours: 0 })) },
+      { monthlyCapCents: 0 },
+      { nairaPerDollar: 1.5 },
+      { nairaPerDollar: 0 },
+    ])
       expect((await save(bad as never)).status).toBe(400);
   });
 });

@@ -1324,6 +1324,11 @@
     gap: 22px;
     align-items: start;
   }
+  .pg[data-n="3"] {
+    grid-template-columns: repeat(3, 1fr);
+    max-width: 1000px;
+    margin-inline: auto;
+  }
   .tk {
     filter: drop-shadow(0 14px 12px rgba(48, 30, 140, 0.12));
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1931,7 +1936,8 @@
     .fr .b {
       width: 100%;
     }
-    .pg {
+    .pg,
+    .pg[data-n="3"] {
       grid-template-columns: 1fr;
     }
     .tk {

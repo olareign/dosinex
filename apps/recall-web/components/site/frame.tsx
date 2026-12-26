@@ -1,4 +1,4 @@
-import type { RecallSettings } from "@dosinex/recall/admin";
+import type { Pass } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
 import { PrivacyChoice } from "@/components/consent";
@@ -11,7 +11,7 @@ import { Passes } from "./passes";
 import { Ico, Mark, Pic } from "./pic";
 import "./site.css";
 
-type Passes_ = RecallSettings["passes"];
+type Passes_ = Pass[];
 
 /** What both public pages share: the menu over the violet top, the last call and the footer. */
 export function Frame({
@@ -92,7 +92,7 @@ export function Frame({
           </div>
         </div>
       </main>
-      <Foot dosinex={dosinex} from={passes[0].usdCents} />
+      <Foot dosinex={dosinex} from={passes[0]!.usdCents} />
       <Motion />
     </div>
   );
@@ -109,7 +109,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
         </li>
         <li>
           <Ico name="coin-multiple-48" />
-          <b>Passes from {say("usd", from)}</b>For one day, a week, a month or three
+          <b>Passes from {say("usd", from)}</b>Pay once, for the days you need
         </li>
         <li>
           <Ico name="calendar-48" />

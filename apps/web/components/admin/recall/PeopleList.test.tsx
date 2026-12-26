@@ -77,6 +77,16 @@ describe("plans and features", () => {
     expect(page).toContain("Needs Live calls to be on.");
     expect(page.split('disabled=""').length).toBe(html().split('disabled=""').length + 1);
   });
+  it("gives every pass its hours, its practices and its own switch, with 90 days off sale", () => {
+    const page = html();
+    for (const days of [1, 7, 30, 90]) {
+      expect(page).toContain(`Live hours in the ${days}-day pass`);
+      expect(page).toContain(`Practices in the ${days}-day pass`);
+      expect(
+        page.match(new RegExp(`<input[^>]*aria-label="${days}-day pass on sale"[^>]*>`))![0].includes("checked"),
+      ).toBe(days !== 90);
+    }
+  });
   it("keeps the selling switch beside the prices, and the limits that Usage links to", () => {
     const page = html();
     expect(page.slice(page.indexOf('id="panel-passes"'), page.indexOf('id="panel-limits"'))).toContain(

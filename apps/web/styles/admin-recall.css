@@ -530,7 +530,7 @@ label.adr-line {
 }
 .adr-prices > div {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) repeat(2, minmax(0, 1fr)) minmax(0, 0.8fr);
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.2fr)) repeat(2, minmax(0, 0.8fr)) 64px;
   align-items: center;
   gap: 16px;
   padding: 12px 0;
@@ -546,9 +546,15 @@ label.adr-line {
   color: var(--ink-muted);
   font-size: 14px;
 }
-.adr-prices > div > span:last-child {
+.adr-prices > div > :last-child {
+  justify-self: end;
+}
+.adr-prices b small {
+  display: block;
+  margin-top: 2px;
   color: var(--ink-muted);
-  text-align: right;
+  font-size: 13px;
+  font-weight: 400;
 }
 /* By the room the form has, because the menu beside it is wide on one screen and a thin rail on another. */
 @container (max-width: 820px) {
@@ -591,9 +597,15 @@ label.adr-line {
   .adr-prices > div:first-child {
     display: none;
   }
-  .adr-prices > div > span:last-child {
+  .adr-prices > div > :last-child {
     grid-row: 1;
     grid-column: 2;
+    align-self: center;
+  }
+  .adr-prices .sp-field::before {
+    content: attr(data-short);
+    color: var(--ink-muted);
+    font-size: 14px;
   }
 }
 
