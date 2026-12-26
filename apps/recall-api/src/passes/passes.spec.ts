@@ -17,7 +17,7 @@ const set = async (change: Partial<RecallSettings["features"]>) => {
 const plan = async (who = ada) => (await who.get<Plan>("/v1/plan")).body;
 const buy = (days = 7, over: object = {}, who = ada) =>
   who.post("/v1/plan/buy", { key: key(), days, site: "https://recall.test", ...over });
-const PRICE = { 1: 450_000, 7: 1_000_000, 30: 2_300_000, 90: 4_600_000 };
+const PRICE = { 1: 450_000, 7: 1_000_000, 30: 4_000_000, 90: 4_600_000 };
 const say = (reference: string, over: object = {}) => {
   const { amountKobo } = dosinex.opened.find((o) => o.reference === reference)!;
   dosinex.said[reference] = { status: "success", amountKobo, currency: "NGN", reference, providerId: "77", ...over };

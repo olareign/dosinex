@@ -325,8 +325,8 @@ export class PassesService {
       await q.query("delete from passes where account_id = $1", [me.id]);
       await q.query(
         `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status, starts_at, ends_at, settled_at, created_at)
-         values ($1, 'demo', $2, 30, 2300000, $3, $4, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days')`,
-        [me.id, `demo_${randomUUID()}`, month.practices, month.liveHours * 3600],
+         values ($1, 'demo', $2, 30, $5, $3, $4, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days')`,
+        [me.id, `demo_${randomUUID()}`, month.practices, month.liveHours * 3600, month.ngnKobo],
       );
     });
   }
