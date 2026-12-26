@@ -40,7 +40,6 @@ export class AuthController {
       selling: saved.settings.features.passes,
       install: saved.settings.features.install,
       desktop: saved.settings.features.desktop,
-      extension: saved.settings.features.extension,
     };
   }
   /** Counts a device that opened the app from its icon. The device made the id, so sending it again changes nothing. */

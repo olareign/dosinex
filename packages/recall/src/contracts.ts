@@ -349,7 +349,6 @@ export type Me = {
     backdrops: boolean;
     /** Sending a picture of the screen during a call. */
     screenshots: boolean;
-    extension: boolean;
     /** The desktop app may take part in calls. */
     desktop: boolean;
     /** The desktop app may keep the card out of a shared screen. */
@@ -370,7 +369,6 @@ export type OpenDoor = {
   install: boolean;
   /** Which downloads are offered. Missing from an API older than them. */
   desktop?: boolean;
-  extension?: boolean;
 };
 export type SessionStart = { token: string; expiresAt: string };
 

@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const out = fileURLToPath(new URL("../public/backdrops/", import.meta.url));
-const W = 1600,
-  H = 900;
+const W = 1920,
+  H = 1080;
 // Always the same rooms, whenever this is run.
 let seed = 7;
 const rnd = (a = 0, b = 1) => {
@@ -240,8 +240,8 @@ void main(){
   s = uvec4(gl_FragCoord.xy, uint(turn), uint(turn) * 719393u + 17u); for (int i = 0; i < 4; i++) r();
   vec2 p = (gl_FragCoord.xy + vec2(r(), r()) - 0.5 * size) / size.x;
   vec3 at = vec3(0, 1.35, 0), look = normalize(vec3(p.x * 1.04, p.y * 1.04, -1.0));
-  // Focused on the person, just over a metre away, so the room is soft.
-  vec3 sharp = at + look * (1.35 / -look.z); float a = 6.2831853 * r(), q = 0.021 * sqrt(r());
+  // Focused on the person, just over a metre away, so the room is a little soft and its things are still plain to see.
+  vec3 sharp = at + look * (1.35 / -look.z); float a = 6.2831853 * r(), q = 0.0028 * sqrt(r());
   at += vec3(q * cos(a), q * sin(a), 0);
   vec3 c = min(path(at, normalize(sharp - at)), vec3(14));
   ink = vec4(texelFetch(before, ivec2(gl_FragCoord.xy), 0).rgb + c, 1);
@@ -346,12 +346,8 @@ async function draw({ scene, W, H, SHADER, TURNS }) {
       im.data[to + 3] = 255;
     }
   pen.putImageData(im, 0, 0);
-  const soft = Object.assign(document.createElement("canvas"), { width: W, height: H }).getContext("2d");
-  soft.filter = "blur(1.4px)";
-  soft.drawImage(c, 0, 0);
-  pen.drawImage(soft.canvas, 0, 0);
-  noise(4);
-  return c.toDataURL("image/jpeg", 0.84);
+  noise(2);
+  return c.toDataURL("image/jpeg", 0.9);
 }
 
 mkdirSync(out, { recursive: true });
@@ -369,7 +365,7 @@ for (const name of names) {
     W,
     H,
     SHADER,
-    TURNS: Number(process.env.TURNS ?? 320),
+    TURNS: Number(process.env.TURNS ?? 640),
   });
   const data = Buffer.from(url.split(",")[1], "base64");
   writeFileSync(`${out}${name}.jpg`, data);

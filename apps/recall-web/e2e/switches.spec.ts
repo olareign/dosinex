@@ -149,7 +149,6 @@ test("a computer is invited to the desktop app, and finds every download with it
   const offered = async (on: boolean) => {
     const now = await (await request.get(settings, { headers: headers() })).json();
     now.settings.features.desktop = on;
-    now.settings.features.extension = on;
     expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
   };
   await offered(true);
@@ -170,11 +169,7 @@ test("a computer is invited to the desktop app, and finds every download with it
   await desktop.getByRole("button", { name: "Windows" }).click();
   await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Setup\.exe$/);
   await expect(desktop).toContainText("Run anyway");
-  const extension = page.getByRole("region", { name: /Browser extension/ });
-  await expect(extension.getByRole("link", { name: "Download the extension" })).toHaveAttribute(
-    "href",
-    /Extension\.zip$/,
-  );
+  await expect(page.getByText("extension")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
   await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Get the app" }).click();
   await expect(page).toHaveURL(/\/apps$/);

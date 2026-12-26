@@ -1,10 +1,12 @@
 import { launchPictures, OPENING_SCRIPT } from "@dosinex/recall/install";
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
+import { AppBar } from "@/components/app-bar";
 import { Awake } from "@/components/awake";
 import { ConsentNotice } from "@/components/consent";
 import { Feedback } from "@/components/feedback";
 import { AppReady, GetAppCard } from "@/components/install";
+import { APP_START } from "@/lib/in-app";
 import { MENU_START } from "@/lib/menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -38,10 +40,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={font.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME + MENU_START + OPENING_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME + APP_START + MENU_START + OPENING_SCRIPT }} />
       </head>
       <body>
-        <Feedback>{children}</Feedback>
+        <Feedback>
+          <AppBar />
+          {children}
+        </Feedback>
         <AppReady />
         <Awake />
         <GetAppCard />

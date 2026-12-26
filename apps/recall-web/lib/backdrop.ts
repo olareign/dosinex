@@ -74,6 +74,17 @@ export function cover(w: number, h: number, toW: number, toH: number) {
   return { x: (w - sw) / 2, y: (h - sh) / 2, w: sw, h: sh };
 }
 
+/**
+ * The size of the finished picture. The chosen place is sharper than many laptop cameras, so a 720p camera still gives a
+ * 1080p film. A smaller camera is left alone: stretched that far, the person would look worse beside the place.
+ */
+export function filmSize(w: number, h: number): { w: number; h: number } {
+  const long = Math.max(w, h);
+  if (long < 1280 || long >= 1920) return { w, h };
+  const even = (n: number) => Math.round((n * 1920) / long / 2) * 2;
+  return { w: even(w), h: even(h) };
+}
+
 /** Draws the camera on a canvas with something else behind the person, for as long as it is open. */
 export class Stage {
   readonly canvas: HTMLCanvasElement;
@@ -83,6 +94,7 @@ export class Stage {
   /** The camera's picture the engine is working on, so the person is cut out of that one and not of a later one. */
   private readonly frame = document.createElement("canvas");
   private readonly look = document.createElement("canvas");
+  private readonly edge = document.createElement("canvas");
   private model: 0 | 1 = 1;
   private engine: Engine | null = null;
   private place: Backdrop = "none";
@@ -148,9 +160,12 @@ export class Stage {
       if (this.place !== "none" && performance.now() < next - 8) continue;
       last = currentTime;
       // Changing the size wipes the canvas, so only when it is another camera or the phone was turned.
-      if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
+      const full = filmSize(w, h);
+      if (this.canvas.width !== full.w || this.canvas.height !== full.h)
+        Object.assign(this.canvas, { width: full.w, height: full.h });
+      this.pen.imageSmoothingQuality = "high";
       if (this.place === "none") {
-        this.pen.drawImage(this.camera, 0, 0, w, h);
+        this.pen.drawImage(this.camera, 0, 0, full.w, full.h);
         continue;
       }
       const began = performance.now();
@@ -195,7 +210,7 @@ export class Stage {
     pen.save();
     pen.globalCompositeOperation = "copy";
     pen.imageSmoothingQuality = "high";
-    pen.drawImage(mask, 0, 0, w, h);
+    pen.drawImage(this.sharpened(mask, w, h), 0, 0, w, h);
     // The person, only where the mask says so.
     pen.globalCompositeOperation = "source-in";
     pen.drawImage(this.frame, 0, 0, w, h);
@@ -206,6 +221,38 @@ export class Stage {
       pen.drawImage(this.picture, x, y, sw, sh, 0, 0, w, h);
     } else pen.drawImage(this.blurred(w, h), 0, 0, w, h);
     pen.restore();
+  }
+  /**
+   * The engine's outline is small and fades slowly, which left a glow of the real room around the person. At a middle
+   * size, what is mostly person becomes person and what is mostly room goes.
+   */
+  private sharpened(mask: Mask, w: number, h: number): HTMLCanvasElement {
+    const { edge } = this;
+    const scale = 768 / Math.max(w, h);
+    const to = { width: Math.round(w * scale), height: Math.round(h * scale) };
+    if (edge.width !== to.width || edge.height !== to.height) Object.assign(edge, to);
+    const e = edge.getContext("2d")!;
+    e.imageSmoothingQuality = "high";
+    // An even mix of four copies, each a little to one side, so the outline's small squares do not show as teeth.
+    e.clearRect(0, 0, to.width, to.height);
+    e.globalCompositeOperation = "lighter";
+    e.globalAlpha = 0.25;
+    for (const [x, y] of [
+      [2, 1],
+      [-1, 2],
+      [-2, -1],
+      [1, -2],
+    ] as const)
+      e.drawImage(mask, x, y, to.width, to.height);
+    e.globalAlpha = 1;
+    for (let i = 0; i < 2; i++) {
+      // Fainter where it was faint, then fuller where it was full.
+      e.globalCompositeOperation = "destination-in";
+      e.drawImage(edge, 0, 0);
+      e.globalCompositeOperation = "source-over";
+      e.drawImage(edge, 0, 0);
+    }
+    return edge;
   }
   /** The room out of focus. Made by shrinking and growing it, because Safari cannot blur on a canvas. */
   private blurred(w: number, h: number): HTMLCanvasElement {

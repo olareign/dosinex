@@ -5,8 +5,8 @@ import { z } from "zod";
  * those copies. The file goes from the browser to private storage and back, never through our servers.
  */
 
-/** Five minutes at the recorder's quality is about 100 MB. */
-export const VIDEO_MAX_BYTES = 150_000_000;
+/** Five minutes at the recorder's best quality is about 260 MB. */
+export const VIDEO_MAX_BYTES = 300_000_000;
 export const VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
 export type VideoType = (typeof VIDEO_TYPES)[number];
 
@@ -19,7 +19,7 @@ export const KeepVideoInput = z.object({
     .number()
     .int()
     .min(1, "This video is empty")
-    .max(VIDEO_MAX_BYTES, "This video is bigger than 150 MB, which is the most that can be kept online"),
+    .max(VIDEO_MAX_BYTES, "This video is bigger than 300 MB, which is the most that can be kept online"),
   type: z.enum(VIDEO_TYPES, { error: "Only MP4 and WebM videos can be kept online" }),
 });
 export type KeepVideoInput = z.infer<typeof KeepVideoInput>;

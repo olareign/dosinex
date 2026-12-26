@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { beatCall, endCall } from "@/lib/actions";
 import { canShare, forget, type Hear, rememberSpeaker, useCallListener, wasOnSpeaker } from "@/lib/call";
-import { useEars } from "@/lib/ears";
+import { desktopApp, useEars } from "@/lib/ears";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
 import { justOpened, wasJustOpened } from "@/lib/opened";
@@ -50,7 +50,6 @@ export function LiveCall({
   shots,
   desktop,
   hide,
-  extensions,
 }: {
   first: Call;
   voice: boolean;
@@ -59,8 +58,6 @@ export function LiveCall({
   desktop: boolean;
   /** It may keep its card out of a shared screen. */
   hide: boolean;
-  /** The browser extensions that may take part. */
-  extensions: string[];
 }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
@@ -84,7 +81,6 @@ export function LiveCall({
       see={shots}
       desktop={desktop}
       hide={hide}
-      extensions={extensions}
       ended={setCall}
     />
   );
@@ -96,7 +92,6 @@ function OnCall({
   see,
   desktop,
   hide,
-  extensions,
   ended,
 }: {
   call: Call;
@@ -105,7 +100,6 @@ function OnCall({
   see: boolean;
   desktop: boolean;
   hide: boolean;
-  extensions: string[];
   ended: (c: Call) => void;
 }) {
   const { sample } = call;
@@ -197,40 +191,29 @@ function OnCall({
     }, SETTLE);
   }, []);
   const screen = useScreen();
-  const pressed = useRef<(p: CardPress) => void>(() => undefined);
-  const ears = useEars(
-    extensions,
-    desktop,
-    useCallback((p: CardPress) => pressed.current(p), []),
-  );
-  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt, ears.listen);
+  const pressed = useRef<{ press: (p: CardPress, sure: boolean) => void; start: () => void }>(null);
+  const ears = useEars(desktop, {
+    press: (p, sure) => pressed.current?.press(p, sure),
+    start: () => pressed.current?.start(),
+  });
+  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
 
   const { start } = ear;
-  /** The extension can hear the call's tab, so nothing has to be shared. */
-  const tab = voice && !sample ? ears.tab : null;
   /** The desktop app hears every app on the computer. */
   const app = voice && !sample && ears.app;
-  const heardAlready = useRef(false);
-  useEffect(() => {
-    heardAlready.current = app || tab !== null;
-  }, [app, tab]);
   const share = useSyncExternalStore(never, canShare, () => false) && voice && !sample;
   useEffect(() => {
-    const t = setTimeout(
-      () => {
-        // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
-        // Without the online listener the first call is a large download, which is never started unasked.
-        if (wasJustOpened(call.id) && voice && !sample && !heardAlready.current && (!canShare() || wasOnSpeaker()))
-          void start("mic");
-        // An installed extension needs a moment to say which tab it can hear.
-      },
-      extensions.length && canShare() ? 400 : 0,
-    );
+    // Nothing to choose: a phone only has its microphone, and a call on speaker is most likely on speaker again.
+    // Without the online listener the first call is a large download, which is never started unasked.
+    const t = setTimeout(() => {
+      if (wasJustOpened(call.id) && voice && !sample && !desktopApp() && (!canShare() || wasOnSpeaker()))
+        void start("mic");
+    });
     return () => clearTimeout(t);
-  }, [call.id, extensions, sample, start, voice]);
+  }, [call.id, sample, start, voice]);
   const onSpeaker = () => {
     rememberSpeaker(true);
     void start("mic");
@@ -252,7 +235,7 @@ function OnCall({
   const taking = useRef(false);
   /** The card must not cover what the screenshot is of. */
   const uncovered = async () => {
-    if (!ears.tab && !ears.app) return screen.snap();
+    if (!ears.app) return screen.snap();
     ears.clear(true);
     try {
       await new Promise((r) => setTimeout(r, 500));
@@ -317,8 +300,8 @@ function OnCall({
     }, BEAT);
     return () => clearInterval(t);
   }, [call.id, ear.state, sample, stop]);
-  const end = async () => {
-    if (!sample) {
+  const end = async (sure = false) => {
+    if (!sample && !sure) {
       const yes = await confirm({
         title: "End this call?",
         body: "Recall stops listening and writes your remarks: what went well and what to work on.",
@@ -333,11 +316,16 @@ function OnCall({
       () => endCall(call.id, { seconds: ear.seconds, lines: ear.lines.slice(-3000) }),
       (c) => {
         forget(call.id);
+        ears.tell("ended");
         ended(c);
         // The remarks replace this screen, so start them from the top.
         window.scrollTo(0, 0);
       },
-      (r) => setFailed(`${r.message} Your words are still here, so press End again.`),
+      (r) => {
+        setFailed(`${r.message} Your words are still here, so press End again.`);
+        // The card is gone by now, so this page is the only place that can say so.
+        ears.tell("stuck");
+      },
     );
   };
   useEffect(() => {
@@ -379,14 +367,21 @@ function OnCall({
   };
   useCallKeys(on && keys, float.at, press);
   useEffect(() => {
-    pressed.current = (p) => {
-      if (p === "shot") void shoot();
-      else if (p === "help") void help(true);
-      else if (p === "pause") ear.pause(ear.state === "on");
-      else void end();
+    pressed.current = {
+      press: (p, sure) => {
+        if (p === "shot") void shoot();
+        else if (p === "help") void help(true);
+        else if (p === "pause") ear.pause(ear.state === "on");
+        else void end(sure);
+      },
+      start: () => (share ? void start("share") : onSpeaker()),
     };
   });
-  const { show, front, keys: takeKeys } = ears;
+  const { show, front, keys: takeKeys, tell } = ears;
+  const lostIt = ear.state === "off" && ear.problem !== "";
+  useEffect(() => {
+    if (ears.app && !sample) tell(lostIt ? "stuck" : "ready");
+  }, [ears.app, lostIt, sample, tell]);
   useEffect(() => {
     if (ears.app) takeKeys(on && keys);
   }, [ears.app, keys, on, takeKeys]);
@@ -502,7 +497,6 @@ function OnCall({
               voice={voice}
               sample={sample}
               share={share}
-              tab={tab}
               app={app}
               tagged={hide && ears.tags}
               busy={ear.state === "starting"}
@@ -730,7 +724,6 @@ function Ready({
   voice,
   sample,
   share,
-  tab,
   app,
   busy,
   start,
@@ -746,8 +739,6 @@ function Ready({
   sample: boolean;
   /** The call can be shared from this browser. */
   share: boolean;
-  /** The site whose tab the extension can hear. */
-  tab: string | null;
   /** The desktop app hears the whole computer. */
   app: boolean;
   busy: boolean;
@@ -777,28 +768,21 @@ function Ready({
       </span>
       <h2 id="ready">{busy ? "Starting to listen" : again ? "Carry on listening" : "Ready for your call"}</h2>
       <p className="mut">
-        {tab
-          ? `Recall hears your call on ${tab} through the extension, and you through your microphone. The answers show on a card there, which others see if you share that tab or your whole screen.`
-          : app
-            ? `Recall hears your call in any app, and you through your microphone. The answers show on a card above your call. If you share your whole screen, others see ${tagged ? "a small “AI notes on” tag, and the card tells you whether they can see it too" : "the card too"}.`
-            : share
-              ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
-              : "Keep the call on speaker, so both voices are heard."}
+        {app
+          ? `Recall hears your call in any app, and you through your microphone. The answers show on a card above your call. If you share your whole screen, others see ${tagged ? "a small “AI notes on” tag, and the card tells you whether they can see it too" : "the card too"}.`
+          : share
+            ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
+            : "Keep the call on speaker, so both voices are heard."}
       </p>
       <button
         type="button"
         className="btn primary"
         disabled={busy}
-        onClick={() => void (tab ? start("tab") : share ? start("share") : onSpeaker())}
+        onClick={() => (share ? void start("share") : onSpeaker())}
       >
         {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start listening
       </button>
-      {tab && (
-        <button type="button" className="linkish" disabled={busy} onClick={() => void start("share")}>
-          My call is somewhere else
-        </button>
-      )}
-      {share && !tab && !app && (
+      {share && !app && (
         <button type="button" className="linkish" disabled={busy} onClick={onSpeaker}>
           My call is on speaker
         </button>

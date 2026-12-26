@@ -28,7 +28,6 @@ export const RECALL_FEATURES = [
   "backdrops",
   "screenshots",
   "online",
-  "extension",
   "desktop",
   "hiddenCard",
   "connect",
@@ -96,11 +95,6 @@ export const RECALL_FEATURE_LABEL: Record<
     on: "Keep a copy that opens on any device",
     off: "Online copies stay and can be opened, and no new ones are kept",
   },
-  extension: {
-    label: "Browser extension",
-    on: "Hears a call in Chrome and shows an answer card on it",
-    off: "It cannot be downloaded or connected, and connected ones show no cues and hear no call",
-  },
   desktop: {
     label: "Desktop app",
     on: "Hears a call in any app and shows a card above it",
@@ -139,7 +133,7 @@ export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: Re
   {
     title: "Live calls",
     about: "Help while an interview is going on.",
-    features: ["live", "screenshots", "extension", "desktop", "hiddenCard"],
+    features: ["live", "screenshots", "desktop", "hiddenCard"],
   },
   { title: "Practice", about: "Getting ready before an interview.", features: ["practice", "speaking"] },
   { title: "Video", about: "Recording a video of yourself.", features: ["recorder", "backdrops", "online"] },
@@ -205,7 +199,6 @@ export const RecallSettings = z.object({
     screenshots: z.boolean().default(true),
     online: z.boolean().default(true),
     /** Off until the owner opens it. The default lets an older dashboard save without knowing about it. */
-    extension: z.boolean().default(false),
     desktop: z.boolean().default(false),
     /** On when missing, so an older dashboard that does not know it can still save. */
     hiddenCard: z.boolean().default(true),
@@ -249,7 +242,6 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     backdrops: true,
     screenshots: true,
     online: true,
-    extension: false,
     desktop: false,
     hiddenCard: true,
     connect: false,

@@ -30,7 +30,6 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, ApiError, cookieOptions, SESSION } from "./api";
 import { env } from "./env";
-import { backToConnect } from "./extension";
 import { inDesktopApp } from "./in-app";
 import type { Result } from "./result";
 
@@ -54,11 +53,11 @@ const id = (v: string) => encodeURIComponent(v);
 
 // ── Signing in and out ──────────────────────────────────────────────────────
 
-/** Where to go after the door: back to an app or extension that was asking, or Home. Never an address someone made up. */
-type After = { back?: string; ask?: string };
-function placeAfter({ back, ask }: After = {}): string {
+/** Where to go after the door: back to an AI app that was asking, or Home. Never an address someone made up. */
+type After = { ask?: string };
+function placeAfter({ ask }: After = {}): string {
   const id = ConnectAskId.safeParse(ask).data;
-  return id ? `/connect?ask=${id}` : (backToConnect(back) ?? "/home");
+  return id ? `/connect?ask=${id}` : "/home";
 }
 /** Both doors end the same way: a session, or the page that says why not. */
 async function enter(path: string, body: unknown, after?: After): Promise<Result> {
@@ -142,15 +141,6 @@ export async function deleteAccount(): Promise<Result> {
   if (!r.ok) return r;
   (await cookies()).delete(SESSION);
   redirect("/sign-in?deleted=1");
-}
-
-// ── The browser extension ───────────────────────────────────────────────────
-
-export async function approveExtension(input: unknown): Promise<Result<{ goTo: string }>> {
-  return run(() => post("/v1/extension/links", input), false);
-}
-export async function endExtension(linkId: string): Promise<Result<undefined>> {
-  return run(() => api<undefined>(`/v1/extension/links/${id(linkId)}`, { method: "DELETE" }));
 }
 
 // ── Memory ──────────────────────────────────────────────────────────────────

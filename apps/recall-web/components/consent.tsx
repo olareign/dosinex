@@ -6,7 +6,7 @@ import { consent, tracker } from "@/lib/track";
 
 const DOSINEX = "https://dosinex.com";
 /** Nobody is asked during a call, a practice or a recording, or while they connect another app. */
-const BUSY = /^\/(live|practice)\/.|^\/(record|connect|connect-extension)(\/|$)/;
+const BUSY = /^\/(live|practice)\/.|^\/(record|connect|quick)(\/|$)/;
 
 /** Starts Google Analytics once the visitor has said yes, and asks when they have not answered. */
 export function ConsentNotice() {

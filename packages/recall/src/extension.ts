@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /*
- * What passes between the browser extension, Recall's web app and its API. The extension may read cues, and nothing
- * else: its token opens no other endpoint.
+ * What passes between Recall's page and the desktop app, at the end of this file. The first part belongs to the browser
+ * extension, which is no longer part of the product. Its code is kept in apps/recall-extension to learn from.
  */
 
 /** The id Chrome gives the build loaded from a folder, fixed by the public key in its manifest. */
@@ -87,10 +87,19 @@ export const FromPage = z.union([
   z.object({ still: z.literal(true) }),
   // Whether the person wants shortcuts. Only the desktop app takes them from other apps.
   z.object({ keys: z.boolean() }),
+  // How the call stands. ready: it can start. stuck: the person has to see the page. ended: the remarks are there.
+  z.object({ call: z.enum(["ready", "stuck", "ended"]) }),
+  // From the small window that starts a call: which one, how tall the window has to be, or that it can go.
+  z.object({ quick: z.union([z.object({ open: z.uuid() }), z.object({ tall: z.number().min(60).max(2000) }), z.literal("close")]) }),
 ]);
 export type FromPage = z.infer<typeof FromPage>;
 /** To Recall's page. `tab` is the site the person opened Recall on; `stream` names its sound, for that page only. */
-export type ToPage = { tab: string | null } | { stream: string | null } | { press: CardPress };
+export type ToPage =
+  | { tab: string | null }
+  | { stream: string | null }
+  /** `sure`: they were already asked, so the page does not ask again. */
+  | { press: CardPress; sure?: true }
+  | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */
 export type DesktopBridge = {
@@ -98,4 +107,6 @@ export type DesktopBridge = {
   on: (hear: (m: ToPage) => void) => () => void;
   /** It has the "AI notes on" tag, and can ask the computer to keep the card out of a shared screen. Since 0.1.2. */
   tags?: true;
+  /** It stays ready in the background, and starts a call from any app. Since 0.1.3. */
+  quick?: true;
 };

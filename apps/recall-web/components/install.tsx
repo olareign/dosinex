@@ -31,7 +31,7 @@ export function AppReady() {
 }
 
 /** Nobody is interrupted during a call, a practice, a recording or a payment, or where every app is already listed. */
-const BUSY = /^\/(live|practice)\/.|^\/(record|plan|apps|get)(\/|$)/;
+const BUSY = /^\/(live|practice)\/.|^\/(record|plan|apps|get|quick)(\/|$)/;
 /** The page with every app, inside Recall or outside it. */
 const everyApp = (path: string) => (/^\/(pricing|get)?$/.test(path) ? "/get" : "/apps");
 /** Where the invitation may come by itself. `on` and `desktop` are the admin's switches. */
@@ -154,7 +154,7 @@ export function InstallCard() {
   return (
     <section className="card stack" aria-labelledby="install">
       <h2 id="install">Recall on your devices</h2>
-      <p className="mut">The desktop app, the browser extension and your phone, with the steps for each.</p>
+      <p className="mut">The desktop app and your phone, with the steps for each.</p>
       <div>
         <Link className="btn" href="/apps">
           <Download size={17} aria-hidden /> Get the apps

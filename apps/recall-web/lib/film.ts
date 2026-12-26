@@ -8,6 +8,10 @@ export type Mark = { piece: number; at: number };
 export type Film = { data: Blob; seconds: number };
 
 const TYPES = [
+  // The first three say the same in finer detail: the same size of file looks sharper.
+  "video/mp4;codecs=avc1.640028,mp4a.40.2",
+  "video/mp4;codecs=avc1.4D0028,mp4a.40.2",
+  "video/mp4;codecs=avc1.42E028,mp4a.40.2",
   "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
   "video/webm;codecs=vp9,opus",
   "video/webm;codecs=vp8,opus",
@@ -16,9 +20,12 @@ const TYPES = [
 ];
 export const canFilm = () =>
   typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
+/** Enough for the size of the picture: about 3 million a second at 720p and 7 million at 1080p. */
+export const bitsFor = (w: number, h: number) =>
+  Math.round(Math.min(8_000_000, Math.max(2_500_000, w * h * 30 * 0.11)));
 export const openCamera = () =>
   navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+    video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 }, facingMode: "user" },
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
 /** What went wrong with the camera, in words the person can act on. */
@@ -53,9 +60,10 @@ export class Filming {
   }
   roll(stream: MediaStream): void {
     const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    const { width = 1280, height = 720 } = stream.getVideoTracks()[0]?.getSettings() ?? {};
     const recorder = new MediaRecorder(stream, {
       ...(mimeType && { mimeType }),
-      videoBitsPerSecond: 2_500_000,
+      videoBitsPerSecond: bitsFor(width, height),
       audioBitsPerSecond: 128_000,
     });
     const chunks: Blob[] = [];

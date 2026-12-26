@@ -27,7 +27,7 @@ export default defineConfig({
         page: "src/page.ts",
         overlay: "src/overlay.ts",
         frame: "src/frame.ts",
-        // The very card the browser extension shows, so the two can never drift apart.
+        // Written for the browser extension, which is no longer part of the product.
         card: "../recall-extension/src/card.ts",
       },
       external: ["electron", /^node:/],
@@ -42,6 +42,7 @@ export default defineConfig({
           this.emitFile({ type: "asset", fileName, source: readFileSync(here(from)) });
         emit("card.html", "src/card.html");
         emit("tag.html", "src/tag.html");
+        emit("quick.html", "src/quick.html");
         emit("offline.html", "src/offline.html");
         emit("icon.png", "../recall-extension/public/icons/128.png");
       },

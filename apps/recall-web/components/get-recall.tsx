@@ -1,7 +1,7 @@
 "use client";
 
 import { DOWNLOADS, PUBLISHED } from "@dosinex/recall/downloads";
-import { ArrowRight, Download, Link2, Monitor, Puzzle, Smartphone } from "lucide-react";
+import { ArrowRight, Download, Link2, Monitor, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { GetApp } from "./install";
@@ -137,36 +137,6 @@ function DesktopWay() {
   );
 }
 
-const ExtensionWay = () => (
-  <Way
-    id="extension"
-    icon={<Puzzle size={24} />}
-    title="Browser extension"
-    tag={<Tag published={PUBLISHED.extension} />}
-    line="For calls inside Chrome or Edge, such as Google Meet. Your answers show on the call’s own tab."
-  >
-    <div className="files">
-      <a className="btn primary" href={DOWNLOADS.extension}>
-        <Download size={18} aria-hidden /> Download the extension
-      </a>
-    </div>
-    <Steps
-      items={[
-        <>Open the downloaded file. You get a folder. Keep it, because the browser reads the extension from there.</>,
-        <>
-          Type <b>chrome://extensions</b> in the address bar and turn on <b>Developer mode</b>.
-        </>,
-        <>
-          Press <b>Load unpacked</b> and choose the folder.
-        </>,
-        <>
-          On your call’s tab, press <b>Alt+X</b> (<b>Option+X</b> on a Mac) and sign in.
-        </>,
-      ]}
-    />
-  </Way>
-);
-
 const PhoneWay = () => (
   <Way
     id="phone"
@@ -191,11 +161,10 @@ const PhoneWay = () => (
 );
 
 /** Every way to have Recall, each said plainly. The admin's switches decide which computer ones are offered. */
-export function GetRecall({ desktop, extension, connect }: { desktop: boolean; extension: boolean; connect: boolean }) {
+export function GetRecall({ desktop, connect }: { desktop: boolean; connect: boolean }) {
   return (
     <div className="getways">
       {desktop && <DesktopWay />}
-      {extension && <ExtensionWay />}
       <PhoneWay />
       {connect && (
         <Link className="getway is-link" href="/account#apps">

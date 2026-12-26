@@ -27,7 +27,7 @@ export default async function GetPage() {
       }
     >
       <div className="w getpage">
-        <GetRecall desktop={door.desktop} extension={door.extension} connect={door.connect} />
+        <GetRecall desktop={door.desktop} connect={door.connect} />
       </div>
     </Frame>
   );

@@ -26,7 +26,6 @@ import {
   Mic,
   MonitorDown,
   PlayCircle,
-  Puzzle,
   Radio,
   Search,
   Smartphone,
@@ -80,7 +79,6 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
 const ICON: Record<RecallFeature, LucideIcon> = {
   live: Radio,
   screenshots: Camera,
-  extension: Puzzle,
   desktop: MonitorDown,
   hiddenCard: EyeOff,
   practice: GraduationCap,

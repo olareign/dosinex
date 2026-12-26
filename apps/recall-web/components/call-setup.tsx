@@ -12,7 +12,7 @@ import { Field, Segments, Spinner, useJob } from "./ui";
 
 /** Said before listening starts, since on a phone it starts by itself. */
 export const WHERE_SOUND_GOES =
-  "The sound goes to ElevenLabs, the service that turns it into words. Recall does not keep the sound.";
+  "The sound goes to a speech service that turns it into words. Recall does not keep the sound.";
 
 export function CallSetup({ voice }: { voice: boolean }) {
   const router = useRouter();

@@ -17,7 +17,7 @@
 }
 .getway.is-desktop,
 .getway.is-link,
-.getway.is-phone:not(.is-extension + .is-phone) {
+.getway.is-phone {
   grid-column: 1 / -1;
 }
 .getway .wayhead {

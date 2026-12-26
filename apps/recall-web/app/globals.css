@@ -461,12 +461,60 @@ ol.bullets {
   color: var(--warn);
 }
 
+/* Back and Forward in the desktop app, which has no browser around it. What sticks to the top sticks under it. */
+.appbar {
+  display: none;
+}
+html[data-app] {
+  --bar: 44px;
+}
+html[data-app] .appbar {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--bar);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.appbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.appbar button + button {
+  padding: 0 8px;
+}
+.appbar button:hover:enabled {
+  background: var(--sunk);
+}
+.appbar button:disabled {
+  color: var(--mut);
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Shell. html[data-menu] is "full" or "small"; see lib/menu.ts. */
 .shell {
   --ease: cubic-bezier(0.45, 0, 0.2, 1);
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--bar, 0px));
   transition: grid-template-columns 0.26s var(--ease);
 }
 [data-menu="small"] .shell {
@@ -474,9 +522,9 @@ ol.bullets {
 }
 .side {
   position: sticky;
-  top: 0;
+  top: var(--bar, 0px);
   z-index: 15;
-  height: 100dvh;
+  height: calc(100dvh - var(--bar, 0px));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1450,14 +1498,7 @@ dialog::backdrop {
   }
 }
 
-/* Letting the browser extension in */
-.connect {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 24px 20px 40px;
-  display: grid;
-  gap: 24px;
-}
+/* What an AI app may do */
 .can {
   display: grid;
   gap: 12px;
@@ -1474,7 +1515,7 @@ dialog::backdrop {
 
 /* An AI app asking to connect */
 .asks {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--bar, 0px));
   width: min(100%, 540px);
   margin: 0 auto;
   padding: 24px 16px 40px;
@@ -1519,7 +1560,7 @@ dialog::backdrop {
 
 /* Front door */
 .door {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--bar, 0px));
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
@@ -1636,7 +1677,7 @@ dialog::backdrop {
   }
   .top {
     position: sticky;
-    top: 0;
+    top: var(--bar, 0px);
     z-index: 20;
     display: flex;
     align-items: center;
@@ -1890,7 +1931,7 @@ select.input {
 .callbar {
   position: sticky;
   z-index: 12;
-  top: 0;
+  top: var(--bar, 0px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2573,13 +2614,13 @@ kbd {
   }
   .chat {
     position: sticky;
-    top: 78px;
-    height: calc(100dvh - 236px);
+    top: calc(78px + var(--bar, 0px));
+    height: calc(100dvh - 236px - var(--bar, 0px));
     min-height: 440px;
   }
   .demo + .shell .chat {
-    top: 130px;
-    height: calc(100dvh - 288px);
+    top: calc(130px + var(--bar, 0px));
+    height: calc(100dvh - 288px - var(--bar, 0px));
   }
   .chatlog {
     max-height: none;
@@ -2709,16 +2750,16 @@ details summary {
   /* The demo bar stays in view, and the sidebar starts below it. */
   .demo {
     position: sticky;
-    top: 0;
+    top: var(--bar, 0px);
     z-index: 21;
     height: 52px;
   }
   .demo + .shell {
-    min-height: calc(100dvh - 52px);
+    min-height: calc(100dvh - 52px - var(--bar, 0px));
   }
   .demo + .shell .side {
-    top: 52px;
-    height: calc(100dvh - 52px);
+    top: calc(52px + var(--bar, 0px));
+    height: calc(100dvh - 52px - var(--bar, 0px));
   }
 }
 

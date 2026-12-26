@@ -68,7 +68,7 @@ describe("plans and features", () => {
     const page = html();
     for (const name of RECALL_FEATURES)
       expect(page).toContain(`<b>${RECALL_FEATURE_LABEL[name].label.replace("&", "&amp;")}</b>`);
-    expect(page).toContain("Off. It cannot be downloaded or connected");
+    expect(page).toContain("Off. It cannot be downloaded.");
     expect(page).not.toContain("Off. People type their answers");
   });
   it("locks a feature whose other half is off, and says which one it needs", () => {

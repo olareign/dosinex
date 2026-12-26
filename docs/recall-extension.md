@@ -1,5 +1,9 @@
 # Dosinex Recall: browser extension
 
+> **Not part of the product since 26 December 2026.** The desktop app took its place. The code in `apps/recall-extension` is kept to
+> learn from, and the desktop app still uses its card. The website, API and admin parts it needs were taken out, so it no longer
+> connects. The last version where everything works together is the git tag `recall-extension-0.2.1`.
+
 A side panel for Chrome and Edge. It finds the person's stories and shows their cue words in large type. During a live call it
 lends Recall's page the sound of the call's tab, and shows the answers on a card there. It records nothing and reads no page. Code: `apps/recall-extension`. API: `apps/recall-api/src/extension`. Why it is built this way:
 [decisions.md](decisions.md).

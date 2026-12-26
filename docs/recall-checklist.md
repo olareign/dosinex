@@ -26,7 +26,7 @@ The order puts working features first. **Step 3 is the first version worth using
 | Opening scene, invitation to get the app, and a count of devices | `packages/recall/src/install.ts`, `recall-web/components/install.tsx`, `public/opening` | Unit, API and browser journeys. No real phone yet |
 | Installing Recall as an app, with an offline page | `recall-web/app/manifest.ts`, `public/sw.js`, `components/install.tsx` | Browser journeys. No real phone yet |
 | Income in the admin dashboard | `apps/web/app/(platform)/admin/(console)/recall/income` | Unit tests |
-| Browser extension: side panel with stories and cues. **Off** until an admin switches it on. | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
+| Browser extension: **taken out on 26 December 2026**, code kept to learn from. | `recall-extension`, `recall-api/src/extension`, `recall-web/app/connect-extension` | Unit and API tests, the real side panel in Chrome |
 | Direct connection: `/mcp`, sign-in, approval page, list and remove, guide for each app. **Off** until an admin switches it on | `recall-api/src/connect`, `recall-web/app/connect`, `recall-web/components/ai-apps.tsx` | API tests with the official MCP client, browser journey (`e2e/connect.spec.ts`) |
 
 Left out of this build: hosted speech backup and recordings given for accuracy.

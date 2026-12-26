@@ -40,7 +40,7 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
 .s[aria-checked=true] i{background:#7c5cff}.s[aria-checked=true] i::after{left:19px}
 .a{padding:6px 16px 16px}.a h2{margin:0 0 8px;font-size:17px;font-weight:600;line-height:1.35}.a p{margin:0 0 14px}
 .a div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a button{min-height:44px;background:rgb(66 58 120 / 80%)}.a .p{background:#5a31f4}
-.asking .less,.asking .s,.asking .w,.asking .b,.asking .t,.asking label{display:none}
+.ending{--a:1!important}.asking .less,.asking .s,.asking .w,.asking .b,.asking .t,.asking label{display:none}
 .small .b,.small .t,.small label,.small .s,.small .w{display:none}.out label,.out .go,.out .less{display:none}
 .app{width:380px;max-height:540px;backdrop-filter:none}.app .bar,.app .grip{app-region:drag}.app .less{app-region:no-drag}.app .go{display:none}
 [hidden]{display:none!important}`;
@@ -79,16 +79,17 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   const body = make("div", "b");
   body.setAttribute("aria-live", "polite");
   const tools = make("div", "t");
-  const tool = (what: CardPress, text: string, cls = "") => {
+  const tool = (what: CardPress, text: string, cls = "", job: () => void = () => send({ card: what })) => {
     const b = make("button", cls, text);
-    press(b, () => send({ card: what }));
+    press(b, job);
     tools.append(b);
     return b;
   };
   tool("help", "Help me", "p");
   const shot = tool("shot", "Screenshot");
   const pause = tool("pause", "Pause");
-  tool("end", "End", "e");
+  // A web page asks for itself. The app asks here, where a shared screen does not show it.
+  const end = tool("end", "End", "e", () => (card.classList.contains("app") ? question("end") : send({ card: "end" })));
   const solid = make("input");
   solid.type = "range";
   solid.min = "0";
@@ -105,28 +106,56 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   const ask = make("div", "a");
   ask.hidden = true;
   ask.setAttribute("role", "alertdialog");
-  ask.setAttribute("aria-label", "Show your cue card to others?");
   const no = make("button", "", "Cancel");
-  const yes = make("button", "p", "Show it to them");
+  const yes = make("button", "p");
   const pick = make("div");
   pick.append(no, yes);
-  ask.append(
-    make("h2", "", "Show your cue card to others?"),
-    make("p", "", "People on the call will be able to see this card and your answers if you share your whole screen."),
-    pick,
-  );
-  const asking = (on: boolean) => {
-    ask.hidden = !on;
-    card.classList.toggle("asking", on);
-    (on ? no : lets).focus();
+  const title = make("h2");
+  const why = make("p");
+  ask.append(title, why, pick);
+  const QUESTIONS = {
+    others: {
+      title: "Show your cue card to others?",
+      why: "People on the call will be able to see this card and your answers if you share your whole screen.",
+      yes: "Show it to them",
+      say: { others: true },
+    },
+    end: {
+      title: "End this call?",
+      why: "Recall stops listening and writes your feedback. Cancel brings your card back.",
+      yes: "End call",
+      say: { card: "end" },
+    },
+  } as const satisfies Record<string, { title: string; why: string; yes: string; say: FromCard }>;
+  let open: keyof typeof QUESTIONS | null = null;
+  /** Takes the card's place, and starts on Cancel. */
+  const question = (what: keyof typeof QUESTIONS | null) => {
+    if (what === open) return;
+    const was = open;
+    open = what;
+    const q = what && QUESTIONS[what];
+    if (q) {
+      title.textContent = q.title;
+      ask.setAttribute("aria-label", q.title);
+      why.textContent = q.why;
+      yes.textContent = q.yes;
+    }
+    ask.hidden = !q;
+    card.classList.toggle("asking", !!q);
+    card.classList.toggle("ending", what === "end");
+    // While it asks, the app keeps this window out of a shared screen even when others may see the card.
+    if ((what ?? was) === "end") send({ asking: what === "end" });
+    (q ? no : was === "end" ? end : lets).focus();
   };
-  press(lets, () => (lets.getAttribute("aria-checked") === "true" ? send({ others: false }) : asking(true)));
-  press(no, () => asking(false));
+  press(lets, () => (lets.getAttribute("aria-checked") === "true" ? send({ others: false }) : question("others")));
+  press(no, () => question(null));
   press(yes, () => {
-    send({ others: true });
-    asking(false);
+    if (!open) return;
+    send(QUESTIONS[open].say);
+    if (open === "others") question(null);
+    else yes.textContent = "Ending";
   });
-  ask.addEventListener("keydown", (e) => e.key === "Escape" && asking(false));
+  ask.addEventListener("keydown", (e) => e.key === "Escape" && question(null));
   const told = (app: boolean, others: Others | undefined) => {
     lets.hidden = !others;
     lets.setAttribute("aria-checked", String(others?.see ?? true));
@@ -268,7 +297,8 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
       if (host.isConnected) return;
       document.documentElement.append(host);
       settle();
-    } else if ("clear" in m) host.style.visibility = m.clear ? "hidden" : "visible";
+    } else if ("ask" in m) question("end");
+    else if ("clear" in m) host.style.visibility = m.clear ? "hidden" : "visible";
     else {
       outside?.close();
       host.remove();

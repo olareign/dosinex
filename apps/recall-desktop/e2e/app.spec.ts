@@ -33,19 +33,27 @@ async function turnDesktop(on: boolean, hiddenCard = true) {
   expect((await fetch(SETTINGS, { method: "PUT", headers, body: JSON.stringify(now) })).status).toBe(200);
 }
 
+/** What the app does for each shortcut (listen.cjs). */
+type Keys = { pressed: Record<string, () => void> };
 type Desk = { app: ElectronApplication; home: Page };
 const test = base.extend<{ desk: Desk }>({
   // eslint-disable-next-line no-empty-pattern
   desk: async ({}, use) => {
     const data = mkdtempSync(join(tmpdir(), "recall-desktop-"));
     const app = await electron.launch({
-      args: [".e2e-dist/main.cjs", `--user-data-dir=${data}`, "--use-fake-device-for-media-stream", "--mute-audio"],
+      args: ["-r", "./e2e/listen.cjs", ".e2e-dist/main.cjs", `--user-data-dir=${data}`, "--use-fake-device-for-media-stream", "--mute-audio"],
     });
     // The computer's own questions are for a person, so they are answered here.
     await app.evaluate(({ systemPreferences, dialog }) => {
       systemPreferences.askForMediaAccess = () => Promise.resolve(true);
       // "Leave", when it asks before a call is lost.
       dialog.showMessageBoxSync = () => 1;
+      const g = globalThis as unknown as { told: string[] };
+      g.told = [];
+      dialog.showMessageBox = ((o: { message: string }) => {
+        g.told.push(o.message);
+        return Promise.resolve({ response: 0, checkboxChecked: false });
+      }) as never;
     });
     await app.context().addInitScript(() => {
       localStorage.setItem("recall-consent", "25 December 2026|no");
@@ -168,12 +176,28 @@ test("hears a call in any app with no question, and answers on a card above ever
   await card.getByRole("button", { name: "Pause" }).click();
   await expect(card.getByText(/^Paused/)).toBeVisible();
 
-  await card.getByRole("button", { name: "End" }).click();
-  await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized())))
-    .toBe(false);
-  await home.getByRole("dialog").getByRole("button", { name: /^End/ }).click();
+  // Ending asks in the card's place, and Cancel brings the card back with the call still going.
+  const ask = card.getByRole("alertdialog", { name: "End this call?" });
+  await card.getByRole("button", { name: "End", exact: true }).click();
+  await expect(ask.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(card.getByRole("button", { name: "Help me" })).toBeHidden();
+  await card.screenshot({ path: "test-results/shots/card-end.png", omitBackground: true });
+  await card.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(card.getByRole("button", { name: "Help me" })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+      .minimize(),
+  );
+  // The shortcut asks the same question.
+  await app.evaluate(() => void (globalThis as unknown as Keys).pressed["Alt+X"]!());
+  await ask.getByRole("button", { name: "End call" }).click();
   await expect(home.getByRole("heading", { name: "The call has ended" })).toBeVisible({ timeout: 20_000 });
+  // The feedback is not for a shared screen, so Recall stays out of the way until the person opens it.
+  expect(
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized())),
+  ).toBe(true);
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
 });
@@ -386,4 +410,127 @@ test("recording a video asks the Mac for the camera, and explains a refusal", as
     return [g.asked, g.told];
   });
   expect(said).toEqual([["microphone", "camera"], ["Recall needs your camera"]]);
+});
+
+const quickOf = async ({ app }: Desk) => {
+  const find = () => app.windows().find((w) => new URL(w.url()).pathname === "/quick");
+  await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true);
+  return find()!;
+};
+const pressX = ({ app }: Desk) => app.evaluate(() => (globalThis as unknown as Keys).pressed["Alt+X"]!());
+
+test("a call starts from the shortcut while the window is closed, with nothing else to press", async ({ desk }) => {
+  const { app, home } = desk;
+  const sockets: WebSocketRoute[] = [];
+  await app.context().routeWebSocket(/speech-to-text/, (ws) => {
+    sockets.push(ws);
+    ws.onMessage(() => undefined);
+    ws.send(JSON.stringify({ message_type: "session_started" }));
+  });
+  await app.context().addInitScript(() => {
+    // The real request needs a press by the person. Whether this page has one is what is being tested.
+    (globalThis as { asked?: boolean }).asked = undefined as never;
+    MediaDevices.prototype.getDisplayMedia = () => {
+      (globalThis as { asked?: boolean }).asked = navigator.userActivation.isActive;
+      const sound = new AudioContext();
+      const out = sound.createMediaStreamDestination();
+      const tone = sound.createOscillator();
+      tone.connect(out);
+      tone.start();
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      return Promise.resolve(new MediaStream([...out.stream.getTracks(), ...canvas.captureStream(3).getTracks()]));
+    };
+  });
+  await home.goto(`${WEB}/sign-in`);
+  await signIn(home);
+  await home.waitForURL(/home/);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  // It says once that it stays ready, and the app is still there.
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { told: string[] }).told))
+    .toEqual(["Recall stays ready"]);
+
+  await pressX(desk);
+  const quick = await quickOf(desk);
+  await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
+  // The window is as tall as the form.
+  const tall = await quick.locator(".quick").evaluate((n) => (n as HTMLElement).offsetHeight);
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith("/quick"))!;
+        return { tall: w.getBounds().height, top: w.isAlwaysOnTop() };
+      }),
+    )
+    .toEqual({ tall, top: true });
+  await quick.screenshot({ path: "test-results/shots/quick.png" });
+  await quick.getByRole("button", { name: "Start listening" }).click();
+  await expect(quick.getByText(/Tick the box|checked/).last()).toBeVisible();
+  await quick.getByRole("checkbox").check();
+  await quick.getByLabel("Job title").fill("Engineer");
+  await quick.getByRole("button", { name: "Start listening" }).click();
+
+  const card = await cardOf(desk);
+  await expect(card.getByText("Listening for a question")).toBeVisible({ timeout: 20_000 });
+  const page = app.windows().find((w) => w.url().includes("/live/"))!;
+  expect(await page.evaluate(() => (globalThis as { asked?: boolean }).asked)).toBe(true);
+  expect(sockets.length).toBe(2);
+  // Only the card and its tag are on the screen.
+  expect(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .filter((w) => w.isVisible())
+        .map((w) => w.getTitle())
+        .sort(),
+    ),
+  ).toEqual(["AI notes on", "Recall answers"]);
+
+  await pressX(desk);
+  await card.getByRole("alertdialog").getByRole("button", { name: "End call" }).click();
+  await expect(page.getByRole("heading", { name: "The call has ended" })).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => cardWindow(desk)).toBeUndefined();
+});
+
+test("the shortcut leads someone who is not signed in to the sign-in page, and Escape closes it", async ({ desk }) => {
+  const { app, home } = desk;
+  await expect(home).toHaveURL(`${WEB}/sign-in`);
+  await pressX(desk);
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())))
+    .toEqual([expect.stringContaining("/sign-in")]);
+  await signIn(home);
+  await home.waitForURL(/home/);
+  await pressX(desk);
+  const quick = await quickOf(desk);
+  await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
+  await quick.keyboard.press("Escape").catch(() => undefined);
+  await expect.poll(() => app.windows().length).toBe(1);
+});
+
+test("Back and Forward move between pages, and ask before a call is lost", async ({ desk }) => {
+  const { home } = desk;
+  await home.goto(`${WEB}/sign-in`);
+  await signIn(home);
+  await home.waitForURL(/home/);
+  const bar = home.getByRole("group", { name: "Move between pages" });
+  await home.getByRole("link", { name: "Practice", exact: true }).first().click();
+  await expect(home).toHaveURL(/practice/);
+  await home.screenshot({ path: "test-results/shots/bar.png" });
+  await bar.getByRole("button", { name: "Back" }).click();
+  await expect(home).toHaveURL(/home/);
+  await bar.getByRole("button", { name: "Forward" }).click();
+  await expect(home).toHaveURL(/practice/);
+  await home.goto(`${WEB}/live`);
+  await home.getByRole("button", { name: "Try a sample call" }).click();
+  await expect(home).toHaveURL(/live\/./);
+  await home.getByRole("button", { name: "Play the sample call" }).click();
+  await cardOf(desk);
+  await bar.getByRole("button", { name: "Back" }).click();
+  const ask = home.getByRole("dialog", { name: "Leave this page?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(home).toHaveURL(/live\/./);
+  await bar.getByRole("button", { name: "Back" }).click();
+  await ask.getByRole("button", { name: "Leave" }).click();
+  await expect(home).toHaveURL(/live$/);
 });

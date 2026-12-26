@@ -44,7 +44,6 @@ type Init = {
 /** The API's answer as it comes, for sound and for text that is still being written. */
 export async function callApi(path: string, init: Init = {}): Promise<Response> {
   const { RECALL_API_URL, RECALL_WEB_SECRET } = env();
-  // The browser extension brings its own token; everyone else has the session cookie.
   const token = init.token === undefined ? (await cookies()).get(SESSION)?.value : init.token;
   const late = AbortSignal.timeout(90_000);
   try {

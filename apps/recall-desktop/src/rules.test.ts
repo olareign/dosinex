@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_WIDTH, cornerOf, keepsOut, onScreen, sized, whereTo } from "./rules";
+import { CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, sized, whereTo } from "./rules";
 
 const area = { x: 0, y: 25, width: 1440, height: 875 };
 const box = { x: 1000, y: 500, width: CARD_WIDTH, height: 200 };
@@ -50,5 +50,31 @@ describe("whether the card stays out of a shared screen", () => {
     expect(keepsOut("darwin", "14.7.1", tried)).toBe(true);
     expect(keepsOut("darwin", "15.0", tried)).toBe(false);
     expect(keepsOut("win32", "14.0", tried)).toBe(false);
+  });
+});
+
+describe("the small window that starts a call", () => {
+  it("opens in the middle near the top, and stays where it was moved when it grows", () => {
+    expect(quickAt(300, area)).toEqual({ x: 520, y: 97, width: 400, height: 300 });
+    expect(quickAt(420, area, { x: 40, y: 200, width: 400, height: 300 })).toMatchObject({ x: 40, y: 200, height: 420 });
+  });
+  it("never leaves the screen", () => {
+    const b = quickAt(5000, area);
+    expect(b.y).toBeGreaterThanOrEqual(area.y);
+    expect(b.y + b.height).toBeLessThanOrEqual(area.y + area.height);
+  });
+});
+describe("what is kept on this computer", () => {
+  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, quick: true, told: false };
+  it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
+  it("keeps the card's place from an older version", () => {
+    expect(readKept({ place: { x: 0, y: 1, solid: 20 }, at: { x: 5, y: 6 } })).toEqual({
+      ...usual,
+      place: { x: 0, y: 1, solid: 20 },
+      at: { x: 5, y: 6 },
+    });
+  });
+  it("replaces only what is damaged", () => {
+    expect(readKept({ place: "x", at: { x: "1", y: 2 }, quick: false, told: "yes" })).toEqual({ ...usual, quick: false });
   });
 });

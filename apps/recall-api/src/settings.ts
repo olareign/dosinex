@@ -33,7 +33,6 @@ const CLOSED: Record<
     | "backdrops"
     | "claude"
     | "speaking"
-    | "extension"
     | "desktop"
     | "hiddenCard"
     | "connect"

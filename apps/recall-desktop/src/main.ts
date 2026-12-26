@@ -6,17 +6,22 @@ import {
   dialog,
   globalShortcut,
   ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  Notification,
   screen,
   session,
   shell,
   systemPreferences,
+  Tray,
   type WebFrameMain,
 } from "electron";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, sized, whereTo } from "./rules";
+import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, sized, whereTo } from "./rules";
 
 /*
  * Recall's website in its own window, with two things a browser cannot give it: the sound of any app without a question
@@ -35,22 +40,21 @@ let tag: BrowserWindow | null = null;
 let tagShows = false;
 /** Whether they see the card too. Every call starts with no. */
 let othersSee = false;
+/** The card is asking whether to end the call. Nobody else sees that, whatever they may see of the card. */
+let asking = false;
 
-// ── What is kept on this computer: where the card was, and how see-through ──
+// ── What is kept on this computer: the card's place, and how the app waits in the background ──
 
-type Kept = { place: CardPlace; at: { x: number; y: number } | null };
 const keptIn = () => join(app.getPath("userData"), "card.json");
-let kept: Kept = { place: { x: 1, y: 1, solid: 70 }, at: null };
+let kept = readKept(null);
 function recallKept(): void {
   try {
-    const k = JSON.parse(readFileSync(keptIn(), "utf8")) as Partial<Kept>;
-    const numbers = [k.place?.x, k.place?.y, k.place?.solid, k.at?.x ?? 0, k.at?.y ?? 0];
-    if (numbers.every(Number.isFinite)) kept = { place: k.place!, at: k.at ?? null };
+    kept = readKept(JSON.parse(readFileSync(keptIn(), "utf8")));
   } catch {
     // The first time, or a damaged file. The usual place is fine.
   }
 }
-function keep(change: Partial<Kept>): void {
+function keep(change: Partial<typeof kept>): void {
   kept = { ...kept, ...change };
   try {
     writeFileSync(keptIn(), JSON.stringify(kept));
@@ -91,7 +95,7 @@ function locked(win: BrowserWindow): void {
 /** The card is only ever left out of a shared screen while the tag is on it, saying that Recall is in use. */
 function guard(): void {
   if (!card || !view) return;
-  const out = view.hide && !othersSee && tagShows;
+  const out = view.hide && (!othersSee || asking) && tagShows;
   card.setContentProtection(out);
   if (out || !card.isContentProtected()) return;
   // macOS 26 does not let a window back in once it was left out, so a new one takes its place.
@@ -175,8 +179,11 @@ function openCard(place?: Box): void {
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
-  if (first) othersSee = false;
+  if (first) othersSee = asking = false;
   keys();
+  if (first === !!next) drawTray();
+  // The call has begun, so the small window that started it is done.
+  if (next) closeQuick();
   if (!next?.hide) closeTag();
   else if (!tag) openTag();
   guard();
@@ -187,7 +194,7 @@ function show(next: CardView | null): void {
 
 ipcMain.on("card", (e, m: unknown) => {
   if (!card || e.sender !== card.webContents || typeof m !== "object" || m === null) return;
-  const c = m as Partial<{ card: CardPress; place: CardPlace; others: boolean }>;
+  const c = m as Partial<{ card: CardPress; place: CardPlace; others: boolean; asking: boolean }>;
   if (c.place) {
     const { x, y } = c.place;
     // The slider and the arrow keys both report the place. Only the arrows change the corner.
@@ -202,6 +209,10 @@ ipcMain.on("card", (e, m: unknown) => {
     guard();
     toCard({ view, place: undefined, app: true, others: others() });
   }
+  if (typeof c.asking === "boolean") {
+    asking = c.asking;
+    guard();
+  }
   if (c.card && CARD_PRESSES.includes(c.card)) press(c.card);
 });
 ipcMain.on("tall", (e, height: unknown) => {
@@ -209,20 +220,201 @@ ipcMain.on("tall", (e, height: unknown) => {
   card.setBounds(sized(card.getBounds(), height, areaOf(card.getBounds())));
 });
 
+// ── Starting a call from any app ───────────────────────────────────────────
+
+let quick: BrowserWindow | null = null;
+/** The call the small window asked for, until its card is up. */
+let starting: { id: string; late: NodeJS.Timeout } | null = null;
+
+function closeQuick(): void {
+  if (starting) clearTimeout(starting.late);
+  starting = null;
+  const was = quick;
+  quick = null;
+  was?.destroy();
+}
+/** Something the person has to read or do, so the whole window takes over from the small one. */
+function showPage(): void {
+  closeQuick();
+  toFront();
+}
+function openQuick(): void {
+  if (quick) return void quick.focus();
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const win = new BrowserWindow({
+    ...quickAt(320, area),
+    title: "Start a call",
+    ...FLOATS,
+    transparent: false,
+    hasShadow: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1c3a" : "#ffffff",
+    webPreferences: { ...safe, preload: file("page.cjs") },
+  });
+  quick = win;
+  win.setAlwaysOnTop(true, "screen-saver");
+  const { webContents: web } = win;
+  // Links there, such as the one to the passes, belong in the whole window.
+  const leave = (url: string) => {
+    if (whereTo(url, __RECALL_URL__) === "nowhere") return;
+    closeQuick();
+    if (home) void home.loadURL(url);
+    else openHome(url.slice(__RECALL_URL__.length));
+    toFront();
+  };
+  const elsewhere = (url: string) => url.startsWith(`${__RECALL_URL__}/`) && new URL(url).pathname !== "/quick";
+  const moved = (url: string) => {
+    if (elsewhere(url)) leave(url);
+  };
+  web.on("will-navigate", (e) => {
+    if (e.url === `${__RECALL_URL__}/quick`) return;
+    e.preventDefault();
+    moved(e.url);
+  });
+  // Someone who is not signed in is sent to the sign-in page.
+  web.on("did-navigate", (_, url, code) => (code >= 400 ? showPage() : moved(url)));
+  web.on("did-navigate-in-page", (_, url) => moved(url));
+  web.setWindowOpenHandler(({ url }) => {
+    if (whereTo(url, __RECALL_URL__) === "browser") void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  web.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
+    if (isMainFrame && code !== -3) showPage();
+  });
+  win.on("closed", () => {
+    if (quick === win) closeQuick();
+  });
+  // A picture of the form at once, while the form is on its way.
+  void win.loadFile(file("quick.html")).then(() => {
+    if (quick !== win) return;
+    win.show();
+    win.loadURL(`${__RECALL_URL__}/quick`).catch(() => undefined);
+  });
+}
+function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
+  if (!quick) return;
+  if (m === "close") return closeQuick();
+  if ("tall" in m) return quick.setBounds(quickAt(m.tall, areaOf(quick.getBounds()), quick.getBounds()));
+  // The card is up within seconds. If not, the whole window says why.
+  starting = { id: m.open, late: setTimeout(showPage, 25_000) };
+  const path = `/live/${m.open}`;
+  if (home) home.loadURL(__RECALL_URL__ + path).catch(() => undefined);
+  else openHome(path, false);
+}
+/** Word from the call's page. */
+function stands(call: "ready" | "stuck" | "ended"): void {
+  if (call === "stuck") return showPage();
+  if (call === "ended") {
+    if (home?.isVisible() && !home.isMinimized()) return;
+    if (MAC) app.dock?.bounce("informational");
+    else home?.flashFrame(true);
+    const done = new Notification({ title: "Your call has ended", body: "Your feedback is ready in Recall.", silent: true });
+    done.on("click", toFront);
+    return done.show();
+  }
+  if (!starting || !home || new URL(home.webContents.getURL()).pathname !== `/live/${starting.id}`) return;
+  // The person pressed Start in the small window. The page may only ask for sound after a press, so this one counts.
+  void home.webContents.executeJavaScript("0", true).then(() => starting && tell({ start: true }));
+}
+
+/** Works in every app, for as long as Recall is open or waiting in the background. */
+const QUICK_KEY = "Alt+X";
+function quickPress(): void {
+  if (!view) return openQuick();
+  if (!card) return;
+  card.show();
+  card.focus();
+  toCard({ ask: "end" });
+}
+let quickTaken = false;
+function quickKey(): void {
+  globalShortcut.unregister(QUICK_KEY);
+  quickTaken = kept.quick && !globalShortcut.register(QUICK_KEY, quickPress);
+  drawTray();
+}
+
+// ── Waiting in the background ───────────────────────────────────────────────
+
+let tray: Tray | null = null;
+let quitting = false;
+const opensAtLogin = () => app.getLoginItemSettings().openAtLogin;
+async function openAtLogin(on: boolean): Promise<void> {
+  app.setLoginItemSettings({ openAtLogin: on, args: ["--waiting"] });
+  if (on && !opensAtLogin())
+    await dialog.showMessageBox({
+      type: "info",
+      message: "Your computer did not allow that",
+      detail: MAC
+        ? "Open System Settings, then General, then Login Items, and add Dosinex Recall there."
+        : "Open Settings, then Apps, then Startup, and turn on Dosinex Recall there.",
+      buttons: ["OK"],
+    });
+  drawTray();
+}
+function drawTray(): void {
+  if (!tray) return;
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: view ? "End the call" : "Start a call",
+        ...(kept.quick && !quickTaken && { accelerator: QUICK_KEY, registerAccelerator: false }),
+        click: quickPress,
+      },
+      { label: "Open Recall", click: toFront },
+      { type: "separator" },
+      {
+        label: `Use ${MAC ? "Option" : "Alt"} X in every app`,
+        type: "checkbox",
+        checked: kept.quick,
+        click: (i) => {
+          keep({ quick: i.checked });
+          quickKey();
+        },
+      },
+      ...(quickTaken ? [{ label: "Another app already uses that shortcut", enabled: false }] : []),
+      {
+        label: "Open when I sign in to this computer",
+        type: "checkbox",
+        checked: opensAtLogin(),
+        click: (i) => void openAtLogin(i.checked),
+      },
+      { type: "separator" },
+      { label: "Quit Recall", click: () => app.quit() },
+    ]),
+  );
+}
+function openTray(): void {
+  tray = new Tray(nativeImage.createFromPath(file("icon.png")).resize({ width: MAC ? 18 : 16, height: MAC ? 18 : 16 }));
+  tray.setToolTip("Dosinex Recall");
+  if (!MAC) tray.on("click", toFront);
+  drawTray();
+}
+/** Once: that closing the window is not the end of it, and where to find it. */
+async function sayWaiting(): Promise<void> {
+  if (kept.told || quitting) return;
+  keep({ told: true });
+  const { checkboxChecked } = await dialog.showMessageBox({
+    type: "info",
+    message: "Recall stays ready",
+    detail: `Press ${MAC ? "Option" : "Alt"} X in any app to start a call. To close Recall fully, choose Quit from its icon ${MAC ? "at the top of your screen" : "near the clock"}.`,
+    checkboxLabel: "Open Recall when I sign in to this computer",
+    buttons: ["OK"],
+  });
+  if (checkboxChecked) await openAtLogin(true);
+}
+
 // ── Recall's page ───────────────────────────────────────────────────────────
 
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
-  if (!home) return;
+  if (!home) return openHome("/home");
   if (home.isMinimized()) home.restore();
   home.show();
   home.focus();
 }
 function press(what: CardPress): void {
-  // Ending asks to be sure, and then shows the remarks: both on Recall's page.
-  if (what === "end") toFront();
-  tell({ press: what });
+  // Ending was asked about on the card. The page stays where it is: the remarks are not for a shared screen.
+  tell(what === "end" ? { press: what, sure: true } : { press: what });
 }
 
 /** The same keys as on Recall's page. Taken from other apps only during a call, and only when the person wants them. */
@@ -238,14 +430,18 @@ function keys(): void {
 }
 
 ipcMain.on("page", (e, message: unknown) => {
-  if (e.sender !== home?.webContents || !isRecall(e.senderFrame)) return;
+  if (!isRecall(e.senderFrame)) return;
   const read = FromPage.safeParse(message);
   if (!read.success) return;
   const m = read.data;
+  if (e.sender === quick?.webContents) return "quick" in m ? fromQuick(m.quick) : undefined;
+  if (e.sender !== home?.webContents) return;
   if ("show" in m) show(m.show);
   else if ("clear" in m) toCard({ clear: m.clear });
   // Out of the way, so the call is what the person sees.
-  else if ("front" in m) home.minimize();
+  else if ("front" in m) {
+    if (home.isVisible()) home.minimize();
+  } else if ("call" in m) stands(m.call);
   else if ("keys" in m) {
     keysWanted = m.keys;
     keys();
@@ -318,7 +514,8 @@ function permissions(): void {
   });
 }
 
-function openHome(): void {
+/** `shown`: false while a call starts from another app, so that app stays in front. */
+function openHome(path: string, shown = true): void {
   const win = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -327,6 +524,7 @@ function openHome(): void {
     title: "Dosinex Recall",
     icon: file("icon.png"),
     backgroundColor: "#141032",
+    show: shown,
     // It goes on listening while it is minimised.
     webPreferences: { ...safe, preload: file("page.cjs"), backgroundThrottling: false },
   });
@@ -365,6 +563,7 @@ function openHome(): void {
       cancelId: 0,
     });
     if (leave === 1) e.preventDefault();
+    else quitting = false;
   });
   web.on("render-process-gone", () => show(null));
   web.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
@@ -374,20 +573,26 @@ function openHome(): void {
   win.on("closed", () => {
     home = null;
     show(null);
+    void sayWaiting();
   });
   // Someone who is not signed in yet gets the sign-in page from there.
-  void win.loadURL(`${__RECALL_URL__}/home`);
+  win.loadURL(__RECALL_URL__ + path).catch(() => undefined);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", toFront);
-  app.on("window-all-closed", () => app.quit());
-  app.on("activate", () => (home ? toFront() : openHome()));
+  // It waits for its shortcut, with its icon at the top of the screen or near the clock.
+  app.on("window-all-closed", () => undefined);
+  app.on("before-quit", () => (quitting = true));
+  app.on("activate", toFront);
   app.on("will-quit", () => globalShortcut.unregisterAll());
   void app.whenReady().then(() => {
     recallKept();
     permissions();
-    openHome();
+    openTray();
+    quickKey();
+    // Opened by the computer itself, it waits without a window.
+    if (!process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin) openHome("/home");
   });
 }

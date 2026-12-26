@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BACKDROPS, cover, isBackdrop, lookAt, pictureOf, spacing } from "./backdrop";
+import { BACKDROPS, cover, filmSize, isBackdrop, lookAt, pictureOf, spacing } from "./backdrop";
 
 describe("the places behind the person", () => {
   it("has a picture for each, light enough for a phone", () => {
@@ -8,7 +8,7 @@ describe("the places behind the person", () => {
       const file = `public${pictureOf(id)}`;
       // The room itself has no picture: it is what the camera sees.
       if (id === "none" || id === "blur") expect(existsSync(file)).toBe(false);
-      else expect(statSync(file).size, id).toBeLessThan(200_000);
+      else expect(statSync(file).size, id).toBeLessThan(450_000);
     }
   });
   it("ignores a kept choice that no longer exists", () => {
@@ -21,6 +21,16 @@ describe("the places behind the person", () => {
     expect(tall.h).toBe(900);
     expect(tall.w).toBeCloseTo(506.25);
     expect(tall.x).toBeCloseTo((1600 - 506.25) / 2);
+  });
+});
+
+describe("the size of the finished film", () => {
+  it("makes a laptop camera's 720p a full 1080p, either way up", () => {
+    expect(filmSize(1280, 720)).toEqual({ w: 1920, h: 1080 });
+    expect(filmSize(720, 1280)).toEqual({ w: 1080, h: 1920 });
+  });
+  it("leaves a better camera and a small one as they are", () => {
+    for (const [w, h] of [[1920, 1080], [3840, 2160], [640, 480]] as const) expect(filmSize(w, h)).toEqual({ w, h });
   });
 });
 

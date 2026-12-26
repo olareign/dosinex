@@ -275,11 +275,11 @@ export const CueWords = () => (
           <div className="keys">
             <kbd>Alt</kbd>
             <kbd>X</kbd>
-            <span className="t">Coming later</span>
+            <span className="t">On a computer</span>
           </div>
           <div>
             <h3>One shortcut away</h3>
-            <p className="m">A browser extension that opens your cues on any page.</p>
+            <p className="m">With the desktop app, start a call from any app. Your answers show on a card above it.</p>
           </div>
         </div>
       </div>

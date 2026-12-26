@@ -500,3 +500,19 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Which picture is cut out | The one the engine looked at, not a later one | The edges trailed behind a moving person |
 | After a pause | The voice is matched from a whole word | The place could be part of the way through a word, and following stopped with an error |
 | Camera in the desktop app | The Mac is asked for it, and a refusal is explained | Only the microphone was asked for |
+
+## Recall: the desktop app in the background, and no extension (26 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Names of the services behind it | Not on any screen. "A speech service", "an AI service" | Owner: people need not know the technology |
+| Browser extension | Out of the website, API, admin and downloads. Code kept, whole version at the tag `recall-extension-0.2.1` | Owner: the desktop app does more, and the code is for learning |
+| The `extension_links` table | Stays, unused | An applied migration is never edited, and dropping it gains nothing |
+| Alt+X | Starts a call from any app, or asks to end it | Owner: join a call fast, with Recall not even open |
+| Closing the window | Recall waits in the background and says so once. Opening with the computer is off until asked for | A key can only be heard by an app that is running |
+| The tick about notes being allowed | Still asked, also from Alt+X | It is the one thing Recall cannot know |
+| Ending a call | Asked on the card, out of a shared screen whatever others may see of the card. Recall does not come to the front afterwards | Owner: nobody else should see it |
+| Back | Back and Forward on every page in the app, asking first when a call or recording is not finished | Owner: there was no way back |
+| Recorded video | The camera's best up to 1080p, more detail a second, and 1080p with a chosen place even from a 720p camera | Owner: it looked poor |
+| Places behind the person | Drawn again at 1080p and sharp; the outline is smoothed, then tightened | Owner: same |
+| Largest video kept online | 300 MB, from 150 | Five minutes at the new quality |

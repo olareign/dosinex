@@ -2,6 +2,7 @@
 
 import { AppWindow, Camera, CircleHelp, Images, Pause, Phone, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { desktopApp } from "@/lib/ears";
 import { CALL_KEYS, isMac, useKeysWanted } from "@/lib/keys";
 import { Spinner } from "./ui";
 
@@ -134,10 +135,19 @@ export function Dock(p: {
 export function Keys() {
   const say = usePress();
   const [on, set] = useKeysWanted();
+  const everywhere = useSyncExternalStore(never, () => desktopApp()?.quick === true, () => false);
   return (
     <details className="card keys">
       <summary>Keyboard shortcuts</summary>
       <dl>
+        {everywhere && (
+          <div>
+            <dt>
+              <kbd>{say("X")}</kbd>
+            </dt>
+            <dd>Start a call, or end this one</dd>
+          </div>
+        )}
         {CALL_KEYS.map((k) => (
           <div key={k.key}>
             <dt>
@@ -148,8 +158,9 @@ export function Keys() {
         ))}
       </dl>
       <p className="mut small">
-        They work while this page or the floating window is in front. After clicking in another app, click the floating
-        window first.
+        {everywhere
+          ? "X, S, A and P work in every app, even while Recall is out of sight. The others work on this page."
+          : "They work while this page or the floating window is in front. After clicking in another app, click the floating window first."}
       </p>
       <label className="check">
         <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> <span>Use these shortcuts</span>

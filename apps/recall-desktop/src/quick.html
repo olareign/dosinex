@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'" />
+    <title>Start a call</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          600 18px/1.3 system-ui,
+          sans-serif;
+        background: light-dark(#fff, #1b1c3a);
+        color: light-dark(#17142e, #fff);
+      }
+      i {
+        display: block;
+        height: 48px;
+        margin-top: 14px;
+        border-radius: 12px;
+        background: light-dark(#ece9fb, #2b2c52);
+        overflow: hidden;
+      }
+      i::after {
+        content: "";
+        display: block;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, light-dark(#fff9, #fff2), transparent);
+        animation: sweep 1.5s infinite;
+      }
+      @keyframes sweep {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(100%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        i::after {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div role="status">Start a call</div>
+    <i></i><i></i><i></i><i></i>
+  </body>
+</html>

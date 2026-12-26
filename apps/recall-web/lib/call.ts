@@ -12,8 +12,8 @@ import { type HeardLine, NO_SIDES, type Run, sided, type Sides, swapped } from "
  * both are known. Otherwise one microphone hears the whole room. The sound itself is never kept.
  */
 
-/** "tab": the call's tab, lent by the extension. "share": the sound of a tab or of the whole computer. "mic": one microphone hears the room. */
-export type Hear = "tab" | "share" | "mic" | "sample";
+/** "share": the sound of a tab or of the whole computer. "mic": one microphone hears the room. */
+export type Hear = "share" | "mic" | "sample";
 
 /**
  * The browser asks the person what to share, every time: no page can choose for them. Everything is on offer in one
@@ -55,11 +55,9 @@ export const rememberSpeaker = (yes: boolean) => {
 };
 
 const problemOf = (err: unknown, how: Hear): string =>
-  how === "tab"
-    ? "The call's tab cannot be heard yet. Go to it, press the Recall button in your browser's toolbar, then come back and press Start listening."
-    : how === "share"
-      ? "Nothing was shared, so the call cannot be heard yet. Press Start listening and pick your call, or put it on speaker."
-      : speechProblem(err).replace("type your answer", "press Help me now after typing the question");
+  how === "share"
+    ? "Nothing was shared, so the call cannot be heard yet. Press Start listening and pick your call, or put it on speaker."
+    : speechProblem(err).replace("type your answer", "press Help me now after typing the question");
 
 type Line = HeardLine & { part?: string };
 type Kept = { lines: Line[]; seconds: number; sides: Sides };
@@ -97,8 +95,6 @@ export function useCallListener(
   onLine: (line: HeardLine, all: HeardLine[]) => void,
   /** The screen shared for the sound. */
   onScreen: (s: MediaStream) => void,
-  /** The sound of the call's tab, from the extension. */
-  tabSound: (see: boolean) => Promise<MediaStream>,
 ) {
   const [state, setState] = useState<CallState>("off");
   const [raw, setRaw] = useState<Line[]>([]);
@@ -198,7 +194,7 @@ export function useCallListener(
       // One question from the browser at a time.
       if (picking.current) return;
       let screen: MediaStream | null = null;
-      if (hear === "share" || hear === "tab") {
+      if (hear === "share") {
         // Someone who is already heard stays heard until there is something better.
         const heard = ends.current.length > 0;
         const before = turn.current;
@@ -208,7 +204,7 @@ export function useCallListener(
           setState("starting");
         }
         try {
-          screen = await (hear === "tab" ? tabSound(see) : shareCall(see));
+          screen = await shareCall(see);
         } catch (err) {
           console.error("[call] not shared:", err instanceof Error ? err.name : "unknown");
           if (!heard && turn.current === before) {
@@ -258,18 +254,6 @@ export function useCallListener(
         const sound = shared.getAudioTracks();
         if (see || sound.length) ends.current.push(() => shared.getTracks().forEach((t) => t.stop()));
         else shared.getTracks().forEach((t) => t.stop());
-        if (hear === "tab" && sound.length) {
-          // A tab that is heard this way goes silent for the person, so it is played to them from here.
-          const speaker = new Audio();
-          speaker.srcObject = new MediaStream(sound);
-          void speaker
-            .play()
-            .catch(() => setProblem("Your call's sound could not be played. Press End, and start again."));
-          ends.current.push(() => {
-            speaker.pause();
-            speaker.srcObject = null;
-          });
-        }
         if (see) tell.current.onScreen(shared);
         if (!sound.length) {
           setWithout("silent");
@@ -325,7 +309,7 @@ export function useCallListener(
         setState("off");
       }
     },
-    [add, close, hints, natural, placed, see, setSide, tabSound],
+    [add, close, hints, natural, placed, see, setSide],
   );
   const pause = useCallback((on: boolean) => {
     mutes.current.forEach((mute) => mute(on));

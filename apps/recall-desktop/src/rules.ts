@@ -5,6 +5,8 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
 export const CARD_WIDTH = 404;
+/** The small window that starts a call. */
+export const QUICK_WIDTH = 400;
 const MOST = 564;
 const LEAST = 60;
 
@@ -44,3 +46,23 @@ export function sized(b: Box, cardHeight: number, area: Box): Box {
 }
 export const cornerOf = (b: Box, { x, y }: Pick<CardPlace, "x" | "y">, area: Box): Box =>
   onScreen({ ...b, x: area.x + (area.width - b.width) * x, y: area.y + (area.height - b.height) * y }, area);
+/** In the middle near the top, and it keeps the place it was moved to when it grows. */
+export function quickAt(tall: number, area: Box, now?: Box): Box {
+  const height = within(tall, LEAST, area.height - 24);
+  const at = now ?? { x: area.x + (area.width - QUICK_WIDTH) / 2, y: area.y + 72 };
+  return onScreen({ x: at.x, y: at.y, width: QUICK_WIDTH, height }, area);
+}
+
+/** `quick`: the shortcut works in every app. `told`: they know closing the window leaves Recall ready. */
+export type Kept = { place: CardPlace; at: { x: number; y: number } | null; quick: boolean; told: boolean };
+/** Reads what an older version or a damaged file left, piece by piece. */
+export function readKept(found: unknown): Kept {
+  const k = (typeof found === "object" && found !== null ? found : {}) as { [K in keyof Kept]?: Partial<Kept[K]> | null };
+  const all = (...n: unknown[]) => n.every(Number.isFinite);
+  return {
+    place: all(k.place?.x, k.place?.y, k.place?.solid) ? (k.place as CardPlace) : { x: 1, y: 1, solid: 70 },
+    at: all(k.at?.x, k.at?.y) ? (k.at as { x: number; y: number }) : null,
+    quick: k.quick !== false,
+    told: k.told === true,
+  };
+}

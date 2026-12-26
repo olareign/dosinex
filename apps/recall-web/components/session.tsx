@@ -459,7 +459,7 @@ function Stage({
           {!on && !loading && (
             <p>
               {speech.where === "online"
-                ? "Your voice goes to ElevenLabs, the service that turns it into words. Recall does not keep the sound."
+                ? "Your voice goes to a speech service that turns it into words. Recall does not keep the sound."
                 : "Your voice is turned into words on this device. The sound is never sent or kept."}
             </p>
           )}

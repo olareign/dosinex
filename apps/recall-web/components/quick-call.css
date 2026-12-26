@@ -1,0 +1,36 @@
+/* The whole page is one small window above other apps. */
+.quick {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  background: var(--card);
+}
+.quick header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  app-region: drag;
+}
+.quick h1 {
+  font-size: 18px;
+}
+.quick .fold {
+  app-region: no-drag;
+  margin: -8px -8px -8px 0;
+}
+.quick form {
+  display: grid;
+  gap: 14px;
+}
+.quick .btn {
+  width: 100%;
+  min-height: 48px;
+}
+.quick .next {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r2);
+  background: var(--sunk);
+}

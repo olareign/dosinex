@@ -46,7 +46,7 @@ test("words come back while speaking, the last ones too, and the question is rea
   await practise(page, info.project.name);
   expect((await read).status()).toBe(200);
 
-  await expect(page.getByText("Your voice goes to ElevenLabs")).toBeVisible();
+  await expect(page.getByText("Your voice goes to a speech service")).toBeVisible();
   await answer(page);
   await expect(page.getByText(/Listening, 0:/)).toBeVisible();
   await expect(page.locator(".said.me")).toHaveText("The night rota broke at Lagoon Hospital and I rang");
@@ -190,7 +190,7 @@ async function nextCall(page: Page) {
   await page.goto("/live");
   await page.getByLabel("Job title").fill("Ward nurse");
   await page.getByRole("checkbox").check();
-  await expect(page.getByText("The sound goes to ElevenLabs")).toBeVisible();
+  await expect(page.getByText("The sound goes to a speech service")).toBeVisible();
   await page.getByRole("button", { name: "Go to the call screen" }).click();
 }
 const listening = (page: Page) => expect(page.getByText(/Listening, 0:/)).toBeVisible({ timeout: 25_000 });

@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { DEFAULT_RECALL_SETTINGS as SHIPPED } from "@dosinex/recall/admin";
+import { VIDEO_MAX_BYTES } from "@dosinex/recall";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadEnv } from "../config/config.js";
 import { type Caller, type Harness, SECRETS, startApp } from "../testing/harness.js";
@@ -116,7 +117,7 @@ describe("keeping a video online", () => {
     expect(other.body.video.id).not.toBe(two[0].body.video.id);
   });
   it.each([
-    ["too big", { bytes: 150_000_001 }],
+    ["too big", { bytes: VIDEO_MAX_BYTES + 1 }],
     ["empty", { bytes: 0 }],
     ["not a video", { type: "text/html" }],
     ["without a title", { title: " " }],
