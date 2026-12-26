@@ -18,7 +18,8 @@ export function InviteHere({ on }: { on: boolean }) {
   return null;
 }
 
-const LINE: Record<Exclude<InviteView, "hidden">, string> = {
+/** Dosinex has no app to download, so it is never offered one. */
+const LINE: Record<Exclude<InviteView, "hidden" | "desktop">, string> = {
   offer: "Opens in one tap, straight to your dashboard.",
   iphone: "Two taps on an iPhone or iPad:",
   android: "Two taps on your phone:",
@@ -28,7 +29,7 @@ const LINE: Record<Exclude<InviteView, "hidden">, string> = {
 export function GetAppCard() {
   const view = useSyncExternalStore(app.subscribe, app.view, (): InviteView => "hidden");
   const title = useId();
-  if (view === "hidden") return null;
+  if (view === "hidden" || view === "desktop") return null;
   return (
     <aside className="getapp" aria-labelledby={title} data-asked={app.asked() || undefined}>
       <div>
