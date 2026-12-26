@@ -28,7 +28,7 @@ import { ConnectAskId, FILE_MAX_BYTES } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, ApiError, ASK, BACK, CONNECT, cookieOptions, SESSION, STATE } from "./api";
+import { api, ApiError, BACK, CONNECT, cookieOptions, SESSION, STATE } from "./api";
 import { env } from "./env";
 import { backToConnect } from "./extension";
 import type { Result } from "./result";
@@ -72,8 +72,8 @@ async function toDosinex({ back, connect }: { back?: string; connect?: string })
   else jar.delete(CONNECT);
   redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
 }
-/** Both doors end the same way: a session, or the page that says why not yet. */
-async function enter(path: string, body: unknown, joins = false): Promise<Result> {
+/** Both doors end the same way: a session, or the page that says why not. */
+async function enter(path: string, body: unknown): Promise<Result> {
   const jar = await cookies();
   let to = "/home";
   try {
@@ -82,22 +82,8 @@ async function enter(path: string, body: unknown, joins = false): Promise<Result
     jar.set(SESSION, s.token, cookieOptions(Math.max(60, seconds)));
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
-    const { code, ask } = err.problem;
-    if (code === "ASKED") to = "/sign-in?asked=1";
-    else if (code !== "NOT_OPEN") return { ok: false, ...err.problem };
-    else if (!ask) to = "/sign-in?shut=1";
-    else if (
-      joins &&
-      (await post("/v1/auth/ask", { token: ask }).then(
-        () => true,
-        () => false,
-      ))
-    )
-      to = "/sign-in?asked=1";
-    else {
-      jar.set(ASK, ask, cookieOptions(900));
-      to = "/sign-in?closed=1";
-    }
+    if (err.problem.code !== "NOT_OPEN") return { ok: false, ...err.problem };
+    to = "/sign-in?shut=1";
   }
   redirect(to);
 }
@@ -111,22 +97,7 @@ export async function createAccount(input: {
   password: string;
   agree: boolean;
 }): Promise<Result> {
-  // Signing up is asking to come in, so an admin always sees a new person.
-  return enter("/v1/auth/sign-up", input, true);
-}
-/** Puts the person Dosinex just vouched for on the waiting list. */
-export async function askForAccess(): Promise<void> {
-  const jar = await cookies();
-  const token = jar.get(ASK)?.value;
-  let to = "/sign-in?asked=1";
-  try {
-    await post("/v1/auth/ask", { token });
-    jar.delete(ASK);
-  } catch (err) {
-    if (!(err instanceof ApiError)) throw err;
-    to = err.status === 401 ? "/sign-in?again=1" : "/sign-in?away=1";
-  }
-  redirect(to);
+  return enter("/v1/auth/sign-up", input);
 }
 export async function openDemo(): Promise<Result> {
   const r = await run(() => post<SessionStart>("/v1/auth/demo"), false);

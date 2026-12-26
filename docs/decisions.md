@@ -446,3 +446,17 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Starting to listen | One press, with no question about what to share | The app may answer for the person, who installed it for this |
 | Switch | "Desktop app" in the admin, off at first | Everything is managed from the admin |
 | Closing during a call | Asks first | Without that the window refuses to close and says nothing |
+
+## Recall: open to everyone, and one page for the apps (26 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Who may use Recall | Anyone with a Dosinex account, except someone an admin removed | Owner: few people know about it, and features can be switched off instead |
+| Private test and waiting list | Taken out, with their admin page. People who were waiting became ordinary members | Nobody can be waiting any more. The People page still shows everyone from the moment they sign up |
+| "Free access" | Kept. It means everything without a pass | It is still how testers skip paying |
+| Getting the apps | `/get` for anyone, `/apps` inside Recall: desktop app, browser extension, phone, and a link to connect AI apps | Owner: people must see clearly which one they are getting |
+| Invitation on a computer | The desktop app, in place of the browser's own install | Owner: the desktop app does more |
+| Invitation on a phone | Still the home screen | There is no phone app to download |
+| Before the stores | Downloads from a GitHub release, tagged "Not published yet", with the steps past each computer's warning | Owner: friends can test now, before paying for the stores and signing |
+| Switches | "Desktop app" and "Browser extension" also decide whether each is offered for download | One feature, one switch |
+| Opening scene | The desktop app plays the same one as the phone app | Owner |

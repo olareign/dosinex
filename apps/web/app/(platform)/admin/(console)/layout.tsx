@@ -31,7 +31,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const people = team?.filter((a) => a.status !== "disabled");
   const counts = {
     "/admin/team": attention.filter((a) => a.kind === "Team" && a.tone === "red").length,
-    "/admin/recall/waiting": recall.waiting,
     "/admin/recall/emails": recall.failedEmails,
   };
 

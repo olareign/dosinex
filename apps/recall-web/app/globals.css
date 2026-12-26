@@ -287,14 +287,16 @@ textarea.input {
 }
 .seg > [aria-current="page"],
 .seg > [aria-selected="true"],
-.seg > [aria-checked="true"] {
+.seg > [aria-checked="true"],
+.seg > [aria-pressed="true"] {
   background: var(--card);
   color: var(--softink);
   box-shadow: 0 1px 3px rgb(64 48 140 / 12%);
 }
 [data-theme="dark"] .seg > [aria-current="page"],
 [data-theme="dark"] .seg > [aria-selected="true"],
-[data-theme="dark"] .seg > [aria-checked="true"] {
+[data-theme="dark"] .seg > [aria-checked="true"],
+[data-theme="dark"] .seg > [aria-pressed="true"] {
   background: var(--soft);
 }
 .check {

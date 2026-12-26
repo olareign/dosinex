@@ -30,7 +30,7 @@ export type Attention = {
   href?: string;
 };
 
-const NO_COUNTS: RecallCounts = { waiting: 0, failedEmails: 0 };
+const NO_COUNTS: RecallCounts = { failedEmails: 0 };
 
 /** Dosinex runs on Nigerian time, which has no summer change: always one hour ahead of UTC. */
 const LAGOS_MS = 60 * 60_000;
@@ -60,7 +60,7 @@ export function attentionFrom(
   now: Date,
   recall: RecallCounts = NO_COUNTS,
 ): Attention[] {
-  const { waiting, failedEmails } = recall;
+  const { failedEmails } = recall;
   const items: Attention[] = [];
   for (const p of payments?.review ?? [])
     items.push({
@@ -83,17 +83,6 @@ export function attentionFrom(
       label: "Check soon",
       tone: "amber",
       href: "/admin/payments?status=pending",
-    });
-  if (waiting)
-    items.push({
-      id: "recall-waiting",
-      kind: "Recall",
-      at: now.toISOString(),
-      title: waiting === 1 ? "1 person is waiting for Recall" : `${waiting} people are waiting for Recall`,
-      note: "They signed up or asked to come in. Let them in or turn them down.",
-      label: "Decide",
-      tone: "amber",
-      href: "/admin/recall/waiting",
     });
   if (failedEmails)
     items.push({
@@ -148,8 +137,7 @@ export const recallCounts = cache(async (role: AdminRole, email: string): Promis
   const first = await Promise.race([answer, late]);
   clearTimeout(timer);
   if (!first || !("data" in first)) return NO_COUNTS;
-  // Only for those who can act on it.
-  return { ...first.data, waiting: can(role, "recall.access") ? first.data.waiting : 0 };
+  return first.data;
 });
 
 /** What needs this person, for the header's bell, the menu's counts and the overview. Read once per request. */

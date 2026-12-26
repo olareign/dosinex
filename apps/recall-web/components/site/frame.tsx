@@ -2,7 +2,7 @@ import type { RecallSettings } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
 import { PrivacyChoice } from "@/components/consent";
-import { GetApp, InviteHere } from "@/components/install";
+import { InviteHere } from "@/components/install";
 import { ThemeButton } from "@/components/ui";
 import { say } from "@/lib/money";
 import { Contours, Rings, Slopes } from "./art";
@@ -19,20 +19,22 @@ export function Frame({
   here,
   dosinex,
   passes,
-  install,
+  invite,
+  desktop,
   children,
 }: {
   top: React.ReactNode;
-  here: "/" | "/pricing";
+  here: "/" | "/pricing" | "/get";
   dosinex: string;
   passes: Passes_;
-  /** The admin's switch for the invitation to get the app. */
-  install: boolean;
+  /** The admin's switch for the invitation to get the app, and whether there is one for computers. */
+  invite: boolean;
+  desktop: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="lp">
-      <InviteHere on={install} />
+      <InviteHere on={invite} desktop={desktop} />
       <div className="hero">
         <div className="arcs" aria-hidden="true" />
         <div className="w">
@@ -48,6 +50,9 @@ export function Frame({
               <Link href="/#how">How it works</Link>
               <Link href="/pricing" aria-current={here === "/pricing" ? "page" : undefined}>
                 Pricing
+              </Link>
+              <Link href="/get" aria-current={here === "/get" ? "page" : undefined}>
+                Download
               </Link>
             </div>
             <ThemeButton className="b sq" />
@@ -137,7 +142,7 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
           <b>Help and account</b>
           <Link href="/#faq">Good to know</Link>
           <Link href="/sign-in">Sign in</Link>
-          <GetApp />
+          <Link href="/get">Get the app</Link>
         </nav>
       </div>
       <div className="br">

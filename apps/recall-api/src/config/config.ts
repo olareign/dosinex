@@ -41,7 +41,7 @@ export const envSchema = z
     /** Shared with Dosinex only: signs hand-overs and Recall's questions to Dosinex. */
     DOSINEX_SHARED_SECRET: secret("DOSINEX_SHARED_SECRET"),
     DOSINEX_API_URL: z.url("DOSINEX_API_URL is required (the address of the Dosinex API)"),
-    /** The first people let into the private test, separated by commas. After that the admin dashboard decides. */
+    /** The first people given Recall without a pass, separated by commas. After that the admin dashboard decides. */
     RECALL_TESTERS: z
       .string()
       .default("")

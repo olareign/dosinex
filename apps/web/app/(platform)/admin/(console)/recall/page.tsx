@@ -57,13 +57,6 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
       href: "/admin/recall/people",
     },
     {
-      label: "Waiting for access",
-      value: count(s.people.waiting),
-      note: s.people.waiting ? "They asked to come in" : "Nobody is waiting",
-      tone: s.people.waiting ? "amber" : undefined,
-      href: "/admin/recall/waiting",
-    },
-    {
       label: "Practices",
       value: count(s.practices.total),
       note: <Change now={s.practices.total} before={s.practices.before} range={range} />,
@@ -118,14 +111,6 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
       tone: "red" as const,
       label: "Failed",
       href: opens ? `/admin/recall/people/${p.id}` : undefined,
-    })),
-    ...s.waiting.map((p) => ({
-      key: p.id,
-      title: `${p.name || (opens ? p.email : "Someone")} asked for access`,
-      note: <LocalTime iso={p.askedAt} format="date" />,
-      tone: "amber" as const,
-      label: "Waiting",
-      href: "/admin/recall/waiting",
     })),
   ].sort((a, b) => Number(b.tone === "red") - Number(a.tone === "red"));
 

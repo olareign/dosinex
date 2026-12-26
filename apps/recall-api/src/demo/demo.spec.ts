@@ -89,7 +89,7 @@ it("puts everything back on reset, and only for the demo", async () => {
 
 it("cannot be reached through a Dosinex sign-in, and can be switched off", async () => {
   const [row] = await h.db.system((q) => q.query<{ email: string }>("select email from accounts where is_demo"));
-  expect((await h.as(null).post("/v1/auth/handoff", { token: h.handoff(row!.email), state: STATE })).status).toBe(403);
+  expect((await h.as(null).post("/v1/auth/handoff", { token: h.handoff(row!.email), state: STATE })).status).toBe(401);
   const off = await startApp({ env: { DEMO_ENABLED: "false" } });
   expect((await off.as(null).post("/v1/auth/demo")).status).toBe(404);
   await off.close();

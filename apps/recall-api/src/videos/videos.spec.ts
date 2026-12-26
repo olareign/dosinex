@@ -183,10 +183,9 @@ describe("limits and switches", () => {
     expect((await ada.get(`/v1/videos/${v.id}/open`)).status).toBe(200);
   });
   it("needs a pass while passes are on sale, and old copies still open without one", async () => {
-    await save({ who: "anyone" });
     const cara = await h.signIn("cara@example.com");
     const v = await keep(cara);
-    await save({ who: "anyone", features: { ...SHIPPED.features, passes: true } });
+    await save({ features: { ...SHIPPED.features, passes: true } });
     expect((await cara.post("/v1/videos", about())).body.code).toBe("NEED_PASS");
     expect((await cara.get(`/v1/videos/${v.id}/open`)).status).toBe(200);
   });
@@ -194,7 +193,6 @@ describe("limits and switches", () => {
 
 describe("deleting", () => {
   it("removes the file, however the record went", async () => {
-    await save({ who: "anyone" });
     const dan = await h.signIn("dan@example.com");
     await keep(dan);
     await keep(dan);

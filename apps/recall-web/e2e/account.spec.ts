@@ -4,7 +4,7 @@ import { test } from "./quiet";
 /* Signing up and in on Recall's own pages, with a stand-in for Dosinex, which keeps the passwords. */
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test("an invited person creates an account, comes back and signs in", async ({ page }, info) => {
+test("a person creates an account, comes back and signs in", async ({ page }, info) => {
   // Each screen size makes its own account.
   const email = info.project.name === "phone" ? "hana@example.com" : "new.desktop@example.com";
   await page.goto("/");
@@ -31,20 +31,15 @@ test("an invited person creates an account, comes back and signs in", async ({ p
   expect(await fits(page)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  if (info.project.name === "phone") {
-    await expect(page.getByRole("heading", { name: "Welcome, Hana" })).toBeVisible();
-    const cookie = (await page.context().cookies()).find((c) => c.name === "recall_session")!;
-    expect([cookie.httpOnly, cookie.secure, cookie.sameSite]).toEqual([true, true, "Lax"]);
-    await page.context().clearCookies();
-    await page.goto("/sign-in");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill("a long password");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Welcome, Hana" })).toBeVisible();
-  } else {
-    // Not invited: the account is made, and they are on the list an admin sees without asking again.
-    await expect(page.getByText("You are on the waiting list")).toBeVisible();
-  }
+  await expect(page.getByRole("heading", { name: "Welcome, Hana" })).toBeVisible();
+  const cookie = (await page.context().cookies()).find((c) => c.name === "recall_session")!;
+  expect([cookie.httpOnly, cookie.secure, cookie.sameSite]).toEqual([true, true, "Lax"]);
+  await page.context().clearCookies();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("a long password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Hana" })).toBeVisible();
 });
 
 test("a wrong password and a taken email say what to do, and keep what was typed", async ({ page }) => {

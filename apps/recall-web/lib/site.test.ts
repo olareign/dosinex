@@ -12,7 +12,11 @@ const path = (file: string) => `/${file.replace(/\/?page\.tsx$/, "").replace(/\(
 
 describe("search engines", () => {
   it("get the public pages, and only those", () => {
-    expect(sitemap().map((p) => p.url)).toEqual(["https://recall.dosinex.com/", "https://recall.dosinex.com/pricing"]);
+    expect(sitemap().map((p) => p.url)).toEqual([
+      "https://recall.dosinex.com/",
+      "https://recall.dosinex.com/pricing",
+      "https://recall.dosinex.com/get",
+    ]);
     expect(robots().sitemap).toBe("https://recall.dosinex.com/sitemap.xml");
     const open = pages.filter((f) => /\blisted\(/.test(readFileSync(join(app, f), "utf8"))).map(path);
     expect(open.sort()).toEqual([...PUBLIC_PAGES].sort());

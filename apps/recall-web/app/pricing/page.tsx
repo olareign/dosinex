@@ -26,7 +26,8 @@ export default async function PricingPage() {
       here="/pricing"
       dosinex={env().DOSINEX_URL}
       passes={door.passes}
-      install={door.install}
+      invite={door.install}
+      desktop={door.desktop}
       top={
         <div className="w hh">
           <span className="pill">

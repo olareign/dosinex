@@ -3,17 +3,22 @@
 import { type InviteView, makeInstall } from "@dosinex/recall/install";
 import { Download } from "lucide-react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useId, useSyncExternalStore } from "react";
+import { desktopApp } from "@/lib/ears";
 
-export const app = makeInstall(async (report) => {
-  const res = await fetch("/api/app", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(report),
-  });
-  return res.ok;
-});
+export const app = makeInstall(
+  async (report) => {
+    const res = await fetch("/api/app", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(report),
+    });
+    return res.ok;
+  },
+  () => desktopApp() !== undefined,
+);
 
 /** On every page: sets up the offline page, and says once that this device has the app. */
 export function AppReady() {
@@ -25,15 +30,17 @@ export function AppReady() {
   return null;
 }
 
-/** Nobody is interrupted during a call, a practice, a recording or a payment. */
-const BUSY = /^\/(live|practice)\/.|^\/(record|plan)(\/|$)/;
-/** Where the invitation may come by itself. `on` is the admin's switch. */
-export function InviteHere({ on }: { on: boolean }) {
+/** Nobody is interrupted during a call, a practice, a recording or a payment, or where every app is already listed. */
+const BUSY = /^\/(live|practice)\/.|^\/(record|plan|apps|get)(\/|$)/;
+/** The page with every app, inside Recall or outside it. */
+const everyApp = (path: string) => (/^\/(pricing|get)?$/.test(path) ? "/get" : "/apps");
+/** Where the invitation may come by itself. `on` and `desktop` are the admin's switches. */
+export function InviteHere({ on, desktop }: { on: boolean; desktop: boolean }) {
   const path = usePathname();
   useEffect(() => {
-    app.allow(on && !BUSY.test(path));
-    return () => app.allow(false);
-  }, [on, path]);
+    app.allow(on && !BUSY.test(path), desktop);
+    return () => app.allow(false, desktop);
+  }, [on, desktop, path]);
   return null;
 }
 
@@ -43,18 +50,20 @@ const LINE: Record<Exclude<InviteView, "hidden">, string> = {
   iphone: "Two taps on an iPhone or iPad:",
   android: "Two taps on your phone:",
   menu: "Your browser does this from its own menu:",
+  desktop: "Hears a call in any app, and keeps your answers on a small card above it.",
 };
 
 export function GetAppCard() {
   const view = useView();
   const title = useId();
+  const path = usePathname();
   if (view === "hidden") return null;
   return (
     <aside className="getapp" aria-labelledby={title}>
       <div>
         <Image className="face" src="/icons/icon-192.png" alt="" width={48} height={48} unoptimized />
         <div>
-          <h2 id={title}>Keep Recall one tap away</h2>
+          <h2 id={title}>{view === "desktop" ? "Recall for your computer" : "Keep Recall one tap away"}</h2>
           <p>{LINE[view]}</p>
         </div>
       </div>
@@ -89,44 +98,67 @@ export function GetAppCard() {
         </ol>
       )}
       <div className="pair">
+        {view === "desktop" && (
+          <Link className="btn primary" href={everyApp(path)}>
+            See the app
+          </Link>
+        )}
         {view === "offer" && (
           <button type="button" className="btn primary" onClick={() => void app.install()}>
             Get the app
           </button>
         )}
         <button type="button" className="btn" onClick={app.close}>
-          {view === "offer" ? "Not now" : "Got it"}
+          {view === "offer" || view === "desktop" ? "Not now" : "Got it"}
         </button>
       </div>
     </aside>
   );
 }
 
-/** Always there for someone who wants the app, and gone once they have it. */
-export function GetApp({ className, children }: { className?: string; children?: ReactNode }) {
+/**
+ * Always there for someone who wants the app, and gone once they have it. A computer has several apps to choose from, so
+ * it opens the page that lists them. `phoneOnly`: for that page itself.
+ */
+export function GetApp({
+  className,
+  phoneOnly,
+  children,
+}: {
+  className?: string;
+  phoneOnly?: boolean;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const path = usePathname();
   const have = useSyncExternalStore(app.subscribe, app.installed, () => false);
-  if (have) return null;
+  const computer = useSyncExternalStore(
+    app.subscribe,
+    () => app.device() === "computer",
+    () => true,
+  );
+  if (have || (phoneOnly && computer)) return null;
   return (
-    <button type="button" className={className} title="Get the app" onClick={app.ask}>
+    <button
+      type="button"
+      className={className}
+      title="Get the app"
+      onClick={() => (computer ? router.push(everyApp(path)) : app.ask())}
+    >
       {children ?? "Get the app"}
     </button>
   );
 }
 
 export function InstallCard() {
-  const have = useSyncExternalStore(app.subscribe, app.installed, () => false);
   return (
     <section className="card stack" aria-labelledby="install">
-      <h2 id="install">Recall as an app</h2>
-      <p className="mut">
-        {have
-          ? "You have the Recall app on this device."
-          : "Recall gets its own window and icon, so it is easy to keep beside a call."}
-      </p>
+      <h2 id="install">Recall on your devices</h2>
+      <p className="mut">The desktop app, the browser extension and your phone, with the steps for each.</p>
       <div>
-        <GetApp className="btn">
-          <Download size={17} aria-hidden /> Get the app
-        </GetApp>
+        <Link className="btn" href="/apps">
+          <Download size={17} aria-hidden /> Get the apps
+        </Link>
       </div>
     </section>
   );

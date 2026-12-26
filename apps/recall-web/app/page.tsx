@@ -79,7 +79,8 @@ export default async function LandingPage() {
       here="/"
       dosinex={DOSINEX_URL}
       passes={door.passes}
-      install={door.install}
+      invite={door.install}
+      desktop={door.desktop}
       top={<Welcome demo={door.demo} />}
     >
       <Facts />

@@ -17,9 +17,11 @@ describe("signing in from Dosinex", () => {
     expect(both.map((r) => r.status).sort()).toEqual([201, 401]);
   });
 
-  it("tells someone who is not invited that Recall is not open yet", async () => {
+  it("lets in someone nobody invited, and an admin finds them in the list from then on", async () => {
     const r = await h.as(null).post("/v1/auth/handoff", { token: h.handoff("stranger@example.com"), state: STATE });
-    expect(r).toMatchObject({ status: 403, body: { code: "NOT_OPEN" } });
+    expect(r.status).toBe(201);
+    const { body } = await h.admin().get("/v1/admin/people?search=stranger@example.com");
+    expect(body.items).toMatchObject([{ status: "member" }]);
   });
 
   it("refuses an expired hand-over, a wrong secret and nonsense", async () => {

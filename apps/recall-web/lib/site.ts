@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 /** Where the live site is. Only this address is meant for search engines (next.config.ts hides every other one). */
 export const SITE = "https://recall.dosinex.com";
 /** The pages search engines may list. All the others belong to one person, or are only a step on the way in. */
-export const PUBLIC_PAGES = ["/", "/pricing"] as const;
+export const PUBLIC_PAGES = ["/", "/pricing", "/get"] as const;
 
 /** What search engines and link previews say about a public page. Every other page stays hidden (app/layout.tsx). */
 export function listed(path: (typeof PUBLIC_PAGES)[number], title: string, description: string): Metadata {

@@ -21,7 +21,7 @@ const signUp = (over: object = {}) =>
   });
 
 describe("signing in on Recall's own page", () => {
-  it("opens a session for an invited person with the right password, however the email is typed", async () => {
+  it("opens a session with the right password, however the email is typed", async () => {
     const r = await signIn(" Ada@Example.com ", "right password");
     expect(r.status).toBe(201);
     expect((await h.as(r.body.token).get("/v1/me")).body.email).toBe("ada@example.com");
@@ -31,15 +31,22 @@ describe("signing in on Recall's own page", () => {
     expect(wrong).toMatchObject({ status: 400, body: { code: "WRONG_PASSWORD" } });
     expect(unknown).toEqual(wrong);
   });
-  it("keeps the private test private, and lets them ask", async () => {
+  it("lets anyone with a Dosinex account in, and tells someone an admin removed that it is shut", async () => {
     const r = await signIn("stranger@example.com", "right password");
-    expect(r).toMatchObject({ status: 403, body: { code: "NOT_OPEN", ask: expect.any(String) } });
+    expect(r.status).toBe(201);
+    await h.db.system((q) => q.query("update people set status = 'removed' where email = 'stranger@example.com'"));
+    expect((await h.as(r.body.token).get("/v1/me")).status).toBe(401);
+    expect(await signIn("stranger@example.com", "right password")).toMatchObject({
+      status: 403,
+      body: { code: "NOT_OPEN" },
+    });
+    await h.db.system((q) => q.query("delete from people where email = 'stranger@example.com'"));
   });
   it("stops guessing at one account, even with many tries at once, and leaves others alone", async () => {
     const all = await Promise.all(Array.from({ length: 12 }, () => signIn("ada@example.com", "nope")));
     expect(all.filter((r) => r.status === 429)).toHaveLength(4);
     expect((await signIn("ada@example.com", "right password")).status).toBe(429);
-    expect((await signIn("stranger@example.com", "right password")).status).toBe(403);
+    expect((await signIn("stranger@example.com", "right password")).status).toBe(201);
   });
   it("counts again after a quarter of an hour, and keeps no email in the list of tries", async () => {
     for (let i = 0; i < 8; i++) await signIn("ada@example.com", "nope");
@@ -81,6 +88,6 @@ describe("creating an account on Recall's own page", () => {
   it("limits new accounts from one address", async () => {
     const all = [];
     for (let i = 0; i < 11; i++) all.push(await signUp({ email: `p${i}@example.com` }));
-    expect(all.map((r) => r.status)).toEqual([...Array(10).fill(403), 429]);
+    expect(all.map((r) => r.status)).toEqual([...Array(10).fill(201), 429]);
   });
 });

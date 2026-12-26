@@ -40,7 +40,7 @@ const TODAY = "(now() at time zone 'utc')::date";
 const when = (v: unknown) => (v ? iso(v) : null);
 const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 
-const PERSON = `p.id, p.email, p.name, p.status, p.asked_at, p.created_at, a.id as account_id, a.last_seen_at,
+const PERSON = `p.id, p.email, p.name, p.status, p.created_at, a.id as account_id, a.last_seen_at,
   (select count(*)::int from practices x where x.account_id = a.id and x.created_at >= now() - interval '7 days') as week`;
 const FROM = "people p left join accounts a on a.email = p.email and not a.is_demo";
 const toPerson = (r: Row): RecallPerson => ({
@@ -48,7 +48,6 @@ const toPerson = (r: Row): RecallPerson => ({
   email: r.email as string,
   name: r.name as string,
   status: r.status as PersonStatus,
-  askedAt: when(r.asked_at),
   lastSeenAt: when(r.last_seen_at),
   practicesThisWeek: Number(r.week),
 });
@@ -75,7 +74,7 @@ export class AdminService {
       const [c] = await q.query<{ n: number }>(`select count(*)::int as n from people p where ${where}`, params);
       const rows = await q.query(
         `select ${PERSON} from ${FROM} where ${where}
-         order by (p.status = 'waiting') desc, (p.status = 'removed'), a.last_seen_at desc nulls last, p.created_at desc, p.id
+         order by (p.status = 'removed'), a.last_seen_at desc nulls last, p.created_at desc, p.id
          limit $4 offset $5`,
         [...params, pageSize, (page - 1) * pageSize],
       );
@@ -91,11 +90,10 @@ export class AdminService {
 
   counts(): Promise<RecallCounts> {
     return this.db.system(async (q) => {
-      const [c] = await q.query<{ waiting: number; failed: number }>(
-        `select (select count(*)::int from people where status = 'waiting') as waiting,
-                (select count(*)::int from letters where state = 'failed') as failed`,
+      const [c] = await q.query<{ failed: number }>(
+        "select count(*)::int as failed from letters where state = 'failed'",
       );
-      return { waiting: c!.waiting, failedEmails: c!.failed };
+      return { failedEmails: c!.failed };
     });
   }
 
@@ -149,7 +147,7 @@ export class AdminService {
     };
   }
 
-  /** Lets someone in by email. Doing it twice, or for someone who asked or was removed, ends the same way. */
+  /** Gives someone Recall without a pass, by email. Doing it twice, or for someone removed, ends the same way. */
   invite(body: unknown): Promise<RecallPersonDetail> {
     const { email } = read(InviteInput, body);
     return this.db.system(async (q) => {
@@ -162,15 +160,9 @@ export class AdminService {
     });
   }
 
-  async access(id: string, body: unknown): Promise<RecallPersonDetail | { dismissed: true }> {
+  async access(id: string, body: unknown): Promise<RecallPersonDetail> {
     const { to } = read(AccessInput, body);
     return this.db.system(async (q) => {
-      if (to === "dismissed") {
-        // Only a request can be taken off the list; someone already let in is removed instead.
-        const gone = await q.query("delete from people where id = $1 and status = 'waiting' returning id", [id]);
-        if (!gone.length) throw notFound("That request");
-        return { dismissed: true } as const;
-      }
       const [row] = await q.query<{ email: string }>("update people set status = $2 where id = $1 returning email", [
         id,
         to,
@@ -279,9 +271,6 @@ export class AdminService {
            where account_id is not null and day >= date_trunc('month', now() at time zone 'utc')::date group by account_id) t
          join accounts a on a.id = t.account_id join people p on p.email = a.email order by t.cost desc, p.id limit 5`,
       );
-      const waiting = await q.query(
-        "select id, name, email, asked_at, created_at from people where status = 'waiting' order by asked_at desc nulls last limit 5",
-      );
       const failed = await q.query(
         `select p.id, p.name, p.email from ${FROM} where exists (select 1 from imports i where i.account_id = a.id and i.status = 'failed')
          order by p.created_at desc limit 5`,
@@ -308,7 +297,6 @@ export class AdminService {
         },
         month: { cost: claude.monthCost, cap: settings.monthlyCapCents * 10_000 },
         highestCost: top.map((r) => ({ ...who(r), practicesThisWeek: Number(r.week), cost: Number(r.cost) })),
-        waiting: waiting.map((r) => ({ ...who(r), askedAt: iso(r.asked_at ?? r.created_at) })),
         sortingFailed: failed.map(who),
         claude: { state: claude.state, lastAt: when(one!.ai) },
         cvs: { on: settings.features.cvs, lastAt: when(one!.cvs) },

@@ -11,7 +11,7 @@ const key = () => `some-key-${++n}`;
 const sql = (text: string, params: unknown[] = []) => h.db.system((q) => q.query(text, params));
 const set = async (change: Partial<RecallSettings["features"]>) => {
   const { settings, version } = (await h.admin().get("/v1/admin/settings")).body;
-  const next = { ...settings, who: "anyone", features: { ...settings.features, ...change } };
+  const next = { ...settings, features: { ...settings.features, ...change } };
   expect((await h.admin().put("/v1/admin/settings", { settings: next, version })).status).toBe(200);
 };
 const plan = async (who = ada) => (await who.get<Plan>("/v1/plan")).body;

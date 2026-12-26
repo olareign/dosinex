@@ -396,7 +396,7 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 | Ways in | Browser extension with Alt+X and an installable app, as well as the website | Owner |
 | Record a video | Script at the top that follows the voice, with a time limit and a short ending | Owner |
 | Audience | Worldwide: dollar prices with naira as a second currency, and no country-specific wording | Owner |
-| First release | A private test with invited people before anyone pays | Owner |
+| First release | A private test at first. Open to anyone with a Dosinex account since 26 December 2026 | Owner |
 | Speech to text | On the person's device first, hosted service as backup | Owner asked for our own instead of a paid service |
 | Admin | Recall is managed inside Dosinex admin, with a Dosinex and Recall switch | Owner |
 | Public pages | Recall has its own landing and pricing pages | Owner |

@@ -13,6 +13,10 @@
       "types": "./dist/admin.d.ts",
       "default": "./dist/admin.js"
     },
+    "./downloads": {
+      "types": "./dist/downloads.d.ts",
+      "default": "./dist/downloads.js"
+    },
     "./extension": {
       "types": "./dist/extension.d.ts",
       "default": "./dist/extension.js"

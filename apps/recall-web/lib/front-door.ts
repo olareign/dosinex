@@ -15,6 +15,8 @@ export async function frontDoor(): Promise<{
   selling: boolean;
   live: boolean;
   install: boolean;
+  desktop: boolean;
+  extension: boolean;
 }> {
   // Drawn for each visit, never while building: the build has no secrets, and would freeze that day's prices.
   await connection();
@@ -33,6 +35,8 @@ export async function frontDoor(): Promise<{
     passes: door?.passes ?? DEFAULT_RECALL_SETTINGS.passes,
     selling: door?.selling ?? false,
     install: door?.install ?? DEFAULT_RECALL_SETTINGS.features.install,
+    desktop: door?.desktop ?? false,
+    extension: door?.extension ?? false,
     live: new URL(DOSINEX_URL).hostname === "dosinex.com",
   };
 }

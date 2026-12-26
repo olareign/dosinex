@@ -8,7 +8,7 @@ let n = 0;
 const sql = (text: string, params: unknown[] = []) => h.db.system((q) => q.query(text, params));
 const set = async (change: Partial<RecallSettings["features"]>) => {
   const { settings, version } = (await h.admin().get("/v1/admin/settings")).body;
-  const next = { ...settings, who: "anyone", features: { ...settings.features, ...change } };
+  const next = { ...settings, features: { ...settings.features, ...change } };
   expect((await h.admin().put("/v1/admin/settings", { settings: next, version })).status).toBe(200);
 };
 const EMAIL = "member@example.com";
@@ -155,7 +155,7 @@ describe("when an email does not go out", () => {
     await h.post();
     expect(dosinex.letters).toEqual([]);
     expect(await states()).toEqual([{ kind: "welcome", state: "failed", why: "unsure" }]);
-    expect((await h.admin().get("/v1/admin/counts")).body).toEqual({ waiting: 0, failedEmails: 1 });
+    expect((await h.admin().get("/v1/admin/counts")).body).toEqual({ failedEmails: 1 });
     expect((await h.admin().get("/v1/admin/summary")).body.failedEmails).toBe(1);
   });
   it("lets the admin find it and send it again, once, as a new email", async () => {

@@ -64,10 +64,19 @@ const offer = (page: Page) =>
     ),
   );
 const card = (page: Page) => page.getByRole("complementary", { name: "Keep Recall one tap away" });
+const PHONES = {
+  iphone:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1",
+  android: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36",
+};
+const onPhone = (page: Page) =>
+  page.addInitScript((ua) => Object.defineProperty(navigator, "userAgent", { value: ua }), PHONES.android);
 
-test("the invitation comes on a first visit, respects a no, and is always there for someone who asks", async ({
+test("on a phone, the invitation comes on a first visit, respects a no, and is always there for someone who asks", async ({
   page,
-}) => {
+}, info) => {
+  test.skip(info.project.name !== "phone", "a computer gets the desktop app instead");
+  await onPhone(page);
   await page.goto("/");
   await offer(page);
   await expect(card(page)).toBeVisible();
@@ -87,25 +96,22 @@ test("the invitation comes on a first visit, respects a no, and is always there 
   await page.goto("/account");
   await offer(page);
   await expect(card(page)).toBeHidden();
-  await page.getByRole("main").getByRole("button", { name: "Get the app" }).click();
+  await page.goto("/apps");
+  await offer(page);
+  await page.getByRole("main").getByRole("button", { name: "Add Recall to this phone" }).click();
   await card(page).getByRole("button", { name: "Get the app" }).click();
   await expect(page).toHaveTitle("asked");
   await expect(card(page)).toBeHidden();
 });
 
-test("a browser that cannot install says how to do it by hand", async ({ page }) => {
+test("the public page leaves out what an admin switched off", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("contentinfo").getByRole("button", { name: "Get the app" }).click();
-  await expect(card(page)).toContainText(/In Chrome or Edge/);
-  await card(page).getByRole("button", { name: "Got it" }).click();
-  await expect(card(page)).toBeHidden();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Get the app" }).click();
+  await expect(page.getByRole("heading", { name: "Get Recall where your calls are" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Phone" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Desktop app/ })).toHaveCount(0);
 });
 
-const PHONES = {
-  iphone:
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1",
-  android: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36",
-};
 for (const [phone, steps] of [
   ["iphone", "Add to Home Screen"],
   ["android", "Add to Home screen"],
@@ -133,7 +139,7 @@ test("a phone page fits its screen, and Live sits in the middle of the bar", asy
   const live = (await bar.getByRole("link", { name: "Live" }).boundingBox())!;
   expect(Math.abs(live.x + live.width / 2 - 180)).toBeLessThan(1);
   await expect(bar.getByRole("link")).toHaveText(["Home", "Practice", "Live", /^Memory/]);
-  for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/record", "/plan", "/account"]) {
+  for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/record", "/plan", "/account", "/apps"]) {
     await page.goto(path);
     const over = await page.getByRole("main").evaluate(
       (main) =>

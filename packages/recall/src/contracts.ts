@@ -366,6 +366,9 @@ export type OpenDoor = {
   selling: boolean;
   /** Visitors may be invited to get the app. */
   install: boolean;
+  /** Which downloads are offered. Missing from an API older than them. */
+  desktop?: boolean;
+  extension?: boolean;
 };
 export type SessionStart = { token: string; expiresAt: string };
 
@@ -423,6 +426,4 @@ export type Problem = {
   message: string;
   code: string;
   fields?: Record<string, string>;
-  /** With NOT_OPEN: lets the person Dosinex vouched for ask for access, for a few minutes. */
-  ask?: string;
 };

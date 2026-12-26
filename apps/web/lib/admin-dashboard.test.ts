@@ -127,18 +127,9 @@ describe("attentionFrom", () => {
     expect(items.map((i) => i.tone)).toEqual(["red", "red", "amber"]);
     expect(attentionFrom(null, [person()], NOW)).toEqual([]);
   });
-  it("says how many people are waiting for Recall", () => {
-    expect(attentionFrom(null, null, NOW, { waiting: 1, failedEmails: 0 })).toMatchObject([
-      { title: "1 person is waiting for Recall", tone: "amber", href: "/admin/recall/waiting" },
-    ]);
-    expect(attentionFrom(null, null, NOW, { waiting: 3, failedEmails: 0 })[0]!.title).toBe(
-      "3 people are waiting for Recall",
-    );
-  });
-  it("puts Recall emails that did not go out before people who are waiting", () => {
-    expect(attentionFrom(null, null, NOW, { waiting: 1, failedEmails: 2 })).toMatchObject([
+  it("says how many Recall emails did not go out", () => {
+    expect(attentionFrom(null, null, NOW, { failedEmails: 2 })).toMatchObject([
       { title: "2 Recall emails did not go out", tone: "red", href: "/admin/recall/emails?state=failed" },
-      { tone: "amber" },
     ]);
   });
 });

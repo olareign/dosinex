@@ -22,17 +22,15 @@ const person = {
   id: "0b9b1c8e-0000-4000-8000-000000000001",
   email: "zainab@example.com",
   name: "Zainab Bello",
-  status: "waiting",
-  askedAt: "2026-12-24T10:00:00Z",
+  status: "member",
   lastSeenAt: null,
   practicesThisWeek: 0,
 };
 const page = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 10, totalPages: 1 });
-const show = async (props: { waiting?: true }, search = {}) =>
+const show = async (search = {}) =>
   renderToStaticMarkup(
     await PeopleList({
       admin: { role: role.now, email: "owner@example.com" },
-      ...props,
       search: Promise.resolve(search),
     }),
   );
@@ -42,26 +40,24 @@ beforeEach(() => {
   role.now = "owner";
 });
 
-describe("the waiting list", () => {
-  it("shows who asked and lets an owner decide", async () => {
+describe("the list of people", () => {
+  it("shows who joined, and finds them by the status asked for", async () => {
     people.mockResolvedValue(page([person]));
-    const html = await show({ waiting: true }, { status: "free" });
-    // The page is about waiting people whatever the address says.
-    expect(people).toHaveBeenCalledWith(expect.objectContaining({ status: "waiting" }));
-    for (const words of ["Waiting list", "Zainab Bello", "zainab@example.com", "Give access", "Not now", "Asked"])
-      expect(html).toContain(words);
-    expect(html).not.toContain("<select");
+    const html = await show({ status: "member" });
+    expect(people).toHaveBeenCalledWith(expect.objectContaining({ status: "member" }));
+    for (const words of ["Zainab Bello", "zainab@example.com", "Give free access"]) expect(html).toContain(words);
+    expect(html).not.toMatch(/waiting/i);
   });
-  it("says so when nobody is waiting", async () => {
+  it("says so when nobody is there yet", async () => {
     people.mockResolvedValue(page([]));
-    expect(await show({ waiting: true })).toContain("Nobody is waiting");
+    expect(await show()).toContain("Nobody is in Recall yet");
   });
-  it("gives no decision to a role that may only look", async () => {
+  it("offers no way to give access to a role that may only look", async () => {
     role.now = "support";
     people.mockResolvedValue(page([person]));
-    const html = await show({ waiting: true });
+    const html = await show();
     expect(html).toContain("Zainab Bello");
-    expect(html).not.toContain("Give access");
+    expect(html).not.toContain("Give free access");
   });
 });
 

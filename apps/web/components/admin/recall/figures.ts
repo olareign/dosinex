@@ -4,7 +4,6 @@ import type { Tone } from "@/lib/admin-dashboard";
 /* Words and figures the Recall pages share. Pure, so the server pages, the chart and the tests all use the same ones. */
 
 export const PERSON_LABEL: Record<PersonStatus, { label: string; tone: Tone }> = {
-  waiting: { label: "Waiting", tone: "amber" },
   free: { label: "Free access", tone: "blue" },
   member: { label: "No pass yet", tone: "grey" },
   removed: { label: "Access removed", tone: "grey" },

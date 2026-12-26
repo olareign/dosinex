@@ -13,14 +13,13 @@ import {
 import { Reflector } from "@nestjs/core";
 import { ThrottlerGuard } from "@nestjs/throttler";
 import type { SessionStart } from "@dosinex/recall";
-import type { PersonStatus, RecallSettings } from "@dosinex/recall/admin";
-import { signToken, verifyToken } from "@dosinex/recall/tokens";
+import type { PersonStatus } from "@dosinex/recall/admin";
+import { verifyToken } from "@dosinex/recall/tokens";
 import type { Request } from "express";
 import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q } from "../database/database.js";
 import { LettersService } from "../letters/letters.service.js";
 import { ApiProblem } from "../problem.js";
-import { readSettings } from "../settings.js";
 
 /** `tester`: an admin let them in, so they use everything without a pass. */
 export type Account = { id: string; email: string; name: string; isDemo: boolean; tester: boolean };
@@ -29,9 +28,8 @@ export const SESSION_DAYS = 30;
 export const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const bearer = (req: Request) => /^Bearer (\S{20,200})$/.exec(req.headers.authorization ?? "")?.[1];
 
-/** The one rule for who may use Recall. Someone an admin removed stays out even when it is open to everyone. */
-const mayEnter = (who: RecallSettings["who"], status: PersonStatus | null | undefined) =>
-  status === "free" || (who === "anyone" && status !== "removed");
+/** The one rule for who may use Recall: anyone with a Dosinex account, except someone an admin removed. */
+const mayEnter = (status: PersonStatus | null | undefined) => status !== "removed";
 
 @Injectable()
 export class AuthService implements OnApplicationBootstrap {
@@ -47,24 +45,24 @@ export class AuthService implements OnApplicationBootstrap {
     await this.db.system((q) =>
       q.query(
         `insert into people (email, status) select distinct unnest($1::text[]), 'free'
-         on conflict (email) do update set status = 'free' where people.status in ('waiting', 'member')`,
+         on conflict (email) do update set status = 'free' where people.status = 'member'`,
         [this.env.RECALL_TESTERS],
       ),
     );
   }
 
-  /** Dosinex vouches for a person with a one-use token; an invited person gets a Recall session. */
+  /** Dosinex vouches for a person with a one-use token, and they get a Recall session. */
   async handoff(token: unknown, state: unknown): Promise<SessionStart> {
     const claims = verifyToken(token, { aud: "recall-handoff", secret: this.env.DOSINEX_SHARED_SECRET });
     // The state ties the hand-over to the browser that asked for it, so nobody can be signed in to someone else's account.
     if (!claims || !claims.state || claims.state !== state) throw new UnauthorizedException();
     const name = (claims.name ?? "").trim().slice(0, 120);
     const session = await this.db.system(async (q) => {
-      const { who } = (await readSettings(q)).settings;
       const [person] = await q.query<{ status: PersonStatus }>("select status from people where email = $1", [
         claims.sub,
       ]);
-      if (!mayEnter(who, person?.status)) throw this.notOpen(claims.sub, name, person?.status);
+      if (!mayEnter(person?.status))
+        throw new ApiProblem(403, "NOT_OPEN", "Recall is not open for this account. What you saved is still kept.");
       const spent = await q.query("insert into used_handoffs (id) values ($1) on conflict do nothing returning id", [
         claims.jti,
       ]);
@@ -79,8 +77,7 @@ export class AuthService implements OnApplicationBootstrap {
       if (!account) throw new UnauthorizedException();
       await q.query(
         `insert into people (email, name, status) values ($1, $2, 'member')
-         on conflict (email) do update set name = case when excluded.name = '' then people.name else excluded.name end,
-           status = case when people.status = 'waiting' then 'member' else people.status end`,
+         on conflict (email) do update set name = case when excluded.name = '' then people.name else excluded.name end`,
         [claims.sub, name],
       );
       await this.letters.write(q, account.id, "welcome");
@@ -88,35 +85,6 @@ export class AuthService implements OnApplicationBootstrap {
     });
     this.letters.sendSoon();
     return session;
-  }
-
-  private notOpen(email: string, name: string, status: PersonStatus | undefined): ApiProblem {
-    if (status === "removed")
-      return new ApiProblem(403, "NOT_OPEN", "Recall is not open for this account. What you saved is still kept.");
-    if (status === "waiting")
-      return new ApiProblem(403, "ASKED", "You have asked for access. Sign in again once we have let you in.");
-    // Dosinex has just vouched for them, so they may ask without going round again.
-    const ask = signToken({ aud: "recall-ask", sub: email, name, secret: this.env.RECALL_WEB_SECRET, ttlSeconds: 900 });
-    return new ApiProblem(
-      403,
-      "NOT_OPEN",
-      "Recall is in a private test. Ask for access and we will take a look.",
-      undefined,
-      ask,
-    );
-  }
-  /** Puts someone on the waiting list. Asking twice changes nothing. */
-  async ask(token: unknown): Promise<{ ok: true }> {
-    const claims = verifyToken(token, { aud: "recall-ask", secret: this.env.RECALL_WEB_SECRET });
-    if (!claims)
-      throw new ApiProblem(401, "ASK_AGAIN", "That took a while. Sign in with Dosinex again, then ask for access.");
-    await this.db.system((q) =>
-      q.query(
-        "insert into people (email, name, status, asked_at) values ($1, $2, 'waiting', now()) on conflict (email) do nothing",
-        [claims.sub, claims.name ?? ""],
-      ),
-    );
-    return { ok: true };
   }
 
   async open(q: { query: Database["engine"]["query"] }, accountId: string, days = SESSION_DAYS): Promise<SessionStart> {
@@ -167,8 +135,8 @@ export class AuthService implements OnApplicationBootstrap {
         params,
       );
       if (!r) return null;
-      // Checked every time, so removing someone, or closing Recall to a test again, works at once.
-      if (!r.is_demo && !mayEnter((await readSettings(q)).settings.who, r.status)) return null;
+      // Checked every time, so removing someone works at once.
+      if (!r.is_demo && !mayEnter(r.status)) return null;
       if (r.stale) await q.query("update accounts set last_seen_at = now() where id = $1", [r.id]);
       return { id: r.id, email: r.email, name: r.name, isDemo: r.is_demo, tester: r.status === "free" };
     });
@@ -193,7 +161,7 @@ export class AuthService implements OnApplicationBootstrap {
         [hash(token)],
       );
       if (!r) return null;
-      if (!r.is_demo && !mayEnter((await readSettings(q)).settings.who, r.status)) return null;
+      if (!r.is_demo && !mayEnter(r.status)) return null;
       if (r.stale) {
         await q.query("update extension_links set last_used_at = now() where id = $1", [r.link]);
         await q.query("update accounts set last_seen_at = now() where id = $1", [r.id]);

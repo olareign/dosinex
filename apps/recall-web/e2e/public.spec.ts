@@ -5,7 +5,7 @@ test("the landing and pricing pages read well on every screen, in both colours",
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  for (const path of ["/", "/pricing"]) {
+  for (const path of ["/", "/pricing", "/get"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await page.evaluate(async () => {

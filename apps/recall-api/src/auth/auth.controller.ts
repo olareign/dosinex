@@ -28,9 +28,6 @@ export class AuthController {
   @BeforeSignIn() @Post("auth/sign-up") signUp(@Body() body: unknown, @Headers("x-client-ip") ip?: string) {
     return this.passwords.signUp(body, ip);
   }
-  @BeforeSignIn() @Post("auth/ask") ask(@Body() body: { token?: unknown }) {
-    return this.auth.ask(body?.token);
-  }
   @BeforeSignIn() @Get("open") async open(): Promise<OpenDoor> {
     const [demo, saved] = await Promise.all([this.demo.isOpen(), this.settings.read()]);
     return {
@@ -39,6 +36,8 @@ export class AuthController {
       passes: saved.settings.passes,
       selling: saved.settings.features.passes,
       install: saved.settings.features.install,
+      desktop: saved.settings.features.desktop,
+      extension: saved.settings.features.extension,
     };
   }
   /** Counts a device that opened the app from its icon. The device made the id, so sending it again changes nothing. */

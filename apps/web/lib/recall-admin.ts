@@ -76,7 +76,7 @@ export const recallAdmin = (admin: { email: string }) => ({
   person: (id: string) => ask<RecallPersonDetail>(admin, "GET", `people/${encodeURIComponent(id)}`),
   invite: (email: string) => ask<RecallPersonDetail>(admin, "POST", "people", { email }),
   access: (id: string, to: AccessTo) =>
-    ask<RecallPersonDetail | { dismissed: true }>(admin, "POST", `people/${encodeURIComponent(id)}/access`, { to }),
+    ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/access`, { to }),
   signOut: (id: string) => ask<{ ended: number }>(admin, "POST", `people/${encodeURIComponent(id)}/sign-out`, {}),
   refill: (id: string) => ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/refill`, {}),
   clearVideos: (id: string) =>

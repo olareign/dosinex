@@ -1,0 +1,216 @@
+"use client";
+
+import { DOWNLOADS, PUBLISHED } from "@dosinex/recall/downloads";
+import { ArrowRight, Download, Link2, Monitor, Puzzle, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { GetApp } from "./install";
+import "./get-recall.css";
+
+type System = "mac" | "windows";
+const nothing = () => () => undefined;
+const thisSystem = (): System => (/windows/i.test(navigator.userAgent) ? "windows" : "mac");
+
+const Tag = ({ published }: { published: boolean }) =>
+  published ? null : <span className="chip warnc">Not published yet</span>;
+
+function Way({
+  id,
+  icon,
+  title,
+  tag,
+  line,
+  children,
+}: {
+  id: string;
+  icon: ReactNode;
+  title: string;
+  tag?: ReactNode;
+  line: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`way is-${id}`} aria-labelledby={`way-${id}`}>
+      <div className="wayhead">
+        <span className="wayface" aria-hidden>
+          {icon}
+        </span>
+        <div>
+          <h2 id={`way-${id}`}>
+            {title} {tag}
+          </h2>
+          <p>{line}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const MAC: ReactNode[] = [
+  <>
+    Open the downloaded file, then drag <b>Dosinex Recall</b> into <b>Applications</b>.
+  </>,
+  <>
+    Open it. Your Mac says it could not check the app. Press <b>Done</b>.
+  </>,
+  <>
+    Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down and press <b>Open Anyway</b>.
+  </>,
+  <>
+    Sign in and start a call. Allow the <b>microphone</b>, then turn on Dosinex Recall under{" "}
+    <b>Screen &amp; System Audio Recording</b>.
+  </>,
+  <>Close Recall and open it again. Your Mac asks for all this only once.</>,
+];
+const WINDOWS: ReactNode[] = [
+  <>
+    Right-click the downloaded file and choose <b>Extract All</b>.
+  </>,
+  <>
+    Open the new folder and double-click <b>Dosinex Recall</b>.
+  </>,
+  <>
+    Windows says it protected your PC. Press <b>More info</b>, then <b>Run anyway</b>.
+  </>,
+  <>
+    Sign in and start a call. If Windows asks for the <b>microphone</b>, choose <b>Yes</b>.
+  </>,
+];
+const Steps = ({ items }: { items: ReactNode[] }) => (
+  <ol className="waysteps">
+    {items.map((step, i) => (
+      <li key={i}>
+        <span>{step}</span>
+      </li>
+    ))}
+  </ol>
+);
+
+function DesktopWay() {
+  const mine = useSyncExternalStore(nothing, thisSystem, (): System => "mac");
+  const [chosen, choose] = useState<System | null>(null);
+  const system = chosen ?? mine;
+  return (
+    <Way
+      id="desktop"
+      icon={<Monitor size={24} />}
+      title="Desktop app"
+      tag={<Tag published={PUBLISHED.desktop} />}
+      line="For calls in Zoom, Teams or any other app. It hears both sides and keeps your answers on a small card above the call."
+    >
+      <div className="seg" role="group" aria-label="Your computer">
+        {(["mac", "windows"] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={system === s} onClick={() => choose(s)}>
+            {s === "mac" ? "Mac" : "Windows"}
+          </button>
+        ))}
+      </div>
+      {system === "mac" ? (
+        <>
+          <div className="files">
+            <a className="btn primary" href={DOWNLOADS.macApple}>
+              <Download size={18} aria-hidden /> Mac with Apple chip
+            </a>
+            <a className="btn" href={DOWNLOADS.macIntel}>
+              <Download size={18} aria-hidden /> Mac with Intel chip
+            </a>
+          </div>
+          <p className="aside">
+            Not sure which? Open the Apple menu and choose About This Mac. M1, M2 and later are Apple chips. It needs
+            macOS 14.2 or later.
+          </p>
+          <Steps items={MAC} />
+        </>
+      ) : (
+        <>
+          <div className="files">
+            <a className="btn primary" href={DOWNLOADS.windows}>
+              <Download size={18} aria-hidden /> Download for Windows
+            </a>
+          </div>
+          <p className="aside">
+            For Windows 10 and 11. This is the first Windows version, so tell us if something is off.
+          </p>
+          <Steps items={WINDOWS} />
+        </>
+      )}
+    </Way>
+  );
+}
+
+const ExtensionWay = () => (
+  <Way
+    id="extension"
+    icon={<Puzzle size={24} />}
+    title="Browser extension"
+    tag={<Tag published={PUBLISHED.extension} />}
+    line="For calls inside Chrome or Edge, such as Google Meet. Your answers show on the call’s own tab."
+  >
+    <div className="files">
+      <a className="btn primary" href={DOWNLOADS.extension}>
+        <Download size={18} aria-hidden /> Download the extension
+      </a>
+    </div>
+    <Steps
+      items={[
+        <>Open the downloaded file. You get a folder. Keep it, because the browser reads the extension from there.</>,
+        <>
+          Type <b>chrome://extensions</b> in the address bar and turn on <b>Developer mode</b>.
+        </>,
+        <>
+          Press <b>Load unpacked</b> and choose the folder.
+        </>,
+        <>
+          On your call’s tab, press <b>Alt+X</b> (<b>Option+X</b> on a Mac) and sign in.
+        </>,
+      ]}
+    />
+  </Way>
+);
+
+const PhoneWay = () => (
+  <Way
+    id="phone"
+    icon={<Smartphone size={24} />}
+    title="Phone"
+    line="For practising and reading your cues anywhere. Recall goes on your home screen, with nothing to download."
+  >
+    <Steps
+      items={[
+        <>
+          On an iPhone, open Recall in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.
+        </>,
+        <>
+          On Android, open Recall in Chrome, tap <b>⋮</b>, then <b>Install app</b>.
+        </>,
+      ]}
+    />
+    <GetApp className="btn onphone" phoneOnly>
+      Add Recall to this phone
+    </GetApp>
+  </Way>
+);
+
+/** Every way to have Recall, each said plainly. The admin's switches decide which computer ones are offered. */
+export function GetRecall({ desktop, extension, connect }: { desktop: boolean; extension: boolean; connect: boolean }) {
+  return (
+    <div className="ways">
+      {desktop && <DesktopWay />}
+      {extension && <ExtensionWay />}
+      <PhoneWay />
+      {connect && (
+        <Link className="way is-link" href="/account#apps">
+          <span className="wayface" aria-hidden>
+            <Link2 size={24} />
+          </span>
+          <span>
+            <b>Claude and ChatGPT</b>
+            <span>Nothing to download. Connect them from your account to bring in your career history.</span>
+          </span>
+          <ArrowRight size={20} aria-hidden />
+        </Link>
+      )}
+    </div>
+  );
+}

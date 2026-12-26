@@ -4,7 +4,7 @@ A side panel for Chrome and Edge. It finds the person's stories and shows their 
 lends Recall's page the sound of the call's tab, and shows the answers on a card there. It records nothing and reads no page. Code: `apps/recall-extension`. API: `apps/recall-api/src/extension`. Why it is built this way:
 [decisions.md](decisions.md).
 
-It is **off** until an admin turns on "Browser extension" in Dosinex admin, Recall, Settings.
+It is **off** until an admin turns on "Browser extension" in Dosinex admin, Recall, Plans & features.
 
 ## Try it on your own computer
 

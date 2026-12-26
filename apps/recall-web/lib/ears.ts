@@ -29,7 +29,7 @@ const runtime = () => (globalThis as { chrome?: { runtime?: Runtime } }).chrome?
 /** The extension sleeps when nothing is said for half a minute. */
 const STILL = 20_000;
 const MOST_WAIT = 5000;
-const desktopApp = () => (globalThis as { recallDesktop?: DesktopBridge }).recallDesktop;
+export const desktopApp = () => (globalThis as { recallDesktop?: DesktopBridge }).recallDesktop;
 
 export function useEars(ids: readonly string[], desktop: boolean, onPress: (p: CardPress) => void) {
   /** The site whose tab can be heard. */

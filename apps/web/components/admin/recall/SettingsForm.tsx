@@ -14,10 +14,9 @@ import { AdminDialog } from "@/components/admin/Dialog";
 import { Button } from "@/components/sp/Button";
 
 /** Numbers stay as typed, so a half-typed one is never rewritten under the person's cursor. */
-type Draft = { who: RecallSettings["who"]; text: Record<string, string>; features: RecallSettings["features"] };
+type Draft = { text: Record<string, string>; features: RecallSettings["features"] };
 
 const toDraft = (s: RecallSettings): Draft => ({
-  who: s.who,
   features: { ...s.features },
   text: {
     ...Object.fromEntries(
@@ -40,7 +39,6 @@ const toNumber = (t = "") => {
 const small = (t?: string) => Math.round(toNumber(t) * 100);
 const fromDraft = (saved: RecallSettings, d: Draft) =>
   RecallSettings.safeParse({
-    who: d.who,
     features: d.features,
     passes: saved.passes.map((p, i) => ({
       days: p.days,
@@ -52,15 +50,6 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
     onlineVideos: toNumber(d.text.onlineVideos),
     monthlyCapCents: small(d.text.monthlyCapCents),
   });
-
-const WHO = [
-  ["test", "Private test", "Only the people you let in."],
-  [
-    "anyone",
-    "Anyone with a Dosinex account",
-    "Everyone except the people you removed. It is free for them unless “Selling passes” is on.",
-  ],
-] as const;
 
 export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; version: number }) {
   const [draft, setDraft] = useState(() => toDraft(saved));
@@ -125,27 +114,6 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
           if (changes.length) setOpen(true);
         }}
       >
-        <section className="ad-card">
-          <h2 id="who-h">Who can use Recall</h2>
-          <fieldset className="ad-roles" aria-labelledby="who-h">
-            {WHO.map(([value, label, note]) => (
-              <label key={value} className={draft.who === value ? "is-on" : undefined}>
-                <input
-                  type="radio"
-                  name="who"
-                  value={value}
-                  checked={draft.who === value}
-                  onChange={() => setDraft((d) => ({ ...d, who: value }))}
-                />
-                <span>
-                  <b>{label}</b>
-                  <small>{note}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        </section>
-
         <section className="ad-card">
           <h2>Passes</h2>
           <p className="ad-note">

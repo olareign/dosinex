@@ -37,7 +37,7 @@ export const OPENING_MS = { stay: 2200, still: 700, fade: 300, most: 3200 };
  */
 export const OPENING_SCRIPT = `(function(){try{
 var d=document.documentElement,s=sessionStorage;
-if(!(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)||s.getItem("opened"))return;
+if(!(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true||window.recallDesktop)||s.getItem("opened"))return;
 s.setItem("opened","1");
 var n=performance.getEntriesByType("navigation")[0];if(document.referrer||(n&&n.type!=="navigate"))return;
 var still=matchMedia("(prefers-reduced-motion: reduce)").matches,over=false;
@@ -57,14 +57,19 @@ export const LAST_NO = 2;
 /** An Android browser says it can install only after a tap and about half a minute. Until then a phone shows the steps. */
 export const STEPS_AFTER_MS = 4000;
 
-/** offer: the browser can install at one tap. iphone, android: the steps. menu: a computer, only when asked. */
-export type InviteView = "hidden" | "offer" | "iphone" | "android" | "menu";
+/**
+ * offer: the browser can install at one tap. iphone, android: the steps. menu: a computer, only when asked.
+ * desktop: a computer, where the product has an app to download.
+ */
+export type InviteView = "hidden" | "offer" | "iphone" | "android" | "menu" | "desktop";
 export type InviteFacts = {
   installed: boolean;
   /** An admin has the invitation switched on, and this page is a good place for it. */
   on: boolean;
   hasOffer: boolean;
   device: Device;
+  /** Whether a computer has an app to download. Left out where there is none, and the browser installs instead. */
+  desktop?: boolean;
   /** The app has been opened on this device before. Android's browser shares its memory with the app. */
   had: boolean;
   /** The browser has had its moment to offer the one-tap way. */
@@ -77,7 +82,9 @@ export type InviteFacts = {
 };
 export function inviteView(f: InviteFacts): InviteView {
   if (f.installed) return "hidden";
-  const way = f.hasOffer ? "offer" : f.device === "computer" ? "menu" : f.device;
+  const download = f.device === "computer" && f.desktop !== undefined;
+  if (download && !f.desktop) return "hidden";
+  const way = download ? "desktop" : f.hasOffer ? "offer" : f.device === "computer" ? "menu" : f.device;
   if (f.asked) return way;
   if (!f.on || way === "menu") return "hidden";
   if (way === "android" && (f.had || !f.waited)) return "hidden";
@@ -123,9 +130,10 @@ const TOLD = "app-told";
 
 /**
  * One for each web app, made when its code loads: the browser may offer the install before any card is on screen.
- * `tell` sends the count. Private windows may refuse storage, and then everything lasts for this visit only.
+ * `tell` sends the count. `inApp` knows a downloaded app, which a browser cannot tell apart from itself. Private windows
+ * may refuse storage, and then everything lasts for this visit only.
  */
-export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
+export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>, inApp = () => false) {
   const memory = new Map<string, string>();
   const get = (k: string) => {
     try {
@@ -146,12 +154,15 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
   let asked = false;
   /** Set by a page where an invitation is welcome. Everywhere else it only comes when asked for. */
   let on = false;
+  let desktop: boolean | undefined;
   let done = false;
   let waited = false;
   const listeners = new Set<() => void>();
   const say = () => listeners.forEach((f) => f());
   const standalone = () =>
-    matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    inApp() ||
+    matchMedia("(display-mode: standalone)").matches ||
+    (navigator as { standalone?: boolean }).standalone === true;
   const device = () => deviceOf(navigator.userAgent, navigator.maxTouchPoints);
 
   if (typeof window !== "undefined") {
@@ -178,9 +189,11 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
       listeners.add(f);
       return () => void listeners.delete(f);
     },
-    allow(to: boolean) {
-      if (on === to) return;
+    /** `download`: whether there is an app to download on a computer (see InviteFacts.desktop). */
+    allow(to: boolean, download?: boolean) {
+      if (on === to && desktop === download) return;
       on = to;
+      desktop = download;
       say();
     },
     view(): InviteView {
@@ -190,6 +203,7 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
         on,
         hasOffer: offer !== null,
         device: device(),
+        desktop,
         had: get(TOLD) !== null,
         waited,
         asked,
@@ -200,6 +214,7 @@ export function makeInstall(tell: (report: AppInstalled) => Promise<boolean>) {
     },
     installed: () => done || standalone(),
     asked: () => asked,
+    device,
     ask() {
       asked = true;
       say();

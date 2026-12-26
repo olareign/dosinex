@@ -92,29 +92,21 @@ describe("who may ask", () => {
 });
 
 describe("access", () => {
-  it("takes a person from asking, to let in, to removed, to let back in with everything kept", async () => {
-    const no = await refused("cleo@example.com");
-    expect(no).toMatchObject({ status: 403, body: { code: "NOT_OPEN" } });
-    for (const _ of [1, 2])
-      expect((await h.as(null).post("/v1/auth/ask", { token: no.body.ask })).body).toEqual({ ok: true });
-    expect((await refused("cleo@example.com")).body).toMatchObject({ code: "ASKED" });
-    const cleo = await find("cleo@example.com");
-    expect(cleo).toMatchObject({ status: "waiting", name: "Ada Obi" });
-    expect((await admin.get("/v1/admin/summary")).body.waiting).toMatchObject([{ email: "cleo@example.com" }]);
-
-    await admin.post(`/v1/admin/people/${cleo.id}/access`, { to: "free" });
+  it("lets anyone in, shuts out a person an admin removed, and lets them back with everything kept", async () => {
     const inside = await h.signIn("cleo@example.com");
     await inside.post("/v1/memory/items", { kind: "skill", title: "Figma" });
+    const cleo = await find("cleo@example.com");
+    expect(cleo).toMatchObject({ status: "member", name: "Ada Obi" });
 
     await admin.post(`/v1/admin/people/${cleo.id}/access`, { to: "removed" });
     expect((await inside.get("/v1/me")).status).toBe(401);
-    const shut = await refused("cleo@example.com");
-    expect(shut.status).toBe(403);
-    expect(shut.body.ask).toBeUndefined();
+    expect(await refused("cleo@example.com")).toMatchObject({ status: 403, body: { code: "NOT_OPEN" } });
+    expect(await find("cleo@example.com")).toMatchObject({ status: "removed" });
 
     await admin.post(`/v1/admin/people/${cleo.id}/access`, { to: "free" });
     const back = await h.signIn("cleo@example.com");
     expect((await back.get("/v1/memory/items")).body.total).toBe(1);
+    expect((await admin.post(`/v1/admin/people/${cleo.id}/access`, { to: "dismissed" })).status).toBe(400);
   });
 
   it("invites by email, once however often it is pressed, and says what is wrong with a bad one", async () => {
@@ -123,39 +115,6 @@ describe("access", () => {
     expect(many[0]!.body).toMatchObject({ email: "new@example.com", status: "free", joined: false });
     expect((await h.signIn("new@example.com")).token).toBeTruthy();
     expect((await admin.post("/v1/admin/people", { email: "nope" })).body.fields.email).toMatch(/full email/);
-  });
-
-  it("takes a request off the list, but never someone already let in", async () => {
-    const no = await refused("cleo@example.com");
-    await h.as(null).post("/v1/auth/ask", { token: no.body.ask });
-    const { id } = await find("cleo@example.com");
-    expect((await admin.post(`/v1/admin/people/${id}/access`, { to: "dismissed" })).body).toEqual({ dismissed: true });
-    expect(await find("cleo@example.com")).toBeUndefined();
-    const ada = await find("ada@example.com");
-    expect((await admin.post(`/v1/admin/people/${ada.id}/access`, { to: "dismissed" })).status).toBe(404);
-  });
-
-  it("refuses an old or made-up request for access", async () => {
-    const old = signToken({
-      aud: "recall-ask",
-      sub: "x@example.com",
-      secret: SECRETS.web,
-      now: new Date(Date.now() - 3_600_000),
-    });
-    for (const token of [old, h.handoff("x@example.com"), undefined])
-      expect((await h.as(null).post("/v1/auth/ask", { token })).status).toBe(401);
-    expect(await find("x@example.com")).toBeUndefined();
-  });
-
-  it("opens to everyone and closes again, without letting a removed person in", async () => {
-    const ben = await find("ben@example.com");
-    await admin.post(`/v1/admin/people/${ben.id}/access`, { to: "removed" });
-    await save({ who: "anyone" });
-    const dan = await h.signIn("dan@example.com");
-    expect(await find("dan@example.com")).toMatchObject({ status: "member" });
-    expect((await refused("ben@example.com")).status).toBe(403);
-    await save({ who: "test" });
-    expect((await dan.get("/v1/me")).status).toBe(401);
   });
 
   it("signs a person out everywhere, and they can come back", async () => {
@@ -167,7 +126,6 @@ describe("access", () => {
   });
 
   it("forgets the name of a person who closes their account, and keeps only the invitation", async () => {
-    await save({ who: "anyone" });
     const [ada, dan] = [await h.signIn("ada@example.com"), await h.signIn("dan@example.com")];
     await ada.del("/v1/me");
     await dan.del("/v1/me");
@@ -245,6 +203,8 @@ describe("limits and switches", () => {
     expect((await h.as(null).get("/v1/open")).body).toEqual({
       demo: true,
       connect: false,
+      desktop: false,
+      extension: false,
       passes: SHIPPED.passes,
       selling: false,
       install: true,
@@ -256,6 +216,8 @@ describe("limits and switches", () => {
     expect((await h.as(null).get("/v1/open")).body).toEqual({
       demo: false,
       connect: false,
+      desktop: false,
+      extension: false,
       passes: SHIPPED.passes,
       selling: false,
       install: true,
@@ -277,7 +239,7 @@ describe("limits and switches", () => {
       );
       expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     }
-    for (const bad of [{ monthlyCapCents: 0 }, { nairaPerDollar: 1.5 }, { who: "nobody" }])
+    for (const bad of [{ monthlyCapCents: 0 }, { nairaPerDollar: 1.5 }, { nairaPerDollar: 0 }])
       expect((await save(bad as never)).status).toBe(400);
   });
 });

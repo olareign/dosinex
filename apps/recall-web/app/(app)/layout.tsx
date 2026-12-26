@@ -21,7 +21,7 @@ async function Mine({ children }: { children: React.ReactNode }) {
   return (
     <Shell name={me.name} isDemo={me.isDemo} toCheck={counts.waiting} plan={me.plan}>
       {children}
-      <InviteHere on={me.features.install} />
+      <InviteHere on={me.features.install} desktop={me.features.desktop} />
     </Shell>
   );
 }

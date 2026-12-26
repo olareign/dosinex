@@ -50,11 +50,11 @@ export const RECALL_FEATURE_LABEL: Record<RecallFeature, { label: string; off: s
   online: { label: "Keeping videos online", off: "Online copies stay and can be opened, and no new ones are kept" },
   extension: {
     label: "Browser extension",
-    off: "Nobody can connect it, connected ones show no cues, and it cannot hear a call",
+    off: "It cannot be downloaded or connected, and connected ones show no cues and hear no call",
   },
   desktop: {
     label: "Desktop app",
-    off: "The app still opens Recall, but shows no card and calls are shared as in a browser",
+    off: "It cannot be downloaded. The app still opens Recall, but shows no card",
   },
   connect: { label: "Direct connection to AI apps", off: "People copy the prompt, and connected apps stop working" },
   demo: { label: "Public demo", off: "The demo button is hidden" },
@@ -83,8 +83,6 @@ const pass = (days: 1 | 7 | 30 | 90) =>
   });
 
 export const RecallSettings = z.object({
-  /** test: only the people an admin lets in. anyone: everyone with a Dosinex account, except those removed. */
-  who: z.enum(["test", "anyone"]),
   passes: z.tuple([pass(1), pass(7), pass(30), pass(90)]),
   /** Only for adding up totals in the dashboard. */
   nairaPerDollar: whole(100, 100_000),
@@ -132,7 +130,6 @@ export const RecallSettings = z.object({
 export type RecallSettings = z.infer<typeof RecallSettings>;
 
 export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
-  who: "test",
   passes: [
     { days: 1, usdCents: 400, ngnKobo: 450_000 },
     { days: 7, usdCents: 900, ngnKobo: 1_000_000 },
@@ -169,8 +166,6 @@ const money = (n: number) => (n / 100).toLocaleString("en", { minimumFractionDig
 export function describeRecallChanges(a: RecallSettings, b: RecallSettings): string[] {
   const out: string[] = [];
   const add = (label: string, from: string, to: string) => from !== to && out.push(`${label}: ${from} to ${to}`);
-  const who = { test: "private test", anyone: "anyone with a Dosinex account" };
-  add("Who can use Recall", who[a.who], who[b.who]);
   b.passes.forEach((p, i) => {
     const was = a.passes[i]!;
     const name = `${p.days}-day pass`;
@@ -188,7 +183,7 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
 export const SaveSettingsInput = z.object({ settings: RecallSettings, version: z.number().int().min(0) });
 export type SavedSettings = { settings: RecallSettings; version: number };
 
-export const PERSON_STATUS = ["waiting", "free", "member", "removed"] as const;
+export const PERSON_STATUS = ["free", "member", "removed"] as const;
 export type PersonStatus = (typeof PERSON_STATUS)[number];
 export const PeopleQuery = z.object({
   search: z.string().trim().max(100).default("").catch(""),
@@ -205,8 +200,8 @@ export const InviteInput = z.object({
     .max(254, "That email is too long.")
     .pipe(z.email("Enter a full email address, such as you@company.com.")),
 });
-/** free: let them in. removed: shut them out and keep what they saved. dismissed: take a request off the list. */
-export const AccessInput = z.object({ to: z.enum(["free", "removed", "dismissed"]) });
+/** free: everything without a pass. removed: shut out, with what they saved kept. */
+export const AccessInput = z.object({ to: z.enum(["free", "removed"]) });
 export type AccessTo = z.infer<typeof AccessInput>["to"];
 
 export type RecallPerson = {
@@ -214,7 +209,6 @@ export type RecallPerson = {
   email: string;
   name: string;
   status: PersonStatus;
-  askedAt: string | null;
   lastSeenAt: string | null;
   practicesThisWeek: number;
 };
@@ -266,7 +260,6 @@ export type RecallSummary = {
   cost: { byDay: number[]; before: number; byTask: Record<AiTask, number> };
   month: { cost: number; cap: number };
   highestCost: { id: string; name: string; email: string; practicesThisWeek: number; cost: number }[];
-  waiting: { id: string; name: string; email: string; askedAt: string }[];
   sortingFailed: { id: string; name: string; email: string }[];
   claude: { state: "on" | "off" | "limit" | "no_key"; lastAt: string | null };
   cvs: { on: boolean; lastAt: string | null };
@@ -278,7 +271,7 @@ export type RecallSummary = {
   installs?: InstallCount;
 };
 /** The numbers in the dashboard's menu. */
-export type RecallCounts = { waiting: number; failedEmails: number };
+export type RecallCounts = { failedEmails: number };
 
 // ── Passes sold ─────────────────────────────────────────────────────────────
 /** Money is in kobo. Days are UTC, oldest first, and the last one is `today`. */

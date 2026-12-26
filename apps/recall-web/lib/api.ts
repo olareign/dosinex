@@ -7,8 +7,6 @@ import { env } from "./env";
 
 export const SESSION = "recall_session";
 export const STATE = "recall_state";
-/** Lets someone who was turned away ask for access, for a few minutes. */
-export const ASK = "recall_ask";
 /** The page to open after signing in, when it is not Home. */
 export const BACK = "recall_back";
 /** Which AI app was asking to connect, while its person signs in. Only the id of the request, never an address. */

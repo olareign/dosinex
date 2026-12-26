@@ -50,7 +50,7 @@ export function Door({ title, lead, children }: { title: string; lead: ReactNode
             </>
           )}
         </div>
-        <p className="mut small">Private test. What you add is private to you, and you can delete it any time.</p>
+        <p className="mut small">What you add is private to you, and you can delete it any time.</p>
       </div>
       <div className="pic">
         <Image

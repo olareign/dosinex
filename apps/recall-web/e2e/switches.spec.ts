@@ -65,7 +65,6 @@ test("someone without a pass is told so, buys one, and sees their live time", as
   const sell = async (on: boolean) => {
     const now = await (await request.get(settings, { headers: headers() })).json();
     now.settings.features.passes = on;
-    now.settings.who = on ? "anyone" : "test";
     expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
   };
   await sell(true);
@@ -147,4 +146,47 @@ test("with screenshots off, the call has no button for them", async ({ page, req
   } finally {
     await set(true);
   }
+});
+
+test("a computer is invited to the desktop app, and finds every download with its steps", async ({ page, request }) => {
+  const offered = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.desktop = on;
+    now.settings.features.extension = on;
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  await offered(true);
+  const invite = page.getByRole("complementary", { name: "Recall for your computer" });
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await invite.getByRole("link", { name: "See the app" }).click();
+  await expect(page.getByRole("heading", { name: "Get the apps" })).toBeVisible();
+  await expect(invite).toBeHidden();
+  const desktop = page.getByRole("region", { name: /Desktop app/ });
+  await expect(desktop).toContainText("Not published yet");
+  await desktop.getByRole("button", { name: "Mac", exact: true }).click();
+  await expect(desktop.getByRole("link", { name: "Mac with Apple chip" })).toHaveAttribute("href", /Mac-Apple\.zip$/);
+  await expect(desktop.getByRole("link", { name: "Mac with Intel chip" })).toHaveAttribute("href", /Mac-Intel\.zip$/);
+  await expect(desktop).toContainText("Open Anyway");
+  await desktop.getByRole("button", { name: "Windows" }).click();
+  await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Windows\.zip$/);
+  await expect(desktop).toContainText("Run anyway");
+  const extension = page.getByRole("region", { name: /Browser extension/ });
+  await expect(extension.getByRole("link", { name: "Download the extension" })).toHaveAttribute(
+    "href",
+    /Extension\.zip$/,
+  );
+  await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
+  await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Get the app" }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g-${width}.png`, fullPage: true });
+  }
+  await offered(false);
+  await page.reload();
+  await expect(desktop).toHaveCount(0);
 });

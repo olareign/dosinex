@@ -43,6 +43,15 @@ describe("the invitation to get the app", () => {
   it("leaves a computer that cannot install alone", () => {
     expect(inviteView({ ...ready, hasOffer: false })).toBe("hidden");
   });
+  it("offers a computer the app to download, where there is one, and never the browser's own way beside it", () => {
+    expect(inviteView({ ...ready, desktop: true })).toBe("desktop");
+    expect(inviteView({ ...ready, desktop: true, hasOffer: false })).toBe("desktop");
+    expect(inviteView({ ...ready, desktop: true, noes: 2 })).toBe("hidden");
+    expect(inviteView({ ...ready, desktop: false })).toBe("hidden");
+    expect(inviteView({ ...ready, desktop: true, installed: true })).toBe("hidden");
+    // A phone is not a computer: it keeps its home screen way.
+    expect(inviteView({ ...ready, desktop: true, device: "android" })).toBe("offer");
+  });
   it("keeps quiet for 14 days after one no, and for good after two", () => {
     const no = { ...ready, noes: 1, lastNoAt: NOW - QUIET_DAYS * DAY };
     expect(inviteView({ ...no, lastNoAt: no.lastNoAt + 1 })).toBe("hidden");

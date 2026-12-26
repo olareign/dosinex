@@ -65,7 +65,6 @@ export async function recallAccessAction(id: unknown, to: unknown): Promise<Admi
     return {
       free: { message: `${who} has access.`, detail: "Gave access to Recall", target: before.email },
       removed: { message: "Access removed.", detail: "Removed access to Recall", target: before.email },
-      dismissed: { message: "Taken off the list.", detail: "Turned down a request for Recall", target: before.email },
     }[input.data.to];
   });
 }
