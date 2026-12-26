@@ -4,11 +4,12 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
  * Short-lived signed tokens between Recall and Dosinex (HMAC-SHA256, one shared secret that only these two servers hold).
  *   recall-handoff: Dosinex → Recall, "this person is signed in"; spent once.
  *   dosinex-recall: Recall → Dosinex, "I am asking on behalf of this person".
+ *   recall-forgot: Recall → Dosinex, "email this person a link to choose a new password"; good for nothing else.
  *   dosinex-admin: Dosinex → Recall's admin endpoints, "this admin is asking"; Dosinex has already checked their role.
  *   recall-connect: Recall → itself, "this person has just allowed this AI app", carried by their own browser.
  * apps/web and apps/api hold the Dosinex side of the same format in packages/shared/src/recall-token.ts.
  */
-export type TokenAudience = "recall-handoff" | "dosinex-recall" | "dosinex-admin" | "recall-connect";
+export type TokenAudience = "recall-handoff" | "dosinex-recall" | "recall-forgot" | "dosinex-admin" | "recall-connect";
 export type TokenClaims = {
   aud: TokenAudience;
   sub: string;

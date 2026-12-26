@@ -5,6 +5,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
  * Same format as packages/recall/src/tokens.ts; RECALL_SHARED_SECRET is known only to the two products' servers.
  *   recall-handoff: Dosinex → Recall, "this person is signed in here"; Recall accepts each one once.
  *   dosinex-recall: Recall → Dosinex, "I am asking for this person's own CVs".
+ *   recall-forgot: Recall → Dosinex, "email this person a link to choose a new password"; good for nothing else.
  */
 export type RecallClaims = { aud: string; sub: string; jti: string; iat: number; exp: number };
 
@@ -33,11 +34,12 @@ export function signRecallHandoff(input: {
   return `${body}.${mac(body, input.secret)}`;
 }
 
-/** Whose CVs Recall is asking for, or null when the token is not genuine, not for this, or too old. Never throws. */
+/** Who Recall is asking about, or null when the token is not genuine, not for this, or too old. Never throws. */
 export function verifyRecallRequest(
   token: unknown,
   secret: string | undefined,
   now = new Date(),
+  aud: "dosinex-recall" | "recall-forgot" = "dosinex-recall",
 ): { email: string } | null {
   if (typeof token !== "string" || token.length > 4096 || !secret || secret.length < 32) return null;
   const [body, sig, extra] = token.split(".");
@@ -48,7 +50,7 @@ export function verifyRecallRequest(
   try {
     const c = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Partial<RecallClaims>;
     const t = Math.floor(now.getTime() / 1000);
-    if (c.aud !== "dosinex-recall" || !c.sub || typeof c.exp !== "number" || typeof c.iat !== "number") return null;
+    if (c.aud !== aud || !c.sub || typeof c.exp !== "number" || typeof c.iat !== "number") return null;
     return c.exp < t || c.iat > t + 30 ? null : { email: c.sub };
   } catch {
     return null;

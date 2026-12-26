@@ -16,20 +16,24 @@ export function passwordResetEmail({
   url,
   email,
   expiresInMinutes,
+  recall,
 }: {
   url: string;
   email: string;
   expiresInMinutes: number;
+  /** For someone who asked on Recall. `frame` is the site the email's own pictures and links come from. */
+  recall?: { frame: string };
 }): EmailContent {
   const expiry = minutesLabel(expiresInMinutes);
-  const subject = "Reset your Dosinex password";
+  const subject = recall ? "Choose a new password for Dosinex Recall" : "Reset your Dosinex password";
+  const same = "It is the same password for Recall and Dosinex.";
   const html = layout({
-    origin: new URL(url).origin,
+    origin: recall?.frame ?? new URL(url).origin,
     preheader: `Choose a new password. The link expires in ${expiry}.`,
     body: [
       h1("Reset your password"),
       p(
-        `Someone asked to reset the password for <strong>${escapeHtml(email)}</strong>. Use the button below to choose a new one. The link works once and expires in ${expiry}.`,
+        `Someone asked to reset the password for <strong>${escapeHtml(email)}</strong>. Use the button below to choose a new one. The link works once and expires in ${expiry}.${recall ? ` ${same}` : ""}`,
       ),
       `<div style="margin:24px 0;">${button(url, "Choose a new password")}</div>`,
       p(
@@ -40,10 +44,11 @@ export function passwordResetEmail({
     footer: `Didn't ask for this? Ignore this email. Your password stays the same until the link is used.`,
   });
   const text = [
-    "Reset your Dosinex password",
+    subject,
     "",
     `Someone asked to reset the password for ${email}. Use this link to choose a new one. It works once and expires in ${expiry}:`,
     url,
+    ...(recall ? ["", same] : []),
     "",
     "Didn't ask for this? Ignore this email. Your password stays the same until the link is used.",
   ].join("\n");

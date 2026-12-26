@@ -6,11 +6,6 @@ import { env } from "./env";
 /* The one way this app reaches Recall's API. Server to server: the browser never holds the session token. */
 
 export const SESSION = "recall_session";
-export const STATE = "recall_state";
-/** The page to open after signing in, when it is not Home. */
-export const BACK = "recall_back";
-/** Which AI app was asking to connect, while its person signs in. Only the id of the request, never an address. */
-export const CONNECT = "recall_connect";
 export const cookieOptions = (maxAge: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,

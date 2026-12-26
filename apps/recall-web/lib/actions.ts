@@ -24,13 +24,14 @@ import type {
   SettleState,
   ShareResult,
 } from "@dosinex/recall";
-import { ConnectAskId, FILE_MAX_BYTES } from "@dosinex/recall";
+import { ConnectAskId, FILE_MAX_BYTES, NewPassword } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, ApiError, BACK, CONNECT, cookieOptions, SESSION, STATE } from "./api";
+import { api, ApiError, cookieOptions, SESSION } from "./api";
 import { env } from "./env";
 import { backToConnect } from "./extension";
+import { inDesktopApp } from "./in-app";
 import type { Result } from "./result";
 
 /* Each action calls one API endpoint, which checks who is asking and everything they sent. */
@@ -53,29 +54,16 @@ const id = (v: string) => encodeURIComponent(v);
 
 // ── Signing in and out ──────────────────────────────────────────────────────
 
-/** Sends the person to Dosinex to prove who they are. The random state comes back with them and must match. */
-export async function continueWithDosinex(back?: unknown): Promise<void> {
-  await toDosinex({ back: backToConnect(back) ?? undefined });
-}
-/** The same, then back to the AI app that is waiting for an answer. */
-export async function signInToConnect(ask: string): Promise<void> {
-  await toDosinex({ connect: ConnectAskId.safeParse(ask).data });
-}
-/** Each sign-in remembers one place to return to, and forgets any left over from an earlier one. */
-async function toDosinex({ back, connect }: { back?: string; connect?: string }): Promise<never> {
-  const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-  const jar = await cookies();
-  jar.set(STATE, state, cookieOptions(600));
-  if (back) jar.set(BACK, back, cookieOptions(600));
-  else jar.delete(BACK);
-  if (connect) jar.set(CONNECT, connect, cookieOptions(600));
-  else jar.delete(CONNECT);
-  redirect(new URL(`/api/recall/open?state=${state}`, env().DOSINEX_URL).toString());
+/** Where to go after the door: back to an app or extension that was asking, or Home. Never an address someone made up. */
+type After = { back?: string; ask?: string };
+function placeAfter({ back, ask }: After = {}): string {
+  const id = ConnectAskId.safeParse(ask).data;
+  return id ? `/connect?ask=${id}` : (backToConnect(back) ?? "/home");
 }
 /** Both doors end the same way: a session, or the page that says why not. */
-async function enter(path: string, body: unknown): Promise<Result> {
+async function enter(path: string, body: unknown, after?: After): Promise<Result> {
   const jar = await cookies();
-  let to = "/home";
+  let to = placeAfter(after);
   try {
     const s = await post<SessionStart>(path, body);
     const seconds = Math.floor((Date.parse(s.expiresAt) - Date.now()) / 1000);
@@ -88,16 +76,50 @@ async function enter(path: string, body: unknown): Promise<Result> {
   redirect(to);
 }
 /** With a Dosinex email and password typed here. Dosinex checks it; nothing of it is kept or logged on the way. */
-export async function signInHere(input: { email: string; password: string }): Promise<Result> {
-  return enter("/v1/auth/sign-in", input);
+export async function signInHere(input: { email: string; password: string }, after?: After): Promise<Result> {
+  return enter("/v1/auth/sign-in", input, after);
 }
-export async function createAccount(input: {
-  name: string;
-  email: string;
-  password: string;
-  agree: boolean;
-}): Promise<Result> {
-  return enter("/v1/auth/sign-up", input);
+export async function createAccount(
+  input: { name: string; email: string; password: string; agree: boolean },
+  after?: After,
+): Promise<Result> {
+  return enter("/v1/auth/sign-up", input, after);
+}
+const DOSINEX_AWAY = {
+  ok: false,
+  code: "DOSINEX_AWAY",
+  message: "That did not go through just now. Try again in a minute.",
+} as const;
+/** Dosinex keeps the passwords and sends the email. The person never leaves Recall for it. */
+const askDosinex = (path: string, init: RequestInit) =>
+  fetch(new URL(path, env().DOSINEX_URL), {
+    method: "POST",
+    ...init,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+/** The answer is the same whether or not that email has an account. */
+export async function forgotPassword(input: { email: string }): Promise<Result> {
+  const r = await run(() => post<{ note: string }>("/v1/auth/forgot", input), false);
+  if (!r.ok) return r;
+  const res = await askDosinex("/api/recall/forgot", { headers: { Authorization: `Bearer ${r.data.note}` } });
+  if (res?.ok) return { ok: true, data: undefined };
+  console.error("[auth] the password email was not asked for:", res?.status ?? "no answer");
+  return DOSINEX_AWAY;
+}
+export async function chooseNewPassword(token: string, input: { password: string }): Promise<Result> {
+  const checked = NewPassword.safeParse(input);
+  if (!checked.success) return { ok: false, code: "CHECK", message: checked.error.issues[0]!.message };
+  const res = await askDosinex("/api/recall/new-password", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: String(token), password: checked.data.password }),
+  });
+  if (res?.status === 410 || res?.status === 400)
+    return { ok: false, code: "OLD_LINK", message: "This link was already used or is too old. Ask for a new one." };
+  if (res?.ok) redirect("/sign-in?changed=1");
+  console.error("[auth] the new password was not saved:", res?.status ?? "no answer");
+  return DOSINEX_AWAY;
 }
 export async function openDemo(): Promise<Result> {
   const r = await run(() => post<SessionStart>("/v1/auth/demo"), false);
@@ -113,7 +135,7 @@ export async function signOut(): Promise<void> {
   // The cookie goes even if the API is away; the session itself then ends by itself.
   await api("/v1/auth/session", { method: "DELETE" }).catch(() => undefined);
   (await cookies()).delete(SESSION);
-  redirect("/");
+  redirect(inDesktopApp(await headers()) ? "/sign-in" : "/");
 }
 export async function deleteAccount(): Promise<Result> {
   const r = await run(() => api<undefined>("/v1/me", { method: "DELETE" }), false);

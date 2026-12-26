@@ -2293,6 +2293,11 @@ select.input {
 .looks button {
   text-decoration: underline;
 }
+/* In line with the text and fields around it. */
+.linkish.flush {
+  padding: 0;
+  white-space: nowrap;
+}
 .readycard {
   display: grid;
   justify-items: center;

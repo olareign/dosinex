@@ -1,10 +1,11 @@
-import { ArrowRight, Check, Info, X } from "lucide-react";
+import { Check, Info, X } from "lucide-react";
 import type { Metadata } from "next";
 import { ExtensionAsk } from "@dosinex/recall/extension";
+import { SignInForm } from "@/components/door-forms";
 import { ApproveExtension } from "@/components/extension";
 import { Logo } from "@/components/shell";
 import { ThemeButton } from "@/components/ui";
-import { continueWithDosinex } from "@/lib/actions";
+import { env } from "@/lib/env";
 import { backToConnect, CONNECT } from "@/lib/extension";
 import { currentPerson } from "@/lib/session";
 
@@ -37,11 +38,7 @@ export default async function ConnectExtension({
         ) : !me ? (
           <>
             <p className="mut">Sign in to Recall first. Then you choose whether the extension may read your cues.</p>
-            <form action={continueWithDosinex.bind(null, back)}>
-              <button className="btn primary" type="submit" style={{ width: "100%", minHeight: 52 }}>
-                Continue with Dosinex <ArrowRight size={18} aria-hidden />
-              </button>
-            </form>
+            <SignInForm dosinex={env().DOSINEX_URL.replace(/\/$/, "")} back={back} />
           </>
         ) : !me.features.extension ? (
           <p className="note warnn" role="status">

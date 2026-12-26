@@ -49,10 +49,10 @@ function Way({
 
 const MAC: ReactNode[] = [
   <>
-    Open the downloaded file, then drag <b>Dosinex Recall</b> into <b>Applications</b>.
+    Open the downloaded file and drag <b>Dosinex Recall</b> onto <b>Applications</b>.
   </>,
   <>
-    Open it. Your Mac says it could not check the app. Press <b>Done</b>.
+    Open it from Applications. Your Mac says it could not check the app. Press <b>Done</b>.
   </>,
   <>
     Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down and press <b>Open Anyway</b>.
@@ -65,16 +65,14 @@ const MAC: ReactNode[] = [
 ];
 const WINDOWS: ReactNode[] = [
   <>
-    Right-click the downloaded file and choose <b>Extract All</b>.
-  </>,
-  <>
-    Open the new folder and double-click <b>Dosinex Recall</b>.
+    Open the downloaded file. If your browser asks about it first, choose <b>Keep</b>.
   </>,
   <>
     Windows says it protected your PC. Press <b>More info</b>, then <b>Run anyway</b>.
   </>,
   <>
-    Sign in and start a call. If Windows asks for the <b>microphone</b>, choose <b>Yes</b>.
+    Recall installs itself and opens. Sign in and start a call. If Windows asks for the <b>microphone</b>, choose{" "}
+    <b>Yes</b>.
   </>,
 ];
 const Steps = ({ items }: { items: ReactNode[] }) => (

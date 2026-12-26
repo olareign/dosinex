@@ -109,7 +109,7 @@ opening Recall to many people.
 
 1. `/health` on the API answers `{"ok":true}`.
 2. **Try the demo** opens a filled-in account, on a computer and a phone.
-3. **Continue with Dosinex** signs in anyone with a Dosinex account.
+3. Sign in with a Dosinex email and password. **Forgot your password?** emails a link that opens Recall's own page.
 4. Share a CV, answer one question out loud, and save it as cues.
 
 ## What is verified

@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const WEB = "http://localhost:3110";
 const API = "http://localhost:3117";
-const DOSINEX = "http://localhost:3118";
 const shared = "x".repeat(40);
 
 /** Straight to the test API, as its web server would. */
@@ -40,6 +39,13 @@ export async function turnExtension(on: boolean) {
   now.settings.features.extension = on;
   await api("PUT", "/v1/admin/settings", admin(), now);
 }
+let lately = "";
+/** Signs in on a Recall page, as the last `person`. The password is the one in recall-web's e2e/door.ts. */
+export async function signIn(page: Page) {
+  await page.getByLabel("Email").fill(lately);
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
 /** Signs someone in behind the scenes, and saves stories with cues for them. */
 export async function person(email: string, stories: { title: string; body: string }[] = []) {
   const state = "s".repeat(32);
@@ -51,7 +57,7 @@ export async function person(email: string, stories: { title: string; body: stri
     const item = await api<{ id: string }>("POST", "/v1/memory/items", token, { kind: "story", ...s });
     await api("POST", "/v1/cues", token, { itemId: item.id });
   }
-  await fetch(`${DOSINEX}/as?email=${email}`);
+  lately = email;
   return {
     token,
     async disconnectAll() {

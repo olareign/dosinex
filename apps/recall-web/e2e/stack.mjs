@@ -47,19 +47,39 @@ SILENCE.writeUInt16LE(16, 34);
 SILENCE.write("data", 36);
 SILENCE.writeUInt32LE(1600, 40);
 
-// Dosinex: signs in whoever the test says (/as, or a "visitor" cookie when tests run side by side), then answers Recall's questions about their CVs.
-let visitor = "ada@example.com";
+// Dosinex: checks passwords, emails links to choose a new one, and answers Recall's questions about people's CVs.
 const paid = new Map();
 // Private storage: keeps files in memory, and takes only what the signed address was made for.
 const files = new Map();
-const passwords = new Map([["gina@example.com", "correct horse"]]);
-createServer((req, res) => {
+// People who made an account in a test. Everyone else is Ada, with the password in door.ts.
+const passwords = new Map();
+// The link in the last email to each person, as they would find it in their inbox.
+const links = new Map();
+const read = (req) =>
+  new Promise((done) => {
+    let sent = "";
+    req.on("data", (d) => (sent += d));
+    req.on("end", () => done(JSON.parse(sent || "{}")));
+  });
+const asker = (req) => JSON.parse(Buffer.from(req.headers.authorization.slice(7).split(".")[0], "base64url"));
+createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
   const json = (status, body) =>
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-  if (url.pathname === "/as") {
-    visitor = url.searchParams.get("email");
-    return json(200, {});
+  if (url.pathname === "/inbox") return json(200, { link: links.get(url.searchParams.get("email")) ?? null });
+  if (url.pathname === "/api/recall/forgot") {
+    const { aud, sub } = asker(req);
+    if (aud !== "recall-forgot") return json(401, {});
+    // Nobody there: no email, and the same answer.
+    if (!sub.startsWith("nobody")) links.set(sub, `http://localhost:${WEB}/new-password?token=for-${sub}`);
+    return res.writeHead(202).end();
+  }
+  if (url.pathname === "/api/recall/new-password") {
+    const { token, password } = await read(req);
+    const email = String(token).replace(/^for-/, "");
+    if (!links.delete(email)) return res.writeHead(410).end();
+    passwords.set(email, password);
+    return res.writeHead(204).end();
   }
   if (url.pathname.startsWith("/bucket/")) {
     res.setHeader("Access-Control-Allow-Origin", `http://localhost:${WEB}`);
@@ -89,31 +109,22 @@ createServer((req, res) => {
     });
     return res.end(req.method === "HEAD" ? undefined : file.data);
   }
-  if (url.pathname === "/api/recall/open") {
-    const token = signToken({
-      aud: "recall-handoff",
-      sub: /(?:^|; )visitor=([^;]+)/.exec(req.headers.cookie ?? "")?.[1] ?? visitor,
-      name: "Ada Obi",
-      state: url.searchParams.get("state") ?? "",
-      secret: shared,
-    });
-    return res.writeHead(302, { Location: `http://localhost:${WEB}/auth/callback?token=${token}` }).end();
-  }
   // ElevenLabs: a pass for the listener, and a short silent sound for a question.
   if (url.pathname === "/v1/single-use-token/realtime_scribe") return json(200, { token: "sutkn_test" });
   if (url.pathname.startsWith("/v1/text-to-speech/"))
     return res.writeHead(200, { "Content-Type": "audio/wav" }).end(SILENCE);
   const account = /^\/v1\/recall\/accounts\/(sign-in|sign-up)$/.exec(url.pathname)?.[1];
   if (account) {
-    const email = JSON.parse(Buffer.from(req.headers.authorization.slice(7).split(".")[0], "base64url")).sub;
-    let sent = "";
-    req.on("data", (d) => (sent += d));
-    return req.on("end", () => {
-      const { name = "", password, state } = JSON.parse(sent);
-      if (account === "sign-up" && passwords.has(email)) return json(409, {});
-      if (account === "sign-up") passwords.set(email, password);
-      const right = passwords.get(email) === password;
-      json(200, { pass: right ? signToken({ aud: "recall-handoff", sub: email, name, state, secret: shared }) : null });
+    const email = asker(req).sub;
+    const { name = "", password, state } = await read(req);
+    if (account === "sign-up") {
+      if (passwords.has(email) || email === "gina@example.com") return json(409, {});
+      passwords.set(email, password);
+    }
+    const right = password === (passwords.get(email) ?? "correct horse");
+    const who = passwords.has(email) ? name : "Ada Obi";
+    return json(200, {
+      pass: right ? signToken({ aud: "recall-handoff", sub: email, name: who, state, secret: shared }) : null,
     });
   }
   // Dosinex writes and sends the emails. Here it only says it did.

@@ -1,5 +1,6 @@
 import { signToken } from "@dosinex/recall/tokens";
 import { type APIRequestContext, expect } from "@playwright/test";
+import { signIn } from "./door";
 import { test } from "./quiet";
 
 // Changes settings everyone shares, so it runs by itself, last (see playwright.config.ts).
@@ -29,10 +30,9 @@ test.afterEach(async ({ request }) => {
 });
 
 test("switching things off is said in words, and answers can still be typed", async ({ page, request }) => {
-  await request.get("http://localhost:3118/as?email=cara@example.com");
   await page.goto("/sign-in");
   await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "cara@example.com");
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
 
   await speaking(request, false);
@@ -57,7 +57,7 @@ test("switching things off is said in words, and answers can still be typed", as
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Be ready for every interview question" })).toBeVisible();
   await page.goto("/sign-in");
-  await expect(page.getByRole("button", { name: "Continue with Dosinex" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try the demo" })).toBeHidden();
 });
 
@@ -73,9 +73,8 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await page.route("https://checkout.paystack.test/**", (r) =>
       r.fulfill({ status: 302, headers: { Location: new URL(r.request().url()).searchParams.get("back")! } }),
     );
-    await request.get("http://localhost:3118/as?email=member@example.com");
     await page.goto("/sign-in");
-    await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+    await signIn(page, "member@example.com");
     await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
     await page.goto("/live");
     await page.getByLabel("Job title").fill("Product designer");
@@ -106,9 +105,8 @@ test("with video backgrounds off, people record with their own room and are offe
     expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
   };
   // A real account: the demo always shows everything.
-  await request.get("http://localhost:3118/as?email=cara@example.com");
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "cara@example.com");
   await expect(page).toHaveURL(/\/home/);
   // As if one had been chosen on this device before.
   await page.evaluate(() => localStorage.setItem("recall-backdrop", "navy"));
@@ -132,9 +130,8 @@ test("with screenshots off, the call has no button for them", async ({ page, req
     now.settings.features.screenshots = on;
     expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
   };
-  await request.get("http://localhost:3118/as?email=cara@example.com");
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "cara@example.com");
   await expect(page).toHaveURL(/\/home/);
   await set(false);
   try {
@@ -167,11 +164,11 @@ test("a computer is invited to the desktop app, and finds every download with it
   const desktop = page.getByRole("region", { name: /Desktop app/ });
   await expect(desktop).toContainText("Not published yet");
   await desktop.getByRole("button", { name: "Mac", exact: true }).click();
-  await expect(desktop.getByRole("link", { name: "Mac with Apple chip" })).toHaveAttribute("href", /Mac-Apple\.zip$/);
-  await expect(desktop.getByRole("link", { name: "Mac with Intel chip" })).toHaveAttribute("href", /Mac-Intel\.zip$/);
+  await expect(desktop.getByRole("link", { name: "Mac with Apple chip" })).toHaveAttribute("href", /Mac-Apple\.dmg$/);
+  await expect(desktop.getByRole("link", { name: "Mac with Intel chip" })).toHaveAttribute("href", /Mac-Intel\.dmg$/);
   await expect(desktop).toContainText("Open Anyway");
   await desktop.getByRole("button", { name: "Windows" }).click();
-  await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Windows\.zip$/);
+  await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Setup\.exe$/);
   await expect(desktop).toContainText("Run anyway");
   const extension = page.getByRole("region", { name: /Browser extension/ });
   await expect(extension.getByRole("link", { name: "Download the extension" })).toHaveAttribute(

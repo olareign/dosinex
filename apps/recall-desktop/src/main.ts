@@ -245,7 +245,7 @@ function openHome(): void {
       e.preventDefault();
       return void win.loadURL(`${__RECALL_URL__}/home`);
     }
-    const to = whereTo(url, __RECALL_URL__, __DOSINEX_URL__);
+    const to = whereTo(url, __RECALL_URL__);
     if (to === "here") return;
     e.preventDefault();
     if (to === "browser") void shell.openExternal(url);
@@ -253,7 +253,7 @@ function openHome(): void {
   web.on("will-navigate", (e) => stay(e, e.url));
   web.on("will-redirect", (e) => stay(e, e.url));
   web.setWindowOpenHandler(({ url }) => {
-    const to = whereTo(url, __RECALL_URL__, __DOSINEX_URL__);
+    const to = whereTo(url, __RECALL_URL__);
     if (to !== "nowhere") void shell.openExternal(url);
     return { action: "deny" };
   });
@@ -283,7 +283,7 @@ function openHome(): void {
     home = null;
     show(null);
   });
-  // The website sends new visitors to its own front page.
+  // Someone who is not signed in yet gets the sign-in page from there.
   void win.loadURL(`${__RECALL_URL__}/home`);
 }
 

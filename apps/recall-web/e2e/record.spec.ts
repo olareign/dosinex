@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
+import { enter } from "./door";
 import { test } from "./quiet";
 
 // The browser's own test camera and microphone stand in for a person.
@@ -307,15 +308,13 @@ test("a copy is kept online only when asked, opens on another device, and goes w
   page,
   browser,
 }) => {
-  const signIn = async (p: Page) => {
-    await p.context().addCookies([{ name: "visitor", value: "hana@example.com", url: "http://localhost:3118" }]);
-    await p.goto("/sign-in");
-    await p.getByRole("button", { name: /Dosinex/ }).click();
+  const open = async (p: Page) => {
+    await enter(p, "hana@example.com");
     await p.waitForURL(/\/home/);
     await p.goto("/record");
     await expect(p.locator('main [aria-busy="false"]')).toBeVisible();
   };
-  await signIn(page);
+  await open(page);
   await write(page);
   await page.getByRole("button", { name: "Open the camera" }).click();
   const booth = page.getByRole("dialog", { name: "Recording" });
@@ -338,7 +337,7 @@ test("a copy is kept online only when asked, opens on another device, and goes w
   await fits(page);
 
   const other = await browser.newPage();
-  await signIn(other);
+  await open(other);
   const there = other.getByRole("region", { name: "Kept online" });
   await there.getByRole("button", { name: "Watch" }).click();
   await expect

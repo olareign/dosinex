@@ -8,15 +8,15 @@ export const CARD_WIDTH = 404;
 const MOST = 484;
 const LEAST = 60;
 
-/** Recall and its sign-in stay in the app. Everything else opens in the person's own browser, or not at all. */
-export function whereTo(address: string, recall: string, dosinex: string): "here" | "browser" | "nowhere" {
+/** Recall stays in the app. Everything else, Dosinex too, opens in the person's own browser, or not at all. */
+export function whereTo(address: string, recall: string): "here" | "browser" | "nowhere" {
   let url: URL;
   try {
     url = new URL(address);
   } catch {
     return "nowhere";
   }
-  if (url.origin === recall || url.origin === dosinex) return "here";
+  if (url.origin === recall) return "here";
   return url.protocol === "https:" ? "browser" : "nowhere";
 }
 

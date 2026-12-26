@@ -5,12 +5,12 @@ const area = { x: 0, y: 25, width: 1440, height: 875 };
 const box = { x: 1000, y: 500, width: CARD_WIDTH, height: 200 };
 
 describe("where an address opens", () => {
-  const go = (a: string) => whereTo(a, "https://recall.dosinex.com", "https://dosinex.com");
-  it("keeps Recall and its sign-in in the app", () => {
+  const go = (a: string) => whereTo(a, "https://recall.dosinex.com");
+  it("keeps Recall in the app", () => {
     expect(go("https://recall.dosinex.com/live")).toBe("here");
-    expect(go("https://dosinex.com/recall/sign-in")).toBe("here");
   });
-  it("sends other sites to the browser, look-alikes too", () => {
+  it("sends other sites to the browser, Dosinex and look-alikes too", () => {
+    expect(go("https://dosinex.com/login")).toBe("browser");
     expect(go("https://recall.dosinex.com.evil.example/")).toBe("browser");
     expect(go("https://someone.dosinex.com/")).toBe("browser");
     expect(go("https://recall.dosinex.com@evil.example/")).toBe("browser");

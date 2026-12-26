@@ -196,10 +196,10 @@ test("signed-out people meet the front door, and unknown pages say so", async ({
   await demo(page);
   await page.goto("/practice/00000000-0000-4000-8000-000000000000");
   await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
-  // A hand-over nobody asked for is refused.
+  // Nobody can be handed a session through an address.
   await page.context().clearCookies();
   await page.goto("/auth/callback?token=made-up");
-  await expect(page.getByText("already used or too old")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
 });
 
 test("the demo button is the same button before and after the page has finished loading", async ({ page }) => {

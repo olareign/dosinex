@@ -1,5 +1,5 @@
 import type { BrowserContext, Page, WebSocketRoute } from "@playwright/test";
-import { expect, person, test, turnExtension, WEB } from "./browser";
+import { expect, person, signIn, test, turnExtension, WEB } from "./browser";
 
 /*
  * A live call with the extension: the real tab sound reaches Recall's page without the browser asking what to share,
@@ -30,7 +30,7 @@ async function openCall(context: BrowserContext): Promise<Page> {
   await context.grantPermissions(["microphone"], { origin: WEB });
   const recall = await context.newPage();
   await recall.goto(`${WEB}/sign-in`);
-  await recall.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(recall);
   await recall.waitForURL(/home/);
   await recall.goto(`${WEB}/live`);
   await recall.getByLabel("Job title").fill("Engineer");

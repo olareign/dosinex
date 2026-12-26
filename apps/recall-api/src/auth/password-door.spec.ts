@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { startApp, StubDosinex, type Harness } from "../testing/harness.js";
+import { verifyToken } from "@dosinex/recall/tokens";
+import { SECRETS, startApp, StubDosinex, type Harness } from "../testing/harness.js";
 
 let h: Harness;
 const dosinex = new StubDosinex();
@@ -89,5 +90,27 @@ describe("creating an account on Recall's own page", () => {
     const all = [];
     for (let i = 0; i < 11; i++) all.push(await signUp({ email: `p${i}@example.com` }));
     expect(all.map((r) => r.status)).toEqual([...Array(10).fill(201), 429]);
+  });
+});
+
+describe("a forgotten password", () => {
+  const forgot = (email: string, web?: string) => h.as(null, web).post("/v1/auth/forgot", { email });
+  it("gives our web server a note for Dosinex that is good for nothing else", async () => {
+    const r = await forgot(" Ada@Example.com ");
+    expect(r.status).toBe(201);
+    expect(verifyToken(r.body.note, { aud: "recall-forgot", secret: SECRETS.shared })?.sub).toBe("ada@example.com");
+    expect(verifyToken(r.body.note, { aud: "dosinex-recall", secret: SECRETS.shared })).toBeNull();
+    expect((await h.as(null).post("/v1/auth/handoff", { token: r.body.note, state: "" })).status).toBeGreaterThan(399);
+  });
+  it("answers the same for someone with no account", async () => {
+    const r = await forgot("nobody@example.com");
+    expect([r.status, Object.keys(r.body)]).toEqual([201, ["note"]]);
+  });
+  it("needs an email and our own web server, and limits one address", async () => {
+    expect((await forgot("ada")).body.fields).toHaveProperty("email");
+    expect((await forgot("ada@example.com", "x".repeat(40))).status).toBe(401);
+    const all = [];
+    for (let i = 0; i < 11; i++) all.push((await forgot(`p${i}@example.com`)).status);
+    expect(all).toEqual([...Array(10).fill(201), 429]);
   });
 });

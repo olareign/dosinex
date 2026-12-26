@@ -48,6 +48,17 @@ describe("requestPasswordReset", () => {
     }
   });
 
+  it("sends someone who asked on Recall to Recall's own page", async () => {
+    const d = deps({ recall: "https://recall.dosinex.com" });
+    await requestPasswordReset("ada@example.com", d);
+    const mail = d.send.mock.calls[0]?.[0] as { subject: string; html: string; text: string };
+    expect(mail.subject).toBe("Choose a new password for Dosinex Recall");
+    expect(mail.text).toContain("same password for Recall and Dosinex");
+    const token = /https:\/\/recall\.dosinex\.com\/new-password\?token=([\w-]+)/.exec(mail.text)?.[1] as string;
+    expect(await peekResetToken(kv, token)).toBe("ada@example.com");
+    expect(mail.html).not.toContain("/reset-password");
+  });
+
   it("does nothing, silently, for an account that does not exist", async () => {
     const d = deps({ accountExists: async () => false });
     await expect(requestPasswordReset("nobody@example.com", d)).resolves.toBeUndefined();

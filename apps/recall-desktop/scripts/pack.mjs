@@ -1,11 +1,12 @@
-// Makes the app for this computer, to try. With --all it makes one for each kind of computer, zipped, for the download
+// Makes the app for this computer, to try. With --all it makes an installer for each kind of computer, for the download
 // page. They are not signed by a paid developer account, so a computer warns before opening one it downloaded.
-// RECALL_URL and DOSINEX_URL choose the Recall it opens.
+// RECALL_URL chooses the Recall it opens.
 import { packager } from "@electron/packager";
+import { Arch, build, Platform } from "electron-builder";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -17,9 +18,9 @@ if (all && !mac) throw new Error("--all needs a Mac: only a Mac can seal a Mac a
 const out = resolve(process.env.PACK_OUT || join(root, "release"));
 /** The names on the download page (packages/recall/src/downloads.ts). */
 const EACH = [
-  { platform: "darwin", arch: "arm64", zip: "Dosinex-Recall-Mac-Apple.zip" },
-  { platform: "darwin", arch: "x64", zip: "Dosinex-Recall-Mac-Intel.zip" },
-  { platform: "win32", arch: "x64", zip: "Dosinex-Recall-Windows.zip" },
+  { platform: "darwin", arch: "arm64", file: "Dosinex-Recall-Mac-Apple.dmg" },
+  { platform: "darwin", arch: "x64", file: "Dosinex-Recall-Mac-Intel.dmg" },
+  { platform: "win32", arch: "x64", file: "Dosinex-Recall-Setup.exe" },
 ];
 /** A Windows icon is a short header in front of one picture. */
 const windowsIcon = (png) => {
@@ -32,6 +33,40 @@ const windowsIcon = (png) => {
   head.writeUInt32LE(22, 18);
   return Buffer.concat([head, png]);
 };
+/** Puts a finished app in one file: a disk image to drag it out of on a Mac, a setup program on Windows. */
+const installer = ({ app, file, platform, arch, projectDir, icon }) =>
+  build({
+    projectDir,
+    prepackaged: app,
+    targets:
+      platform === "darwin"
+        ? Platform.MAC.createTarget("dmg", Arch[arch])
+        : Platform.WINDOWS.createTarget("nsis", Arch[arch]),
+    publish: "never",
+    config: {
+      appId: "com.dosinex.recall",
+      productName: "Dosinex Recall",
+      electronVersion: devDependencies.electron,
+      directories: { output: join(projectDir, "..", "made") },
+      artifactName: file,
+      // The app is sealed already, and signing again would change the seal its permissions belong to.
+      mac: { identity: null },
+      dmg: {
+        title: "Dosinex Recall",
+        icon,
+        window: { width: 540, height: 380 },
+        iconSize: 112,
+        contents: [
+          { x: 150, y: 180 },
+          { x: 390, y: 180, type: "link", path: "/Applications" },
+        ],
+        writeUpdateInfo: false,
+      },
+      win: { icon },
+      // One press, for this person only, so Windows asks for no administrator password.
+      nsis: { oneClick: true, perMachine: false, differentialPackage: false, uninstallDisplayName: "Dosinex Recall" },
+    },
+  });
 const work = mkdtempSync(join(tmpdir(), "recall-pack-"));
 try {
   // Everything is already in the build, so nothing else goes in.
@@ -39,7 +74,14 @@ try {
   cpSync(join(root, "dist"), dir, { recursive: true });
   writeFileSync(
     join(dir, "package.json"),
-    JSON.stringify({ name: "dosinex-recall", productName: "Dosinex Recall", version, main: "main.cjs" }),
+    JSON.stringify({
+      name: "dosinex-recall",
+      productName: "Dosinex Recall",
+      description: "Dosinex Recall",
+      author: "Dosinex",
+      version,
+      main: "main.cjs",
+    }),
   );
   let icon;
   if (mac) {
@@ -63,7 +105,7 @@ try {
     execFileSync("sips", ["-z", "256", "256", picture, "--out", small]);
     writeFileSync(ico, windowsIcon(readFileSync(small)));
   }
-  for (const { platform, arch, zip } of all ? EACH : [{ platform: process.platform, arch: process.arch }]) {
+  for (const { platform, arch, file } of all ? EACH : [{ platform: process.platform, arch: process.arch }]) {
     const [made] = await packager({
       dir,
       out,
@@ -87,14 +129,16 @@ try {
     // Without a seal an Apple chip refuses to open it at all, and a Mac forgets the permissions it was given.
     if (platform === "darwin")
       execFileSync("codesign", ["--force", "--deep", "--sign", "-", join(made, "Dosinex Recall.app")]);
-    if (zip) {
-      rmSync(join(out, zip), { force: true });
-      // ditto keeps a Mac app's seal. For Windows it would add hidden Mac files, so plain zip makes that one.
-      if (platform === "darwin")
-        execFileSync("ditto", ["-c", "-k", "--keepParent", join(made, "Dosinex Recall.app"), join(out, zip)]);
-      else execFileSync("zip", ["-qrX", join(out, zip), basename(made)], { cwd: out });
+    if (!file) {
+      console.log(made);
+      continue;
     }
-    console.log(zip ? join(out, zip) : made);
+    const [one] = await installer({
+      app: platform === "darwin" ? join(made, "Dosinex Recall.app") : made,
+      ...{ file, platform, arch, projectDir: dir, icon: platform === "darwin" ? icon : ico },
+    });
+    cpSync(one, join(out, file));
+    console.log(join(out, file));
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

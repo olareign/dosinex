@@ -1,11 +1,12 @@
 "use client";
 
-import { PASSWORD_MIN, PasswordSignIn, PasswordSignUp } from "@dosinex/recall";
+import { ForgotPassword, NewPassword, PASSWORD_MIN, PasswordSignIn, PasswordSignUp } from "@dosinex/recall";
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { createAccount, signInHere } from "@/lib/actions";
+import { chooseNewPassword, createAccount, forgotPassword, signInHere } from "@/lib/actions";
 import type { Result } from "@/lib/result";
+import { Modal } from "./modal";
 import { Field, Spinner, useJob } from "./ui";
 
 type Check = {
@@ -69,45 +70,132 @@ const Go = ({ busy, text, doing }: { busy: boolean; text: string; doing: string 
   </button>
 );
 
-export function SignInForm({ dosinex }: { dosinex: string }) {
-  const f = useDoor({ email: "", password: "" }, PasswordSignIn, signInHere);
+const Email = ({ f }: { f: ReturnType<typeof useDoor<{ email: string }>> }) => (
+  <Field
+    label="Email"
+    name="email"
+    type="email"
+    autoComplete="username"
+    placeholder="name@example.com"
+    max={254}
+    value={f.values.email}
+    onChange={f.set("email")}
+    onLeave={f.left("email")}
+    error={f.errors.email}
+  />
+);
+
+type Place = { dosinex: string; back?: string | null; ask?: string };
+/** Signing in, with creating an account and a forgotten password in a box over it, so nobody loses their place. */
+export function SignInForm({ dosinex, back, ask }: Place) {
+  const after = { back: back ?? undefined, ask };
+  const f = useDoor({ email: "", password: "" }, PasswordSignIn, (v) => signInHere(v, after));
+  const [box, setBox] = useState<"new" | "forgot" | null>(null);
+  const shut = () => setBox(null);
   return (
-    <form className="stack" onSubmit={f.submit} noValidate aria-label="Sign in">
+    <>
+      <form className="stack" onSubmit={f.submit} noValidate aria-label="Sign in">
+        <Failed>{f.failed}</Failed>
+        <Email f={f} />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          max={128}
+          value={f.values.password}
+          onChange={f.set("password")}
+          error={f.errors.password}
+        />
+        <Go busy={f.busy} text="Sign in" doing="Signing you in" />
+        <p className="row small">
+          <button type="button" className="linkish flush" onClick={() => setBox("new")}>
+            Create an account
+          </button>
+          <button type="button" className="linkish flush" onClick={() => setBox("forgot")}>
+            Forgot your password?
+          </button>
+        </p>
+      </form>
+      {box === "new" && (
+        <Modal title="Create your account" onClose={shut}>
+          <SignUpForm dosinex={dosinex} back={back} ask={ask} onSignIn={shut} />
+        </Modal>
+      )}
+      {box === "forgot" && (
+        <Modal title="Forgot your password?" onClose={shut}>
+          <ForgotForm start={f.values.email} onSignIn={shut} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ForgotForm({ start, onSignIn }: { start: string; onSignIn: () => void }) {
+  const [sent, setSent] = useState("");
+  const f = useDoor({ email: start }, ForgotPassword, async (v) => {
+    const r = await forgotPassword(v);
+    if (r.ok) setSent(v.email.trim());
+    return r;
+  });
+  const back = (
+    <button type="button" className="btn" onClick={onSignIn}>
+      Back to sign in
+    </button>
+  );
+  if (sent)
+    return (
+      <div className="stack">
+        <p role="status" className="wrap">
+          If <b>{sent}</b> has an account, a link to choose a new password is on its way. It works once, for an hour.
+          Look in your spam folder if it does not come.
+        </p>
+        {back}
+      </div>
+    );
+  return (
+    <form className="stack" onSubmit={f.submit} noValidate aria-label="Forgot your password?">
+      <p className="mut">Type your email and we send you a link to choose a new one.</p>
+      <Failed>{f.failed}</Failed>
+      <Email f={f} />
+      <Go busy={f.busy} text="Send the link" doing="Sending" />
+      {back}
+    </form>
+  );
+}
+
+export function NewPasswordForm({ token }: { token: string }) {
+  const f = useDoor({ password: "" }, NewPassword, (v) => chooseNewPassword(token, v));
+  return (
+    <form className="stack" onSubmit={f.submit} noValidate aria-label="Choose a new password">
       <Failed>{f.failed}</Failed>
       <Field
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        placeholder="name@example.com"
-        max={254}
-        value={f.values.email}
-        onChange={f.set("email")}
-        onLeave={f.left("email")}
-        error={f.errors.email}
-      />
-      <Field
-        label="Password"
+        label="New password"
         name="password"
         type="password"
-        autoComplete="current-password"
-        placeholder="Your Dosinex password"
+        autoComplete="new-password"
+        placeholder="Choose a password"
+        hint={`At least ${PASSWORD_MIN} characters.`}
         max={128}
         value={f.values.password}
         onChange={f.set("password")}
+        onLeave={f.left("password")}
         error={f.errors.password}
       />
-      <Go busy={f.busy} text="Sign in" doing="Signing you in" />
-      <p className="row small">
-        <Link href="/sign-up">Create an account</Link>
-        <a href={`${dosinex}/forgot-password`}>Forgot your password?</a>
+      <Go busy={f.busy} text="Save new password" doing="Saving" />
+      <p className="small">
+        <Link href="/sign-in">Back to sign in</Link>
       </p>
     </form>
   );
 }
 
-export function SignUpForm({ dosinex }: { dosinex: string }) {
-  const f = useDoor({ name: "", email: "", password: "", agree: false as boolean }, PasswordSignUp, createAccount);
+/** `onSignIn` closes the box this is in. On its own page, signing in is another page. */
+export function SignUpForm({ dosinex, back, ask, onSignIn }: Place & { onSignIn?: () => void }) {
+  const f = useDoor({ name: "", email: "", password: "", agree: false as boolean }, PasswordSignUp, (v) =>
+    createAccount(v, { back: back ?? undefined, ask }),
+  );
   return (
     <form className="stack" onSubmit={f.submit} noValidate aria-label="Create your account">
       <Failed>{f.failed}</Failed>
@@ -122,18 +210,7 @@ export function SignUpForm({ dosinex }: { dosinex: string }) {
         onLeave={f.left("name")}
         error={f.errors.name}
       />
-      <Field
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        placeholder="name@example.com"
-        max={254}
-        value={f.values.email}
-        onChange={f.set("email")}
-        onLeave={f.left("email")}
-        error={f.errors.email}
-      />
+      <Email f={f} />
       <Field
         label="Password"
         name="password"
@@ -176,7 +253,14 @@ export function SignUpForm({ dosinex }: { dosinex: string }) {
       </div>
       <Go busy={f.busy} text="Create account" doing="Creating your account" />
       <p className="small">
-        Have a Dosinex account? <Link href="/sign-in">Sign in with it</Link>
+        Have a Recall or Dosinex account?{" "}
+        {onSignIn ? (
+          <button type="button" className="linkish flush" onClick={onSignIn}>
+            Sign in with it
+          </button>
+        ) : (
+          <Link href="/sign-in">Sign in with it</Link>
+        )}
       </p>
     </form>
   );

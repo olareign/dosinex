@@ -1,6 +1,6 @@
 import { UNPACKED_EXTENSION_ID } from "@dosinex/recall/extension";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, person, SidePanel, test, turnExtension, WEB } from "./browser";
+import { expect, person, SidePanel, signIn, test, turnExtension, WEB } from "./browser";
 
 const PAYOUTS = {
   title: "The night payouts ran twice",
@@ -21,9 +21,9 @@ async function connect(ext: Parameters<Parameters<typeof test>[2]>[0]["ext"], pa
   const opens = ext.context.waitForEvent("page");
   await panel.tap("Sign in");
   const approve = await opens;
-  const dosinex = approve.getByRole("button", { name: "Continue with Dosinex" });
-  await expect(dosinex.or(approve.getByRole("button", { name: "Allow" }))).toBeVisible();
-  if (await dosinex.isVisible()) await dosinex.click();
+  const door = approve.getByRole("button", { name: "Sign in", exact: true });
+  await expect(door.or(approve.getByRole("button", { name: "Allow" }))).toBeVisible();
+  if (await door.isVisible()) await signIn(approve);
   await approve.getByRole("button", { name: answer }).click();
 }
 async function shot(panel: SidePanel, name: string) {
@@ -181,10 +181,10 @@ test("finishes signing in when the panel is closed half way", async ({ ext }) =>
   const opens = ext.context.waitForEvent("page");
   await panel.tap("Sign in");
   const approve = await opens;
-  await expect(approve.getByRole("button", { name: "Continue with Dosinex" })).toBeVisible();
+  await expect(approve.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await panel.run("window.close()").catch(() => undefined);
   await expect.poll(ext.isOpen).toBe(false);
-  await approve.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(approve);
   await expect(approve.getByRole("button", { name: "Allow" })).toBeVisible();
   await approve.screenshot({ path: "test-results/shots/approve.png" });
   await approve.getByRole("button", { name: "Allow" }).click();

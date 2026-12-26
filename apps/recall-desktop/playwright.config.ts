@@ -9,8 +9,7 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   webServer: {
-    command:
-      "RECALL_URL=http://localhost:3110 DOSINEX_URL=http://localhost:3118 OUT_DIR=.e2e-dist npx vite build && node ../recall-web/e2e/stack.mjs",
+    command: "RECALL_URL=http://localhost:3110 OUT_DIR=.e2e-dist npx vite build && node ../recall-web/e2e/stack.mjs",
     url: "http://localhost:3110/",
     reuseExistingServer: false,
     timeout: 60_000,

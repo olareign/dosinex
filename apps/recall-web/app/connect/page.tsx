@@ -1,11 +1,12 @@
 import { type ConnectAsk, ConnectAskId } from "@dosinex/recall";
-import { ArrowRight, Check, TriangleAlert, X } from "lucide-react";
+import { Check, TriangleAlert, X } from "lucide-react";
 import type { Metadata } from "next";
 import { ConnectAnswer } from "@/components/connect-answer";
+import { SignInForm } from "@/components/door-forms";
 import { Logo } from "@/components/shell";
 import { ThemeButton } from "@/components/ui";
-import { signInToConnect } from "@/lib/actions";
 import { api, ApiError } from "@/lib/api";
+import { env } from "@/lib/env";
 import { currentPerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Connect an AI app", referrer: "no-referrer" };
@@ -41,11 +42,7 @@ async function Asking({ ask }: { ask: string }) {
             ? "Sign in with your own account, and we will bring you back here."
             : "An AI app wants to send career history to your Recall account. Sign in first, then you decide."}
         </p>
-        <form action={signInToConnect.bind(null, ask)}>
-          <button className="btn primary" type="submit" style={{ width: "100%", minHeight: 52 }}>
-            Continue with Dosinex <ArrowRight size={18} aria-hidden />
-          </button>
-        </form>
+        <SignInForm dosinex={env().DOSINEX_URL.replace(/\/$/, "")} ask={ask} />
       </>
     );
   let app: ConnectAsk;

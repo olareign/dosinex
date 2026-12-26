@@ -28,6 +28,9 @@ export class AuthController {
   @BeforeSignIn() @Post("auth/sign-up") signUp(@Body() body: unknown, @Headers("x-client-ip") ip?: string) {
     return this.passwords.signUp(body, ip);
   }
+  @BeforeSignIn() @Post("auth/forgot") forgot(@Body() body: unknown, @Headers("x-client-ip") ip?: string) {
+    return this.passwords.forgot(body, ip);
+  }
   @BeforeSignIn() @Get("open") async open(): Promise<OpenDoor> {
     const [demo, saved] = await Promise.all([this.demo.isOpen(), this.settings.read()]);
     return {

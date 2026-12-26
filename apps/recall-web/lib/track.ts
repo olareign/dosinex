@@ -8,5 +8,5 @@ export const tracker = makeTracker({
   consent,
   live: (host) => host === "recall.dosinex.com",
   // Their address carries a one-use pass.
-  secret: (path) => /^\/(connect|connect-extension|auth)(\/|$)/.test(path),
+  secret: (path) => /^\/(connect|connect-extension|new-password)(\/|$)/.test(path),
 });

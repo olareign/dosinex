@@ -1,9 +1,5 @@
 import type { NextConfig } from "next";
 
-// "Continue with Dosinex" is a form that ends up there, and browsers check where a form is sent on to.
-const SIGN_IN =
-  process.env.NODE_ENV === "production" ? "https://dosinex.com https://*.dosinex.com" : "http://localhost:*";
-
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // A CV of up to 3 MB, sent to our own server action.
@@ -26,7 +22,7 @@ const nextConfig: NextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         {
           key: "Content-Security-Policy",
-          value: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' ${SIGN_IN}`,
+          value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
         },
         {
           key: "Permissions-Policy",
@@ -49,7 +45,7 @@ const nextConfig: NextConfig = {
     {
       // An AI app may open these in a small window and wait to hear from it. Cutting the window off would lose the
       // answer. Links out of here load a fresh page, so the listener still gets the isolation it needs.
-      source: "/(connect|auth/callback)",
+      source: "/connect",
       headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }],
     },
   ],

@@ -18,6 +18,8 @@ type RequestDeps = {
   send: Send;
   /** Absolute base URL, e.g. https://dosinex.com */
   origin: string;
+  /** Set when the person asked on Dosinex Recall: the link opens Recall's own page, and the email says so. */
+  recall?: string;
   now?: Date;
 };
 
@@ -39,8 +41,15 @@ export async function requestPasswordReset(identifier: string, deps: RequestDeps
     if (email.endsWith(`@${DEMO_EMAIL_DOMAIN}`)) return;
 
     const token = await createResetToken(deps.kv, email, deps.now);
-    const url = `${deps.origin.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
-    await deps.send({ to: email, ...passwordResetEmail({ url, email, expiresInMinutes: RESET_TOKEN_MINUTES }) });
+    const page = deps.recall ? new URL("/new-password", deps.recall) : new URL("/reset-password", deps.origin);
+    page.searchParams.set("token", token);
+    const content = passwordResetEmail({
+      url: page.toString(),
+      email,
+      expiresInMinutes: RESET_TOKEN_MINUTES,
+      ...(deps.recall && { recall: { frame: deps.origin.replace(/\/$/, "") } }),
+    });
+    await deps.send({ to: email, ...content });
   } catch (err) {
     console.error("[auth] password reset request failed:", err instanceof Error ? err.message : err);
   }

@@ -1,18 +1,15 @@
 import { signToken } from "@dosinex/recall/tokens";
 import { expect } from "@playwright/test";
+import { signIn } from "./door";
 import { test } from "./quiet";
 
-// One after another: the stand-in for Dosinex signs in one person at a time.
+// One after another: they share one person.
 test.describe.configure({ mode: "serial" });
 test.skip(({ viewport }) => viewport!.width < 700, "the same steps as on a desktop; run once");
 
-const as = (request: import("@playwright/test").APIRequestContext, email: string) =>
-  request.get(`http://localhost:3118/as?email=${email}`);
-
-test("a person signs in through Dosinex, shares a CV, stops and leaves", async ({ page, request }) => {
-  await as(request, "ada@example.com");
+test("a person signs in, shares a CV, stops and leaves", async ({ page }) => {
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "ada@example.com");
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
   await expect(page.getByText("This is a demo")).toBeHidden();
   const cookie = (await page.context().cookies()).find((c) => c.name === "recall_session")!;
@@ -37,23 +34,22 @@ test("a person signs in through Dosinex, shares a CV, stops and leaves", async (
   await expect(page.getByText("You are signed out")).toBeVisible();
 
   // Closing the account takes everything with it: coming back starts empty.
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "ada@example.com");
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
   await page.goto("/account");
   await page.getByRole("button", { name: "Delete my Recall account" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByText("everything in it are deleted")).toBeVisible();
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "ada@example.com");
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
   await page.goto("/memory");
   await expect(page.getByRole("link", { name: "All (0)" })).toBeVisible();
 });
 
 test("anyone with a Dosinex account comes straight in, and an admin can shut them out", async ({ page, request }) => {
-  await as(request, "stranger@example.com");
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "stranger@example.com");
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
 
   const admin = () => ({
@@ -64,6 +60,6 @@ test("anyone with a Dosinex account comes straight in, and an admin can shut the
   await request.post(`${people}/${items[0].id}/access`, { headers: admin(), data: { to: "removed" } });
   await page.goto("/home");
   await expect(page.getByText("You are signed out")).toBeVisible();
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "stranger@example.com");
   await expect(page.getByText("not open for this account")).toBeVisible();
 });

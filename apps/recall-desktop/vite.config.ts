@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 
-/** RECALL_URL and DOSINEX_URL: the Recall this build opens, and where its people sign in. */
+/** RECALL_URL: the Recall this build opens. */
 const origin = (value: string | undefined, usual: string) => {
   const url = new URL(value || usual).origin;
   if (!url.startsWith("https://") && !url.startsWith("http://localhost:"))
@@ -13,7 +13,6 @@ const here = (path: string) => new URL(path, import.meta.url);
 export default defineConfig({
   define: {
     __RECALL_URL__: JSON.stringify(origin(process.env.RECALL_URL, "https://recall.dosinex.com")),
-    __DOSINEX_URL__: JSON.stringify(origin(process.env.DOSINEX_URL, "https://dosinex.com")),
   },
   ssr: { noExternal: true },
   build: {

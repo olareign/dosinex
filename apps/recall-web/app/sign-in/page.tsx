@@ -1,17 +1,14 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Door, Notice } from "@/components/door";
 import { SignInForm } from "@/components/door-forms";
-import { continueWithDosinex } from "@/lib/actions";
 import { env } from "@/lib/env";
 import { currentPerson } from "@/lib/session";
 
 const NOTICE: Record<string, string> = {
   ended: "You are signed out. Sign in to carry on.",
   shut: "Recall is not open for this account. What you saved is still kept.",
-  again: "That sign-in link was already used or too old. Please sign in again.",
-  away: "Recall did not answer. Try again in a minute.",
+  changed: "Your password is changed. Sign in with the new one.",
   deleted: "Your Recall account and everything in it are deleted. Your Dosinex account has not changed.",
 };
 
@@ -30,14 +27,9 @@ export default async function SignIn({
   // This page opens even when the API is away.
   if (!notice && (await currentPerson().catch(() => null))) redirect("/home");
   return (
-    <Door title="Welcome to Recall" lead="Sign in with your Dosinex email and password. It is the same account.">
-      {notice && <Notice good={notice === "deleted"}>{NOTICE[notice]}</Notice>}
+    <Door title="Welcome to Recall" lead="Sign in with your email and password. A Dosinex account works here too.">
+      {notice && <Notice good={notice === "deleted" || notice === "changed"}>{NOTICE[notice]}</Notice>}
       <SignInForm dosinex={env().DOSINEX_URL.replace(/\/$/, "")} />
-      <form action={continueWithDosinex}>
-        <button className="btn" type="submit" style={{ width: "100%", minHeight: 52 }}>
-          Continue with Dosinex <ArrowRight size={18} aria-hidden />
-        </button>
-      </form>
     </Door>
   );
 }

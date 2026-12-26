@@ -194,7 +194,7 @@ Owner agreed to the five recommendations.
 | Yes, every time           | Connecting always asks, and the yes only counts in the browser that started                                                    | A planted link or a shared computer connects nothing                                                                                  |
 | Direct connection switch  | Off by default, and also off until both public addresses are set                                                               | Owner: off until approved. Without the addresses it could not work                                                                    |
 | Connected apps per person | 10                                                                                                                             | Default chosen in the build; change `MAX_CONNECTIONS`                                                                                 |
-| Pop-up windows            | `/connect` and `/auth/callback` do not cut themselves off from the window that opened them                                     | An AI app may wait for that window. Links out load a fresh page, so speaking still works                                              |
+| Pop-up windows            | `/connect` does not cut itself off from the window that opened it                                              | An AI app may wait for that window. Links out load a fresh page, so speaking still works                                              |
 
 Full plan: [recall.md](recall.md). Checklist: [recall-checklist.md](recall-checklist.md). Hosting: [recall-setup.md](recall-setup.md).
 
@@ -469,3 +469,14 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Groups | `RECALL_FEATURE_GROUPS` in the shared package, with a test that every feature is in exactly one | A new feature cannot go missing from the dashboard |
 | A feature that needs another | Its switch is locked and names the one it needs; its own saved position stays | On, but doing nothing, would mislead |
 | Selling passes | One switch shown in two places: its group and beside the prices | Found from either side |
+
+## Recall: its own door, and real installers (2026-12-26)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Signing in | Only on Recall's own pages. "Continue with Dosinex" is gone, and so is the trip to dosinex.com and back | Owner: Recall sells itself, and people who went to Dosinex could not find their way back |
+| New account, forgotten password | Open in a box over the sign-in page, closed by "Back to sign in" | Owner: nobody loses the page, or what they typed |
+| Forgotten password | recall-api signs a note, recall-web carries it to `POST /api/recall/forgot` on the Dosinex website, which keeps the links and sends the email. The link opens Recall's `/new-password` | The reset links and limits already live there; a second copy could drift. The note (`recall-forgot`) opens nothing else, and the answer never says whether an account exists |
+| Dosinex's `/api/recall/open` | Kept for one more release, unused | Remove it once this has been live for a while |
+| Desktop app, signed out | Opens on Recall's sign-in page. The website decides from the app's name in the browser's own label, so apps already installed get it too | Owner: an app should not open on a website's front page |
+| Installers | A disk image for each kind of Mac and one Setup program for Windows, made by electron-builder from the same packed app | Owner: friends found the zips confusing. For this person only, so Windows asks for no administrator password |

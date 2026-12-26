@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { signToken } from "@dosinex/recall/tokens";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { signIn } from "./door";
 import { test } from "./quiet";
 
 /* A stand-in AI app connects the way real ones do. Switches the feature on for everyone, so it runs last. */
@@ -68,14 +69,13 @@ const call = (request: APIRequestContext, token: string, name: string, args = {}
   });
 
 test("a person allows an app, checks what it sent, and removes it", async ({ page, request }) => {
-  await request.get("http://localhost:3118/as?email=dan@example.com");
   const { url, token } = await begin(request);
   await page.goto(home);
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.evaluate((u) => void window.open(u), url)]);
 
   // Signed out: sign in, and come back to the same question.
   await popup.getByRole("heading", { name: "Sign in to connect your AI app" }).waitFor();
-  await popup.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(popup, "dan@example.com");
   await expect(popup.getByRole("heading", { name: "Allow Codex to send history to Recall?" })).toBeVisible();
   await expect(popup.getByText("dan@example.com")).toBeVisible();
   await expect(popup.getByText("It cannot read your memory, answers or cues")).toBeVisible();
@@ -135,10 +135,9 @@ test("a person allows an app, checks what it sent, and removes it", async ({ pag
 });
 
 test("saying no connects nothing, and an old link says so", async ({ page, request }) => {
-  await request.get("http://localhost:3118/as?email=dan@example.com");
   const { url } = await begin(request);
   await page.goto(url);
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "dan@example.com");
   await page.getByRole("button", { name: "Do not allow" }).click();
   await page.waitForURL(/error=access_denied/);
   await page.goto("http://localhost:3110/connect?problem=1");
@@ -167,9 +166,8 @@ test("the demo shows connected apps, and can never be connected", async ({ page,
 
 test("while it is switched off, Account says so and nothing answers", async ({ page, request }) => {
   await turn(request, false);
-  await request.get("http://localhost:3118/as?email=dan@example.com");
   await page.goto("http://localhost:3110/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(page, "dan@example.com");
   await expect(page).toHaveURL(/home/);
   await page.goto("http://localhost:3110/account");
   await expect(page.getByText("Not available yet")).toHaveCount(3);

@@ -1,13 +1,11 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { enter } from "./door";
 import { test } from "./quiet";
 
 /* Listening online, with a stand-in at the other end of the line and Chrome's pretend microphone. */
 const PERSON: Record<string, string> = { phone: "efe@example.com", desktop: "femi@example.com" };
 async function practise(page: Page, project: string) {
-  // Its own visitor for each browser, so tests running beside this one cannot swap the person.
-  await page.context().addCookies([{ name: "visitor", value: PERSON[project]!, url: "http://localhost:3118" }]);
-  await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await enter(page, PERSON[project]!);
   await expect(page).toHaveURL(/\/home/);
   await page.goto("/practice");
   await page.getByLabel("Job title").fill("Ward nurse");
@@ -184,9 +182,7 @@ async function openCall(page: Page, project: string) {
   // The browser of a real phone cannot share a screen, though the pretend one can.
   if (project === "phone")
     await page.addInitScript(() => (MediaDevices.prototype.getDisplayMedia = undefined as never));
-  await page.context().addCookies([{ name: "visitor", value: PERSON[project]!, url: "http://localhost:3118" }]);
-  await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await enter(page, PERSON[project]!);
   await expect(page).toHaveURL(/\/home/);
   await nextCall(page);
 }

@@ -10,7 +10,7 @@ import { signToken } from "@dosinex/recall/tokens";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { person } from "../../recall-extension/e2e/browser";
+import { person, signIn } from "../../recall-extension/e2e/browser";
 
 const WEB = "http://localhost:3110";
 const SETTINGS = "http://localhost:3117/v1/admin/settings";
@@ -73,7 +73,7 @@ const fakeSound = (home: Page) =>
   });
 async function openCall(home: Page) {
   await home.goto(`${WEB}/sign-in`);
-  await home.getByRole("button", { name: "Continue with Dosinex" }).click();
+  await signIn(home);
   await home.waitForURL(/home/);
   await home.goto(`${WEB}/live`);
   await home.getByLabel("Job title").fill("Engineer");
@@ -190,6 +190,18 @@ test("asks the computer for its screen and sound, and explains a refusal", async
   expect(await cardWindow(desk)).toBeUndefined();
 });
 
+test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
+  const { home } = desk;
+  await expect(home).toHaveURL(`${WEB}/sign-in`);
+  await expect(home.getByRole("heading", { name: "Welcome to Recall" })).toBeVisible();
+  await home.screenshot({ path: "test-results/shots/entry.png" });
+  await signIn(home);
+  await expect(home).toHaveURL(/\/home/);
+  await home.goto(`${WEB}/account`);
+  await home.getByRole("button", { name: "Sign out" }).first().click();
+  await expect(home).toHaveURL(`${WEB}/sign-in`);
+});
+
 test("other sites open in the person's browser and never get the app's powers", async ({ desk }) => {
   const { app, home } = desk;
   await app.evaluate(({ shell }) => {
@@ -213,8 +225,8 @@ test("other sites open in the person's browser and never get the app's powers", 
         .webContents.getURL(),
     );
   expect(await at()).toBe(`${WEB}/pricing`);
-  // The sign-in page is somebody else's as far as the app is concerned.
-  await home.goto("http://localhost:3118/as?email=hana@example.com");
+  // Another site that somehow opens here still gets nothing.
+  await home.goto("http://localhost:3118/meeting");
   expect(await home.evaluate(() => "recallDesktop" in window)).toBe(false);
 });
 

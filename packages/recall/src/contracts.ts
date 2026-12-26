@@ -391,6 +391,10 @@ export const PasswordSignUp = z.object({
   agree: z.literal(true, "Tick the box to agree to the terms and privacy policy"),
 });
 export type PasswordSignUp = z.infer<typeof PasswordSignUp>;
+export const ForgotPassword = z.object({ email: Email });
+export const NewPassword = z.object({
+  password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(128, "At most 128 characters"),
+});
 export type Home = {
   /** The next call they wrote down. */
   next: PlannedCall | null;
