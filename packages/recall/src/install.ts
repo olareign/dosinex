@@ -33,10 +33,10 @@ export const OPENING_MS = { stay: 2200, still: 700, fade: 300, most: 3200 };
 /**
  * Runs in <head>, before anything is drawn. It marks <html> with data-opening, and the style sheet covers the page with
  * the scene. Only when the installed app is opened fresh: not in a browser tab, not on a reload, not on a link inside
- * the app. A tap or a key ends it at once, and it ends by itself whatever happens to the picture.
+ * the app, and never over the small window that starts a call, which must be ready at once. A tap or a key ends it, and it ends by itself whatever happens to the picture.
  */
 export const OPENING_SCRIPT = `(function(){try{
-var d=document.documentElement,s=sessionStorage;
+var d=document.documentElement,s=sessionStorage;if(location.pathname==="/quick")return;
 if(!(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true||window.recallDesktop)||s.getItem("opened"))return;
 s.setItem("opened","1");
 var n=performance.getEntriesByType("navigation")[0];if(document.referrer||(n&&n.type!=="navigate"))return;

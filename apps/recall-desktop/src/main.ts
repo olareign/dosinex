@@ -307,7 +307,11 @@ function stands(call: "ready" | "stuck" | "ended"): void {
     if (home?.isVisible() && !home.isMinimized()) return;
     if (MAC) app.dock?.bounce("informational");
     else home?.flashFrame(true);
-    const done = new Notification({ title: "Your call has ended", body: "Your feedback is ready in Recall.", silent: true });
+    const done = new Notification({
+      title: "Your call has ended",
+      body: "Your feedback is ready in Recall.",
+      silent: true,
+    });
     done.on("click", toFront);
     return done.show();
   }

@@ -41,7 +41,14 @@ const test = base.extend<{ desk: Desk }>({
   desk: async ({}, use) => {
     const data = mkdtempSync(join(tmpdir(), "recall-desktop-"));
     const app = await electron.launch({
-      args: ["-r", "./e2e/listen.cjs", ".e2e-dist/main.cjs", `--user-data-dir=${data}`, "--use-fake-device-for-media-stream", "--mute-audio"],
+      args: [
+        "-r",
+        "./e2e/listen.cjs",
+        ".e2e-dist/main.cjs",
+        `--user-data-dir=${data}`,
+        "--use-fake-device-for-media-stream",
+        "--mute-audio",
+      ],
     });
     // The computer's own questions are for a person, so they are answered here.
     await app.evaluate(({ systemPreferences, dialog }) => {
@@ -195,9 +202,9 @@ test("hears a call in any app with no question, and answers on a card above ever
   await ask.getByRole("button", { name: "End call" }).click();
   await expect(home.getByRole("heading", { name: "The call has ended" })).toBeVisible({ timeout: 20_000 });
   // The feedback is not for a shared screen, so Recall stays out of the way until the person opens it.
-  expect(
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized())),
-  ).toBe(true);
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized()))).toBe(
+    true,
+  );
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
 });
@@ -454,6 +461,8 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   await pressX(desk);
   const quick = await quickOf(desk);
   await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
+  // No opening scene over it: it has to be ready at once.
+  expect(await quick.evaluate(() => "opening" in document.documentElement.dataset)).toBe(false);
   // The window is as tall as the form.
   const tall = await quick.locator(".quick").evaluate((n) => (n as HTMLElement).offsetHeight);
   await expect
@@ -468,7 +477,6 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   await quick.getByRole("button", { name: "Start listening" }).click();
   await expect(quick.getByText(/Tick the box|checked/).last()).toBeVisible();
   await quick.getByRole("checkbox").check();
-  await quick.getByLabel("Job title").fill("Engineer");
   await quick.getByRole("button", { name: "Start listening" }).click();
 
   const card = await cardOf(desk);

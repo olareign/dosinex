@@ -56,7 +56,11 @@ describe("whether the card stays out of a shared screen", () => {
 describe("the small window that starts a call", () => {
   it("opens in the middle near the top, and stays where it was moved when it grows", () => {
     expect(quickAt(300, area)).toEqual({ x: 520, y: 97, width: 400, height: 300 });
-    expect(quickAt(420, area, { x: 40, y: 200, width: 400, height: 300 })).toMatchObject({ x: 40, y: 200, height: 420 });
+    expect(quickAt(420, area, { x: 40, y: 200, width: 400, height: 300 })).toMatchObject({
+      x: 40,
+      y: 200,
+      height: 420,
+    });
   });
   it("never leaves the screen", () => {
     const b = quickAt(5000, area);
@@ -75,6 +79,9 @@ describe("what is kept on this computer", () => {
     });
   });
   it("replaces only what is damaged", () => {
-    expect(readKept({ place: "x", at: { x: "1", y: 2 }, quick: false, told: "yes" })).toEqual({ ...usual, quick: false });
+    expect(readKept({ place: "x", at: { x: "1", y: 2 }, quick: false, told: "yes" })).toEqual({
+      ...usual,
+      quick: false,
+    });
   });
 });

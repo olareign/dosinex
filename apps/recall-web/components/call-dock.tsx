@@ -135,7 +135,11 @@ export function Dock(p: {
 export function Keys() {
   const say = usePress();
   const [on, set] = useKeysWanted();
-  const everywhere = useSyncExternalStore(never, () => desktopApp()?.quick === true, () => false);
+  const everywhere = useSyncExternalStore(
+    never,
+    () => desktopApp()?.quick === true,
+    () => false,
+  );
   return (
     <details className="card keys">
       <summary>Keyboard shortcuts</summary>

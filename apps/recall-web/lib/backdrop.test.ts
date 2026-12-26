@@ -30,7 +30,12 @@ describe("the size of the finished film", () => {
     expect(filmSize(720, 1280)).toEqual({ w: 1080, h: 1920 });
   });
   it("leaves a better camera and a small one as they are", () => {
-    for (const [w, h] of [[1920, 1080], [3840, 2160], [640, 480]] as const) expect(filmSize(w, h)).toEqual({ w, h });
+    for (const [w, h] of [
+      [1920, 1080],
+      [3840, 2160],
+      [640, 480],
+    ] as const)
+      expect(filmSize(w, h)).toEqual({ w, h });
   });
 });
 

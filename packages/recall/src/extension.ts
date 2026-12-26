@@ -90,7 +90,13 @@ export const FromPage = z.union([
   // How the call stands. ready: it can start. stuck: the person has to see the page. ended: the remarks are there.
   z.object({ call: z.enum(["ready", "stuck", "ended"]) }),
   // From the small window that starts a call: which one, how tall the window has to be, or that it can go.
-  z.object({ quick: z.union([z.object({ open: z.uuid() }), z.object({ tall: z.number().min(60).max(2000) }), z.literal("close")]) }),
+  z.object({
+    quick: z.union([
+      z.object({ open: z.uuid() }),
+      z.object({ tall: z.number().min(60).max(2000) }),
+      z.literal("close"),
+    ]),
+  }),
 ]);
 export type FromPage = z.infer<typeof FromPage>;
 /** To Recall's page. `tab` is the site the person opened Recall on; `stream` names its sound, for that page only. */

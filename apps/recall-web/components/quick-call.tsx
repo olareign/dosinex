@@ -50,7 +50,8 @@ export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCa
   const start = (e: React.FormEvent) => {
     e.preventDefault();
     key.current ||= crypto.randomUUID();
-    const whole = { ...v, key: key.current };
+    // In a hurry, the kind of call is name enough.
+    const whole = { ...v, title: v.title.trim() || CALL_KIND[v.kind], key: key.current };
     const bad = fieldErrors(CallInput, whole);
     if (bad) return setErrors(bad);
     run(() => startCall(whole as CallInput), go, refused);
@@ -120,7 +121,7 @@ export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCa
             onChange={(kind) => put({ kind })}
           />
           <Field
-            label={interview ? "Job title" : "What is it about"}
+            label={interview ? "Job title (optional)" : "What is it about (optional)"}
             name="title"
             placeholder={interview ? "Backend engineer" : "Project update with the client"}
             value={v.title}

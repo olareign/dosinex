@@ -75,14 +75,7 @@ export function LiveCall({
   return call.ended ? (
     <Remarks call={call} />
   ) : (
-    <OnCall
-      call={call}
-      voice={voice}
-      see={shots}
-      desktop={desktop}
-      hide={hide}
-      ended={setCall}
-    />
+    <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} ended={setCall} />
   );
 }
 

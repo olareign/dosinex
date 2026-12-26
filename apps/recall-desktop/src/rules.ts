@@ -57,7 +57,9 @@ export function quickAt(tall: number, area: Box, now?: Box): Box {
 export type Kept = { place: CardPlace; at: { x: number; y: number } | null; quick: boolean; told: boolean };
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
-  const k = (typeof found === "object" && found !== null ? found : {}) as { [K in keyof Kept]?: Partial<Kept[K]> | null };
+  const k = (typeof found === "object" && found !== null ? found : {}) as {
+    [K in keyof Kept]?: Partial<Kept[K]> | null;
+  };
   const all = (...n: unknown[]) => n.every(Number.isFinite);
   return {
     place: all(k.place?.x, k.place?.y, k.place?.solid) ? (k.place as CardPlace) : { x: 1, y: 1, solid: 70 },
