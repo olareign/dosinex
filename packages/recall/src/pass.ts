@@ -11,8 +11,8 @@ export type PassDays = (typeof PASS_DAYS)[number];
  */
 export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number }> = {
   1: { onSale: true, liveHours: 3, practices: 3 },
-  7: { onSale: true, liveHours: 12, practices: 8 },
-  30: { onSale: true, liveHours: 20, practices: 25 },
+  7: { onSale: true, liveHours: 10, practices: 8 },
+  30: { onSale: true, liveHours: 40, practices: 25 },
   90: { onSale: false, liveHours: 45, practices: 70 },
 };
 export const FREE_PRACTICES = 2;

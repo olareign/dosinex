@@ -85,9 +85,9 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
     await page.getByText("30 days", { exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole("button", { name: "Pay ₦40,000" }).click();
+    await page.getByRole("button", { name: "Pay ₦50,000" }).click();
     await expect(page.getByText("Payment received. Your 30-day pass has started.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your pass" })).toContainText("20 h");
+    await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
     await page.goto("/home");
     await expect(page.getByText("Live help left")).toBeVisible();
   } finally {

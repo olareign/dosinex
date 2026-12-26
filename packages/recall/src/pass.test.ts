@@ -21,8 +21,8 @@ describe("which passes are sold", () => {
     const { passes } = RecallSettings.parse({ ...DEFAULT_RECALL_SETTINGS, passes: old });
     expect(passes.map((p) => [p.usdCents, p.liveHours, p.onSale])).toEqual([
       [500, 3, true],
-      [500, 12, true],
-      [500, 20, true],
+      [500, 10, true],
+      [500, 40, true],
       [500, 45, false],
     ]);
     expect(passesOnSale(old).map((p) => p.days)).toEqual([1, 7, 30]);
@@ -34,8 +34,8 @@ describe("which passes are sold", () => {
     expect(
       describeRecallChanges(DEFAULT_RECALL_SETTINGS, {
         ...DEFAULT_RECALL_SETTINGS,
-        passes: [day, { ...week, liveHours: 10 }, month, { ...season, onSale: true }],
+        passes: [day, { ...week, liveHours: 8 }, month, { ...season, onSale: true }],
       }),
-    ).toEqual(["7-day pass, live hours: 12 to 10", "90-day pass: not on sale to on sale"]);
+    ).toEqual(["7-day pass, live hours: 10 to 8", "90-day pass: not on sale to on sale"]);
   });
 });

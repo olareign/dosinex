@@ -240,9 +240,9 @@ export type RecallSettings = z.infer<typeof RecallSettings>;
 
 export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   passes: [
-    { days: 1, ...PASS_SHIPPED[1], usdCents: 400, ngnKobo: 450_000 },
-    { days: 7, ...PASS_SHIPPED[7], usdCents: 900, ngnKobo: 1_000_000 },
-    { days: 30, ...PASS_SHIPPED[30], usdCents: 3500, ngnKobo: 4_000_000 },
+    { days: 1, ...PASS_SHIPPED[1], usdCents: 350, ngnKobo: 500_000 },
+    { days: 7, ...PASS_SHIPPED[7], usdCents: 1000, ngnKobo: 1_500_000 },
+    { days: 30, ...PASS_SHIPPED[30], usdCents: 3400, ngnKobo: 5_000_000 },
     { days: 90, ...PASS_SHIPPED[90], usdCents: 4000, ngnKobo: 4_600_000 },
   ],
   nairaPerDollar: 1150,

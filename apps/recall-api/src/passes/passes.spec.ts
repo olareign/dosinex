@@ -17,7 +17,7 @@ const set = async (change: Partial<RecallSettings["features"]>) => {
 const plan = async (who = ada) => (await who.get<Plan>("/v1/plan")).body;
 const buy = (days = 7, over: object = {}, who = ada) =>
   who.post("/v1/plan/buy", { key: key(), days, site: "https://recall.test", ...over });
-const PRICE = { 1: 450_000, 7: 1_000_000, 30: 4_000_000, 90: 4_600_000 };
+const PRICE = { 1: 500_000, 7: 1_500_000, 30: 5_000_000, 90: 4_600_000 };
 const say = (reference: string, over: object = {}) => {
   const { amountKobo } = dosinex.opened.find((o) => o.reference === reference)!;
   dosinex.said[reference] = { status: "success", amountKobo, currency: "NGN", reference, providerId: "77", ...over };
@@ -72,7 +72,7 @@ describe("buying a pass", () => {
     const all = await Promise.all([1, 2, 3].map(() => settle(reference)));
     expect(all.map((x) => x.state)).toEqual(["paid", "paid", "paid"]);
     const now = await plan();
-    expect(now).toMatchObject({ access: "pass", pass: { practicesLeft: 8, liveSecondsLeft: 12 * 3600 } });
+    expect(now).toMatchObject({ access: "pass", pass: { practicesLeft: 8, liveSecondsLeft: 10 * 3600 } });
     expect(Math.round((Date.parse(now.pass!.endsAt) - Date.now()) / 86_400_000)).toBe(7);
   });
 
@@ -141,10 +141,10 @@ describe("buying a pass", () => {
       expect((await h.admin().put("/v1/admin/settings", now)).status).toBe(200);
     };
     await change(5, 2);
-    expect((await plan()).pass).toMatchObject({ practices: 8, liveSeconds: 12 * 3600 });
+    expect((await plan()).pass).toMatchObject({ practices: 8, liveSeconds: 10 * 3600 });
     await pay(7);
-    expect((await plan()).pass).toMatchObject({ practices: 10, liveSeconds: 17 * 3600 });
-    await change(12, 8);
+    expect((await plan()).pass).toMatchObject({ practices: 10, liveSeconds: 15 * 3600 });
+    await change(10, 8);
   });
 
   it("belongs to one person: to anyone else the payment does not exist", async () => {
@@ -166,7 +166,7 @@ describe("buying a pass", () => {
     await pay(7);
     await pay(30);
     const { pass } = await plan();
-    expect(pass).toMatchObject({ practices: 33, liveSeconds: 32 * 3600 });
+    expect(pass).toMatchObject({ practices: 33, liveSeconds: 50 * 3600 });
     expect(Math.round((Date.parse(pass!.endsAt) - Date.now()) / 86_400_000)).toBe(37);
   });
 });
