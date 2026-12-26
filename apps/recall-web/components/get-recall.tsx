@@ -30,7 +30,7 @@ function Way({
   children: ReactNode;
 }) {
   return (
-    <section className={`way is-${id}`} aria-labelledby={`way-${id}`}>
+    <section className={`getway is-${id}`} aria-labelledby={`way-${id}`}>
       <div className="wayhead">
         <span className="wayface" aria-hidden>
           {icon}
@@ -195,12 +195,12 @@ const PhoneWay = () => (
 /** Every way to have Recall, each said plainly. The admin's switches decide which computer ones are offered. */
 export function GetRecall({ desktop, extension, connect }: { desktop: boolean; extension: boolean; connect: boolean }) {
   return (
-    <div className="ways">
+    <div className="getways">
       {desktop && <DesktopWay />}
       {extension && <ExtensionWay />}
       <PhoneWay />
       {connect && (
-        <Link className="way is-link" href="/account#apps">
+        <Link className="getway is-link" href="/account#apps">
           <span className="wayface" aria-hidden>
             <Link2 size={24} />
           </span>

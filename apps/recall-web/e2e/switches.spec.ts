@@ -186,6 +186,16 @@ test("a computer is invited to the desktop app, and finds every download with it
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBe(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g-${width}.png`, fullPage: true });
   }
+  // Anyone sees the same page outside, drawn the same way: the public site's own styles once stretched its cards.
+  const gap = () =>
+    page
+      .locator(".getway")
+      .first()
+      .evaluate((e) => getComputedStyle(e).rowGap);
+  const inside = await gap();
+  await page.goto("/get");
+  expect(await gap()).toBe(inside);
+  await page.goto("/apps");
   await offered(false);
   await page.reload();
   await expect(desktop).toHaveCount(0);
