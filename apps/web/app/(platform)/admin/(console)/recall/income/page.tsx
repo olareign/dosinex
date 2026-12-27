@@ -108,7 +108,7 @@ export default async function RecallIncomePage({ searchParams }: { searchParams:
             type="search"
             name="q"
             defaultValue={q.q}
-            placeholder={opens ? "Name, email or reference" : "Name or reference"}
+            placeholder={opens ? "Name, email, receipt or reference" : "Name, receipt or reference"}
           />
         </label>
         <label className="ad-field">
@@ -169,7 +169,7 @@ export default async function RecallIncomePage({ searchParams }: { searchParams:
                       <b>{name}</b>
                     )}
                     {opens && p.person?.name && <small>{p.person.email}</small>}
-                    <small className="ad-ref">{p.reference}</small>
+                    <small className="ad-ref">{[p.receiptNo, p.reference].filter(Boolean).join(", ")}</small>
                   </td>
                   <td data-label="Pass">{passName(p.days)}</td>
                   <td data-label="Amount">{formatNaira(p.amountKobo)}</td>
@@ -180,7 +180,7 @@ export default async function RecallIncomePage({ searchParams }: { searchParams:
                     <LocalTime iso={p.createdAt} format="datetime" />
                   </td>
                   <td className="ad-row-action">
-                    {p.status === "pending" && can(admin.role, "payments.check") && (
+                    {(p.status === "pending" || p.status === "failed") && can(admin.role, "payments.check") && (
                       <ActionButton
                         label="Check"
                         pendingLabel="Checking…"

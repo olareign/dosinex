@@ -49,6 +49,8 @@ SILENCE.writeUInt32LE(1600, 40);
 
 // Dosinex: checks passwords, emails links to choose a new one, and answers Recall's questions about people's CVs.
 const paid = new Map();
+// What Paystack answers for a payment. A test changes it with POST /paystack.
+let paystack = "success";
 // Private storage: keeps files in memory, and takes only what the signed address was made for.
 const files = new Map();
 // People who made an account in a test. Everyone else is Ada, with the password in door.ts.
@@ -70,6 +72,10 @@ createServer(async (req, res) => {
   if (url.pathname === "/inbox") {
     const email = url.searchParams.get("email");
     return json(200, { link: links.get(email) ?? null, code: codes.get(email) ?? null });
+  }
+  if (url.pathname === "/paystack") {
+    paystack = (await read(req)).says;
+    return json(200, {});
   }
   if (url.pathname === "/api/recall/forgot") {
     const { aud, sub } = asker(req);
@@ -146,7 +152,7 @@ createServer(async (req, res) => {
       const { reference, amountKobo, back } = JSON.parse(sent);
       if (url.pathname.endsWith("/check"))
         return json(200, {
-          status: "success",
+          status: paystack,
           amountKobo: paid.get(reference),
           currency: "NGN",
           reference,

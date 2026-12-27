@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   type Page,
   PASS_DAYS,
+  receiptNo,
   type PassDays,
   passTier,
   type PaymentStatus,
@@ -408,7 +409,8 @@ export class AdminService {
   payments(query: unknown): Promise<Page<RecallPayment>> {
     const { search, status, days, page, pageSize } = read(PaymentsQuery, query);
     const from = `passes x left join accounts a on a.id = x.account_id left join people p on p.email = a.email
-      where x.reference like 'rcl\\_%' and ($1 = '' or a.name ilike $2 or a.email ilike $2 or x.reference ilike $2)
+      where x.reference like 'rcl\\_%' and ($1 = '' or a.name ilike $2 or a.email ilike $2 or x.reference ilike $2
+             or 'RCL-' || lpad(x.receipt_no::text, 6, '0') ilike $2)
         and ($3::text is null or x.status = $3) and ($4::int is null or x.days = $4)`;
     const params = [search, like(search), status ?? null, days ?? null];
     return this.db.system(async (q) => {
@@ -424,6 +426,7 @@ export class AdminService {
           amountKobo: Number(r.amount_kobo),
           status: r.status as PaymentStatus,
           createdAt: iso(r.created_at),
+          receiptNo: r.receipt_no === null ? null : receiptNo(Number(r.receipt_no)),
           person: r.person ? { id: r.person as string, name: r.name as string, email: r.email as string } : null,
         })),
         total: c!.n,

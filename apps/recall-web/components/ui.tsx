@@ -191,3 +191,21 @@ export function Day({ at }: { at: string }) {
   }, [at]);
   return <time dateTime={at}>{text}</time>;
 }
+/** The day and the time, in the reader's own time zone. */
+export function Moment({ at }: { at: string }) {
+  const [text, setText] = useState(() => at.slice(0, 10));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows the reader's time zone
+    setText(
+      new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }).format(new Date(at)),
+    );
+  }, [at]);
+  return <time dateTime={at}>{text}</time>;
+}

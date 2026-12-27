@@ -7,7 +7,7 @@ import { z } from "zod";
  */
 
 const base = { id: z.uuid(), name: z.string().trim().max(120) };
-const days = z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]);
+const days = z.union([z.literal(1), z.literal(7), z.literal(30)]);
 export const Letter = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("welcome") }),
   z.object({
@@ -100,7 +100,7 @@ function parts(l: Letter): Parts {
           ["Includes", `${some(l.liveHours, "hour")} of live calls and ${some(l.practices, "practice")}`],
           ["Reference", l.reference],
         ],
-        action: { label: "Open Recall", path: "/home" },
+        action: { label: "See your receipt", path: `/plan/payments/${l.reference}` },
         footer: "The pass does not renew by itself. Nothing more is charged unless you buy another one.",
       };
     case "ending":

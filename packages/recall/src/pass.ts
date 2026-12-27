@@ -4,22 +4,21 @@ import type { VideoPlan } from "./video.js";
 
 /* Passes: what each one gives, and what a person has now. Prices are set in the admin dashboard. */
 
-export const PASS_DAYS = [1, 7, 30, 90] as const;
+export const PASS_DAYS = [1, 7, 30] as const;
 export type PassDays = (typeof PASS_DAYS)[number];
 /**
  * What a pass gives, and whether it can be bought, until an admin says otherwise. A pass already sold keeps what it was
- * sold with. 90 days is not sold any more, and stays here for the people who may have one.
+ * sold with.
  */
 export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number } & VideoPlan> = {
   1: { onSale: true, liveHours: 3, practices: 3, videoMinutes: 10, videoDownloads: 3, videoSpaceMb: 200 },
   7: { onSale: true, liveHours: 10, practices: 8, videoMinutes: 15, videoDownloads: 8, videoSpaceMb: 500 },
   30: { onSale: true, liveHours: 40, practices: 25, videoMinutes: 20, videoDownloads: 20, videoSpaceMb: 1000 },
-  90: { onSale: false, liveHours: 45, practices: 70, videoMinutes: 20, videoDownloads: 20, videoSpaceMb: 1000 },
 };
 /** What everyone gets without a pass. */
 export const FREE_VIDEO: VideoPlan = { videoMinutes: 3, videoDownloads: 1, videoSpaceMb: 100 };
 export const FREE_PRACTICES = 2;
-/** The name and colour of a pass. 90 days is not sold any more, so it has none. */
+/** The name and colour of a pass. */
 export const PASS_TIER = { 1: "Bronze", 7: "Silver", 30: "Gold" } as const;
 export type PassTier = (typeof PASS_TIER)[keyof typeof PASS_TIER];
 export const passTier = (days: number): PassTier | null => PASS_TIER[days as keyof typeof PASS_TIER] ?? null;
@@ -40,7 +39,7 @@ export function returnedPass(param: string | string[] | undefined): string | nul
 
 export const BuyInput = z.object({
   key: z.string().min(8).max(80),
-  days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)], "Choose one of the passes"),
+  days: z.union([z.literal(1), z.literal(7), z.literal(30)], "Choose one of the passes"),
   /** Where our web app lives, so the person comes back to it after paying. */
   site: z.url({ protocol: /^https?$/ }).max(300),
 });
@@ -55,7 +54,29 @@ export type PassPayment = {
   amountKobo: number;
   status: PaymentStatus;
   createdAt: string;
+  /** "RCL-000012", once it is paid. The demo's made-up payment has none. */
+  receiptNo?: string | null;
 };
+export const receiptNo = (n: number) => `RCL-${String(n).padStart(6, "0")}`;
+/** One payment with everything its receipt says. The parts after `paidAt` are null until it is paid. */
+export type PassReceipt = PassPayment & {
+  name: string;
+  email: string;
+  paidAt: string | null;
+  endsAt: string | null;
+  practices: number;
+  liveSeconds: number;
+};
+export const PAYMENT_SORTS = ["newest", "oldest", "highest"] as const;
+export type PaymentSort = (typeof PAYMENT_SORTS)[number];
+/** Someone's own payments. Anything that makes no sense counts as not chosen. */
+export const MyPaymentsQuery = z.object({
+  search: z.string().trim().max(100).default("").catch(""),
+  status: z.enum(PAYMENT_STATUS).optional().catch(undefined),
+  sort: z.enum(PAYMENT_SORTS).default("newest").catch("newest"),
+  page: z.coerce.number().int().min(1).max(1000).default(1).catch(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10).catch(10),
+});
 export type PassNow = {
   endsAt: string;
   practicesLeft: number;

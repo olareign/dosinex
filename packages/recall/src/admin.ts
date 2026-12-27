@@ -209,8 +209,14 @@ const pass = <D extends PassDays>(days: D) =>
       .max(100_000_000, "Use an amount from ₦100 to ₦1,000,000"),
   });
 
-const PASS = [pass(1), pass(7), pass(30), pass(90)] as const;
-const Passes = z.tuple(PASS);
+const PASS = [pass(1), pass(7), pass(30)] as const;
+/** Settings saved while there was a 90-day pass still hold it. It is left out, so they go on working. */
+const Passes = z.preprocess(
+  (all) => (Array.isArray(all) ? all.filter((p) => (p as { days?: unknown } | null)?.days !== 90) : all),
+  z
+    .tuple(PASS)
+    .refine((all) => all.some((p) => p.onSale), "Keep at least one pass on sale, or switch off Selling passes"),
+);
 const ONE_PASS = z.discriminatedUnion("days", PASS);
 export type Pass = z.infer<typeof ONE_PASS>;
 /** The passes people can buy. Fills in what an older API leaves out. */
@@ -219,10 +225,7 @@ export function passesOnSale(passes: readonly unknown[]): Pass[] {
 }
 
 export const RecallSettings = z.object({
-  passes: Passes.refine(
-    (all) => all.some((p) => p.onSale),
-    "Keep at least one pass on sale, or switch off Selling passes",
-  ),
+  passes: Passes,
   /** Only for adding up totals in the dashboard. */
   nairaPerDollar: whole(100, 100_000),
   limits: z.object({
@@ -281,7 +284,6 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     { days: 1, ...PASS_SHIPPED[1], usdCents: 400, ngnKobo: 500_000 },
     { days: 7, ...PASS_SHIPPED[7], usdCents: 1000, ngnKobo: 1_500_000 },
     { days: 30, ...PASS_SHIPPED[30], usdCents: 3500, ngnKobo: 5_000_000 },
-    { days: 90, ...PASS_SHIPPED[90], usdCents: 4000, ngnKobo: 4_600_000 },
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },

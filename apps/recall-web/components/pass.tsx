@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { buyPass, settlePass } from "@/lib/actions";
-import { say } from "@/lib/money";
+import { type Currency, say } from "@/lib/money";
 import { tracker } from "@/lib/track";
 import { Spinner, useJob } from "./ui";
 import "./tiers.css";
+import "./payment.css";
 
 /** Why something did not start. When a pass would solve it, the way to one is right there. */
 export const Refused = ({ message, pass }: { message: string; pass: boolean }) => (
@@ -23,7 +24,20 @@ export const Refused = ({ message, pass }: { message: string; pass: boolean }) =
   </div>
 );
 
-export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: boolean; first?: number }) {
+/** Prices show in dollars or naira. Paystack always charges the naira price, so that is on the button either way. */
+export function BuyPass({
+  passes,
+  has,
+  first,
+  currency,
+}: {
+  passes: Plan["passes"];
+  has: boolean;
+  first?: number;
+  currency: Currency;
+}) {
+  const [shown, setShown] = useState(currency);
+  const dollars = shown === "usd";
   const { busy, run } = useJob();
   const [days, setDays] = useState((passes.find((p) => p.days === first) ?? passes[1] ?? passes[0]!).days);
   const [problem, setProblem] = useState("");
@@ -50,6 +64,13 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
       }}
     >
       {problem && <Refused message={problem} pass={false} />}
+      <div className="seg money" role="group" aria-label="Show prices in">
+        {(["usd", "ngn"] as const).map((c) => (
+          <button key={c} type="button" aria-pressed={c === shown} onClick={() => setShown(c)}>
+            {c === "usd" ? "Dollars" : "Naira"}
+          </button>
+        ))}
+      </div>
       <fieldset className="passes" data-n={passes.length}>
         <legend className="sr">How long</legend>
         {passes.map((p) => {
@@ -71,11 +92,14 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
                 <span>{passDays(p.days)}</span>
                 <Check className="tick" size={18} aria-hidden />
               </span>
-              <span className="price">{say("ngn", p.ngnKobo)}</span>
+              <span className="price">{say(shown, dollars ? p.usdCents : p.ngnKobo)}</span>
+              {dollars && <span className="also">{say("ngn", p.ngnKobo)}</span>}
               <span className="gives">
                 <b>{p.liveHours} hours</b> of live help
               </span>
-              <span className="gives">{p.practices} practices</span>
+              <span className="gives">
+                {p.practices} {p.practices === 1 ? "practice" : "practices"}
+              </span>
               <span className="gives">Videos up to {p.videoMinutes} min</span>
               <span className="gives">{p.videoDownloads} video downloads</span>
               <span className="gives">{saySpace(p.videoSpaceMb)} online space</span>
@@ -85,11 +109,16 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
       </fieldset>
       <button className="btn primary pay" type="submit" disabled={busy}>
         {busy ? <Spinner /> : <Ticket size={18} aria-hidden />}
-        {busy ? "Opening Paystack" : `Pay ${say("ngn", price.ngnKobo)}`}
+        {busy
+          ? "Opening Paystack"
+          : `Pay ${say("ngn", price.ngnKobo)}${dollars ? ` (about ${say("usd", price.usdCents)})` : ""}`}
       </button>
       <p className="mut small">
-        You pay in naira on Paystack’s page. Nothing renews by itself. Hours you have not used are gone when the pass
-        ends.{has && " Time left on a pass you bought is added to this one."}
+        {dollars
+          ? `Paystack charges ${say("ngn", price.ngnKobo)}, and your bank turns that into your own money at its own rate. The dollar price is a guide. `
+          : "You pay in naira on Paystack’s page. "}
+        Nothing renews by itself. Hours you have not used are gone when the pass ends.
+        {has && " Time left on a pass you bought is added to this one."}
       </p>
     </form>
   );
@@ -128,16 +157,22 @@ export function Settle({ reference, payment }: { reference: string; payment?: Pa
     return (
       <div className="note okn refused" role="status">
         <span>Payment received. Your {passName(now.days)} has started.</span>
-        <Link className="btn" href="/live">
-          Start a live call
-        </Link>
+        <div className="btns">
+          <Link className="btn" href={`/plan/payments/${reference}`}>
+            See receipt
+          </Link>
+          <Link className="btn" href="/live">
+            Start a live call
+          </Link>
+        </div>
       </div>
     );
   if (now?.state === "failed")
     return (
       <p className="note warnn" role="status">
         <Info size={18} aria-hidden />
-        That payment was not completed, so no pass was started. You can try again below.
+        That payment was not completed, so no pass was started. You can try again below. If you do pay on that page,
+        your pass still starts by itself.
       </p>
     );
   if (now?.state === "review")

@@ -2,8 +2,6 @@ import { passesOnSale } from "@dosinex/recall/admin";
 import {
   type Connections,
   type OnlineVideos,
-  type PaymentStatus,
-  passName,
   type Plan,
   returnedPass,
   sayTime,
@@ -12,23 +10,19 @@ import {
 import { CircleCheck, Gift } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { GetHistory } from "@/components/ai-apps";
 import { BuyPass, Settle } from "@/components/pass";
+import { PaymentRows } from "@/components/payment";
 import { SharedPass, ShareOwner } from "@/components/share-hours";
 import { TierTag } from "@/components/tier-tag";
 import { Day } from "@/components/ui";
 import { VideoUse } from "@/components/video-plan";
-import { say } from "@/lib/money";
+import { homeCurrency } from "@/lib/money";
 import { currentPerson, load } from "@/lib/session";
 
 export const metadata: Metadata = { title: "My pass" };
-const PAID: Record<PaymentStatus, [label: string, tone: string]> = {
-  paid: ["Paid", "okc"],
-  pending: ["Not confirmed", "warnc"],
-  review: ["Being checked", "warnc"],
-  failed: ["Not completed", "plain"],
-};
 const WITHOUT = {
   tester: ["You have full access", "You were invited to test Recall, so nothing here is counted."],
   open: ["Recall is open for now", "Passes are not on sale yet, so you can use everything without one."],
@@ -50,6 +44,7 @@ export default async function PlanPage({
     load<SharedHours>("/v1/hours"),
     load<OnlineVideos>("/v1/videos"),
   ]);
+  const currency = homeCurrency((await headers()).get("x-vercel-ip-country"));
   const { pass, access } = plan;
   const back = returnedPass(reference);
   const free = plan.freePracticesLeft;
@@ -140,25 +135,21 @@ export default async function PlanPage({
         {plan.selling && (
           <section className="card stack" aria-labelledby="buy">
             <h2 id="buy">{pass ? "Add more time" : "Choose a pass"}</h2>
-            <BuyPass passes={passesOnSale(plan.passes)} has={pass !== null} first={Number(days) || undefined} />
+            <BuyPass
+              passes={passesOnSale(plan.passes)}
+              has={pass !== null}
+              first={Number(days) || undefined}
+              currency={currency}
+            />
           </section>
         )}
         {plan.payments.length > 0 && (
           <section className="card stack" aria-labelledby="paid">
-            <h2 id="paid">Your payments</h2>
-            <ul className="rows">
-              {plan.payments.map((p) => (
-                <li key={p.reference} className="row">
-                  <div>
-                    <h3>{passName(p.days)}</h3>
-                    <p className="mut small">
-                      <Day at={p.createdAt} />, {say("ngn", p.amountKobo)}
-                    </p>
-                  </div>
-                  <span className={`chip ${PAID[p.status][1]}`}>{PAID[p.status][0]}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="row">
+              <h2 id="paid">Your payments</h2>
+              <Link href="/plan/payments">See all payments</Link>
+            </div>
+            <PaymentRows payments={plan.payments.slice(0, 3)} />
           </section>
         )}
       </div>
