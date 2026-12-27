@@ -10,8 +10,8 @@ export default async function AddPage() {
   return (
     <>
       <div className="head">
-        <h1>Tell Recall what you have really done</h1>
-        <p className="mut">Your AI app already remembers a lot of it. Your CV has the rest.</p>
+        <h1>Add your history</h1>
+        <p className="mut">Paste it from an AI app that knows your work, or send your CV.</p>
       </div>
       <AddHistory prompt={CAREER_PROMPT} connect={features.connect} />
     </>

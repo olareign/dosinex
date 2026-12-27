@@ -24,52 +24,9 @@
   line-height: 1.5;
   white-space: nowrap;
 }
-.avatar[data-tier],
-.top .btn.icon[data-tier] {
-  color: var(--on-metal);
-  background: var(--metal);
-  border-color: transparent;
-}
 .titled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-}
-.passes .tier {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -18px -18px 16px;
-  padding: 14px 18px;
-  border-radius: 16px 16px 0 0;
-  color: var(--on-metal, var(--softink));
-  background: var(--metal, var(--soft));
-}
-.passes .tier b {
-  font-size: 19px;
-}
-.passes .tier .tick {
-  position: static;
-  margin-left: auto;
-  color: inherit;
-}
-.passes label:has(:checked) .tier {
-  /* The thicker edge takes 2px, so the words stay level with the other cards. */
-  margin: -16px -16px 16px;
-  padding: 12px 16px 14px;
-  border-radius: 14px 14px 0 0;
-}
-.passes :checked ~ .tier .tick {
-  visibility: visible;
-}
-@media (max-width: 699px) {
-  .passes .tier {
-    margin: -14px -14px 14px;
-    padding: 12px 14px;
-  }
-  .passes label:has(:checked) .tier {
-    margin: -12px -12px 14px;
-    padding: 10px 12px 12px;
-  }
 }

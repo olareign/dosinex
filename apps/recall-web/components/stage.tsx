@@ -4,17 +4,7 @@ import { BASIS_LABEL, type CallHelp } from "@dosinex/recall";
 import { useEffect, useState } from "react";
 import { tryQuestion } from "@/lib/actions";
 import { Spinner, useJob } from "./ui";
-
-// The same quiet sound wave every time, so the server and the browser draw the same one.
-const WAVE = Array.from({ length: 150 }, (_, i) => {
-  const h = 8 + Math.abs(Math.sin(i * 0.31) * Math.sin(i * 0.083 + 1) * 150) + ((i * 37) % 11);
-  return `M${i * 8 + 4},${Math.round(200 - h)}V200`;
-}).join("");
-export const Wave = () => (
-  <svg className="wave" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden>
-    <path d={WAVE} />
-  </svg>
-);
+import "./stage.css";
 
 /** "today at 10:00", "tomorrow at 10:00", "on Fri 25 Dec at 10:00", in the reader's own time zone. */
 export function When({ at }: { at: string }) {
@@ -38,6 +28,39 @@ const NOTHING_YET: CallHelp = {
   points: ["What was going wrong", "What you did about it", "What was different afterwards"],
   say: "",
 };
+/** The words on the card: what they asked, and what to say about it. */
+function Shown({ help, busy, said, own }: { help: CallHelp; busy?: boolean; said?: boolean; own: boolean }) {
+  return (
+    <div className="shown" aria-busy={busy} aria-live={said ? "polite" : "off"}>
+      <p className="q wrap">“{help.question}”</p>
+      <ul>
+        {help.points.slice(0, 4).map((p, i) => (
+          <li key={p} style={{ "--i": i } as React.CSSProperties}>
+            {p}
+          </li>
+        ))}
+      </ul>
+      <p className="from wrap" data-none={help.basis === "none" || undefined}>
+        {help.basis === "none"
+          ? BASIS_LABEL.none
+          : help.item
+            ? `From your story “${help.item.title}”`
+            : own
+              ? BASIS_LABEL.memory
+              : "Your own story goes here"}
+      </p>
+    </div>
+  );
+}
+/** The same card on the same picture, only to look at. */
+export const Glimpse = ({ help }: { help?: CallHelp }) => (
+  <div className="scene glimpse">
+    <div className="cuecard">
+      <Shown help={help ?? NOTHING_YET} own={help !== undefined} />
+    </div>
+  </div>
+);
+
 /** What a call looks like, from the person's own work, and a box to try any question on it. */
 export function Preview({ shows, on }: { shows: CallHelp[]; on: boolean }) {
   const { busy, run } = useJob();
@@ -55,59 +78,43 @@ export function Preview({ shows, on }: { shows: CallHelp[]; on: boolean }) {
   const own = shows.length > 0;
   const now = tried ?? (own ? shows[at % shows.length]! : NOTHING_YET);
   return (
-    <div className="hear" onPointerEnter={() => setStill(true)} onPointerLeave={() => setStill(false)}>
-      <p className="m">What you see when they ask</p>
-      <div className="whis" key={now.question} aria-busy={busy} aria-live={tried ? "polite" : "off"}>
-        <p className="q wrap">“{now.question}”</p>
-        <ul>
-          {now.points.slice(0, 4).map((p) => (
-            <li key={p} className="wrap">
-              {p}
-            </li>
-          ))}
-        </ul>
-        <p className={`from ${now.basis === "none" ? "no" : ""}`}>
-          {now.basis === "none"
-            ? BASIS_LABEL.none
-            : now.item
-              ? `From your story “${now.item.title}”`
-              : own || tried
-                ? BASIS_LABEL.memory
-                : "Your own words go here"}
-        </p>
+    <div className="scene" onPointerEnter={() => setStill(true)} onPointerLeave={() => setStill(false)}>
+      <div className="cuecard">
+        <p className="sr">What you see when they ask</p>
+        <Shown key={now.question} help={now} busy={busy} said={tried !== null} own={own || tried !== null} />
+        {on && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const question = typed.trim();
+              if (question.length < 3) return setProblem("Type a question first.");
+              setProblem("");
+              run(
+                () => tryQuestion(question),
+                setTried,
+                (r) => setProblem(r.message),
+              );
+            }}
+          >
+            <input
+              className="input"
+              aria-label="Type a question they might ask"
+              placeholder="Try a question they might ask"
+              maxLength={300}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+            <button type="submit" className="btn" disabled={busy}>
+              {busy && <Spinner />} {busy ? "Looking" : "Show me"}
+            </button>
+          </form>
+        )}
+        {problem && (
+          <p className="err" role="alert">
+            {problem}
+          </p>
+        )}
       </div>
-      {on && (
-        <form
-          className="ask"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const question = typed.trim();
-            if (question.length < 3) return setProblem("Type a question first.");
-            setProblem("");
-            run(
-              () => tryQuestion(question),
-              setTried,
-              (r) => setProblem(r.message),
-            );
-          }}
-        >
-          <input
-            aria-label="Type a question they might ask"
-            placeholder="Type any question they might ask"
-            maxLength={300}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-          <button type="submit" className="btn lead" disabled={busy}>
-            {busy && <Spinner />} {busy ? "Looking" : "Show me"}
-          </button>
-        </form>
-      )}
-      {problem && (
-        <p className="askerr" role="alert">
-          {problem}
-        </p>
-      )}
     </div>
   );
 }

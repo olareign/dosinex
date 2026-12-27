@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   FileText,
+  Footprints,
   House,
   LogOut,
   type LucideIcon,
@@ -21,26 +22,33 @@ import {
   Video,
 } from "lucide-react";
 import type { PlanNow } from "@dosinex/recall";
-import { metal, TierTag } from "./tier-tag";
+import { PlanCoin } from "./plan-coin";
+import { Pic } from "./site/pic";
+import { Skeleton } from "./skeleton";
+import { metal } from "./tier-tag";
+import { showAround, Tour } from "./tour";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { resetDemo, signOut } from "@/lib/actions";
 import { isHere, MENU_KEY, WIDE } from "@/lib/menu";
+import type { TimeLeft } from "@/lib/pass-time";
 import { useFeedback } from "./feedback";
+import "./shell.css";
 import { Hours } from "./hours";
 import { GetApp } from "./install";
 import { Spinner, ThemeButton, useJob } from "./ui";
 
-type Place = { href: string; text: string; Icon: LucideIcon };
+/** `tour` names the places the walkthrough stops at. */
+type Place = { href: string; text: string; Icon: LucideIcon; tour?: string };
 const GROUPS: { title?: string; places: Place[] }[] = [
   { places: [{ href: "/home", text: "Home", Icon: House }] },
   {
     title: "Your calls",
     places: [
-      { href: "/live", text: "Live calls", Icon: Radio },
-      { href: "/practice", text: "Practice", Icon: Mic },
+      { href: "/live", text: "Live calls", Icon: Radio, tour: "live" },
+      { href: "/practice", text: "Practice", Icon: Mic, tour: "practice" },
       { href: "/cues", text: "Cues", Icon: NotebookText },
       { href: "/record", text: "Record a video", Icon: Video },
     ],
@@ -48,9 +56,9 @@ const GROUPS: { title?: string; places: Place[] }[] = [
   {
     title: "Your work",
     places: [
-      { href: "/memory", text: "My memory", Icon: BookOpen },
+      { href: "/memory", text: "My memory", Icon: BookOpen, tour: "memory" },
       { href: "/memory?state=kept&kind=story", text: "My stories", Icon: Star },
-      { href: "/memory/add", text: "Add history", Icon: Copy },
+      { href: "/memory/add", text: "Add history", Icon: Copy, tour: "add" },
       { href: "/memory/cv", text: "CVs", Icon: FileText },
     ],
   },
@@ -58,15 +66,15 @@ const GROUPS: { title?: string; places: Place[] }[] = [
 /** On a phone. Live is raised in the middle, because it is what Recall is for. The rest is under More. */
 const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
-  { href: "/practice", text: "Practice", Icon: Mic },
-  { href: "/live", text: "Live", Icon: Radio },
-  { href: "/memory", text: "Memory", Icon: BookOpen },
+  { href: "/practice", text: "Practice", Icon: Mic, tour: "practice" },
+  { href: "/live", text: "Live", Icon: Radio, tour: "live" },
+  { href: "/memory", text: "Memory", Icon: BookOpen, tour: "memory" },
 ];
 
-const FOOT: Place[] = [
-  { href: "/plan", text: "My pass", Icon: Ticket },
-  { href: "/account", text: "Account", Icon: UserRound },
-];
+const MY_PASS: Place[] = [{ href: "/plan", text: "My pass", Icon: Ticket }];
+const ACCOUNT: Place[] = [{ href: "/account", text: "Account", Icon: UserRound }];
+/** Pages that are not in the menu by themselves. */
+const ELSEWHERE: Place[] = [...MY_PASS, ...ACCOUNT, { href: "/apps", text: "Get the app", Icon: Download }];
 
 const AHEAD = new Set(TABS.map((t) => t.href));
 
@@ -96,13 +104,14 @@ function usePlace() {
 }
 function Links({ places, toCheck = 0 }: { places: Place[]; toCheck?: number }) {
   const place = usePlace();
-  return places.map(({ href, text, Icon }) => (
+  return places.map(({ href, text, Icon, tour }) => (
     // The main places are fetched ahead, so changing between them is instant.
     <Link
       key={href}
       href={href}
       prefetch={AHEAD.has(href) || undefined}
       title={text}
+      data-tour={tour}
       aria-current={isHere(href, place) ? "page" : undefined}
     >
       <Icon size={20} aria-hidden />
@@ -176,22 +185,135 @@ function useMenu() {
   return { full, over, toggle };
 }
 
+/** Where the page belongs, for the top bar. */
+function Here() {
+  const place = usePlace();
+  const all = [...GROUPS.flatMap((g) => g.places), ...ELSEWHERE];
+  // The longest address wins, so "Add history" is not taken for "My memory".
+  const here = all.filter((p) => isHere(p.href, place)).sort((a, b) => b.href.length - a.href.length)[0];
+  return (
+    <span className="here" aria-hidden>
+      {here?.text}
+    </span>
+  );
+}
+
+/** The pass someone has, struck in metal. Everyone sees at a glance which one it is and how long it still runs. */
+function PlanTag({ plan, left }: { plan: PlanNow; left: TimeLeft }) {
+  const tier = plan.pass?.tier;
+  if (!tier) return null;
+  return (
+    <Link href="/plan" className="plantag" data-tour="pass" aria-label={`${tier} pass, ${left.text}. Open My pass`}>
+      <PlanCoin tier={tier} left={left.part} size={34} />
+      <b>{tier}</b>
+      <small>{left.text}</small>
+    </Link>
+  );
+}
+const canBuy = (plan: PlanNow) => plan.selling && plan.access === "free" && !plan.pass;
+
+/** At the foot of the menu: the pass itself, or the way to one. */
+function PassCard({ plan, left }: { plan: PlanNow; left: TimeLeft | null }) {
+  const tier = plan.pass?.tier;
+  if (tier && left)
+    return (
+      <Link href="/plan" className="passcard metal" data-tier={metal(tier)} data-tour="pass">
+        <Pic className="rose" src={`/site/rose-${metal(tier)}.svg`} alt="" />
+        <b>{tier} pass</b>
+        <span>{left.text}</span>
+      </Link>
+    );
+  if (!canBuy(plan)) return null;
+  return (
+    <Link href="/plan" className="passcard" data-tour="pass">
+      <b>Get live help</b>
+      <span className="mut">Reminders from your stories during real calls.</span>
+      <span className="btn primary">See passes</span>
+    </Link>
+  );
+}
+
+/** Behind the person's initial: their account, the app, the walkthrough and the way out. */
+function MyMenu({ name, isDemo, tier, welcome }: { name: string; isDemo: boolean; tier?: string; welcome: boolean }) {
+  const list = useRef<HTMLDivElement>(null);
+  const close = () => list.current?.hidePopover();
+  return (
+    <>
+      <button
+        type="button"
+        className="avatar"
+        popoverTarget="my-menu"
+        aria-label={tier ? `Your account, ${tier} pass` : "Your account"}
+      >
+        {name.trim().charAt(0).toUpperCase() || "R"}
+      </button>
+      <div
+        ref={list}
+        id="my-menu"
+        className="mymenu"
+        popover="auto"
+        onBeforeToggle={(e) => {
+          const button = document.querySelector('[popovertarget="my-menu"]')?.getBoundingClientRect();
+          if (e.newState === "open" && button) e.currentTarget.style.top = `${button.bottom + 10}px`;
+        }}
+      >
+        <p className="wrap">{name}</p>
+        <Link href="/account" onClick={close}>
+          <UserRound size={20} aria-hidden /> Account
+        </Link>
+        <Link href="/plan" onClick={close}>
+          <Ticket size={20} aria-hidden /> My pass
+        </Link>
+        {/* Closes when anything in it is pressed, whichever kind of device it is. */}
+        <span onClickCapture={close}>
+          <GetApp>
+            <Download size={20} aria-hidden /> Get the app
+          </GetApp>
+        </span>
+        {welcome && (
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              showAround();
+            }}
+          >
+            <Footprints size={20} aria-hidden /> Show me around
+          </button>
+        )}
+        <form action={signOut}>
+          <button type="submit">
+            <LogOut size={20} aria-hidden /> {isDemo ? "Leave demo" : "Sign out"}
+          </button>
+        </form>
+      </div>
+    </>
+  );
+}
+
 export function Shell({
   name,
   isDemo,
   toCheck,
   plan,
+  left,
+  welcome,
   children,
 }: {
   name: string;
   isDemo: boolean;
   toCheck: number;
   plan: PlanNow;
+  /** Null without a pass of one's own. */
+  left: TimeLeft | null;
+  /** The walkthrough is switched on. */
+  welcome: boolean;
   children: React.ReactNode;
 }) {
   const { full, over, toggle } = useMenu();
   const foldRef = useRef<HTMLButtonElement>(null);
   const label = full ? "Make the menu smaller" : "Open the menu";
+  const card = left !== null || canBuy(plan);
   return (
     <>
       {isDemo && <DemoBar />}
@@ -225,52 +347,39 @@ export function Shell({
               </div>
             ))}
           </nav>
-          <div className="foot">
-            <Links places={FOOT} />
-            <GetApp>
-              <Download size={20} aria-hidden />
-              <span className="words">Get the app</span>
-            </GetApp>
-            <form action={signOut}>
-              <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
-                <LogOut size={20} aria-hidden />
-                <span className="words">{isDemo ? "Leave demo" : "Sign out"}</span>
-              </button>
-            </form>
-            <div className="who">
-              <span className="avatar" data-tier={metal(plan.pass?.tier)} aria-hidden>
-                {name.trim().charAt(0).toUpperCase() || "R"}
-              </span>
-              <span className="words">
-                <b>{name.split(" ")[0]}</b>
-                {plan.pass?.tier ? <TierTag plan={plan} /> : <span className="mut">Private to you</span>}
-              </span>
-              <ThemeButton />
-            </div>
+          <div className="foot" data-card={card || undefined}>
+            <PassCard plan={plan} left={left} />
+            <span className="aspass">
+              <Links places={MY_PASS} />
+            </span>
+            <span className="onphone">
+              <Links places={ACCOUNT} />
+              <GetApp>
+                <Download size={20} aria-hidden />
+                <span className="words">Get the app</span>
+              </GetApp>
+            </span>
           </div>
         </aside>
         <div className="veil" aria-hidden onClick={toggle} />
-        <header className="top">
-          <Logo href="/home" />
-          <span style={{ display: "flex", gap: 8 }}>
-            <GetApp className="btn getbtn">
-              <Download size={17} aria-hidden /> Get app
-            </GetApp>
+        <div className="col">
+          <header className="topbar">
+            <Logo href="/home" />
+            <Here />
+            <Hours plan={plan} />
+            {left && <PlanTag plan={plan} left={left} />}
+            {canBuy(plan) && (
+              <Link href="/plan" className="btn primary" data-tour="pass">
+                <Ticket size={18} aria-hidden /> Get a pass
+              </Link>
+            )}
             <ThemeButton />
-            <Link
-              href="/account"
-              className="btn icon"
-              aria-label={plan.pass?.tier ? `Account, ${plan.pass.tier} pass` : "Account"}
-              data-tier={metal(plan.pass?.tier)}
-            >
-              <UserRound size={19} aria-hidden />
-            </Link>
-          </span>
-        </header>
-        <main className="main" id="main" inert={over}>
-          <Hours plan={plan} />
-          <div className="inner">{children}</div>
-        </main>
+            <MyMenu name={name} isDemo={isDemo} tier={plan.pass?.tier ?? undefined} welcome={welcome} />
+          </header>
+          <main className="main" id="main" inert={over}>
+            <div className="inner">{children}</div>
+          </main>
+        </div>
         <nav className="tabs" aria-label="Main, phone">
           <Links places={TABS} toCheck={toCheck} />
           <button
@@ -287,6 +396,7 @@ export function Shell({
           </button>
         </nav>
       </div>
+      {welcome && <Tour name={name.split(" ")[0]!} />}
     </>
   );
 }
@@ -312,22 +422,20 @@ export function ShellSoon() {
           ))}
         </nav>
       </aside>
-      <header className="top">
-        <Logo href="/home" />
-      </header>
-      <main className="main">
-        <div className="hours sk" aria-hidden />
-        <div className="inner">
-          <div className="stack wide" role="status" aria-label="Loading">
-            <p className="waking">Recall is waking up. This can take up to a minute after a quiet spell.</p>
-            <div className="sk" />
-            <div className="two">
-              <div className="sk" style={{ minHeight: 320 }} />
-              <div className="sk" style={{ minHeight: 320 }} />
-            </div>
+      <div className="col">
+        <header className="topbar">
+          <Logo href="/home" />
+          <Here />
+        </header>
+        <main className="main">
+          <div className="inner">
+            <p className="waking" role="status">
+              Recall is waking up. This can take up to a minute after a quiet spell.
+            </p>
+            <Skeleton kind="home" />
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
       <nav className="tabs" aria-label="Main, phone">
         <Links places={TABS} />
         <button type="button" disabled>

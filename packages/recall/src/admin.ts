@@ -44,6 +44,7 @@ export const RECALL_FEATURES = [
   "demo",
   "emails",
   "install",
+  "welcome",
   "passes",
   "sharing",
   "shareEmails",
@@ -134,6 +135,11 @@ export const RECALL_FEATURE_LABEL: Record<
     on: "Suggests the desktop app on computers and the home screen on phones",
     off: "Nobody is invited. “Get the app” stays in the menu",
   },
+  welcome: {
+    label: "Walkthrough for new people",
+    on: "Someone new is shown around once, and anyone can ask to see it again",
+    off: "Nobody is shown around",
+  },
   passes: {
     label: "Selling passes",
     on: "People buy a pass for real calls",
@@ -170,7 +176,7 @@ export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: Re
   {
     title: "Visitors and payments",
     about: "Joining, paying and hearing from Recall.",
-    features: ["demo", "install", "emails", "passes", "sharing", "shareEmails"],
+    features: ["demo", "install", "welcome", "emails", "passes", "sharing", "shareEmails"],
   },
 ];
 /** Switched on, and so is whatever it needs. */
@@ -258,6 +264,8 @@ export const RecallSettings = z.object({
     /** On when missing, so an older dashboard that does not know it can still save. */
     emails: z.boolean().default(true),
     install: z.boolean().default(true),
+    /** On when missing, so an older dashboard that does not know it can still save. */
+    welcome: z.boolean().default(true),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
     // On when missing, so an older dashboard that does not know them can still save.
@@ -304,6 +312,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     demo: true,
     emails: true,
     install: true,
+    welcome: true,
     passes: false,
     sharing: true,
     shareEmails: true,

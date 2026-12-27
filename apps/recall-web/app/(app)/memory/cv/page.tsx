@@ -39,7 +39,7 @@ export default async function CvPage() {
     return (
       <>
         <div className="head">
-          <h1>Which CVs should Recall use?</h1>
+          <h1>CVs</h1>
           <p className="mut">Share your main CV, a version for one job, or both.</p>
         </div>
         <div className="two">
@@ -54,7 +54,7 @@ export default async function CvPage() {
               ]}
             />
             <Facts
-              title="You stay in control"
+              title="What you share"
               facts={[
                 ["Only what you tick", "Recall does not read the versions you leave out."],
                 ["Your page does not change", "Your answers and stories are never sent back to it."],

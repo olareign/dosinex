@@ -1,0 +1,419 @@
+/* Signed in: calmer ground than the public pages, the same violet. */
+.shell {
+  --bg: #f7f6fb;
+  --sunk: #f3f1fa;
+  --line: #e7e4f1;
+  --rule: #d5d0e6;
+  --mut: #595b75;
+  background: var(--bg);
+  font-size: 16px;
+}
+[data-theme="dark"] .shell {
+  --bg: #0f1024;
+  --sunk: #23244a;
+  --line: #2a2b52;
+  --rule: #43447a;
+  --mut: #b2b2d2;
+}
+.shell :is(h1, h2, h3) {
+  font-weight: 600;
+}
+.shell h1 {
+  letter-spacing: -0.025em;
+}
+.shell h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.shell h3 {
+  font-size: 16px;
+}
+.shell .btn {
+  font-weight: 550;
+}
+.btn.bare {
+  border-color: transparent;
+  background: none;
+}
+.btn.bare:hover {
+  background: var(--sunk);
+}
+.col {
+  min-width: 0;
+}
+.main > .inner {
+  max-width: 1240px;
+}
+
+/* The bar across the top */
+.topbar {
+  position: sticky;
+  z-index: 13;
+  top: var(--bar, 0px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.demo + .shell .topbar {
+  top: calc(52px + var(--bar, 0px));
+}
+/* A call has a bar of its own, which takes this place. */
+.col:has(.callbar) .topbar {
+  position: static;
+}
+.topbar .logo {
+  display: none;
+}
+.topbar .here {
+  margin-right: auto;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hours {
+  display: grid;
+  gap: 5px 14px;
+  min-width: 170px;
+  margin-right: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hours b {
+  font-weight: 600;
+}
+.hours .used {
+  color: var(--mut);
+}
+.hours .meter {
+  grid-column: 1 / -1;
+  height: 5px;
+  background: var(--shade);
+}
+.hours .do {
+  color: var(--softink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 700px) {
+  .hours {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+  .hours .do {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .hours:has(.do) .used {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  .hours .used {
+    display: none;
+  }
+}
+/* With the menu open on a tablet the bar has little room. The days left are on the pass in the menu too. */
+.topbar {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .plantag {
+    padding-right: 12px;
+  }
+  .plantag small {
+    display: none;
+  }
+  .hours {
+    min-width: 120px;
+  }
+}
+/* An hour left, then half an hour. The words say it too. */
+.hours[data-state="low"] {
+  --now: var(--soon);
+}
+.hours:is([data-state="last"], [data-state="out"]) {
+  --now: var(--bad);
+}
+.hours b {
+  color: var(--now, inherit);
+}
+.hours .meter i {
+  background: var(--now, var(--ac));
+}
+.coin {
+  display: block;
+  flex: none;
+}
+.plantag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 15px 0 5px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  background: var(--card);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.plantag:hover {
+  background: var(--sunk);
+}
+.plantag b {
+  font-weight: 600;
+}
+.plantag small {
+  color: var(--mut);
+  font-size: 14px;
+}
+.topbar .avatar {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  cursor: pointer;
+}
+.topbar .btn.primary {
+  padding-inline: 18px;
+}
+
+/* Behind the person's initial */
+.mymenu {
+  position: fixed;
+  inset: 72px 24px auto auto;
+  width: 250px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--dock);
+}
+.mymenu > p {
+  padding: 8px 12px 10px;
+  font-weight: 600;
+}
+.mymenu :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--mut);
+  background: none;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mymenu :is(a, button):hover {
+  color: var(--ink);
+  background: var(--sunk);
+}
+
+/* The foot of the menu */
+.side .foot {
+  padding-top: 0;
+  border: 0;
+}
+.side a[aria-current="page"]:not(.logo) {
+  font-weight: 600;
+}
+.side .foot .passcard {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--sunk);
+  font-size: 14.5px;
+  font-weight: 400;
+  text-decoration: none;
+  white-space: normal;
+}
+.passcard b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.passcard .btn {
+  margin-top: 10px;
+}
+.side .foot .passcard.metal {
+  color: var(--on-metal);
+  background: var(--metal);
+}
+.passcard.metal > :not(.rose) {
+  position: relative;
+}
+.passcard .rose {
+  position: absolute;
+  top: -50px;
+  right: -60px;
+  width: 180px;
+  max-width: none;
+  aspect-ratio: 1;
+  opacity: 0.5;
+}
+.aspass,
+.onphone {
+  display: contents;
+}
+.side .foot :is(.aspass, .onphone) > :is(a, button) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r2);
+  color: var(--mut);
+  background: none;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.side .foot :is(.aspass, .onphone) > :is(a, button):hover {
+  color: var(--ink);
+  background: var(--sunk);
+}
+.side .foot .aspass > [aria-current="page"] {
+  color: var(--softink);
+  background: var(--soft);
+}
+/* The card says "My pass" already. With the menu small there is only room for the icon. */
+[data-menu="full"] .foot[data-card] .aspass,
+[data-menu="small"] .passcard {
+  display: none !important;
+}
+
+@media (min-width: 700px) {
+  .main {
+    padding: 32px 32px 64px;
+  }
+  .topbar {
+    padding-inline: 32px;
+  }
+  .mymenu {
+    right: 32px;
+  }
+  .onphone {
+    display: none;
+  }
+  .col:has(.calldock.on) .topbar {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  .main,
+  .topbar {
+    padding-inline: 24px;
+  }
+}
+@media (max-width: 699px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-height: 64px;
+    padding: 10px 16px;
+  }
+  .topbar .logo {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-right: auto;
+  }
+  .topbar .logo img {
+    height: 27px;
+  }
+  .topbar .here,
+  .plantag small {
+    display: none;
+  }
+  .plantag {
+    padding-right: 12px;
+  }
+  .topbar .btn.primary {
+    padding-inline: 13px;
+  }
+  .hours {
+    order: 9;
+    flex: 1 0 100%;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: 10px;
+  }
+  .hours .do {
+    grid-row: 3;
+  }
+  .col:has(.calldock.on) .hours {
+    display: none;
+  }
+  .main {
+    padding-top: 20px;
+    padding-inline: 16px;
+  }
+  .mymenu {
+    right: 16px;
+  }
+  /* The rest of the menu comes up from the bottom, where the thumb is. */
+  .side {
+    inset: auto 0 0;
+    width: auto;
+    height: auto;
+    max-height: calc(88dvh - var(--bar, 0px));
+    gap: 10px;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: var(--dock);
+  }
+  [data-menu="small"] .side {
+    translate: 0 100%;
+  }
+  .demo + .shell .side {
+    height: auto;
+  }
+}
+dialog h2 {
+  font-weight: 600;
+}
+.likely .btn {
+  flex: none;
+}
+/* The app itself never offers the app. */
+@media (display-mode: standalone) {
+  .mymenu > span,
+  .side .foot .onphone > button {
+    display: none;
+  }
+}
+/* A form beside a taller column gives the room to its long answer instead of leaving it empty. */
+@media (min-width: 900px) {
+  .two > form.card {
+    display: flex;
+    flex-direction: column;
+  }
+  .two > form.card > .field:has(textarea) {
+    flex: 1;
+    grid-template-rows: auto 1fr;
+  }
+}

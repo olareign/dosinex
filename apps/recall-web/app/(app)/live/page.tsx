@@ -1,10 +1,10 @@
-import type { CallSummary, MemoryCounts, Page, PlannedCall } from "@dosinex/recall";
+import type { CallSummary, Home, MemoryCounts, Page, PlannedCall } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CallSetup } from "@/components/call-setup";
 import { PlanCall } from "@/components/planned";
 import { Pager } from "@/components/pager";
-import { When } from "@/components/stage";
+import { Glimpse, When } from "@/components/stage";
 import { Day } from "@/components/ui";
 import { load, requirePerson } from "@/lib/session";
 
@@ -13,17 +13,18 @@ export const metadata: Metadata = { title: "Live call" };
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const { page } = await searchParams;
   const { features, voice } = await requirePerson();
-  const [past, counts, planned] = await Promise.all([
+  const [past, counts, planned, home] = await Promise.all([
     load<Page<CallSummary>>(`/v1/calls?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
     load<PlannedCall[]>("/v1/calls/planned"),
+    load<Home>("/v1/home"),
   ]);
   return (
     <>
       <div className="head">
-        <h1>Help during a live call</h1>
+        <h1>Live calls</h1>
         <p className="mut">
-          Recall listens for questions and reminds you of your own work. Afterwards it tells you how it went.
+          Recall listens for questions and reminds you of your own work. Afterwards it writes remarks on how you did.
         </p>
       </div>
       <div className="two">
@@ -40,7 +41,8 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
             </div>
           </section>
         )}
-        <div className="stack" style={{ gridTemplateRows: "auto 1fr" }}>
+        <div className="stack" style={{ gridTemplateRows: "auto auto 1fr" }}>
+          <Glimpse help={home.shows[0]} />
           <section className="card stack" aria-labelledby="uses">
             <h2 id="uses">What Recall will use</h2>
             <p>
@@ -54,12 +56,12 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
             </Link>
           </section>
           <section className="card stack" aria-labelledby="open">
-            <h2 id="open">In the open</h2>
+            <h2 id="open">What is seen and kept</h2>
             <ul className="bullets">
               <li>If you share your screen, Recall can be seen on it.</li>
               <li>Reminders come from your own work. Anything else is marked “Not in your memory or CV”.</li>
               <li>A screenshot is read once to answer it, and never kept.</li>
-              <li>The sound is not kept, and what was said is let go after your remarks are written.</li>
+              <li>The sound is not kept, and what was said is not kept once your remarks are written.</li>
             </ul>
           </section>
         </div>

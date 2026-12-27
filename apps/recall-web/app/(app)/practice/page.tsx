@@ -24,8 +24,8 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="head">
-        <h1>Set up your practice</h1>
-        <p className="mut">Questions come from the job and from what you kept in your memory.</p>
+        <h1>Practice</h1>
+        <p className="mut">Answer out loud. Recall says what worked and picks one thing to change.</p>
       </div>
       <div className="two">
         {features.practice ? (

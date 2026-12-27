@@ -1,0 +1,92 @@
+/* What it looks like on a call, over the picture of one */
+.scene {
+  display: flex;
+  align-items: end;
+  min-width: 0;
+  padding: 150px 24px 24px;
+  background: #8fa6a8 url("/site/memory.jpg") 72% 30% / cover;
+}
+.cuecard {
+  flex: 1;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 16px 40px rgb(10 5 40 / 35%);
+}
+.cuecard :focus-visible {
+  outline-color: var(--ac);
+}
+.cuecard .shown {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 150px;
+}
+.cuecard .q {
+  color: var(--mut);
+}
+.cuecard ul {
+  display: grid;
+  gap: 5px;
+}
+.cuecard li {
+  display: flex;
+  gap: 10px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.cuecard li::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--ac);
+}
+.cuecard .from {
+  color: var(--softink);
+  font-size: 14.5px;
+}
+.cuecard .from[data-none] {
+  color: var(--warn);
+}
+.cuecard :is(li, .from) {
+  animation: rise var(--t) var(--ease-in) backwards;
+  animation-delay: calc(var(--i, 0) * var(--step));
+}
+.cuecard form {
+  display: flex;
+  gap: 8px;
+}
+.cuecard .input {
+  flex: 1;
+  min-width: 0;
+}
+.cuecard .btn {
+  flex: none;
+  border-color: var(--rule);
+  color: var(--ink);
+  background: var(--card);
+}
+.cuecard .btn:hover {
+  background: var(--sunk);
+}
+@media (max-width: 699px) {
+  .scene {
+    padding: 160px 14px 14px;
+  }
+}
+.glimpse {
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.glimpse .shown {
+  min-height: 0;
+}

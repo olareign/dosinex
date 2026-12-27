@@ -26,7 +26,7 @@ test("a page seen a moment ago comes back without asking the server", async ({ p
 test("a change shows everywhere at once, also on pages kept ready", async ({ page }) => {
   await demo(page);
   await menu(page, "Memory").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep only what is true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My memory");
   await menu(page, "Live").click();
   const ahead = page.getByRole("region", { name: "Calls coming up" });
   await ahead.getByRole("button", { name: "Add a call" }).click();

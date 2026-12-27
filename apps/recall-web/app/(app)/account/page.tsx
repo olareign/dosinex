@@ -20,7 +20,7 @@ export default async function AccountPage() {
     <>
       <div className="head">
         <h1>Account</h1>
-        <p className="mut">Who you are here, what you share, and how to leave.</p>
+        <p className="mut">Your details, the CVs you share and your connected apps.</p>
       </div>
       <div className="two">
         <section className="card stack" aria-labelledby="shared">

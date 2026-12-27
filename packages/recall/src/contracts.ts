@@ -357,6 +357,8 @@ export type Me = {
     connect: boolean;
     /** The invitation to get the app. */
     install: boolean;
+    /** The walkthrough for someone new. Missing from an API that is one release behind. */
+    welcome?: boolean;
   };
 };
 /** What the front page may offer before anyone signs in. */

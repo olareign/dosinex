@@ -46,7 +46,7 @@ export function InviteHere({ on, desktop }: { on: boolean; desktop: boolean }) {
 
 const useView = () => useSyncExternalStore(app.subscribe, app.view, (): InviteView => "hidden");
 const LINE: Record<Exclude<InviteView, "hidden">, string> = {
-  offer: "Opens in one tap, ready the moment a call starts.",
+  offer: "You can open it from there when a call starts.",
   iphone: "Two taps on an iPhone or iPad:",
   android: "Two taps on your phone:",
   menu: "Your browser does this from its own menu:",
@@ -63,7 +63,7 @@ export function GetAppCard() {
       <div>
         <Image className="face" src="/icons/icon-192.png" alt="" width={48} height={48} unoptimized />
         <div>
-          <h2 id={title}>{view === "desktop" ? "Recall for your computer" : "Keep Recall one tap away"}</h2>
+          <h2 id={title}>{view === "desktop" ? "Recall for your computer" : "Put Recall on your home screen"}</h2>
           <p>{LINE[view]}</p>
         </div>
       </div>

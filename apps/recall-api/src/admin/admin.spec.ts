@@ -176,6 +176,7 @@ describe("limits and switches", () => {
 
     expect((await ada.get("/v1/me")).body.features).toEqual({
       install: true,
+      welcome: true,
       practice: false,
       live: true,
       recorder: true,
@@ -206,6 +207,7 @@ describe("limits and switches", () => {
       desktop: false,
       passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
+      sharing: SHIPPED.features.sharing,
       install: true,
       freePractices: SHIPPED.freePractices,
       freeVideo: SHIPPED.freeVideo,
@@ -220,6 +222,7 @@ describe("limits and switches", () => {
       desktop: false,
       passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
+      sharing: SHIPPED.features.sharing,
       install: true,
       freePractices: SHIPPED.freePractices,
       freeVideo: SHIPPED.freeVideo,
@@ -350,7 +353,7 @@ describe("people with the app", () => {
   it("lets an admin switch the invitation off", async () => {
     const ada = await h.signIn("ada@example.com");
     expect((await ada.get("/v1/me")).body.features.install).toBe(true);
-    await save({ features: { ...SHIPPED.features, install: false } });
-    expect((await ada.get("/v1/me")).body.features.install).toBe(false);
+    await save({ features: { ...SHIPPED.features, install: false, welcome: false } });
+    expect((await ada.get("/v1/me")).body.features).toMatchObject({ install: false, welcome: false });
   });
 });

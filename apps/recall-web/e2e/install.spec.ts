@@ -63,7 +63,7 @@ const offer = (page: Page) =>
       }),
     ),
   );
-const card = (page: Page) => page.getByRole("complementary", { name: "Keep Recall one tap away" });
+const card = (page: Page) => page.getByRole("complementary", { name: "Put Recall on your home screen" });
 const PHONES = {
   iphone:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1",
@@ -145,7 +145,8 @@ test("a phone page fits its screen, and Live sits in the middle of the bar", asy
       (main) =>
         [...main.querySelectorAll("*")].filter((e) => {
           const r = e.getBoundingClientRect();
-          return r.width > 0 && r.right > innerWidth;
+          // The pattern on a ticket runs past its edge, and the ticket cuts it off.
+          return r.width > 0 && r.right > innerWidth && !e.matches(".rose");
         }).length,
     );
     expect(over, path).toBe(0);

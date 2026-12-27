@@ -98,9 +98,8 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await expect(page.getByText("Live calls need a pass.")).toBeVisible();
     await page.getByRole("link", { name: "See passes" }).click();
     await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
-    await page.getByText("30 days", { exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole("button", { name: /^Pay ₦50,000/ }).click();
+    await page.getByRole("button", { name: "Get Gold" }).click();
     await expect(page.getByText("Payment received. Your Gold pass (30 days) has started.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
     // Used and left are at the top of every page, and nothing is wider than the phone.
@@ -190,7 +189,7 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await enter(page, "owner@example.com");
     await page.goto("/plan");
     // Before paying, the one pass that can be shared says so.
-    const cards = page.getByRole("group", { name: "How long" }).locator("label");
+    const cards = page.getByRole("region", { name: "Choose a pass" }).getByRole("article");
     await expect(cards.filter({ hasText: "Share your hours with up to 4 people" })).toHaveCount(1);
     await expect(cards.filter({ hasText: "Gold" })).toContainText("Share your hours with up to 4 people");
     for (const width of [360, 768, 1280]) {
@@ -199,9 +198,8 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
       await shots(page, `gold-${width}`);
     }
     await page.setViewportSize({ width: 1280, height: 820 });
-    await page.getByText("30 days", { exact: true }).click();
-    await page.getByRole("button", { name: /^Pay ₦50,000/ }).click();
-    const pass = page.getByRole("region", { name: "Your pass" });
+    await page.getByRole("button", { name: "Get Gold" }).click();
+    const pass = page.getByRole("region", { name: "Who has your hours" });
     await expect(pass.getByText("0 of 4 places used")).toBeVisible();
 
     const invite = async (name: string, more = 0) => {
@@ -406,11 +404,11 @@ test("a computer is invited to the desktop app, and finds every download with it
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
   await invite.getByRole("link", { name: "See the app" }).click();
-  await expect(page.getByRole("heading", { name: "Get the apps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Get the app" })).toBeVisible();
   await expect(invite).toBeHidden();
   const desktop = page.getByRole("region", { name: /Desktop app/ });
-  await expect(desktop).toContainText("Not published yet");
   await desktop.getByRole("button", { name: "Mac", exact: true }).click();
+  await expect(desktop).toContainText("Not available on the App Store");
   await expect(desktop.getByRole("link", { name: "Mac with Apple chip" })).toHaveAttribute("href", /Mac-Apple\.dmg$/);
   await expect(desktop.getByRole("link", { name: "Mac with Intel chip" })).toHaveAttribute("href", /Mac-Intel\.dmg$/);
   await expect(desktop).toContainText("Open Anyway");
@@ -418,6 +416,8 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop.locator("dl")).toContainText("Option");
   await expect(desktop.locator("dl")).toContainText("Open or close the cue card");
   await desktop.getByRole("button", { name: "Windows" }).click();
+  await expect(desktop).toContainText("Not available on the Microsoft Store");
+  await expect(desktop).not.toContainText("Not available on the App Store");
   await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Setup\.exe$/);
   await expect(desktop).toContainText("Run anyway");
   await expect(desktop.getByRole("heading", { name: "Shortcuts on Windows" })).toBeVisible();
@@ -425,7 +425,8 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop.locator("dl")).not.toContainText("Option");
   await expect(page.getByText("extension")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
-  await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Get the app" }).click();
+  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.locator("#my-menu").getByRole("button", { name: "Get the app" }).click();
   await expect(page).toHaveURL(/\/apps$/);
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -506,13 +507,15 @@ test("a pass is bought, received, kept as a receipt, and runs out", async ({ pag
     await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "NG" });
     await enter(page, buyer);
     await page.goto("/plan");
-    const buy = page.getByRole("form", { name: "Buy a pass" });
+    const buy = page.getByRole("region", { name: /^(Choose a pass|Add more time)$/ });
     await expect(buy.getByRole("button", { name: "Naira" })).toHaveAttribute("aria-pressed", "true");
-    await expect(buy.getByRole("button", { name: "Pay ₦15,000", exact: true })).toBeVisible();
+    await expect(buy.getByRole("article", { name: "Silver pass (7 days)" })).toContainText("₦15,000");
     await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "GB" });
     await page.reload();
     await expect(buy.getByRole("button", { name: "Dollars" })).toHaveAttribute("aria-pressed", "true");
     await expect(buy.locator(".price")).toHaveText(["$4", "$10", "$35"]);
+    // What Paystack will take is on the ticket too.
+    await expect(buy.getByText("You pay ₦50,000")).toBeVisible();
     await fits();
     await shots(page, "buy-dollars");
     await buy.getByRole("button", { name: "Naira" }).click();
@@ -532,8 +535,7 @@ test("a pass is bought, received, kept as a receipt, and runs out", async ({ pag
     // They come back without paying: no pass, and the payment says so.
     await paystack("abandoned");
     await page.getByRole("link", { name: "See passes" }).click();
-    await buy.getByText("1 day", { exact: true }).click();
-    await buy.getByRole("button", { name: "Pay ₦5,000 (about $4)" }).click();
+    await buy.getByRole("button", { name: "Get Bronze" }).click();
     await expect(page.getByText("That payment was not completed")).toBeVisible();
     await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
     await page.getByRole("link", { name: "See all payments" }).click();
@@ -571,8 +573,7 @@ test("a pass is bought, received, kept as a receipt, and runs out", async ({ pag
 
     // Another one adds to it.
     await page.getByRole("link", { name: "See passes" }).click();
-    await buy.getByText("7 days", { exact: true }).click();
-    await buy.getByRole("button", { name: /^Pay ₦15,000/ }).click();
+    await buy.getByRole("button", { name: "Get Silver" }).click();
     await expect(page.getByText("Payment received. Your Silver pass (7 days) has started.")).toBeVisible();
     await expect(pass).toContainText("8 of 9");
     await expect(pass).toContainText("13 h");

@@ -39,6 +39,7 @@ const CLOSED: Record<
     | "demo"
     | "emails"
     | "install"
+    | "welcome"
     | "passes"
     | "sharing"
     | "shareEmails"

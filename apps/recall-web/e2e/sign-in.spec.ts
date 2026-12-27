@@ -29,7 +29,9 @@ test("a person signs in, shares a CV, stops and leaves", async ({ page }) => {
   await page.getByLabel("Also delete what came from it").check();
   await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
   await expect(page.getByRole("button", { name: "Stop sharing" })).toHaveCount(1);
-  await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Sign out" }).click();
+  // From the menu behind the initial, as on every page.
+  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.locator("#my-menu").getByRole("button", { name: "Sign out" }).click();
   await page.goto("/home");
   await expect(page.getByText("You are signed out")).toBeVisible();
 

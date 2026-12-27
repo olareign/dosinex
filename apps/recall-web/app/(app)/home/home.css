@@ -1,0 +1,167 @@
+/* Home: the next call first, then the pass, then what to do */
+.home {
+  gap: 28px;
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  min-height: 390px;
+  border-radius: 24px;
+  overflow: hidden;
+  color: #fff;
+  background: #1d1548;
+}
+[data-theme="dark"] .stage {
+  background: #1f1a4a;
+}
+.stage :focus-visible {
+  outline-color: #fff;
+}
+.stage .next {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 40px 36px;
+}
+.stage .next p {
+  max-width: 42ch;
+  color: #d6d0f2;
+}
+.stage .next .when {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-weight: 550;
+}
+.when time {
+  display: inline-block;
+}
+.when time::first-letter {
+  text-transform: uppercase;
+}
+.shell .stage h2 {
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.stage .next .btn {
+  border-color: rgb(255 255 255 / 24%);
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
+}
+.stage .next .btn:hover {
+  background: rgb(255 255 255 / 16%);
+}
+.stage .next .btn.lead {
+  border-color: #fff;
+  color: #2a1a86;
+  background: #fff;
+}
+.stage .next .btn.lead:hover {
+  background: #ece7ff;
+}
+.ready {
+  display: flex;
+  gap: 5px;
+  max-width: 300px;
+}
+.ready i {
+  flex: 1;
+  height: 7px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 18%);
+}
+.ready [data-on] {
+  background: #b7a5ff;
+}
+.pairup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
+}
+.todo > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.todo > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.todo > li:last-child {
+  padding-bottom: 0;
+}
+.todo > li > :is(div, h3) {
+  flex: 1;
+  min-width: 0;
+}
+.todo .btn,
+.last .btn {
+  flex: none;
+}
+.todo .co {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+.last > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+@media (max-width: 1099px) {
+  .stage .next {
+    padding: 32px 26px;
+  }
+  .shell .stage h2 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 899px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  .home {
+    gap: 22px;
+  }
+  .stage {
+    border-radius: 20px;
+  }
+  .stage .next {
+    padding: 26px 20px;
+  }
+  .shell .stage h2 {
+    font-size: 28px;
+  }
+  .stage .next .btn {
+    flex: 1 1 100%;
+  }
+  .todo > li:not(:has(.co)),
+  .last {
+    flex-wrap: wrap;
+  }
+  .todo > li:not(:has(.co)) > :is(div, h3) {
+    flex: 1 1 100%;
+  }
+  .todo > li:not(:has(.co)) .btn,
+  .last .btn {
+    width: 100%;
+  }
+}

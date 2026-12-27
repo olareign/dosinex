@@ -13,34 +13,34 @@ const headline = ({ state, leftSeconds, usedSeconds }: HoursNow): string => {
     case "out":
       return "Your live time is used up";
     case "none":
-      return "No live hours yet";
     case "unlimited":
       return `${sayTime(usedSeconds)} used`;
   }
 };
 
-/** Live time used and left, across the top of every page, because it is what a pass is for. It leads to My pass. */
+/** Live time used and left, at the top of every page, because it is what a pass is for. It leads to My pass. */
 export function Hours({ plan }: { plan: PlanNow }) {
   const now = hoursNow(plan);
   const { state, usedSeconds, ofSeconds, part } = now;
+  // Without a pass there is nothing to count. The button beside it says how to get one.
+  if (state === "none") return null;
   return (
     <Link href="/plan" className="hours" data-state={state}>
-      <b>{headline(now)}</b>{" "}
+      <b>{headline(now)}</b>
       {ofSeconds > 0 ? (
-        <span className="scale">
-          <span>{sayTime(usedSeconds)} used</span>{" "}
+        <>
+          <span className="used">
+            {sayTime(usedSeconds)} used of {sayTime(ofSeconds)}
+          </span>
           <span className="meter" aria-hidden>
             <i style={{ width: `${part * 100}%` }} />
           </span>
-          <span>of {sayTime(ofSeconds)}</span>
-        </span>
+        </>
       ) : (
-        <span className="scale">
-          {state === "unlimited" ? "No limit on live time for now" : "Live calls need a pass"}
-        </span>
+        <span className="used">No limit on live time for now</span>
       )}
-      {plan.selling && state !== "fine" && state !== "unlimited" && (
-        <span className="do">{state === "none" ? "Get a pass" : "Add more time"}</span>
+      {plan.selling && (state === "low" || state === "last" || state === "out") && (
+        <span className="do">Add more time</span>
       )}
     </Link>
   );

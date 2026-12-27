@@ -1,0 +1,310 @@
+/* Passes as tickets: the ones to buy, and the one somebody has. The notches are cut out, so the page shows through. */
+.tickets {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.thead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.thead h2 {
+  font-size: 24px;
+}
+.trow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 20px;
+}
+.tkt,
+.owned {
+  --notch: 11px;
+  filter: drop-shadow(0 8px 14px rgb(48 30 140 / 12%));
+}
+[data-theme="dark"] :is(.tkt, .owned) {
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 40%));
+}
+.tkt {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+.tkt .rose,
+.stub .rose {
+  position: absolute;
+  top: -80px;
+  right: -90px;
+  width: 280px;
+  max-width: none;
+  /* Without a height before it arrives it would lie outside the ticket, and a picture out of sight is never fetched. */
+  aspect-ratio: 1;
+  opacity: 0.6;
+  pointer-events: none;
+  transition: rotate 0.9s var(--ease-in);
+}
+@media (hover: hover) {
+  .tkt:hover .rose {
+    rotate: 24deg;
+  }
+}
+.tk-top {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 176px;
+  padding: 18px 22px;
+  border-radius: 24px 24px 0 0;
+  overflow: hidden;
+  color: var(--on-metal, var(--softink));
+  background: var(--metal, var(--soft));
+  mask:
+    radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.tk-top p {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 21px;
+  font-weight: 600;
+}
+.tk-top small {
+  padding: 3px 11px;
+  border-radius: 99px;
+  color: #3f2a00;
+  background: #fff;
+  font-size: 13.5px;
+}
+.tk-top p + p {
+  align-items: baseline;
+  justify-content: start;
+  gap: 9px;
+  font-size: 19px;
+  font-weight: 550;
+}
+.tk-top b {
+  font-size: 76px;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+}
+.tk-in {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  border-top: 2px dashed var(--rule);
+  border-radius: 0 0 24px 24px;
+  background: var(--card);
+  mask:
+    radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.tk-in .for {
+  font-size: 17px;
+  font-weight: 600;
+}
+.tk-in .price {
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.tk-in .also {
+  color: var(--mut);
+  font-size: 14.5px;
+}
+.tk-in ul {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  margin: 14px 0 20px;
+}
+.tk-in li {
+  display: flex;
+  gap: 10px;
+}
+.tk-in li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ac);
+}
+.tk-in li b {
+  font-weight: 600;
+}
+.tk-in .btn {
+  width: 100%;
+  margin-top: auto;
+}
+.tickets[data-brief] {
+  .tk-top {
+    height: 108px;
+  }
+  .tk-top b {
+    font-size: 42px;
+  }
+  .rose {
+    top: -60px;
+    right: -64px;
+    width: 200px;
+  }
+  .tk-in {
+    padding: 18px 20px 20px;
+  }
+  .tk-in ul {
+    margin-top: 8px;
+  }
+}
+
+/* The one somebody has */
+.owned {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.62fr) minmax(0, 1.4fr);
+}
+.stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 26px;
+  min-height: 210px;
+  padding: 26px;
+  border-radius: 24px 0 0 24px;
+  overflow: hidden;
+  color: var(--on-metal, var(--softink));
+  background: var(--metal, var(--soft));
+  mask:
+    radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+}
+.stub > :not(.rose) {
+  position: relative;
+}
+.stub b {
+  display: block;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.own-in {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 26px 28px;
+  border-left: 2px dashed var(--rule);
+  border-radius: 0 24px 24px 0;
+  background: var(--card);
+  mask:
+    radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+}
+.own-in .big {
+  display: block;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.own-in dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 28px;
+}
+.own-in dt {
+  color: var(--mut);
+  font-size: 14.5px;
+}
+.own-in dd {
+  font-weight: 600;
+}
+.started {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+}
+.started h2 {
+  flex: 1 1 260px;
+}
+@media (max-width: 1099px) {
+  .owned {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+  .own-in dl {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: 12px 40px;
+  }
+  .trow {
+    gap: 14px;
+  }
+  :is(.tk-top, .tk-in) {
+    padding-inline: 18px;
+  }
+  /* Two lines for each, so the prices stand on one line. */
+  .tk-in .for {
+    min-height: 3em;
+  }
+}
+@media (max-width: 699px) {
+  .thead .money {
+    width: 100%;
+  }
+  .trow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Our pick, or the one they chose, comes first. */
+  .tkt[data-first] {
+    order: -1;
+  }
+  .tk-top {
+    height: 150px;
+  }
+  .tk-in .for {
+    min-height: 0;
+  }
+  /* On Home they stand in a row to swipe through, so the rest of the page stays close. */
+  .tickets[data-brief] .trow {
+    display: flex;
+    margin: 0 -16px;
+    padding: 4px 16px 20px;
+    overflow-x: auto;
+    scroll-padding: 16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .tickets[data-brief] .tkt {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+  .owned {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stub {
+    min-height: 150px;
+    padding: 20px;
+    border-radius: 24px 24px 0 0;
+    mask: none;
+  }
+  .own-in {
+    padding: 20px;
+    border-top: 2px dashed var(--rule);
+    border-left: 0;
+    border-radius: 0 0 24px 24px;
+    mask: none;
+  }
+  .started {
+    justify-content: center;
+    text-align: center;
+  }
+  .started .btns {
+    width: 100%;
+  }
+}

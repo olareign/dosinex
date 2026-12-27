@@ -1,31 +1,65 @@
-import { type Home, sayTime } from "@dosinex/recall";
-import { ChevronRight, Mic, NotebookText, Star, TriangleAlert } from "lucide-react";
+import type { Home, Plan, SharedHours } from "@dosinex/recall";
+import { sayTime } from "@dosinex/recall";
+import { passesOnSale } from "@dosinex/recall/admin";
+import { Clock } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { MyPass } from "@/components/my-pass";
+import { Tickets } from "@/components/pass";
 import { FillGap, PlanCall, PractiseCall } from "@/components/planned";
-import { Preview, Wave, When } from "@/components/stage";
+import { Ico } from "@/components/site/pic";
+import { Preview, When } from "@/components/stage";
+import { NewHere } from "@/components/tour";
 import { Day } from "@/components/ui";
+import { homeCurrency } from "@/lib/money";
+import { timeLeft } from "@/lib/pass-time";
 import { load, requirePerson } from "@/lib/session";
+import "./home.css";
 
 export const metadata: Metadata = { title: "Home" };
-const ICON = { check: TriangleAlert, cue: NotebookText, again: Mic, start: Star };
+const NEXT = {
+  check: ["warning-48", "Check"],
+  cue: ["text-bullet-list-square-48", "Make"],
+  again: ["mic-48", "Carry on"],
+  start: ["star-48", "Start"],
+} as const;
+const FIRST = [
+  [
+    "document-text-48",
+    "Add what you have done",
+    "A CV, or what your AI app knows about your work",
+    "/memory/add",
+    "Add",
+  ],
+  ["mic-48", "Practise your answers", "Answer a few questions and get feedback", "/practice", "Practise"],
+  ["headset-48", "Try a call", "Try the sample first, it is free", "/live", "Try it"],
+] as const;
 
 export default async function HomePage() {
   const [me, home] = await Promise.all([requirePerson(), load<Home>("/v1/home")]);
+  const own = me.plan.pass?.tier ? me.plan.pass : null;
+  const offer = me.plan.selling && me.plan.access === "free" && !me.plan.pass;
+  const [plan, shared] = await Promise.all([
+    offer ? load<Plan>("/v1/plan") : null,
+    own ? load<SharedHours>("/v1/hours") : null,
+  ]);
   const first = me.name.split(" ")[0];
   const { next, open, helped, attention, lastCall } = home;
   const bare = home.stories === 0 && home.toCheck === 0;
+  const fresh = bare && !home.calls && !home.practices && !next && !open;
+  const ready = next?.likely.filter((q) => q.item).length ?? 0;
   return (
-    <div className="stage-page">
-      <h1 className="sr">{home.practices || home.calls ? `Welcome back, ${first}` : `Welcome, ${first}`}</h1>
+    <div className="stack home">
+      <h1>{home.practices || home.calls ? `Welcome back, ${first}` : `Welcome, ${first}`}</h1>
+      {fresh && !me.isDemo && <NewHere />}
       <section className="stage" aria-label="Your next call">
-        <Wave />
         <div className="next">
           {open ? (
             <>
-              <p className="m">You are on a call</p>
+              <p className="when">You are on a call</p>
               <h2 className="wrap">{open.title}</h2>
-              <p className="m">Your words and reminders are still there. End it to get your remarks.</p>
+              <p>Your words and reminders are still there. End it to get your remarks.</p>
               <div className="btns">
                 <Link className="btn lead" href={`/live/${open.id}`}>
                   Go back to the call
@@ -34,42 +68,50 @@ export default async function HomePage() {
             </>
           ) : next ? (
             <>
-              <p className="m">
-                Your next call is <When at={next.plannedFor} />
+              <p className="when">
+                <Clock size={18} aria-hidden />
+                <span className="sr">Your next call is </span>
+                <When at={next.plannedFor} />
               </p>
               <h2 className="wrap">
                 {next.title}
-                {next.company && ` with ${next.company}`}
+                {next.company && ` ${next.kind === "interview" ? "at" : "with"} ${next.company}`}
               </h2>
-              <p className="m">
+              {next.likely.length > 0 && (
+                <span className="ready" aria-hidden>
+                  {next.likely.map((q, i) => (
+                    <i key={q.question} data-on={i < ready || undefined} />
+                  ))}
+                </span>
+              )}
+              <p>
                 {next.likely.length
-                  ? `You have a story ready for ${next.likely.filter((q) => q.item).length} of the ${next.likely.length} questions they are likely to ask.`
+                  ? `You have a story ready for ${ready} of the ${next.likely.length} questions they are likely to ask.`
                   : "Recall will listen for questions and remind you of your own work."}
               </p>
               <div className="btns">
-                <Link className="btn lead" href={`/live/${next.id}`}>
-                  Start listening
-                </Link>
                 {next.likely.length > 0 && (
-                  <Link className="btn" href={`/live/${next.id}#ready`}>
+                  <Link className="btn lead" href={`/live/${next.id}#ready`}>
                     Get ready for it
                   </Link>
                 )}
+                <Link className={`btn ${next.likely.length ? "" : "lead"}`} href={`/live/${next.id}`}>
+                  Start listening
+                </Link>
               </div>
             </>
           ) : (
             <>
-              <p className="m">Hello, {first}</p>
-              <h2>Walk into your next call with your best work in front of you</h2>
-              <p className="m">
+              <h2>Get ready for your next call</h2>
+              <p>
                 {bare
-                  ? "Tell Recall what you have done. When someone asks, it reminds you."
+                  ? "Add your work history first. When someone asks about it on a call, Recall reminds you of what you did."
                   : "Tell Recall when it is, and see what they are likely to ask."}
               </p>
               <div className="btns">
                 {bare ? (
                   <>
-                    <Link className="btn lead" href="/memory/add">
+                    <Link className="btn lead" href="/memory/add" data-tour="add">
                       Add your history
                     </Link>
                     <Link className="btn" href="/live">
@@ -91,159 +133,133 @@ export default async function HomePage() {
         <Preview shows={home.shows} on={me.features.live} />
       </section>
 
-      <dl className="nums">
-        <div>
-          <dt>Questions helped</dt>
-          <dd>{helped.questions}</dd>
-          <dd className="by">
-            across {home.calls} {home.calls === 1 ? "call" : "calls"}
-          </dd>
-        </div>
-        <div>
-          <dt>From your own work</dt>
-          <dd>
-            {helped.known} of {helped.questions}
-          </dd>
-          <dd className="by">{helped.known < helped.questions ? "the rest had no story" : "nothing was missing"}</dd>
-        </div>
-        <div>
-          <dt>Time on calls</dt>
-          <dd>{sayTime(helped.seconds)}</dd>
-          <dd className="by">with Recall beside you</dd>
-        </div>
-        <div>
-          <dt>Stories ready</dt>
-          <dd>{home.stories}</dd>
-          <dd className="by">
-            <Link href="/memory?state=kept&kind=story">See your stories</Link>
-          </dd>
-        </div>
-      </dl>
+      {own && <MyPass pass={own} left={timeLeft(own)} owner={shared?.owner ?? null} selling={me.plan.selling} />}
+      {plan && (
+        <Tickets
+          title={"Passes for real calls"}
+          about="The sample call is free. A pass is one payment for the days you choose."
+          passes={passesOnSale(plan.passes)}
+          has={false}
+          currency={homeCurrency((await headers()).get("x-vercel-ip-country"))}
+          sharing={plan.sharing ?? false}
+          brief
+        />
+      )}
 
-      <div className="cols">
-        <div className="stack wide">
-          <section aria-labelledby="calls">
-            <div className="row">
-              <h2 id="calls">Your calls</h2>
-              <span className="btns end">
-                {next && <PlanCall />}
-                <Link className="link see" href="/live">
-                  See all
+      {fresh ? (
+        <section className="card stack" aria-labelledby="first">
+          <h2 id="first">Get started</h2>
+          <ul className="todo">
+            {FIRST.map(([icon, title, text, href, does]) => (
+              <li key={href}>
+                <Ico name={icon} />
+                <div>
+                  <h3>{title}</h3>
+                  <p className="mut small">{text}</p>
+                </div>
+                <Link className="btn" href={href} aria-label={`${does}: ${title}`}>
+                  {does}
                 </Link>
-              </span>
-            </div>
-            {home.recentCalls.length ? (
-              <>
-                <p className="key mut small">
-                  <span>
-                    <i /> Helped from your work
-                  </span>
-                  <span>
-                    <i className="n" /> No story yet
-                  </span>
-                </p>
-                <ul>
-                  {home.recentCalls.map((c) => {
-                    const none = c.marks.filter((m) => !m.known).length;
-                    return (
-                      <li key={c.id} className="acall">
-                        <div>
-                          <h3 className="wrap">
-                            {c.title}
-                            {c.company && `, ${c.company}`}
-                          </h3>
-                          <p className="mut small">
-                            <Day at={c.createdAt} />, {sayTime(c.seconds)}
-                          </p>
-                        </div>
-                        <div
-                          className="line"
-                          role="img"
-                          aria-label={`${c.marks.length} ${c.marks.length === 1 ? "question" : "questions"}, ${none} without a story`}
-                        >
-                          {c.marks.map((m, i) => (
-                            <i key={i} className={m.known ? "" : "n"} style={{ left: `${4 + m.at * 92}%` }} />
-                          ))}
-                        </div>
-                        <Link className="btn" href={`/live/${c.id}`}>
-                          Remarks
-                        </Link>
-                        {c.headline && <p className="small said1">{c.headline}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <>
+          {(home.gaps.length > 0 || attention.length > 0) && (
+            <div className="pairup">
+              {home.gaps.length > 0 && (
+                <section className="card stack" aria-labelledby="gaps">
+                  <h2 id="gaps">Questions you have no story for</h2>
+                  <ul className="todo">
+                    {home.gaps.map((g) => (
+                      <li key={g}>
+                        <h3 className="wrap">{g}</h3>
+                        <FillGap question={g} />
                       </li>
-                    );
-                  })}
-                </ul>
-              </>
-            ) : (
-              <p className="mut none1">
-                After a call, every question they asked shows here, with the ones you had no story for.
-              </p>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {attention.length > 0 && (
+                <section className="card stack" aria-labelledby="attention">
+                  <h2 id="attention">To do</h2>
+                  <ul className="todo">
+                    {attention.map((a) => {
+                      const [icon, does] = NEXT[a.kind];
+                      return (
+                        <li key={a.kind}>
+                          <Ico name={icon} />
+                          <div>
+                            <h3>{a.title}</h3>
+                            <p className="mut small wrap">{a.detail}</p>
+                          </div>
+                          <Link className="btn" href={a.href} aria-label={`${does}: ${a.title}`}>
+                            {does}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+          <section className="card stack" aria-labelledby="calls">
+            <div className="row">
+              <div>
+                <h2 id="calls">Your calls</h2>
+                {helped.questions > 0 && (
+                  <p className="mut">
+                    Recall helped with {helped.questions} {helped.questions === 1 ? "question" : "questions"}.{" "}
+                    {helped.known} came from your own work.
+                  </p>
+                )}
+              </div>
+              {next && <PlanCall />}
+            </div>
+            {lastCall && (
+              <div className="last">
+                <div>
+                  <p className="mut small">
+                    After {lastCall.title}, <Day at={lastCall.createdAt} />
+                  </p>
+                  <h3 className="wrap">{lastCall.headline}</h3>
+                  {lastCall.improve && <p className="wrap">Work on: {lastCall.improve}</p>}
+                </div>
+                <PractiseCall id={lastCall.id}>Practise it</PractiseCall>
+              </div>
             )}
-          </section>
-          <section className="d-todo" aria-labelledby="attention">
-            <h2 id="attention">Needs your attention</h2>
-            {attention.length ? (
-              <ul>
-                {attention.map((a) => {
-                  const Icon = ICON[a.kind];
+            {home.recentCalls.length ? (
+              <ul className="todo">
+                {home.recentCalls.map((c) => {
+                  const known = c.marks.filter((m) => m.known).length;
                   return (
-                    <li key={a.kind}>
-                      <Link href={a.href}>
-                        <span className={`tile ${a.kind === "check" ? "warnt" : ""}`}>
-                          <Icon size={19} aria-hidden />
-                        </span>
-                        <span className="t">
-                          <h3>{a.title}</h3>
-                          <span className="mut small">{a.detail}</span>
-                        </span>
-                        <ChevronRight size={18} className="mut" aria-hidden />
+                    <li key={c.id}>
+                      <div>
+                        <h3 className="wrap">
+                          {c.title}
+                          {c.company && `, ${c.company}`}
+                        </h3>
+                        <p className="mut small">
+                          <Day at={c.createdAt} />, {sayTime(c.seconds)}.
+                          {c.marks.length > 0 &&
+                            ` You had a story for ${known} of ${c.marks.length} ${c.marks.length === 1 ? "question" : "questions"}.`}
+                        </p>
+                      </div>
+                      <Link className="btn" href={`/live/${c.id}`} aria-label={`Read the remarks: ${c.title}`}>
+                        Read the remarks
                       </Link>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="mut">Nothing is waiting for you.</p>
+              <p className="mut">Your first call shows here, with remarks on what went well and what to work on.</p>
             )}
           </section>
-        </div>
-        <div className="stack wide">
-          {home.gaps.length > 0 && (
-            <section className="gap" aria-labelledby="gaps">
-              <h2 id="gaps">They may ask, and you have no story</h2>
-              <p className="small">Answer one now and Recall can remind you of it.</p>
-              <ul>
-                {home.gaps.map((g) => (
-                  <li key={g}>
-                    <span className="wrap">{g}</span>
-                    <FillGap question={g} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section className="lastrem" aria-label="Your last call">
-            <h2>After your last call</h2>
-            {lastCall ? (
-              <>
-                <p className="mut small">
-                  {lastCall.title}, <Day at={lastCall.createdAt} />
-                </p>
-                <blockquote className="wrap">{lastCall.headline}</blockquote>
-                {lastCall.improve && <p className="wrap">Work on: {lastCall.improve}</p>}
-                <div className="btns">
-                  <Link className="btn" href={`/live/${lastCall.id}`}>
-                    Read the remarks
-                  </Link>
-                  <PractiseCall id={lastCall.id}>Practise them</PractiseCall>
-                </div>
-              </>
-            ) : (
-              <p className="mut">Recall tells you what went well and what to say better next time.</p>
-            )}
-          </section>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

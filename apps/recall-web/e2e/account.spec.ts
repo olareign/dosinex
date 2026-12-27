@@ -198,19 +198,18 @@ test("a pass from an admin puts its colour on the account, and it goes when the 
     expect(r.ok).toBe(true);
     return r.json();
   };
-  const phone = info.project.name === "phone";
-  const corner = page.getByRole("banner").getByRole("link", { name: "Account" });
+  // The coin at the top of every page.
+  const coin = page.getByRole("banner").getByRole("link", { name: /^Gold pass, 45 days left/ });
   await enter(page, email);
-  await expect(page.locator(".tag")).toHaveCount(0);
+  await expect(coin).toHaveCount(0);
 
   const { id } = (await admin("GET", `?search=${encodeURIComponent(email)}`)).items[0];
   const gift = { key: `gift-${email}`, days: 30, lasts: 45, liveHours: 12, practices: 6 };
   const { passes } = await admin("POST", `/${id}/passes`, gift);
   await page.goto("/plan");
   await expect(page.getByText("This Gold pass was given to you. There is nothing to pay.")).toBeVisible();
-  await expect(page.locator("main .tag")).toHaveText("Gold pass");
-  if (phone) await expect(corner).toHaveAccessibleName("Account, Gold pass");
-  else await expect(page.locator(".who .tag")).toBeVisible();
+  await expect(coin).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your pass" })).toContainText("45 days left");
   expect(await fits(page)).toBeLessThanOrEqual(0);
   await page.goto("/account");
   await expect(page.locator("main .tag")).toHaveText("Gold pass");
@@ -219,5 +218,6 @@ test("a pass from an admin puts its colour on the account, and it goes when the 
   await admin("POST", `/${id}/passes/${passes[0].id}/end`, {});
   await page.reload();
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+  await expect(coin).toHaveCount(0);
   await expect(page.locator(".tag")).toHaveCount(0);
 });

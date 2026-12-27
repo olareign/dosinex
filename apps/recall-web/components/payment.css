@@ -3,10 +3,6 @@
   width: fit-content;
   min-width: 220px;
 }
-.passes .also {
-  font-size: 14px;
-  color: var(--mut);
-}
 /* The list of payments. Each row is one link */
 .payfilter {
   display: grid;
@@ -89,14 +85,14 @@
 /* On paper, or saved as a PDF, only the receipt. */
 @media print {
   .side,
-  .top,
+  .topbar,
   .tabs,
-  .hours,
   .demo,
   .off-paper {
     display: none !important;
   }
   .shell,
+  .col,
   .main {
     display: block;
     margin: 0;

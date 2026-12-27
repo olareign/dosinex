@@ -1,0 +1,126 @@
+/* The welcome and the walkthrough */
+dialog.tour {
+  overflow: hidden auto;
+  width: min(860px, calc(100vw - 32px));
+  padding: 0;
+  border-radius: 26px;
+}
+.welcome {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+}
+.welcome > img {
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.welcome > div {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  padding: 40px 36px;
+}
+.welcome h2 {
+  font-size: 32px;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.welcome ol {
+  display: grid;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+.welcome li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.welcome .co {
+  width: 32px;
+  height: 32px;
+}
+dialog.tour[data-step] {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+dialog.tour[data-step]::backdrop {
+  background: none;
+}
+.tour > i {
+  position: fixed;
+  background: rgb(247 246 251 / 55%);
+  backdrop-filter: blur(5px);
+}
+[data-theme="dark"] .tour > i {
+  background: rgb(15 16 36 / 62%);
+}
+.tour > b {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--ac);
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  display: grid;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--dock);
+  animation: rise var(--t) var(--ease-in) backwards;
+}
+.tour-card h2 {
+  outline: 0;
+  font-weight: 600;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tour .dots {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+.tour .dots u {
+  width: 8px;
+  height: 8px;
+  border-radius: 9px;
+  background: var(--rule);
+  transition: width 0.2s;
+}
+.tour .dots [data-on] {
+  width: 22px;
+  background: var(--ac);
+}
+@media (max-width: 699px) {
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .welcome > img {
+    height: 200px;
+    min-height: 0;
+  }
+  .welcome > div {
+    padding: 24px 20px;
+  }
+  .welcome h2 {
+    font-size: 26px;
+  }
+}

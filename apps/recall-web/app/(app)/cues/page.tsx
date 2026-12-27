@@ -20,7 +20,7 @@ export default async function CuesPage({
     <div className="stack">
       <div className="row" style={{ flexWrap: "wrap" }}>
         <div className="stack tight" style={{ gap: 6 }}>
-          <h1>Your cues</h1>
+          <h1>Cues</h1>
           <p className="mut">A few words to glance at while you speak. Check that your interviewer allows notes.</p>
         </div>
         <span className="chip plain">Not listening</span>

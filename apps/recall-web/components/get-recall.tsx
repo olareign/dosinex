@@ -12,8 +12,8 @@ type System = "mac" | "windows";
 const nothing = () => () => undefined;
 const thisSystem = (): System => (/windows/i.test(navigator.userAgent) ? "windows" : "mac");
 
-const Tag = ({ published }: { published: boolean }) =>
-  published ? null : <span className="chip warnc">Not published yet</span>;
+/** Where people would look for it first, by the name of that shop. */
+const STORE: Record<System, string> = { mac: "the App Store", windows: "the Microsoft Store" };
 
 function Way({
   id,
@@ -141,7 +141,7 @@ function DesktopWay() {
       id="desktop"
       icon={<Monitor size={24} />}
       title="Desktop app"
-      tag={<Tag published={PUBLISHED.desktop} />}
+      tag={!PUBLISHED.desktop && <span className="chip warnc">Not available on {STORE[system]}</span>}
       line="For calls in Zoom, Teams or any other app. It hears both sides and keeps your answers on a small card above the call."
     >
       <div className="seg" role="group" aria-label="Your computer">

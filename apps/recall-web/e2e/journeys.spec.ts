@@ -27,12 +27,13 @@ test("the demo opens in one tap, and every page fits and works in both colours",
     await page.evaluate((c) => localStorage.setItem("recall-theme", c), colour);
     for (const [path, title] of [
       ["/home", "Welcome back, Tobi"],
-      ["/practice", "Set up your practice"],
-      ["/live", "Help during a live call"],
-      ["/cues", "Your cues"],
-      ["/memory", "Keep only what is true"],
-      ["/memory/add", "Tell Recall what you have really done"],
-      ["/memory/cv", "Which CVs should Recall use?"],
+      ["/practice", "Practice"],
+      ["/live", "Live calls"],
+      ["/cues", "Cues"],
+      ["/memory", "My memory"],
+      ["/memory/add", "Add your history"],
+      ["/memory/cv", "CVs"],
+      ["/plan", "My pass"],
       ["/account", "Account"],
     ] as const) {
       await page.goto(path);
@@ -109,7 +110,7 @@ test("a practice from the job to saved cues", async ({ page }) => {
   await page.reload();
   await expect(page.getByText(/Question 2 of/)).toBeVisible();
   await page.getByRole("button", { name: "Finish here" }).click();
-  await expect(page.getByRole("heading", { name: "That is one more practice done" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Practice finished" })).toBeVisible();
   await expect(page.getByText("Covered 4 of 4. Saved")).toBeVisible();
 
   await page.goto("/cues?search=added+a+key+to+every+payout");
@@ -192,14 +193,14 @@ test("signed-out people meet the front door, and unknown pages say so", async ({
   await page.goto("/memory");
   await expect(page.getByText("You are signed out")).toBeVisible();
   expect((await page.goto("/nothing-here"))?.status()).toBe(404);
-  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await demo(page);
   await page.goto("/practice/00000000-0000-4000-8000-000000000000");
-  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   // Nobody can be handed a session through an address.
   await page.context().clearCookies();
   await page.goto("/auth/callback?token=made-up");
-  await expect(page.getByRole("heading", { name: "That is not here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
 test("the demo button is the same button before and after the page has finished loading", async ({ page }) => {
@@ -217,6 +218,16 @@ test("the demo button is the same button before and after the page has finished 
   expect(await page.evaluate(() => (window as unknown as { first: Element }).first.isConnected)).toBe(true);
 });
 
+test("the top bar fits beside the open menu on a tablet", async ({ page }) => {
+  await demo(page);
+  await page.evaluate(() => localStorage.setItem("recall-menu", "full"));
+  for (const width of [700, 768, 900, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/home");
+    await page.evaluate(() => (document.documentElement.dataset.menu = "full"));
+    await fits(page);
+  }
+});
 test("the menu folds away, comes back, and marks where you are", async ({ page }) => {
   await demo(page);
   const wide = page.viewportSize()!.width >= 1100;
@@ -240,7 +251,7 @@ test("the menu folds away, comes back, and marks where you are", async ({ page }
     await expect(menu).toBeHidden();
     await page.getByRole("button", { name: "More" }).click();
     await menu.getByRole("link", { name: "CVs" }).click();
-    await expect(page.getByRole("heading", { name: "Which CVs should Recall use?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "CVs", level: 1 })).toBeVisible();
     await expect(menu).toBeHidden();
   }
 });

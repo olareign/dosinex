@@ -1,25 +1,18 @@
 import { passesOnSale } from "@dosinex/recall/admin";
-import {
-  type Connections,
-  type OnlineVideos,
-  type Plan,
-  returnedPass,
-  sayTime,
-  type SharedHours,
-} from "@dosinex/recall";
+import { type Connections, type OnlineVideos, type Plan, returnedPass, type SharedHours } from "@dosinex/recall";
 import { CircleCheck, Gift } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { GetHistory } from "@/components/ai-apps";
-import { BuyPass, Settle } from "@/components/pass";
+import { MyPass } from "@/components/my-pass";
+import { Settle, Tickets } from "@/components/pass";
 import { PaymentRows } from "@/components/payment";
 import { SharedPass, ShareOwner } from "@/components/share-hours";
-import { TierTag } from "@/components/tier-tag";
-import { Day } from "@/components/ui";
 import { VideoUse } from "@/components/video-plan";
 import { homeCurrency } from "@/lib/money";
+import { timeLeft } from "@/lib/pass-time";
 import { currentPerson, load } from "@/lib/session";
 
 export const metadata: Metadata = { title: "My pass" };
@@ -57,12 +50,11 @@ export default async function PlanPage({
   return (
     <>
       <div className="head">
-        <div className="titled">
-          <h1>My pass</h1>
-          <TierTag plan={plan} />
-        </div>
+        <h1>{pass || !plan.selling ? "My pass" : "Get live help on your calls"}</h1>
         <p className="mut">
-          A pass gives you live help on your calls, more practice and longer videos. It ends by itself.
+          {pass || !plan.selling
+            ? "Live help on your calls, more practice and longer videos."
+            : "With a pass, Recall listens to your real calls. When someone asks a question, it shows a few words from work you really did."}
         </p>
       </div>
       <div className="stack wide">
@@ -70,7 +62,9 @@ export default async function PlanPage({
         {apps?.open && apps.connections.length > 0 && (
           <section className="card stack" aria-labelledby="fresh">
             <h2 id="fresh">Bring your history up to date</h2>
-            <p className="mut">New work since last time? Your AI app can send it before your next interview.</p>
+            <p className="mut">
+              If you have done new work since last time, your AI app can send it before your next interview.
+            </p>
             <GetHistory connections={apps.connections} isDemo={me.isDemo} />
           </section>
         )}
@@ -86,64 +80,46 @@ export default async function PlanPage({
             <span>This {own.tier} pass was given to you. There is nothing to pay.</span>
           </p>
         )}
-        {shared.owner && own ? (
-          <ShareOwner view={shared.owner} practices={{ left: own.practicesLeft, of: own.practices }} />
-        ) : own ? (
-          <section className="passnow" aria-label="Your pass">
-            <div>
-              <p>Live help left</p>
-              <p className="big">{sayTime(own.liveSecondsLeft)}</p>
-              <span className="meter" aria-hidden>
-                <i style={{ width: `${(own.liveSecondsLeft / Math.max(1, own.liveSeconds)) * 100}%` }} />
-              </span>
-              <p>
-                {sayTime(own.liveSeconds - own.liveSecondsLeft)} used of {sayTime(own.liveSeconds)}
-              </p>
-            </div>
-            <dl>
-              <div>
-                <dt>Practices left</dt>
-                <dd>
-                  {own.practicesLeft} of {own.practices}
-                </dd>
-              </div>
-              <div>
-                <dt>Ends</dt>
-                <dd>
-                  <Day at={own.endsAt} />
-                </dd>
-              </div>
-            </dl>
-            <Link className="btn" href="/live">
-              Start a live call
-            </Link>
-          </section>
-        ) : newest ? null : (
-          <section className="card stack tight" aria-label="Your plan">
-            <h2>{WITHOUT[access][0]}</h2>
-            <p className="mut">
-              {access === "free"
-                ? `${free ? `${free} free ${free === 1 ? "practice" : "practices"} left` : "Your free practices are used"}. The sample call is free too. Real calls need a pass.`
-                : WITHOUT[access][1]}
-            </p>
-          </section>
+        {own && (
+          <MyPass
+            pass={own}
+            left={timeLeft(own)}
+            owner={shared.owner}
+            can={me.features.recorder ? videos.can : null}
+            full
+            selling={plan.selling}
+          />
         )}
         {shared.from.map((f) => (
           <SharedPass key={f.id} from={f} selling={plan.selling} />
         ))}
-        {me.features.recorder && videos.can && <VideoUse can={videos.can} />}
         {plan.selling && (
-          <section className="card stack" aria-labelledby="buy">
-            <h2 id="buy">{pass ? "Add more time" : "Choose a pass"}</h2>
-            <BuyPass
-              passes={passesOnSale(plan.passes)}
-              has={pass !== null}
-              first={Number(days) || undefined}
-              currency={currency}
-              sharing={plan.sharing ?? false}
-            />
+          <Tickets
+            title={pass ? "Add more time" : "Choose a pass"}
+            passes={passesOnSale(plan.passes)}
+            has={pass !== null}
+            first={passesOnSale(plan.passes).find((p) => p.days === Number(days))?.days}
+            currency={currency}
+            sharing={plan.sharing ?? false}
+          />
+        )}
+        {shared.owner && own && <ShareOwner view={shared.owner} />}
+        {!own && !newest && (
+          <section className="card row" aria-label="Your plan">
+            <div>
+              <h2>{WITHOUT[access][0]}</h2>
+              <p className="mut">
+                {access === "free"
+                  ? `${free ? `${free} free ${free === 1 ? "practice" : "practices"} left` : "Your free practices are used"}. The sample call is free too. Real calls need a pass.`
+                  : WITHOUT[access][1]}
+              </p>
+            </div>
+            <Link className="btn" href={access === "free" && !free ? "/live" : "/practice"}>
+              {access === "free" ? (free ? "Practise free" : "Try the sample call") : "Practise"}
+            </Link>
           </section>
         )}
+        {!own && me.features.recorder && videos.can && <VideoUse can={videos.can} />}
         {plan.payments.length > 0 && (
           <section className="card stack" aria-labelledby="paid">
             <div className="row">

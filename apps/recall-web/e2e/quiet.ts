@@ -19,6 +19,8 @@ export const hushed = () => {
 export const test = base.extend({
   context: async ({ context }, run) => {
     await context.addInitScript(hushed);
+    // New people are shown around once. The test of that starts without this.
+    await context.addInitScript(() => localStorage.setItem("recall-shown-around", "yes"));
     await run(context);
   },
 });

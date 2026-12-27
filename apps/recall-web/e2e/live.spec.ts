@@ -58,7 +58,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "home", info.project.name);
   await page.goto("/live");
-  await expect(page.getByRole("heading", { name: "Help during a live call" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Live calls", level: 1 })).toBeVisible();
   await shot(page, "setup", info.project.name);
 
   // The person says they checked that help is allowed before anything can start.
@@ -141,7 +141,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await expect(page.getByText("Question 1 of")).toBeVisible();
 
   await page.goto("/home");
-  await expect(page.getByRole("region", { name: "Your last call" })).toContainText("Sample call");
+  await expect(page.getByRole("region", { name: "Your calls" })).toContainText("After Sample call");
   expect(outside).toEqual([]);
 });
 
@@ -150,7 +150,7 @@ test("the home page leads with the next call, and a gap can be closed from it", 
   const next = page.getByRole("region", { name: "Your next call" });
   // Planned for the next day in UTC, which is already "today" for someone just past midnight further east.
   await expect(next).toContainText(/Your next call is (today|tomorrow) at/);
-  await expect(next).toContainText("Senior backend engineer with Harbour Pay");
+  await expect(next).toContainText("Senior backend engineer at Harbour Pay");
   // Any question can be tried on the spot.
   await next.getByLabel("Type a question they might ask").fill("How do you help a junior engineer who is stuck?");
   await next.getByRole("button", { name: "Show me" }).click();
@@ -159,7 +159,7 @@ test("the home page leads with the next call, and a gap can be closed from it", 
   await next.getByRole("button", { name: "Show me" }).click();
   await expect(next.getByText("Not in your memory or CV")).toBeVisible();
 
-  const gaps = page.getByRole("region", { name: "They may ask, and you have no story" });
+  const gaps = page.getByRole("region", { name: "Questions you have no story for" });
   const count = await gaps.getByRole("listitem").count();
   await gaps
     .getByRole("button", { name: /^Add a story/ })

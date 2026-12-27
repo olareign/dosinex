@@ -75,13 +75,13 @@ function parts(l: Letter): Parts {
     case "welcome":
       return {
         subject: "Welcome to Recall",
-        preheader: "Add what you have done, practise once, then take Recall into the real call.",
+        preheader: "Add your work history, practise once, then open Recall on a call.",
         title: "Welcome to Recall",
         say: [
-          "Recall helps you talk about your own work when it counts. Three things to do first:",
-          "1. Add what you have done. Bring in your CV, or paste what your AI app already knows about you.",
+          "Recall reminds you of your own work during interviews and calls. To get started:",
+          "1. Add your work history. Upload your CV, or paste what your AI app already knows about you.",
           "2. Practise once. Answer a few questions out loud and see what to improve.",
-          "3. Open Recall on your next call. It hears the question and shows you what to say.",
+          "3. Open Recall on your next call. When it hears a question, it shows reminders from your own stories.",
         ],
         action: { label: "Start with your work", path: "/memory/add" },
         footer: "You get this once, because this email was used to open Recall. Not you? Ignore it.",
@@ -131,7 +131,7 @@ function parts(l: Letter): Parts {
     case "shared":
       return {
         subject: `${l.by} shared ${some(l.hours, "hour")} of Recall with you`,
-        preheader: "Help beside you on interviews and calls. Already paid for.",
+        preheader: "Live help on interviews and calls, already paid for.",
         title: `${l.by} shared Recall with you`,
         say: [
           `You have ${some(l.hours, "hour")} of live help on interviews and calls, from your own stories. ${l.by} has already paid for it.`,

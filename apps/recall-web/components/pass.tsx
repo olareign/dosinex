@@ -5,22 +5,26 @@ import {
   SHARE_PLACES,
   type PassPayment,
   type Plan,
+  type PassDays,
   passDays,
   passName,
   passTier,
   saySpace,
   type SettleState,
 } from "@dosinex/recall";
-import { Check, Info, Ticket } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buyPass, settlePass } from "@/lib/actions";
 import { type Currency, say } from "@/lib/money";
 import { tracker } from "@/lib/track";
+import { PlanCoin } from "./plan-coin";
+import { Pic } from "./site/pic";
 import { Spinner, useJob } from "./ui";
 import "./tiers.css";
 import "./payment.css";
+import "./ticket.css";
 
 /** Why something did not start. When a pass would solve it, the way to one is right there. */
 export const Refused = ({ message, pass }: { message: string; pass: boolean }) => (
@@ -34,109 +38,156 @@ export const Refused = ({ message, pass }: { message: string; pass: boolean }) =
   </div>
 );
 
-/** Prices show in dollars or naira. Paystack always charges the naira price, so that is on the button either way. */
-export function BuyPass({
+const PICK = 30;
+/** What each pass is for, so nobody has to work it out from the number of days. */
+const FOR: Record<number, string> = {
+  1: "For one interview",
+  7: "For a week of interviews",
+  30: "For your whole job search",
+};
+
+/**
+ * The passes as tickets, each with its own button to Paystack. Prices show in dollars or naira. Paystack always charges
+ * the naira price, so that is on the ticket either way. `brief` is the shorter version on the home page.
+ */
+export function Tickets({
+  title,
+  about,
   passes,
   has,
   first,
   currency,
   sharing,
+  brief,
 }: {
+  title: string;
+  about?: string;
   passes: Plan["passes"];
   has: boolean;
+  /** The one they chose on the public pages. */
   first?: number;
   currency: Currency;
   /** Hours can be shared at the moment. */
   sharing: boolean;
+  brief?: boolean;
 }) {
+  const id = useId();
   const [shown, setShown] = useState(currency);
   const dollars = shown === "usd";
   const { busy, run } = useJob();
-  const [days, setDays] = useState((passes.find((p) => p.days === first) ?? passes[1] ?? passes[0]!).days);
+  const [paying, setPaying] = useState<PassDays | null>(null);
   const [problem, setProblem] = useState("");
-  // One key for one choice, so pressing twice opens one checkout.
-  const key = useRef("");
-  const price = passes.find((p) => p.days === days)!;
+  // One key for one pass, so pressing twice opens one checkout.
+  const keys = useRef<Partial<Record<PassDays, string>>>({});
+  const chosen = useRef<HTMLElement>(null);
+  useEffect(() => chosen.current?.scrollIntoView({ block: "center" }), []);
+  const buy = (days: PassDays) => {
+    const key = (keys.current[days] ??= crypto.randomUUID());
+    setProblem("");
+    setPaying(days);
+    run(
+      () => buyPass(key, days),
+      ({ url }) => window.location.assign(url),
+      (r) => {
+        // That checkout cannot be used again; the next press opens a new one.
+        if (r.code !== "OFFLINE") delete keys.current[days];
+        setPaying(null);
+        setProblem(r.message);
+      },
+    );
+  };
   return (
-    <form
-      className="stack"
-      aria-label="Buy a pass"
-      onSubmit={(e) => {
-        e.preventDefault();
-        key.current ||= crypto.randomUUID();
-        setProblem("");
-        run(
-          () => buyPass(key.current, days),
-          ({ url }) => window.location.assign(url),
-          (r) => {
-            // That checkout cannot be used again; the next press opens a new one.
-            if (r.code !== "OFFLINE") key.current = "";
-            setProblem(r.message);
-          },
-        );
-      }}
-    >
-      {problem && <Refused message={problem} pass={false} />}
-      <div className="seg money" role="group" aria-label="Show prices in">
-        {(["usd", "ngn"] as const).map((c) => (
-          <button key={c} type="button" aria-pressed={c === shown} onClick={() => setShown(c)}>
-            {c === "usd" ? "Dollars" : "Naira"}
-          </button>
-        ))}
+    <section className="tickets" aria-labelledby={id} data-brief={brief || undefined}>
+      <div className="thead">
+        <div>
+          <h2 id={id}>{title}</h2>
+          {about && <p className="mut">{about}</p>}
+        </div>
+        <div className="seg money" role="group" aria-label="Show prices in">
+          {(["usd", "ngn"] as const).map((c) => (
+            <button key={c} type="button" aria-pressed={c === shown} onClick={() => setShown(c)}>
+              {c === "usd" ? "Dollars" : "Naira"}
+            </button>
+          ))}
+        </div>
       </div>
-      <fieldset className="passes" data-n={passes.length}>
-        <legend className="sr">How long</legend>
+      {problem && <Refused message={problem} pass={false} />}
+      <div className="trow" data-n={passes.length}>
         {passes.map((p) => {
+          const tier = passTier(p.days);
+          const metal = tier?.toLowerCase();
+          const lead = p.days === (first ?? PICK);
+          const opening = paying === p.days;
           return (
-            <label key={p.days}>
-              <input
-                type="radio"
-                name="days"
-                className="sr"
-                value={p.days}
-                checked={p.days === days}
-                onChange={() => {
-                  key.current = "";
-                  setDays(p.days);
-                }}
-              />
-              <span className="tier" data-tier={passTier(p.days)?.toLowerCase()}>
-                <b>{passTier(p.days) ?? "Pass"}</b>
-                <span>{passDays(p.days)}</span>
-                <Check className="tick" size={18} aria-hidden />
-              </span>
-              <span className="price">{say(shown, dollars ? p.usdCents : p.ngnKobo)}</span>
-              {dollars && <span className="also">{say("ngn", p.ngnKobo)}</span>}
-              <span className="gives">
-                <b>{p.liveHours} hours</b> of live help
-              </span>
-              <span className="gives">
-                {p.practices} {p.practices === 1 ? "practice" : "practices"}
-              </span>
-              <span className="gives">Videos up to {p.videoMinutes} min</span>
-              <span className="gives">{p.videoDownloads} video downloads</span>
-              <span className="gives">{saySpace(p.videoSpaceMb)} online space</span>
-              {sharing && p.days === SHARE_DAYS && (
-                <span className="gives">Share your hours with up to {SHARE_PLACES} people</span>
-              )}
-            </label>
+            <article
+              key={p.days}
+              ref={p.days === first ? chosen : undefined}
+              className="tkt"
+              data-tier={metal}
+              data-first={lead || undefined}
+              aria-label={passName(p.days)}
+            >
+              <div className="tk-top">
+                {metal && <Pic className="rose" src={`/site/rose-${metal}.svg`} alt="" />}
+                <p>
+                  <span>{tier ?? "Pass"}</span>
+                  {p.days === PICK && <small>Our pick</small>}
+                </p>
+                <p>
+                  <b>{p.days}</b> {p.days === 1 ? "day" : "days"}
+                </p>
+              </div>
+              <div className="tk-in">
+                <p className="for">{FOR[p.days]}</p>
+                <p className="price">{say(shown, dollars ? p.usdCents : p.ngnKobo)}</p>
+                {dollars && <p className="also">You pay {say("ngn", p.ngnKobo)}</p>}
+                <ul>
+                  {[
+                    <>
+                      <b>{p.liveHours} hours</b> of live help{!brief && " on real calls"}
+                    </>,
+                    `${p.practices} ${p.practices === 1 ? "practice" : "practices"}${brief ? "" : " with feedback"}`,
+                    ...(brief
+                      ? []
+                      : [
+                          `Videos up to ${p.videoMinutes} minutes`,
+                          `${p.videoDownloads} video downloads`,
+                          `${saySpace(p.videoSpaceMb)} online space`,
+                        ]),
+                    ...(!brief && sharing && p.days === SHARE_DAYS
+                      ? [`Share your hours with up to ${SHARE_PLACES} people`]
+                      : []),
+                  ].map((line, i) => (
+                    <li key={i}>
+                      <Check size={18} aria-hidden />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className={`btn ${lead ? "primary" : ""}`}
+                  disabled={busy || paying !== null}
+                  onClick={() => buy(p.days)}
+                >
+                  {opening && <Spinner />}
+                  {opening ? "Opening Paystack" : `Get ${tier ?? passDays(p.days)}`}
+                </button>
+              </div>
+            </article>
           );
         })}
-      </fieldset>
-      <button className="btn primary pay" type="submit" disabled={busy}>
-        {busy ? <Spinner /> : <Ticket size={18} aria-hidden />}
-        {busy
-          ? "Opening Paystack"
-          : `Pay ${say("ngn", price.ngnKobo)}${dollars ? ` (about ${say("usd", price.usdCents)})` : ""}`}
-      </button>
-      <p className="mut small">
-        {dollars
-          ? `Paystack charges ${say("ngn", price.ngnKobo)}, and your bank turns that into your own money at its own rate. The dollar price is a guide. `
-          : "You pay in naira on Paystack’s page. "}
-        Nothing renews by itself. Hours you have not used are gone when the pass ends.
-        {has && " Time left on a pass you bought is added to this one."}
-      </p>
-    </form>
+      </div>
+      {!brief && (
+        <p className="mut">
+          {dollars
+            ? "Paystack charges the naira price, and your bank turns it into your own money at its own rate. "
+            : "You pay in naira on Paystack’s page. "}
+          Nothing renews by itself. Hours you have not used are gone when the pass ends.
+          {has && " Time left on a pass you bought is added to the new one."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -169,20 +220,23 @@ export function Settle({ reference, payment }: { reference: string; payment?: Pa
     if (now?.state === "paid" && payment)
       tracker.purchase({ reference, amountKobo: payment.amountKobo, item: `pass_${payment.days}` });
   }, [now, payment, reference]);
-  if (now?.state === "paid")
+  if (now?.state === "paid") {
+    const tier = passTier(now.days);
     return (
-      <div className="note okn refused" role="status">
-        <span>Payment received. Your {passName(now.days)} has started.</span>
+      <section className="card started" role="status">
+        {tier && <PlanCoin tier={tier} left={1} size={72} />}
+        <h2>Payment received. Your {passName(now.days)} has started.</h2>
         <div className="btns">
           <Link className="btn" href={`/plan/payments/${reference}`}>
             See receipt
           </Link>
-          <Link className="btn" href="/live">
+          <Link className="btn primary" href="/live">
             Start a live call
           </Link>
         </div>
-      </div>
+      </section>
     );
+  }
   if (now?.state === "failed")
     return (
       <p className="note warnn" role="status">

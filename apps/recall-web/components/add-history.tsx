@@ -23,7 +23,7 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
   const [source, setSource] = useState<(typeof SOURCES)[number]>("ChatGPT");
   const [error, setError] = useState("");
   const sent = (r: ImportResult) => {
-    toast(r.repeated ? "You already added this one, so nothing changed" : "Got it. Recall is sorting it now");
+    toast(r.repeated ? "You already added this one, so nothing changed" : "Added. Recall is sorting it now");
     router.push("/memory?state=waiting");
   };
   return (
@@ -153,7 +153,7 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
           </div>
           <div>
             <h3>Files are not stored</h3>
-            <p className="mut">Recall reads the words and lets the file go.</p>
+            <p className="mut">Recall reads the words and does not keep the file.</p>
           </div>
           <div>
             <h3>Leave secrets out</h3>

@@ -159,7 +159,7 @@ export function UploadCv() {
         <FileButton
           as="cv"
           onSent={(r) => {
-            toast(r.repeated ? "You already added this one" : "Got it. Recall is sorting it now");
+            toast(r.repeated ? "You already added this one" : "Added. Recall is sorting it now");
             router.push("/memory?state=waiting");
           }}
         >

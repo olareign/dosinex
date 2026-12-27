@@ -699,7 +699,7 @@ function Summary({ practice, open }: { practice: Practice; open: (n: number) => 
     <div className="stack wide">
       <section className="hero">
         <div className="stack tight" style={{ gap: 6 }}>
-          <h1>That is one more practice done</h1>
+          <h1>Practice finished</h1>
           <p>
             {practice.jobTitle}
             {practice.company && `, ${practice.company}`}. {practice.answeredCount} of {practice.questions.length}{" "}

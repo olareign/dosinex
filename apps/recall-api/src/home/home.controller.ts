@@ -58,6 +58,7 @@ export class HomeController {
         hiddenCard: features.hiddenCard,
         connect,
         install: now.install,
+        welcome: features.welcome,
       },
     };
   }

@@ -52,7 +52,7 @@ export default async function JoinPage({
                 <b>{invite.hours}</b>
                 <span>live {invite.hours === 1 ? "hour" : "hours"}</span>
               </Ring>
-              <p>Help beside you on interviews and calls, from your own stories. Already paid for.</p>
+              <p>Live help on interviews and calls, from your own stories. It is already paid for.</p>
             </div>
             <div className="ttear">
               <dl>

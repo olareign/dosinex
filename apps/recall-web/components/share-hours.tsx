@@ -282,8 +282,8 @@ const now = (p: SharedPerson) =>
       ? "The link ran out"
       : `${sayTime(p.usedSeconds)} used${p.busy ? ", on a call now" : ""}`;
 
-/** My pass for someone with a 30-day pass: what is used, who has the rest, and sharing it. */
-export function ShareOwner({ view, practices }: { view: Owner; practices: { left: number; of: number } }) {
+/** Who has the hours of a 30-day pass, and sharing them. The pass itself is on its own ticket. */
+export function ShareOwner({ view }: { view: Owner }) {
   const [open, setOpen] = useState<string | null>(null);
   const [box, setBox] = useState<"new" | ShareLink | null>(null);
   const { busy, run } = useJob();
@@ -292,12 +292,12 @@ export function ShareOwner({ view, practices }: { view: Owner; practices: { left
   const free = view.places - holding.length;
   const kept = view.ownSeconds + view.leftSeconds;
   return (
-    <section className="card stack" aria-label="Your pass">
+    <section className="card stack" id="who" aria-labelledby="who-has">
       <div className="row sharehead">
         <div>
-          <h2>Gold, {sayTime(view.seconds)} live</h2>
+          <h2 id="who-has">Who has your hours</h2>
           <p className="mut">
-            Ends <Day at={view.endsAt} />. {practices.left} of {practices.of} practices left.
+            {holding.length} of {view.places} places used. You see hours, never anyone&apos;s calls.
           </p>
         </div>
         {view.canGive > 0 && (
@@ -389,19 +389,15 @@ export function ShareOwner({ view, practices }: { view: Owner; practices: { left
           ))}
         </ul>
       </div>
-      <div className="row sharefoot">
+      {(view.pastSeconds > 0 || (free > 0 && view.canGive === 0 && view.leftSeconds < HOUR)) && (
         <p className="mut small">
-          {holding.length} of {view.places} places used. You see hours, never anyone&apos;s calls.
-          {view.pastSeconds > 0 && ` ${sayTime(view.pastSeconds)} used by people you no longer share with.`}
+          {view.pastSeconds > 0 && `${sayTime(view.pastSeconds)} used by people you no longer share with. `}
           {free > 0 &&
             view.canGive === 0 &&
             view.leftSeconds < HOUR &&
-            " Less than an hour is left, so none can be shared."}
+            "Less than an hour is left, so none can be shared."}
         </p>
-        <Link className="btn" href="/live">
-          Start a live call
-        </Link>
-      </div>
+      )}
       {box && (
         <Modal title={box === "new" ? "Share your hours" : `Invite ${box.person.name}`} onClose={() => setBox(null)}>
           {box === "new" ? (
@@ -462,7 +458,7 @@ export function SharedPass({ from, selling }: { from: HoursFromSomeone; selling:
           <p className="mut">No calls yet. Your first one shows here, and only you see it.</p>
         )}
         <div className="askmore">
-          <h3>Need more time?</h3>
+          <h3>More time</h3>
           <p className="mut">
             Ask {from.by} for more hours{selling ? ", or add a pass of your own below" : ""}.
           </p>

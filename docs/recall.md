@@ -370,6 +370,11 @@ front page and navigation, and shares the logo, tokens, buttons, forms, top bar 
 6. Live companion
 7. Product menu and Plan page
 
+**Inside the app since 2026-12-27.** `components/shell.tsx` (menu, top bar, account menu), `components/tour.tsx` (walkthrough; its
+stops are the elements marked `data-tour`), `components/skeleton.tsx` (every loading page), `components/my-pass.tsx` and
+`Tickets` in `components/pass.tsx`. Motion timings are the `--t`, `--ease-in` and `--step` tokens in `app/globals.css`. The demo
+shows a Gold pass with hours shared, a planned call and past calls; "Show me around" in its account menu opens the walkthrough.
+
 ## Phases
 
 | Phase | Ships | Move on when |

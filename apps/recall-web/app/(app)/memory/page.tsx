@@ -48,8 +48,8 @@ export default async function MemoryPage({
     <div className="stack wide">
       <div className="row" style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <div className="stack tight" style={{ gap: 6 }}>
-          <h1>Keep only what is true</h1>
-          <p className="mut">Recall uses what you keep, and nothing else.</p>
+          <h1>{state === "kept" && kind === "story" ? "My stories" : "My memory"}</h1>
+          <p className="mut">Recall uses only what you keep.</p>
         </div>
         <div className="btns full">
           <AddItem />
