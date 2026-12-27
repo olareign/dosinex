@@ -218,6 +218,32 @@ test("the demo button is the same button before and after the page has finished 
   expect(await page.evaluate(() => (window as unknown as { first: Element }).first.isConnected)).toBe(true);
 });
 
+test("every page uses the whole width, and the way to the app, the account and out is in the menu", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!!isMobile, "For a wide screen");
+  await demo(page);
+  for (const width of [1280, 1600, 2200]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/memory/add", "/plan", "/account", "/apps"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const main = document.querySelector("main")!.getBoundingClientRect();
+        const inner = document.querySelector("main .inner")!.getBoundingClientRect();
+        return [inner.left - main.left, main.right - inner.right];
+      });
+      expect(gap, `${path} ${width}`).toEqual([32, 32]);
+      await fits(page);
+    }
+  }
+  const menu = page.locator("#menu");
+  await expect(menu.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole("button", { name: "Leave demo" })).toBeInViewport({ ratio: 1 });
+  await menu.getByRole("button", { name: "Get the app" }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+});
 test("the top bar fits beside the open menu on a tablet", async ({ page }) => {
   await demo(page);
   await page.evaluate(() => localStorage.setItem("recall-menu", "full"));

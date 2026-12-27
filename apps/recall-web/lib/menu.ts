@@ -13,5 +13,7 @@ export function isHere(href: string, { path, state, kind }: Place): boolean {
   const stories = path === "/memory" && state === "kept" && kind === "story";
   if (href.startsWith("/memory?")) return stories;
   if (href === "/memory") return path === "/memory" && !stories;
+  // Payments has an entry of its own.
+  if (href === "/plan") return path === "/plan";
   return path === href || path.startsWith(`${href}/`);
 }

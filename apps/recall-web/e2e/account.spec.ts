@@ -199,7 +199,7 @@ test("a pass from an admin puts its colour on the account, and it goes when the 
     return r.json();
   };
   // The coin at the top of every page.
-  const coin = page.getByRole("banner").getByRole("link", { name: /^Gold pass, 45 days left/ });
+  const coin = page.getByRole("banner").getByRole("link", { name: /^Gold pass, Ends in 45 days/ });
   await enter(page, email);
   await expect(coin).toHaveCount(0);
 
@@ -209,7 +209,7 @@ test("a pass from an admin puts its colour on the account, and it goes when the 
   await page.goto("/plan");
   await expect(page.getByText("This Gold pass was given to you. There is nothing to pay.")).toBeVisible();
   await expect(coin).toBeVisible();
-  await expect(page.getByRole("region", { name: "Your pass" })).toContainText("45 days left");
+  await expect(page.getByRole("region", { name: "Your pass" })).toContainText("Ends in 45 days");
   expect(await fits(page)).toBeLessThanOrEqual(0);
   await page.goto("/account");
   await expect(page.locator("main .tag")).toHaveText("Gold pass");

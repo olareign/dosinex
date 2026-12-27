@@ -13,6 +13,7 @@ import {
   Mic,
   NotebookText,
   Radio,
+  ReceiptText,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -72,7 +73,10 @@ const TABS: Place[] = [
 ];
 
 const MY_PASS: Place[] = [{ href: "/plan", text: "My pass", Icon: Ticket }];
-const ACCOUNT: Place[] = [{ href: "/account", text: "Account", Icon: UserRound }];
+const ACCOUNT: Place[] = [
+  { href: "/plan/payments", text: "Payments", Icon: ReceiptText },
+  { href: "/account", text: "Account", Icon: UserRound },
+];
 /** Pages that are not in the menu by themselves. */
 const ELSEWHERE: Place[] = [...MY_PASS, ...ACCOUNT, { href: "/apps", text: "Get the app", Icon: Download }];
 
@@ -313,7 +317,6 @@ export function Shell({
   const { full, over, toggle } = useMenu();
   const foldRef = useRef<HTMLButtonElement>(null);
   const label = full ? "Make the menu smaller" : "Open the menu";
-  const card = left !== null || canBuy(plan);
   return (
     <>
       {isDemo && <DemoBar />}
@@ -347,18 +350,19 @@ export function Shell({
               </div>
             ))}
           </nav>
-          <div className="foot" data-card={card || undefined}>
+          <div className="foot">
+            <Links places={[...MY_PASS, ...ACCOUNT]} />
+            <GetApp>
+              <Download size={20} aria-hidden />
+              <span className="words">Get the app</span>
+            </GetApp>
+            <form action={signOut}>
+              <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
+                <LogOut size={20} aria-hidden />
+                <span className="words">{isDemo ? "Leave demo" : "Sign out"}</span>
+              </button>
+            </form>
             <PassCard plan={plan} left={left} />
-            <span className="aspass">
-              <Links places={MY_PASS} />
-            </span>
-            <span className="onphone">
-              <Links places={ACCOUNT} />
-              <GetApp>
-                <Download size={20} aria-hidden />
-                <span className="words">Get the app</span>
-              </GetApp>
-            </span>
           </div>
         </aside>
         <div className="veil" aria-hidden onClick={toggle} />

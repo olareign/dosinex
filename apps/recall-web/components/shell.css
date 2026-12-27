@@ -42,9 +42,6 @@
 .col {
   min-width: 0;
 }
-.main > .inner {
-  max-width: 1240px;
-}
 
 /* The bar across the top */
 .topbar {
@@ -225,10 +222,6 @@
 }
 
 /* The foot of the menu */
-.side .foot {
-  padding-top: 0;
-  border: 0;
-}
 .side a[aria-current="page"]:not(.logo) {
   font-weight: 600;
 }
@@ -237,6 +230,7 @@
   display: grid;
   gap: 2px;
   min-height: 0;
+  margin-top: 10px;
   padding: 14px 16px 16px;
   border-radius: 16px;
   overflow: hidden;
@@ -270,37 +264,7 @@
   aspect-ratio: 1;
   opacity: 0.5;
 }
-.aspass,
-.onphone {
-  display: contents;
-}
-.side .foot :is(.aspass, .onphone) > :is(a, button) {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--r2);
-  color: var(--mut);
-  background: none;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.side .foot :is(.aspass, .onphone) > :is(a, button):hover {
-  color: var(--ink);
-  background: var(--sunk);
-}
-.side .foot .aspass > [aria-current="page"] {
-  color: var(--softink);
-  background: var(--soft);
-}
-/* The card says "My pass" already. With the menu small there is only room for the icon. */
-[data-menu="full"] .foot[data-card] .aspass,
+/* With the menu small there is only room for icons. */
 [data-menu="small"] .passcard {
   display: none !important;
 }
@@ -315,11 +279,32 @@
   .mymenu {
     right: 32px;
   }
-  .onphone {
-    display: none;
-  }
   .col:has(.calldock.on) .topbar {
     display: none;
+  }
+}
+/* The top bar shows the same pass, so it gives way on a low screen. */
+@media (min-width: 700px) and (max-height: 860px) {
+  .side .foot .passcard.metal {
+    display: none;
+  }
+}
+/* On a shorter screen with a mouse the whole menu still fits without scrolling. */
+@media (min-width: 700px) and (max-height: 960px) and (pointer: fine) {
+  .side {
+    gap: 10px;
+    padding-block: 12px;
+  }
+  .shell .side :is(nav a, .foot > a:not(.passcard), .foot > button, .foot form button) {
+    height: 36px;
+    min-height: 36px;
+  }
+  .shell .side .title {
+    height: 30px;
+    padding-top: 9px;
+  }
+  .side .foot {
+    padding-top: 10px;
   }
 }
 @media (min-width: 700px) and (max-width: 899px) {
@@ -402,7 +387,7 @@ dialog h2 {
 /* The app itself never offers the app. */
 @media (display-mode: standalone) {
   .mymenu > span,
-  .side .foot .onphone > button {
+  .side .foot > button {
     display: none;
   }
 }

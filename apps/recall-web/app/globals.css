@@ -717,10 +717,6 @@ html[data-app] .appbar {
   padding: 24px 24px 48px;
   min-width: 0;
 }
-.main > .inner {
-  max-width: 1760px;
-  margin: 0 auto;
-}
 .logo {
   display: inline-flex;
 }

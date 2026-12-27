@@ -117,8 +117,8 @@ export function GetAppCard() {
 }
 
 /**
- * Always there for someone who wants the app, and gone once they have it. A computer has several apps to choose from, so
- * it opens the page that lists them. `phoneOnly`: for that page itself.
+ * Always there for someone who wants the app. A phone that has it does not need it again. A computer has several apps to
+ * choose from and gets new versions there, so it always opens the page that lists them. `phoneOnly`: for that page itself.
  */
 export function GetApp({
   className,
@@ -137,7 +137,7 @@ export function GetApp({
     () => app.device() === "computer",
     () => true,
   );
-  if (have || (phoneOnly && computer)) return null;
+  if ((have && !computer) || (phoneOnly && computer)) return null;
   return (
     <button
       type="button"

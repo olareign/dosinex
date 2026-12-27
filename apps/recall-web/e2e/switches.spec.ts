@@ -425,8 +425,7 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop.locator("dl")).not.toContainText("Option");
   await expect(page.getByText("extension")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
-  await page.getByRole("button", { name: /^Your account/ }).click();
-  await page.locator("#my-menu").getByRole("button", { name: "Get the app" }).click();
+  await page.locator("#menu").getByRole("button", { name: "Get the app" }).click();
   await expect(page).toHaveURL(/\/apps$/);
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });

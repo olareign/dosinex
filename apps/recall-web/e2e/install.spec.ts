@@ -177,8 +177,8 @@ test.describe("opened from its icon", () => {
     expect(await opening(page)).toBeUndefined();
     await page.waitForLoadState("networkidle");
     expect(told).toHaveLength(1);
-    // Someone who has the app is not told to get it.
-    await expect(page.getByRole("button", { name: "Get the app" })).toHaveCount(0);
+    // Someone who has the app is not invited to get it.
+    await expect(card(page)).toBeHidden();
   });
   test("a tap ends it at once, and does not press what is behind it", async ({ page }) => {
     await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
