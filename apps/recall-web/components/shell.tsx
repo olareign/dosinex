@@ -24,9 +24,7 @@ import {
 } from "lucide-react";
 import type { PlanNow } from "@dosinex/recall";
 import { PlanCoin } from "./plan-coin";
-import { Pic } from "./site/pic";
 import { Skeleton } from "./skeleton";
-import { metal } from "./tier-tag";
 import { showAround, Tour } from "./tour";
 import Image from "next/image";
 import Link from "next/link";
@@ -63,6 +61,13 @@ const GROUPS: { title?: string; places: Place[] }[] = [
       { href: "/memory/cv", text: "CVs", Icon: FileText },
     ],
   },
+  {
+    title: "Your pass",
+    places: [
+      { href: "/plan", text: "My pass", Icon: Ticket },
+      { href: "/plan/payments", text: "Payments", Icon: ReceiptText },
+    ],
+  },
 ];
 /** On a phone. Live is raised in the middle, because it is what Recall is for. The rest is under More. */
 const TABS: Place[] = [
@@ -72,13 +77,11 @@ const TABS: Place[] = [
   { href: "/memory", text: "Memory", Icon: BookOpen, tour: "memory" },
 ];
 
-const MY_PASS: Place[] = [{ href: "/plan", text: "My pass", Icon: Ticket }];
-const ACCOUNT: Place[] = [
-  { href: "/plan/payments", text: "Payments", Icon: ReceiptText },
+/** Pages with a place of their own at the foot of the menu. */
+const ELSEWHERE: Place[] = [
   { href: "/account", text: "Account", Icon: UserRound },
+  { href: "/apps", text: "Get the app", Icon: Download },
 ];
-/** Pages that are not in the menu by themselves. */
-const ELSEWHERE: Place[] = [...MY_PASS, ...ACCOUNT, { href: "/apps", text: "Get the app", Icon: Download }];
 
 const AHEAD = new Set(TABS.map((t) => t.href));
 
@@ -216,29 +219,24 @@ function PlanTag({ plan, left }: { plan: PlanNow; left: TimeLeft }) {
 }
 const canBuy = (plan: PlanNow) => plan.selling && plan.access === "free" && !plan.pass;
 
-/** At the foot of the menu: the pass itself, or the way to one. */
-function PassCard({ plan, left }: { plan: PlanNow; left: TimeLeft | null }) {
-  const tier = plan.pass?.tier;
-  if (tier && left)
-    return (
-      <Link href="/plan" className="passcard metal" data-tier={metal(tier)} data-tour="pass">
-        <Pic className="rose" src={`/site/rose-${metal(tier)}.svg`} alt="" />
-        <b>{tier} pass</b>
-        <span>{left.text}</span>
-      </Link>
-    );
-  if (!canBuy(plan)) return null;
+/** At the very bottom of the menu: who is signed in, and the way to their account. */
+function MyAccount({ name }: { name: string }) {
+  const { path } = usePlace();
   return (
-    <Link href="/plan" className="passcard" data-tour="pass">
-      <b>Get live help</b>
-      <span className="mut">Reminders from your stories during real calls.</span>
-      <span className="btn primary">See passes</span>
+    <Link href="/account" className="myaccount" title="Account" aria-current={path === "/account" ? "page" : undefined}>
+      <span className="usericon" aria-hidden>
+        <UserRound size={20} />
+      </span>
+      <span className="words">
+        <b>{name}</b>
+        <small>Account</small>
+      </span>
     </Link>
   );
 }
 
 /** Behind the person's initial: their account, the app, the walkthrough and the way out. */
-function MyMenu({ name, isDemo, tier, welcome }: { name: string; isDemo: boolean; tier?: string; welcome: boolean }) {
+function MyMenu({ name, tier, welcome }: { name: string; tier?: string; welcome: boolean }) {
   const list = useRef<HTMLDivElement>(null);
   const close = () => list.current?.hidePopover();
   return (
@@ -287,7 +285,7 @@ function MyMenu({ name, isDemo, tier, welcome }: { name: string; isDemo: boolean
         )}
         <form action={signOut}>
           <button type="submit">
-            <LogOut size={20} aria-hidden /> {isDemo ? "Leave demo" : "Sign out"}
+            <LogOut size={20} aria-hidden /> Sign out
           </button>
         </form>
       </div>
@@ -351,18 +349,20 @@ export function Shell({
             ))}
           </nav>
           <div className="foot">
-            <Links places={[...MY_PASS, ...ACCOUNT]} />
-            <GetApp>
+            <GetApp className="appcard">
               <Download size={20} aria-hidden />
-              <span className="words">Get the app</span>
+              <span className="words">
+                <b>Get the app</b>
+                <small>Computer and phone</small>
+              </span>
             </GetApp>
             <form action={signOut}>
-              <button type="submit" title={isDemo ? "Leave demo" : "Sign out"}>
+              <button type="submit" title="Sign out">
                 <LogOut size={20} aria-hidden />
-                <span className="words">{isDemo ? "Leave demo" : "Sign out"}</span>
+                <span className="words">Sign out</span>
               </button>
             </form>
-            <PassCard plan={plan} left={left} />
+            <MyAccount name={name} />
           </div>
         </aside>
         <div className="veil" aria-hidden onClick={toggle} />
@@ -378,7 +378,7 @@ export function Shell({
               </Link>
             )}
             <ThemeButton />
-            <MyMenu name={name} isDemo={isDemo} tier={plan.pass?.tier ?? undefined} welcome={welcome} />
+            <MyMenu name={name} tier={plan.pass?.tier ?? undefined} welcome={welcome} />
           </header>
           <main className="main" id="main" inert={over}>
             <div className="inner">{children}</div>
@@ -478,7 +478,7 @@ function DemoBar() {
           Start again
         </button>
         <form action={signOut}>
-          <button type="submit">Leave demo</button>
+          <button type="submit">Sign out</button>
         </form>
       </span>
     </div>

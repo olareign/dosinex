@@ -52,7 +52,7 @@ export default async function AccountPage() {
           </p>
           <form action={signOut}>
             <button className="btn" type="submit" style={{ width: "100%" }}>
-              {me.isDemo ? "Leave the demo" : "Sign out"}
+              Sign out
             </button>
           </form>
         </section>

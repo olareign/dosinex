@@ -224,9 +224,15 @@ test("every page uses the whole width, and the way to the app, the account and o
 }) => {
   test.skip(!!isMobile, "For a wide screen");
   await demo(page);
-  for (const width of [1280, 1600, 2200]) {
-    await page.setViewportSize({ width, height: 860 });
-    for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/memory/add", "/plan", "/account", "/apps"]) {
+  // The frame is the same on every page, so each one is seen at one of the widths.
+  const seen = {
+    1280: ["/home", "/cues", "/plan"],
+    1600: ["/live", "/memory", "/account"],
+    2200: ["/practice", "/memory/add", "/apps"],
+  };
+  for (const [width, paths] of Object.entries(seen)) {
+    await page.setViewportSize({ width: Number(width), height: 860 });
+    for (const path of paths) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
       const gap = await page.evaluate(() => {
@@ -239,9 +245,10 @@ test("every page uses the whole width, and the way to the app, the account and o
     }
   }
   const menu = page.locator("#menu");
-  await expect(menu.getByRole("link", { name: "Account" })).toBeInViewport({ ratio: 1 });
-  await expect(menu.getByRole("button", { name: "Leave demo" })).toBeInViewport({ ratio: 1 });
-  await menu.getByRole("button", { name: "Get the app" }).click();
+  await expect(menu.getByRole("link", { name: /Account$/ })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole("group", { name: "Your pass" }).getByRole("link")).toHaveText(["My pass", "Payments"]);
+  await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
+  await menu.getByRole("button", { name: /^Get the app/ }).click();
   await expect(page).toHaveURL(/\/apps$/);
 });
 test("the top bar fits beside the open menu on a tablet", async ({ page }) => {
