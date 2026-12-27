@@ -5,7 +5,7 @@ import { type Account, AuthService } from "../auth/auth.js";
 import { ENV, type Env } from "../config/config.js";
 import { CallsService } from "../calls/calls.service.js";
 import { CuesService } from "../cues/cues.service.js";
-import { CvsService } from "../cvs/cvs.service.js";
+import { CvsService } from "../cv-list/cvs.service.js";
 import { Database } from "../database/database.js";
 import { SharesService } from "../dosinex/shares.service.js";
 import { HoursService } from "../hours/hours.service.js";

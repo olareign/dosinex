@@ -29,7 +29,7 @@ import {
 } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
-import { checkCv } from "../cvs/cvs.service.js";
+import { checkCv } from "../cv-list/cvs.service.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { hintWords, PracticeService } from "../practice/practice.service.js";
