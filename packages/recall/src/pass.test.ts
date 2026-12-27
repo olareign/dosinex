@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RECALL_SETTINGS, describeRecallChanges, passesOnSale, RecallSettings } from "./admin.js";
-import { hoursNow, type PlanNow, returnedPass } from "./pass.js";
+import { hoursNow, passName, passTier, type PlanNow, returnedPass } from "./pass.js";
 
 const REF = `rcl_${"a".repeat(32)}`;
 
@@ -66,5 +66,12 @@ describe("live time used and left", () => {
     expect(hoursNow(plan(100, 200, { access: "open" }))).toMatchObject({ state: "unlimited", usedSeconds: 99_999 });
     expect(hoursNow({ access: "tester", selling: true, pass: null })).toMatchObject({ usedSeconds: 0 });
     expect(hoursNow({ access: "free", selling: true, pass: null, usedSeconds: 60 })).toMatchObject({ state: "none" });
+  });
+});
+
+describe("the name of a pass", () => {
+  it("goes by its length, and the one not sold any more has none", () => {
+    expect([1, 7, 30, 90].map(passTier)).toEqual(["Bronze", "Silver", "Gold", null]);
+    expect([1, 30, 90].map(passName)).toEqual(["Bronze pass (1 day)", "Gold pass (30 days)", "90-day pass"]);
   });
 });

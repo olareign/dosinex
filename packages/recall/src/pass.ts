@@ -19,7 +19,16 @@ export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number
 /** What everyone gets without a pass. */
 export const FREE_VIDEO: VideoPlan = { videoMinutes: 3, videoDownloads: 1, videoSpaceMb: 100 };
 export const FREE_PRACTICES = 2;
-export const passName = (days: number) => `${days}-day pass`;
+/** The name and colour of a pass. 90 days is not sold any more, so it has none. */
+export const PASS_TIER = { 1: "Bronze", 7: "Silver", 30: "Gold" } as const;
+export type PassTier = (typeof PASS_TIER)[keyof typeof PASS_TIER];
+export const passTier = (days: number): PassTier | null => PASS_TIER[days as keyof typeof PASS_TIER] ?? null;
+export const passDays = (days: number) => (days === 1 ? "1 day" : `${days} days`);
+/** "Gold pass (30 days)". */
+export const passName = (days: number) => {
+  const tier = passTier(days);
+  return tier ? `${tier} pass (${passDays(days)})` : `${days}-day pass`;
+};
 
 /** Our references at Paystack start with this, so Dosinex knows which product a payment is for. */
 export const PASS_REFERENCE = /^rcl_[a-z0-9]{32}$/;

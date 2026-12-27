@@ -91,9 +91,9 @@ describe("plans and features", () => {
     const page = html();
     for (const [at, name, minutes, downloads, space] of [
       ["freeVideo", "Free", 3, 1, 100],
-      ["passes.0", "1 day", 10, 3, 200],
-      ["passes.1", "7 days", 15, 8, 500],
-      ["passes.2", "30 days", 20, 20, 1000],
+      ["passes.0", "Bronze, 1 day", 10, 3, 200],
+      ["passes.1", "Silver, 7 days", 15, 8, 500],
+      ["passes.2", "Gold, 30 days", 20, 20, 1000],
     ] as const) {
       expect(page).toContain(`Longest video in minutes, ${name}`);
       for (const [key, n] of [

@@ -1,6 +1,6 @@
 "use client";
 
-import { type PassPayment, type Plan, passName, saySpace, type SettleState } from "@dosinex/recall";
+import { type PassPayment, type Plan, passDays, passName, passTier, saySpace, type SettleState } from "@dosinex/recall";
 import { Check, Info, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { buyPass, settlePass } from "@/lib/actions";
 import { say } from "@/lib/money";
 import { tracker } from "@/lib/track";
 import { Spinner, useJob } from "./ui";
+import "./tiers.css";
 
 /** Why something did not start. When a pass would solve it, the way to one is right there. */
 export const Refused = ({ message, pass }: { message: string; pass: boolean }) => (
@@ -65,9 +66,12 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
                   setDays(p.days);
                 }}
               />
-              <span className="len">{p.days === 1 ? "1 day" : `${p.days} days`}</span>
+              <span className="tier" data-tier={passTier(p.days)?.toLowerCase()}>
+                <b>{passTier(p.days) ?? "Pass"}</b>
+                <span>{passDays(p.days)}</span>
+                <Check className="tick" size={18} aria-hidden />
+              </span>
               <span className="price">{say("ngn", p.ngnKobo)}</span>
-              <span className="mut small">about {say("usd", p.usdCents)}</span>
               <span className="gives">
                 <b>{p.liveHours} hours</b> of live help
               </span>
@@ -75,7 +79,6 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
               <span className="gives">Videos up to {p.videoMinutes} min</span>
               <span className="gives">{p.videoDownloads} video downloads</span>
               <span className="gives">{saySpace(p.videoSpaceMb)} online space</span>
-              <Check className="tick" size={16} aria-hidden />
             </label>
           );
         })}

@@ -1,0 +1,50 @@
+/* The metal of each pass: its colours, for the public pages and My pass alike. The same in light and dark. */
+[data-tier="bronze"] {
+  --metal: linear-gradient(150deg, #f3c29a, #c9824a);
+  --on-metal: #3b1b05;
+}
+[data-tier="silver"] {
+  --metal: linear-gradient(150deg, #f1f4f9, #aeb8c9);
+  --on-metal: #1f2738;
+}
+[data-tier="gold"] {
+  --metal: linear-gradient(150deg, #ffe493, #e2a51c);
+  --on-metal: #3f2a00;
+}
+.passes .tier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -18px -18px 16px;
+  padding: 14px 18px;
+  border-radius: 16px 16px 0 0;
+  color: var(--on-metal, var(--softink));
+  background: var(--metal, var(--soft));
+}
+.passes .tier b {
+  font-size: 19px;
+}
+.passes .tier .tick {
+  position: static;
+  margin-left: auto;
+  color: inherit;
+}
+.passes label:has(:checked) .tier {
+  /* The thicker edge takes 2px, so the words stay level with the other cards. */
+  margin: -16px -16px 16px;
+  padding: 12px 16px 14px;
+  border-radius: 14px 14px 0 0;
+}
+.passes :checked ~ .tier .tick {
+  visibility: visible;
+}
+@media (max-width: 699px) {
+  .passes .tier {
+    margin: -14px -14px 14px;
+    padding: 12px 14px;
+  }
+  .passes label:has(:checked) .tier {
+    margin: -12px -12px 14px;
+    padding: 10px 12px 12px;
+  }
+}

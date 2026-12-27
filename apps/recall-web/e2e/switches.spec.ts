@@ -101,7 +101,7 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await page.getByText("30 days", { exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("button", { name: "Pay ₦50,000" }).click();
-    await expect(page.getByText("Payment received. Your 30-day pass has started.")).toBeVisible();
+    await expect(page.getByText("Payment received. Your Gold pass (30 days) has started.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
     // Used and left are at the top of every page, and nothing is wider than the phone.
     for (const place of ["/home", "/memory", "/practice", "/live", "/account"]) {
@@ -299,7 +299,7 @@ test("without a pass, videos are three minutes with one download, and a longer o
     await expect(lengths.getByRole("radio", { name: "3 min", exact: true })).toHaveAttribute("aria-checked", "true");
     // One that needs a pass says which, and changes nothing.
     await lengths.getByRole("radio", { name: "15 min" }).click();
-    await expect(page.getByText("Videos of 15 min come with the 7-day pass.")).toBeVisible();
+    await expect(page.getByText("Videos of 15 min come with the Silver pass (7 days).")).toBeVisible();
     await expect(lengths.getByRole("radio", { name: "3 min", exact: true })).toHaveAttribute("aria-checked", "true");
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/record-free.png`, fullPage: true });
 

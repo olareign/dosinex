@@ -33,9 +33,9 @@ test("the landing and pricing pages read well on every screen, in both colours",
 
 test("prices switch to naira, quotes move, and the way in is one tap away", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.getByRole("article", { name: "30 days" })).toContainText("$35");
+  await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("$35");
   await page.getByRole("button", { name: "Naira" }).click();
-  await expect(page.getByRole("article", { name: "30 days" })).toContainText("₦50,000");
+  await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("₦50,000");
   await expect(page.getByRole("link", { name: "Hire from real work" })).toHaveAttribute("href", /\/hiring$/);
   // Nothing is for sale yet, and the button says so.
   for (const b of await page.getByRole("button", { name: "On sale soon" }).all()) await expect(b).toBeDisabled();

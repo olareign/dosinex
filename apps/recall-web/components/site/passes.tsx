@@ -1,11 +1,12 @@
 "use client";
 
-import { saySpace } from "@dosinex/recall";
+import { passDays, passTier, saySpace } from "@dosinex/recall";
 import type { Pass } from "@dosinex/recall/admin";
 import Link from "next/link";
 import { useState } from "react";
 import { type Currency, say } from "@/lib/money";
 import { Ico, Pic } from "./pic";
+import "../tiers.css";
 
 const PICK = 30;
 
@@ -26,15 +27,25 @@ export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }
         ))}
       </div>
       <div className="pg" data-n={passes.length}>
-        {passes.map((p, i) => {
+        {passes.map((p) => {
+          const tier = passTier(p.days);
+          const metal = tier?.toLowerCase();
           const unit = p.days === 1 ? "day" : "days";
           const price = currency === "usd" ? p.usdCents : p.ngnKobo;
           return (
-            <article className="tk" key={p.days} aria-label={`${p.days} ${unit}`}>
+            <article
+              className="tk"
+              key={p.days}
+              aria-label={tier ? `${tier}, ${passDays(p.days)}` : passDays(p.days)}
+              data-tier={metal}
+            >
               <div>
                 <div className="hd">
-                  <Pic className="rose" src={`/site/rose-${i + 1}.svg`} alt="" />
-                  {p.days === PICK && <span className="t">Our pick</span>}
+                  <Pic className="rose" src={`/site/rose-${metal ?? 4}.svg`} alt="" />
+                  <span className="tags">
+                    {tier && <b>{tier}</b>}
+                    {p.days === PICK && <span className="t">Our pick</span>}
+                  </span>
                   <span className="d">{p.days}</span>
                   <span>{unit}</span>
                 </div>
@@ -71,7 +82,7 @@ export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }
                   </ul>
                   {selling ? (
                     <Link className={p.days === PICK ? "b p" : "b"} href={`/plan?days=${p.days}`}>
-                      Choose {p.days} {unit}
+                      Choose {tier ?? passDays(p.days)}
                     </Link>
                   ) : (
                     <button type="button" className="b" disabled>

@@ -1387,27 +1387,27 @@
     margin-top: 16px;
     position: relative;
   }
-  .tk .t {
+  .tk .tags {
     position: absolute;
-    left: 24px;
-    top: 24px;
-    background: #fff;
-    color: #3d18c9;
+    inset: 22px 24px auto;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
   }
-  .tk:nth-child(1) .hd {
-    background: #ddd4ff;
-    color: #3a1cab;
+  .tk .tags b {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
-  .tk:nth-child(2) .hd {
-    background: #a48bff;
-    color: #1d0c63;
+  .tk .t {
+    background: #fff;
+    color: #3f2a00;
   }
-  .tk:nth-child(3) .hd {
-    background: linear-gradient(150deg, #7a55ff, #4a1fe6);
-  }
-  .tk:nth-child(4) .hd {
-    background: linear-gradient(150deg, #2e1d85, #120c33);
+  .tk .hd {
+    color: var(--on-metal, #fff);
+    background: var(--metal, linear-gradient(150deg, #2e1d85, #120c33));
   }
   .tk .bd {
     padding: 30px 26px 26px;

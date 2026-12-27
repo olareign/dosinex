@@ -1,5 +1,6 @@
 "use client";
 
+import { passDays, passTier } from "@dosinex/recall";
 import {
   describeRecallChanges,
   featureWorks,
@@ -399,7 +400,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
                 return (
                   <div key={p.days}>
                     <b>
-                      {p.days === 1 ? "1 day" : `${p.days} days`}
+                      {[passTier(p.days), passDays(p.days)].filter(Boolean).join(", ")}
                       {!Number.isNaN(cents) && <small>{`$${(cents / p.days / 100).toFixed(2)} a day`}</small>}
                     </b>
                     {field(`passes.${i}.usdCents`, `${p.days}-day pass in dollars`, "$", true)}
@@ -443,7 +444,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
                 { at: "freeVideo", name: "Free" },
                 ...saved.passes.map((p, i) => ({
                   at: `passes.${i}`,
-                  name: p.days === 1 ? "1 day" : `${p.days} days`,
+                  name: [passTier(p.days), passDays(p.days)].filter(Boolean).join(", "),
                 })),
               ].map(({ at, name }) => (
                 <div key={at}>

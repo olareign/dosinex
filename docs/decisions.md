@@ -577,3 +577,5 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Quality | Full HD up to 5 minutes, HD after. Lowered further when a video of that length would not fit the space | A 20-minute Full HD file could not be sent or kept |
 | Where the length and download limits are held | The server counts downloads and space. The length is held by the recorder: the video never reaches us unless it is kept online | RCL-12 |
 | While passes are not on sale, and for testers | Nothing is counted, and what was taken then uses up nothing later | Same as practices |
+| Names and colours of the passes | 1 day Bronze, 7 days Silver, 30 days Gold. One list in `packages/recall/src/pass.ts`, one set of colours in `recall-web/components/tiers.css` | Owner |
+| Dollar prices | $4, $10 and $35 on the public pages only. My pass shows naira, which is what people pay | Owner |
