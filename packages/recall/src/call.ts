@@ -73,6 +73,8 @@ export const CallInput = z.object({
   title: text(160).min(2, "Say what the call is about"),
   company: text(160).default(""),
   about: text(20_000).default(""),
+  /** The CV they sent for this job, from the ones they uploaded. */
+  cvId: z.uuid().nullable().default(null),
   allowed: z.literal(true, "Tick this once you have checked"),
   /** The made-up call on the start screen. */
   sample: z.boolean().default(false),
@@ -133,6 +135,7 @@ export const HELP_BASIS = {
   memory: "From your memory",
   none: "Not in your memory or CV",
   screen: "From your screenshot",
+  cv: "From your CV",
 } as const;
 export type HelpBasis = keyof typeof HELP_BASIS;
 export type CallHelp = {
@@ -196,6 +199,8 @@ export type PlannedCall = Pick<CallSummary, "id" | "kind" | "title" | "company">
 export type Call = CallSummary & {
   likely: LikelyQuestion[];
   about: string;
+  /** The CV the answers follow. Missing from an API older than having one for each call. */
+  cv?: { id: string; name: string } | null;
   sample: boolean;
   moments: CallMoment[];
   remarks: Remarks | null;

@@ -45,6 +45,7 @@ export const RECALL_FEATURES = [
   "emails",
   "install",
   "welcome",
+  "callCvs",
   "passes",
   "sharing",
   "shareEmails",
@@ -108,6 +109,12 @@ export const RECALL_FEATURE_LABEL: Record<
     on: "Keep a copy that opens on any device",
     off: "Online copies stay and can be opened, and no new ones are kept",
   },
+  callCvs: {
+    label: "A CV for each call",
+    on: "Upload CVs and choose which one the answers follow",
+    off: "Nobody can choose one. CVs already uploaded can still be deleted",
+    needs: "live",
+  },
   desktop: {
     label: "Desktop app",
     on: "Hears a call in any app and shows a card above it",
@@ -163,7 +170,7 @@ export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: Re
   {
     title: "Live calls",
     about: "Help while an interview is going on.",
-    features: ["live", "screenshots", "desktop", "hiddenCard"],
+    features: ["live", "callCvs", "screenshots", "desktop", "hiddenCard"],
   },
   { title: "Practice", about: "Getting ready before an interview.", features: ["practice", "speaking"] },
   { title: "Video", about: "Recording a video of yourself.", features: ["recorder", "backdrops", "online"] },
@@ -266,6 +273,7 @@ export const RecallSettings = z.object({
     install: z.boolean().default(true),
     /** On when missing, so an older dashboard that does not know it can still save. */
     welcome: z.boolean().default(true),
+    callCvs: z.boolean().default(true),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
     // On when missing, so an older dashboard that does not know them can still save.
@@ -313,6 +321,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     emails: true,
     install: true,
     welcome: true,
+    callCvs: true,
     passes: false,
     sharing: true,
     shareEmails: true,
@@ -421,6 +430,8 @@ export type RecallPersonDetail = RecallPerson & {
   /** False until they first open Recall. */
   joined: boolean;
   memoryItems: number;
+  /** CVs they uploaded. Missing from an API older than keeping them. */
+  savedCvs?: number;
   cueCards: number;
   /** Videos they keep online. Admins see how many and how big, never the videos or their names. */
   onlineVideos: { count: number; bytes: number };

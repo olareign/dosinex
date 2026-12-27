@@ -119,6 +119,7 @@ export class AdminService {
     const r = await this.find(q, id);
     const [n] = await q.query<{
       items: number;
+      cvs: number;
       cues: number;
       videos: number;
       downloads: number;
@@ -129,6 +130,7 @@ export class AdminService {
     }>(
       `select (select count(*)::int from items where account_id = $1 and state <> 'removed') as items,
               (select count(*)::int from cues where account_id = $1) as cues,
+              (select count(*)::int from cvs where account_id = $1) as cvs,
               (select count(*)::int from videos where account_id = $1 and state = 'kept') as videos,
               (select count(*)::int from video_downloads where account_id = $1) as downloads,
               (select coalesce(sum(bytes), 0)::float8 from videos where account_id = $1 and state = 'kept') as bytes,
@@ -167,6 +169,7 @@ export class AdminService {
       addedAt: iso(r.created_at),
       joined: r.account_id !== null,
       memoryItems: n!.items,
+      savedCvs: n!.cvs,
       cueCards: n!.cues,
       onlineVideos: { count: n!.videos, bytes: Number(n!.bytes) },
       videoDownloads: n!.downloads,

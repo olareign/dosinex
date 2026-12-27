@@ -225,6 +225,40 @@ export const DEMO_NEXT = {
   about: "You will build payment services with Node.js, PostgreSQL and Kafka, and share on-call.",
 };
 
+/** The CVs Tobi sent for two kinds of job. The first one goes with the call above. */
+export const DEMO_CVS = [
+  {
+    name: "Tobi Adeyemi, backend engineer.txt",
+    text: `Tobi Adeyemi
+Backend engineer who keeps payments running
+
+Senior backend engineer, Larkfield Pay, 2021 to 2026
+Looked after payouts for 400 sellers and led a team of three.
+Moved three separate logins into one. Sign-in complaints fell by 60%.
+Cut order search from nine seconds to under half a second.
+
+Software engineer, Copper Lane, 2018 to 2021
+Built the stock and order services for a small online shop.
+
+Skills: Node.js, PostgreSQL, Redis
+BSc Computer Science, Northbridge University, 2014 to 2018`,
+  },
+  {
+    name: "Tobi Adeyemi, team lead.txt",
+    text: `Tobi Adeyemi
+Engineer who helps small teams do their best work
+
+Senior backend engineer, Larkfield Pay, 2021 to 2026
+Led a team of three and ran the planning every two weeks.
+Helped a new teammate ship their first feature alone within six weeks.
+
+Software engineer, Copper Lane, 2018 to 2021
+Worked with the shop team to choose what to build next.
+
+BSc Computer Science, Northbridge University, 2014 to 2018`,
+  },
+];
+
 /** Who the demo's pass is shared with, and the seconds each has used. */
 export const DEMO_FRIENDS = [
   { name: "Amina", hours: 10, used: 4320 },

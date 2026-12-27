@@ -5,6 +5,7 @@ import type {
   Call,
   CallHelp,
   CallInput,
+  CvSaved,
   CallMoment,
   CodeLanguage,
   ConnectGo,
@@ -191,20 +192,33 @@ export async function openOnlineVideo(videoId: string): Promise<Result<OpenVideo
 export async function deleteOnlineVideo(videoId: string): Promise<Result<void>> {
   return run(() => api(`/v1/videos/${id(videoId)}`, { method: "DELETE" }));
 }
-export async function sendFile(form: FormData): Promise<Result<ImportResult>> {
+/** The chosen file, ready to send on, or what is wrong with it. */
+async function fileIn(form: FormData): Promise<{ name: string; data: string } | string> {
   const file = form.get("file");
-  const bad = (message: string): Result<ImportResult> => ({
-    ok: false,
-    code: "CHECK_FILE",
-    message,
-    fields: { file: message },
-  });
-  if (!(file instanceof File) || file.size === 0) return bad("Choose a file first.");
-  if (file.size > FILE_MAX_BYTES) return bad("That file is bigger than 3 MB. Send a smaller one.");
-  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
-  return run(() =>
-    post("/v1/memory/imports/file", { name: file.name, data, as: form.get("as") === "cv" ? "cv" : "history" }),
-  );
+  if (!(file instanceof File) || file.size === 0) return "Choose a file first.";
+  if (file.size > FILE_MAX_BYTES) return "That file is bigger than 3 MB. Send a smaller one.";
+  return { name: file.name, data: Buffer.from(await file.arrayBuffer()).toString("base64") };
+}
+const badFile = <T>(message: string): Result<T> => ({
+  ok: false,
+  code: "CHECK_FILE",
+  message,
+  fields: { file: message },
+});
+export async function sendFile(form: FormData): Promise<Result<ImportResult>> {
+  const file = await fileIn(form);
+  if (typeof file === "string") return badFile(file);
+  return run(() => post("/v1/memory/imports/file", { ...file, as: "history" }));
+}
+/** A CV is kept in the list of CVs. `learn`: it is also sorted into memory, to be checked there. */
+export async function sendCv(form: FormData, learn: boolean): Promise<Result<CvSaved>> {
+  const file = await fileIn(form);
+  if (typeof file === "string") return badFile(file);
+  const replaces = form.get("replaces") ?? undefined;
+  return run(() => post("/v1/cvs", { ...file, learn, replaces }), learn);
+}
+export async function deleteCv(cvId: string): Promise<Result<undefined>> {
+  return run(() => api<undefined>(`/v1/cvs/${id(cvId)}`, { method: "DELETE" }));
 }
 export async function retryImport(importId: string): Promise<Result<ImportRecord>> {
   return run(() => post(`/v1/memory/imports/${id(importId)}/retry`));

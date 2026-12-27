@@ -20,6 +20,8 @@ import { ConnectController } from "./connect/connect.controller.js";
 import { ConnectService } from "./connect/connect.service.js";
 import { CuesController } from "./cues/cues.controller.js";
 import { CuesService } from "./cues/cues.service.js";
+import { CvsController } from "./cvs/cvs.controller.js";
+import { CvsService } from "./cvs/cvs.service.js";
 import { Database } from "./database/database.js";
 import { DemoService } from "./demo/demo.service.js";
 import { DOSINEX, type DosinexPort, HttpDosinex } from "./dosinex/dosinex.port.js";
@@ -78,6 +80,7 @@ class AppModule {
         AuthController,
         HomeController,
         MemoryController,
+        CvsController,
         ScriptsController,
         SharesController,
         PracticeController,
@@ -118,6 +121,7 @@ class AppModule {
         CareerTools,
         SortWorker,
         MemoryService,
+        CvsService,
         SharesService,
         CuesService,
         PracticeService,

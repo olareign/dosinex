@@ -5,7 +5,7 @@ import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { readPage, shareCvs } from "@/lib/actions";
+import { readPage, sendCv, shareCvs } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { useFeedback } from "./feedback";
 import { FileButton } from "./file-button";
@@ -153,13 +153,18 @@ export function UploadCv() {
   const router = useRouter();
   return (
     <section className="card stack">
-      <h2>Upload a CV instead</h2>
-      <p className="mut">PDF or Word file, up to 3 MB.</p>
+      <h2>Upload a CV</h2>
+      <p className="mut">
+        PDF or Word file, up to 3 MB. It joins your list until you delete it, and Recall sorts what is in it into your
+        memory.
+      </p>
       <div className="btns">
         <FileButton
           as="cv"
-          onSent={(r) => {
-            toast(r.repeated ? "You already added this one" : "Added. Recall is sorting it now");
+          send={(form) => sendCv(form, true)}
+          onSent={({ learned }) => {
+            if (!learned || learned.repeated) return toast("Saved in your CVs. Your memory already had it");
+            toast("Saved. Recall is sorting it into your memory now");
             router.push("/memory?state=waiting");
           }}
         >

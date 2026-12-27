@@ -63,6 +63,15 @@ export const FileInput = z.object({
     .max(Math.ceil((FILE_MAX_BYTES * 4) / 3) + 8, "That file is bigger than 3 MB"),
   as: z.enum(["history", "cv"]),
 });
+/** How many uploaded CVs a person keeps. */
+export const CV_MOST = 5;
+/** A CV to keep for calls. `learn`: also sort it into memory. */
+export const CvInput = FileInput.omit({ as: true }).extend({
+  learn: z.boolean().default(false),
+  /** The one that makes room when the list is full. The person was shown which one it is, and agreed. */
+  replaces: z.uuid().optional(),
+});
+export type SavedCv = { id: string; name: string; createdAt: string };
 /** A script to read aloud. Its words come back; nothing is kept. */
 export const ScriptFileInput = FileInput.omit({ as: true });
 export type ScriptText = { text: string };
@@ -99,6 +108,8 @@ export type ImportRecord = {
 };
 /** `repeated`: the same text was sent before, so nothing new was made. */
 export type ImportResult = { import: ImportRecord; repeated: boolean };
+/** `learned` is null when the CV was only kept for calls. */
+export type CvSaved = { cv: SavedCv; learned: ImportResult | null };
 
 // ── AI apps that send career memory themselves ──────────────────────────────
 
@@ -355,6 +366,8 @@ export type Me = {
     /** The desktop app may keep the card out of a shared screen. */
     hiddenCard: boolean;
     connect: boolean;
+    /** Choosing a CV for each call. Missing from an API that is one release behind. */
+    callCvs?: boolean;
     /** The invitation to get the app. */
     install: boolean;
     /** The walkthrough for someone new. Missing from an API that is one release behind. */

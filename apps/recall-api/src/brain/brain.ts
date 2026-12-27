@@ -39,6 +39,8 @@ export type QuestionInput = {
   focus: "mixed" | "stories" | "technical";
   count: number;
   items: KnownItem[];
+  /** The words of the CV they sent for this job. */
+  cv?: string;
 };
 export type NewQuestion = { text: string; itemId: string | null; approach: string[]; say: string };
 export type FeedbackInput = {
@@ -51,7 +53,8 @@ export type FeedbackInput = {
 /** `followUpSay`: words they could say to the follow-up, so it never arrives without an answer. */
 export type FeedbackResult = Feedback & { followUp: string | null; followUpSay: string };
 
-type OnCall = { kind: CallKind; title: string; company: string; about: string };
+/** `cv`: the words of the CV they sent for this job, or nothing. */
+type OnCall = { kind: CallKind; title: string; company: string; about: string; cv?: string };
 export type HelpAsk = OnCall & {
   items: KnownItem[];
   lines: CallLine[];

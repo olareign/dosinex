@@ -139,6 +139,7 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
           <ul className="ad-counts">
             {[
               [p.memoryItems, "Memory items"],
+              [p.savedCvs ?? 0, "CVs uploaded"],
               [p.practicesThisWeek, "Practices this week"],
               [p.cueCards, "Cue cards"],
               [p.onlineVideos.count, "Videos kept online"],

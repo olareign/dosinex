@@ -282,7 +282,7 @@ export function DeleteMemory() {
     <section className="card stack">
       <h2>Delete all my memory</h2>
       <p className="mut">
-        Removes every item, the cues made from it and every shared CV. Your practices and saved answers stay.
+        Removes every item, the cues made from it and every CV. Your practices and saved answers stay.
       </p>
       <button
         type="button"
@@ -292,7 +292,7 @@ export function DeleteMemory() {
           if (
             await confirm({
               title: "Delete all your memory?",
-              body: "Every item, the cues made from it and every shared CV go for good. Your practices and saved answers stay. This cannot be undone.",
+              body: "Every item, the cues made from it and every CV go for good. Your practices and saved answers stay. This cannot be undone.",
               yes: "Delete it all",
               danger: true,
             })

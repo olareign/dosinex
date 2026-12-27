@@ -1,12 +1,13 @@
 "use client";
 
-import { CALL_KIND, CallInput, type CallKind } from "@dosinex/recall";
+import { CALL_KIND, CallInput, type CallKind, type SavedCv } from "@dosinex/recall";
 import { Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { startCall } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { justOpened } from "@/lib/opened";
+import { CvPick } from "./cv-pick";
 import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
@@ -14,7 +15,8 @@ import { Field, Segments, Spinner, useJob } from "./ui";
 export const WHERE_SOUND_GOES =
   "The sound goes to a speech service that turns it into words. Recall does not keep the sound.";
 
-export function CallSetup({ voice }: { voice: boolean }) {
+/** `cvs` is null when choosing one is switched off. `cv`: the one they came here to use. */
+export function CallSetup({ voice, cvs, cv }: { voice: boolean; cvs: SavedCv[] | null; cv: string | null }) {
   const router = useRouter();
   const { busy, run } = useJob();
   const [v, setV] = useState({
@@ -22,6 +24,7 @@ export function CallSetup({ voice }: { voice: boolean }) {
     title: "",
     company: "",
     about: "",
+    cvId: cv,
     allowed: false as boolean,
   });
   const [pass, setPass] = useState(false);
@@ -85,6 +88,7 @@ export function CallSetup({ voice }: { voice: boolean }) {
         onChange={(company) => put({ company })}
         error={errors.company}
       />
+      {cvs && <CvPick cvs={cvs} value={v.cvId} onChange={(cvId) => put({ cvId })} error={errors.cvId} />}
       <Field
         label={interview ? "Job description (optional)" : "Notes for the call (optional)"}
         name="about"

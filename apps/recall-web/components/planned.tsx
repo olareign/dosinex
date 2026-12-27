@@ -1,12 +1,21 @@
 "use client";
 
-import { type Call, CALL_KIND, type CallKind, GapInput, MoveCallInput, PlanCallInput } from "@dosinex/recall";
+import {
+  type Call,
+  CALL_KIND,
+  type CallKind,
+  GapInput,
+  MoveCallInput,
+  PlanCallInput,
+  type SavedCv,
+} from "@dosinex/recall";
 import { CalendarPlus, Check, Mic, Radio, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { deleteCall, fillGap, moveCall, openCall, planCall, practiseCall } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { WHERE_SOUND_GOES } from "./call-setup";
+import { CvPick } from "./cv-pick";
 import { useFeedback } from "./feedback";
 import { Modal } from "./modal";
 import { Refused } from "./pass";
@@ -18,7 +27,7 @@ const toBox = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000
 const fromBox = (v: string) => (Number.isNaN(Date.parse(v)) ? "" : new Date(v).toISOString());
 
 /** Writes down a call that is still ahead. */
-export function PlanCall({ lead }: { lead?: boolean }) {
+export function PlanCall({ lead, cvs }: { lead?: boolean; cvs: SavedCv[] | null }) {
   const [shown, setShown] = useState(false);
   return (
     <>
@@ -27,16 +36,23 @@ export function PlanCall({ lead }: { lead?: boolean }) {
       </button>
       {shown && (
         <Modal title="Add a call" onClose={() => setShown(false)}>
-          <PlanForm />
+          <PlanForm cvs={cvs} />
         </Modal>
       )}
     </>
   );
 }
-function PlanForm() {
+function PlanForm({ cvs }: { cvs: SavedCv[] | null }) {
   const router = useRouter();
   const { busy, run } = useJob();
-  const [v, setV] = useState({ kind: "interview" as CallKind, title: "", company: "", about: "", at: "" });
+  const [v, setV] = useState({
+    kind: "interview" as CallKind,
+    title: "",
+    company: "",
+    about: "",
+    at: "",
+    cvId: null as string | null,
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   // One key for one set of answers: pressing twice, or retrying after a lost reply, makes one call.
   const key = useRef("");
@@ -98,6 +114,7 @@ function PlanForm() {
         onChange={(at) => put({ at })}
         error={errors.at}
       />
+      {cvs && <CvPick cvs={cvs} value={v.cvId} onChange={(cvId) => put({ cvId })} error={errors.cvId} />}
       <Field
         label={interview ? "Job description (optional)" : "Notes for the call (optional)"}
         name="about"

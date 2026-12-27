@@ -29,6 +29,7 @@ import {
 } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
+import { checkCv } from "../cvs/cvs.service.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { hintWords, PracticeService } from "../practice/practice.service.js";
@@ -40,7 +41,9 @@ import { take, takeHelp, takeTry } from "../usage.js";
 
 const SUMMARY = `c.*, (select count(*)::int from call_moments m where m.call_id = c.id) as helped,
   (select coalesce(json_agg(json_build_object('after', extract(epoch from m.created_at - coalesce(c.started_at, c.created_at)),
-     'known', m.basis = 'memory') order by m.created_at), '[]') from call_moments m where m.call_id = c.id) as marks`;
+     'known', m.basis in ('memory', 'cv')) order by m.created_at), '[]') from call_moments m where m.call_id = c.id) as marks`;
+/** The CV they chose. Its words are read only for one call at a time. */
+const WITH_CV = `(select v.name from cvs v where v.id = c.cv_id) as cv_name, (select v.words from cvs v where v.id = c.cv_id) as cv`;
 /** Everything but calls that are still ahead. */
 const BEGUN = "(c.planned_for is null or c.started_at is not null)";
 type Likely = { question: string; itemId: string | null; approach: string[]; say?: string };
@@ -84,6 +87,8 @@ const ready = (r: Row, kept: Map<string, string>): LikelyQuestion[] =>
     question,
     item: itemId && kept.has(itemId) ? { id: itemId, title: kept.get(itemId)! } : null,
   }));
+/** Help that came from the person's own work. */
+const OWN = new Set(["memory", "cv"]);
 /** Enough was said to have an opinion about. */
 const ENOUGH = 60;
 
@@ -114,11 +119,12 @@ export class CallsService {
       const before = await had();
       if (before) return before;
       await need(q, me, "live");
+      await checkCv(q, me, input.cvId);
       await take(q, me, "call");
       const [made] = await q.query<{ id: string }>(
-        `insert into calls (account_id, request_key, kind, title, company, about, sample) values ($1, $2, $3, $4, $5, $6, $7)
+        `insert into calls (account_id, request_key, kind, title, company, about, sample, cv_id) values ($1, $2, $3, $4, $5, $6, $7, $8)
          on conflict (account_id, request_key) do nothing returning id`,
-        [me.id, input.key, input.kind, input.title, input.company, input.about, input.sample],
+        [me.id, input.key, input.kind, input.title, input.company, input.about, input.sample, input.cvId],
       );
       // The sample call is made up and listens to nothing, so it is free.
       if (made && !input.sample) await spend(q, me, "call", made.id);
@@ -133,12 +139,17 @@ export class CallsService {
     return this.once.run(`${me.id}:plan:${input.key}`, async () => {
       const had = (q: Q) =>
         q.query<{ id: string }>("select id from calls where account_id = $1 and request_key = $2", [me.id, input.key]);
-      const { before, items } = await this.db.as(me.id, async (q) => {
+      const { before, items, cv } = await this.db.as(me.id, async (q) => {
         const [before] = await had(q);
-        if (before) return { before, items: [] };
+        if (before) return { before, items: [], cv: "" };
         await need(q, me, "live");
+        await checkCv(q, me, input.cvId);
         await take(q, me, "call");
-        return { before, items: await this.items(q, me) };
+        const [v] = await q.query<{ words: string }>("select words from cvs where id = $1 and account_id = $2", [
+          input.cvId,
+          me.id,
+        ]);
+        return { before, items: await this.items(q, me), cv: v?.words ?? "" };
       });
       if (before) return this.get(me, before.id);
       // Only interviews ask much the same things, so only for those are the questions worth guessing.
@@ -153,6 +164,7 @@ export class CallsService {
                   focus: "mixed",
                   count: 8,
                   items,
+                  cv,
                 }),
               )
             ).result
@@ -166,9 +178,19 @@ export class CallsService {
       }));
       const id = await this.db.as(me.id, async (q) => {
         await q.query(
-          `insert into calls (account_id, request_key, kind, title, company, about, planned_for, likely)
-           values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) on conflict (account_id, request_key) do nothing`,
-          [me.id, input.key, input.kind, input.title, input.company, input.about, input.at, JSON.stringify(likely)],
+          `insert into calls (account_id, request_key, kind, title, company, about, planned_for, likely, cv_id)
+           values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9) on conflict (account_id, request_key) do nothing`,
+          [
+            me.id,
+            input.key,
+            input.kind,
+            input.title,
+            input.company,
+            input.about,
+            input.at,
+            JSON.stringify(likely),
+            input.cvId,
+          ],
         );
         return (await had(q))[0]!.id;
       });
@@ -235,7 +257,7 @@ export class CallsService {
       [me.id],
     );
     const [n] = await q.query<{ questions: number; known: number; seconds: number }>(
-      `select count(m.id)::int as questions, (count(m.id) filter (where m.basis = 'memory'))::int as known,
+      `select count(m.id)::int as questions, (count(m.id) filter (where m.basis in ('memory', 'cv')))::int as known,
               (select coalesce(sum(c.seconds), 0)::int from calls c where ${mine}) as seconds
          from call_moments m join calls c on c.id = m.call_id where ${mine}`,
       [me.id],
@@ -320,7 +342,7 @@ export class CallsService {
       await need(q, me, "live");
       await takeTry(q, me);
       const [next] = await q.query(
-        `select kind, title, company, about from calls c where account_id = $1 and not ${BEGUN}
+        `select kind, title, company, about, (select words from cvs v where v.id = c.cv_id) as cv from calls c where account_id = $1 and not ${BEGUN}
           and planned_for > now() - interval '3 hours' order by planned_for limit 1`,
         [me.id],
       );
@@ -332,6 +354,7 @@ export class CallsService {
         title: (next?.title as string) ?? "Interview",
         company: (next?.company as string) ?? "",
         about: (next?.about as string) ?? "",
+        cv: (next?.cv as string | null) ?? "",
         items,
         lines: [{ who: "them", text: question }],
         asked: true,
@@ -373,19 +396,24 @@ export class CallsService {
       return {
         ...toSummary(c),
         about: c.about as string,
+        cv: c.cv_id ? { id: c.cv_id as string, name: c.cv_name as string } : null,
         sample: c.sample as boolean,
         likely: ready(c, await this.kept(q, me)),
         moments: moments.map(toMoment),
         remarks: c.remarks as Remarks | null,
         remarksBy: c.remarks_by as Call["remarksBy"],
-        hints: hintWords(c.company as string, c.about as string, await this.items(q, me)),
+        hints: hintWords(
+          c.company as string,
+          `${c.about as string}\n${(c.cv as string | null) ?? ""}`,
+          await this.items(q, me),
+        ),
       };
     });
   }
 
   private async one(q: Q, me: Account, id: string, lock = false): Promise<Row> {
     const [c] = await q.query(
-      `select ${SUMMARY} from calls c where c.id = $1 and c.account_id = $2 ${lock ? "for update of c" : ""}`,
+      `select ${SUMMARY}, ${WITH_CV} from calls c where c.id = $1 and c.account_id = $2 ${lock ? "for update of c" : ""}`,
       [id, me.id],
     );
     if (!c) throw notFound("That call");
@@ -459,6 +487,7 @@ export class CallsService {
             title: call.title as string,
             company: call.company as string,
             about: call.about as string,
+            cv: (call.cv as string | null) ?? "",
             items,
             lines: input.lines,
             asked: input.asked,
@@ -596,6 +625,7 @@ export class CallsService {
               title: call.title as string,
               company: call.company as string,
               about: call.about as string,
+              cv: (call.cv as string | null) ?? "",
               items,
               lines: input.lines,
             }),
@@ -650,8 +680,8 @@ export class CallsService {
           ).map((m) => ({
             question: m.question as string,
             itemId: m.item_id as string | null,
-            approach: m.basis !== "memory" ? (m.points as string[]).slice(0, 3) : [],
-            say: m.basis !== "memory" ? (m.say as string) : "",
+            approach: !OWN.has(m.basis as string) ? (m.points as string[]).slice(0, 3) : [],
+            say: !OWN.has(m.basis as string) ? (m.say as string) : "",
           }));
       for (const [n, one] of chosen.entries()) {
         const helped = helpedWith.find((m) => m.question.toLowerCase() === one.question.toLowerCase());

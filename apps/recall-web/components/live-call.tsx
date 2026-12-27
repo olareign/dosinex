@@ -538,6 +538,7 @@ function OnCall({
           {(on || shown) && now}
           {!on && !ending && (
             <Ready
+              cv={call.cv?.name}
               see={see}
               voice={voice}
               sample={sample}
@@ -748,7 +749,7 @@ const Code = ({
     </div>
   </div>
 );
-const CHIP = { memory: "okc", none: "warnc", screen: "seenc" } as const;
+const CHIP = { memory: "okc", none: "warnc", screen: "seenc", cv: "okc" } as const;
 
 /** What to glance at: large words first, then one way to say it. */
 function HelpCard({
@@ -831,7 +832,10 @@ function Ready({
   onSpeaker,
   again,
   see,
+  cv,
 }: {
+  /** The name of the CV the answers follow. */
+  cv: string | undefined;
   see: boolean;
   voice: boolean;
   sample: boolean;
@@ -872,6 +876,11 @@ function Ready({
             ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
             : "Keep the call on speaker, so both voices are heard."}
       </p>
+      {cv && (
+        <p className="wrap">
+          Answers follow your CV <strong>{cv}</strong>.
+        </p>
+      )}
       <button
         type="button"
         className="btn primary"

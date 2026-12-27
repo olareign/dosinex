@@ -59,6 +59,7 @@ export class HomeController {
         connect,
         install: now.install,
         welcome: features.welcome,
+        callCvs: features.callCvs,
       },
     };
   }

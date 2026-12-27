@@ -5,7 +5,7 @@ import { Check, Copy, FileText, Link2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { pasteHistory } from "@/lib/actions";
+import { pasteHistory, sendCv, sendFile } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { useFeedback } from "./feedback";
 import { FileButton } from "./file-button";
@@ -116,7 +116,7 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
               <button type="submit" className="btn primary" disabled={busy}>
                 {busy && <Spinner />} Sort my history
               </button>
-              <FileButton as="history" onSent={sent}>
+              <FileButton as="history" send={sendFile} onSent={sent}>
                 <Upload size={17} aria-hidden /> Upload a file
               </FileButton>
             </div>
@@ -139,7 +139,7 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
           <Link className="btn soft" href="/memory/cv">
             <FileText size={17} aria-hidden /> From Dosinex
           </Link>
-          <FileButton as="cv" onSent={sent}>
+          <FileButton as="cv" send={(form) => sendCv(form, true)} onSent={(r) => r.learned && sent(r.learned)}>
             <Upload size={17} aria-hidden /> Upload a CV
           </FileButton>
         </section>
@@ -153,7 +153,9 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
           </div>
           <div>
             <h3>Files are not stored</h3>
-            <p className="mut">Recall reads the words and does not keep the file.</p>
+            <p className="mut">
+              Recall reads the words and does not keep the file. A CV's words stay in your list until you delete it.
+            </p>
           </div>
           <div>
             <h3>Leave secrets out</h3>

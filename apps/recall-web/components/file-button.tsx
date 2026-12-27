@@ -1,18 +1,23 @@
 "use client";
 
-import type { ImportResult } from "@dosinex/recall";
 import { useRef, useState } from "react";
-import { sendFile } from "@/lib/actions";
+import type { Result } from "@/lib/result";
 import { Spinner, useJob } from "./ui";
 
 /** Picks one file and sends it straight away. What went wrong shows under the button. */
-export function FileButton({
+export function FileButton<T>({
   as,
+  ready,
+  send,
   onSent,
   children,
 }: {
   as: "history" | "cv";
-  onSent: (r: ImportResult) => void;
+  /** Asked once a file is chosen, before it is sent. False: leave everything as it is. */
+  ready?: (form: FormData) => Promise<boolean>;
+  /** Sends the form with the file in it. */
+  send: (form: FormData) => Promise<Result<T>>;
+  onSent: (r: T) => void;
   children: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -29,16 +34,16 @@ export function FileButton({
         hidden
         aria-label={as === "cv" ? "CV file" : "History file"}
         accept={as === "cv" ? ".pdf,.docx,.txt,.md" : ".txt,.md,.pdf,.docx"}
-        onChange={(e) => {
+        onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
           setError("");
           const form = new FormData();
           form.set("file", file);
-          form.set("as", as);
+          if (ready && !(await ready(form))) return;
           run(
-            () => sendFile(form),
+            () => send(form),
             onSent,
             (r) => setError(r.message),
           );

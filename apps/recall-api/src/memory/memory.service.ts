@@ -60,6 +60,11 @@ export class MemoryService {
     return this.queue(me, as === "cv" ? "cv" : "file", name, await readFile(name, data));
   }
 
+  /** A CV that is also kept for calls. */
+  fromCv(me: Account, name: string, words: string): Promise<ImportResult> {
+    return this.queue(me, "cv", name, words);
+  }
+
   /** The words of a script, for the video recorder. Read and let go: nothing is saved. */
   async script(body: unknown): Promise<ScriptText> {
     const parsed = ScriptFileInput.safeParse(body);
@@ -228,7 +233,7 @@ export class MemoryService {
   /** Forgets everything Recall knows. Imports go first, so one being sorted right now cannot add anything after. */
   async forget(me: Account): Promise<void> {
     await this.db.as(me.id, async (q) => {
-      for (const table of ["imports", "items", "shares"])
+      for (const table of ["imports", "items", "shares", "cvs"])
         await q.query(`delete from ${table} where account_id = $1`, [me.id]);
     });
   }

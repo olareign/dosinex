@@ -177,6 +177,7 @@ describe("limits and switches", () => {
     expect((await ada.get("/v1/me")).body.features).toEqual({
       install: true,
       welcome: true,
+      callCvs: true,
       practice: false,
       live: true,
       recorder: true,

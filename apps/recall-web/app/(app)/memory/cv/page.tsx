@@ -1,7 +1,8 @@
-import type { DosinexCvs } from "@dosinex/recall";
+import type { DosinexCvs, SavedCv } from "@dosinex/recall";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SavedCvs } from "@/components/cv-pick";
 import { ChooseCvs, PageAddress, UploadCv } from "@/components/cvs";
 import { env } from "@/lib/env";
 import { load, requirePerson } from "@/lib/session";
@@ -22,6 +23,8 @@ const Facts = ({ title, facts }: { title: string; facts: [string, string][] }) =
 
 export default async function CvPage() {
   const { features } = await requirePerson();
+  const saved = features.callCvs === undefined ? null : await load<SavedCv[]>("/v1/cvs");
+  const uploaded = saved && <SavedCvs cvs={saved} calls={features.live && !!features.callCvs} />;
   if (!features.cvs)
     return (
       <>
@@ -29,7 +32,8 @@ export default async function CvPage() {
           <h1>Bring your CV into Recall</h1>
           <p className="mut">Bringing CVs from Dosinex is paused for now. You can still upload a file.</p>
         </div>
-        <div className="wide">
+        <div className="wide stack">
+          {uploaded}
           <UploadCv />
         </div>
       </>
@@ -40,17 +44,21 @@ export default async function CvPage() {
       <>
         <div className="head">
           <h1>CVs</h1>
-          <p className="mut">Share your main CV, a version for one job, or both.</p>
+          <p className="mut">Keep one for each kind of job, and choose which one a call follows.</p>
         </div>
         <div className="two">
-          <ChooseCvs cvs={list.cvs} />
+          <div className="stack">
+            {uploaded}
+            <UploadCv />
+            <ChooseCvs cvs={list.cvs} />
+          </div>
           <div className="stack">
             <Facts
               title="What Recall does with them"
               facts={[
                 ["Counts each fact once", "The same job in two versions stays one item."],
                 ["Fills in the job", "A practice can start with the job a version was made for."],
-                ["Asks you to check", "Nothing is used until you keep it."],
+                ["Asks you to check", "What it adds to your memory waits until you keep it."],
               ]}
             />
             <Facts
@@ -82,8 +90,9 @@ export default async function CvPage() {
               Try Dosinex again
             </Link>
           )}
-          <PageAddress />
+          {uploaded}
           <UploadCv />
+          <PageAddress />
         </div>
         <section className="promo">
           <h2 style={{ fontSize: 22 }}>No CV page yet?</h2>

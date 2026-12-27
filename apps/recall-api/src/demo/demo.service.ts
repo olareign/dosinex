@@ -5,6 +5,7 @@ import { type Account, AuthService } from "../auth/auth.js";
 import { ENV, type Env } from "../config/config.js";
 import { CallsService } from "../calls/calls.service.js";
 import { CuesService } from "../cues/cues.service.js";
+import { CvsService } from "../cvs/cvs.service.js";
 import { Database } from "../database/database.js";
 import { SharesService } from "../dosinex/shares.service.js";
 import { HoursService } from "../hours/hours.service.js";
@@ -17,6 +18,7 @@ import { SettingsService } from "../settings.js";
 import {
   DEMO_ANSWERS,
   DEMO_CALLS,
+  DEMO_CVS,
   DEMO_FRIENDS,
   DEMO_HISTORY,
   DEMO_JOBS,
@@ -36,6 +38,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(ENV) private readonly env: Env,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(MemoryService) private readonly memory: MemoryService,
+    @Inject(CvsService) private readonly cvs: CvsService,
     @Inject(SortWorker) private readonly worker: SortWorker,
     @Inject(SharesService) private readonly shares: SharesService,
     @Inject(PracticeService) private readonly practices: PracticeService,
@@ -85,7 +88,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
   async reset(me: Account): Promise<{ ok: true }> {
     if (!this.env.DEMO_ENABLED || !me.isDemo) throw notFound();
     await this.db.as(me.id, async (q) => {
-      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "usage_days", "connections"])
+      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "cvs", "usage_days", "connections"])
         await q.query(`delete from ${t} where account_id = $1`, [me.id]);
     });
     await this.fill(me);
@@ -197,7 +200,16 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     await this.shareHours(me);
     const tomorrow = new Date(Date.now() + 86_400_000);
     tomorrow.setUTCHours(10, 0, 0, 0);
-    await this.calls.plan(me, { key: `seed-${randomUUID()}`, at: tomorrow.toISOString(), ...DEMO_NEXT });
+    const cvIds: string[] = [];
+    // The newest shows first, so the one for tomorrow goes in last.
+    for (const { name, text } of [...DEMO_CVS].reverse())
+      cvIds.push((await this.cvs.save(me, { name, data: Buffer.from(text).toString("base64") })).cv.id);
+    await this.calls.plan(me, {
+      key: `seed-${randomUUID()}`,
+      at: tomorrow.toISOString(),
+      ...DEMO_NEXT,
+      cvId: cvIds.at(-1),
+    });
     await this.db.as(me.id, async (q) => {
       // Shows what connected apps look like. They hold no token, so nothing outside can use them.
       await q.query(

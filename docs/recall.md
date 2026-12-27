@@ -330,6 +330,9 @@ How it is built:
 
 ### Sharing the hours of a pass
 
+**CVs for calls.** `apps/recall-api/src/cvs`, table `cvs` and `calls.cv_id` in migration 0021, `components/cv-pick.tsx`. At most five a
+person (`CV_MOST`). A call without one works from memory alone, and so does a call whose CV was deleted.
+
 `apps/recall-api/src/hours` (rules), `shared_hours` in migration 0016, `components/share-hours.tsx` and `/join/<token>` (screens),
 Dosinex admin: Recall, Shared passes. `active()` in `passes.service.ts` is the one place that decides what someone has: their own
 passes less what they gave, plus what they were given. The switches "Sharing a 30-day pass" and "Sharing by email" are in Plans &

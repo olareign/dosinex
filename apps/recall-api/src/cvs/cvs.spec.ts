@@ -1,0 +1,205 @@
+import { CV_MOST } from "@dosinex/recall";
+import { DEFAULT_RECALL_SETTINGS as SHIPPED } from "@dosinex/recall/admin";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Brain, HelpAsk } from "../brain/brain.js";
+import { ClaudeBrain, type ClaudeClient } from "../brain/claude-brain.js";
+import { checkHelp } from "../brain/guard.js";
+import { RulesBrain } from "../brain/rules-brain.js";
+import { type Harness, SECRETS, startApp } from "../testing/harness.js";
+
+const CV = `Ada Obi
+Senior platform engineer, Copper Lane, 2019 to 2026
+Moved forty services to a new network without stopping sales.
+Skills: Terraform, PostgreSQL`;
+const file = (text = CV, over: object = {}) => ({
+  name: "Ada platform.txt",
+  data: Buffer.from(text).toString("base64"),
+  ...over,
+});
+const call = (over: object = {}) => ({
+  key: crypto.randomUUID(),
+  kind: "interview",
+  title: "Platform engineer",
+  company: "Harbour Pay",
+  allowed: true,
+  ...over,
+});
+type Person = Awaited<ReturnType<Harness["signIn"]>>;
+
+const asked = vi.fn<(ask: HelpAsk) => void>();
+class Listening extends RulesBrain implements Brain {
+  override async help(ask: HelpAsk) {
+    asked(ask);
+    return super.help(ask);
+  }
+}
+let h: Harness;
+let ada: Person;
+let ben: Person;
+beforeAll(async () => {
+  h = await startApp({ brain: new Listening() });
+  ada = await h.signIn("ada@example.com");
+  ben = await h.signIn("ben@example.com");
+});
+afterAll(() => h.close());
+const saved = async (who: Person, body: object = file()) => (await who.post("/v1/cvs", body)).body.cv.id as string;
+
+describe("CVs a person uploads", () => {
+  it("keeps the same CV once, and shows nobody else's", async () => {
+    const id = await saved(ada);
+    expect(await saved(ada, file(CV, { name: "Newer name.txt" }))).toBe(id);
+    expect((await ada.get("/v1/cvs")).body).toEqual([{ id, name: "Newer name.txt", createdAt: expect.any(String) }]);
+    expect((await ben.get("/v1/cvs")).body).toEqual([]);
+    expect((await ben.del(`/v1/cvs/${id}`)).status).toBe(404);
+    const refused = await ben.post("/v1/calls", call({ cvId: id }));
+    expect(refused.status).toBe(400);
+    expect(refused.body.fields.cvId).toContain("no longer here");
+  });
+  it("sorts a CV into memory only when asked", async () => {
+    const before = (await ben.get("/v1/memory/imports")).body.length;
+    expect((await ben.post("/v1/cvs", file())).body.learned).toBeNull();
+    expect((await ben.get("/v1/memory/imports")).body).toHaveLength(before);
+    expect((await ben.post("/v1/cvs", file(CV, { learn: true }))).body.learned.repeated).toBe(false);
+    expect((await ben.get("/v1/memory/imports")).body).toHaveLength(before + 1);
+  });
+  it("refuses a file it cannot read, and more than it keeps, even two at once", async () => {
+    const cyn = await h.signIn("cyn@example.com");
+    expect((await cyn.post("/v1/cvs", file("short"))).status).toBe(400);
+    expect((await cyn.post("/v1/cvs", { name: "x.txt", data: "" })).body.fields.file).toBe("Choose a file");
+    for (let n = 1; n < CV_MOST; n++) await saved(cyn, file(`${CV}\nVersion ${n}`));
+    const both = await Promise.all(["a", "b"].map((v) => cyn.post("/v1/cvs", file(`${CV}\nLast ${v}`))));
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await cyn.get("/v1/cvs")).body).toHaveLength(CV_MOST);
+    // Only the one they agreed to makes room, and only when room is needed.
+    const old = (await cyn.get("/v1/cvs")).body.at(-1);
+    const swapped = await cyn.post("/v1/cvs", file(`${CV}\nNewest`, { replaces: old.id }));
+    expect(swapped.status).toBe(201);
+    const now = (await cyn.get("/v1/cvs")).body.map((c: { id: string }) => c.id);
+    expect(now).toHaveLength(CV_MOST);
+    expect(now).toContain(swapped.body.cv.id);
+    expect(now).not.toContain(old.id);
+    // Someone else's cannot be taken away to make room, and an unreadable file takes nothing away.
+    const theirs = await saved(ben);
+    await cyn.post("/v1/cvs", file(`${CV}\nOne more`, { replaces: theirs }));
+    expect((await ben.get("/v1/cvs")).body.map((c: { id: string }) => c.id)).toContain(theirs);
+    await cyn.post("/v1/cvs", file("short", { replaces: now[0] }));
+    expect((await cyn.get("/v1/cvs")).body.map((c: { id: string }) => c.id)).toContain(now[0]);
+    // One already there is still fine.
+    expect((await cyn.post("/v1/cvs", file(`${CV}\nNewest`))).status).toBe(201);
+  });
+  it("goes with everything else when memory is deleted", async () => {
+    const dan = await h.signIn("dan@example.com");
+    await saved(dan);
+    await dan.del("/v1/memory");
+    expect((await dan.get("/v1/cvs")).body).toEqual([]);
+  });
+});
+
+describe("a call with a CV", () => {
+  const question = "How did you move forty services to a new network?";
+  const help = async (id: string) => {
+    const res = await fetch(`${h.base}/v1/calls/${id}/help`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-recall-web": SECRETS.web,
+        Authorization: `Bearer ${ada.token}`,
+      },
+      body: JSON.stringify({ key: crypto.randomUUID(), asked: true, lines: [{ who: "them", text: question }] }),
+    });
+    return JSON.parse((await res.text()).trim().split("\n").at(-1)!).done;
+  };
+  it("answers from the chosen CV and says so, and from no other", async () => {
+    const id = await saved(ada);
+    const other = await saved(
+      ada,
+      file("Ada Obi, pastry chef at the Corner Bakery since 2019. Bakes bread every day."),
+    );
+    const made = (await ada.post("/v1/calls", call({ cvId: id }))).body;
+    expect(made.cv).toMatchObject({ id });
+    expect(made.hints).toContain("Copper Lane".split(" ")[0]);
+    const got = await help(made.id);
+    expect(got).toMatchObject({ basis: "cv", item: null });
+    expect(got.say).toContain("forty services");
+    expect(asked.mock.lastCall![0].cv).toContain("Copper Lane");
+    expect(asked.mock.lastCall![0].cv).not.toContain("Bakery");
+    // A list of calls never carries the words of a CV.
+    expect(JSON.stringify((await ada.get("/v1/calls")).body)).not.toContain("forty services to a new network without");
+    // Deleting it leaves the call, which then goes on from memory alone.
+    await ada.del(`/v1/cvs/${id}`);
+    expect((await ada.get(`/v1/calls/${made.id}`)).body.cv).toBeNull();
+    expect((await help(made.id)).basis).toBe("none");
+    await ada.del(`/v1/cvs/${other}`);
+  });
+  it("keeps the CV of a call that is still ahead", async () => {
+    const id = await saved(ada);
+    const at = new Date(Date.now() + 86_400_000).toISOString();
+    const plan = await ada.post("/v1/calls/planned", { ...call({ cvId: id }), at });
+    expect(plan.body.cv).toMatchObject({ id });
+  });
+  it("works without one, as before", async () => {
+    expect((await ada.post("/v1/calls", call())).body.cv).toBeNull();
+  });
+});
+
+describe("the admin's switch", () => {
+  it("stops new CVs for calls, and lets people delete theirs", async () => {
+    const eve = await h.signIn("eve@example.com");
+    const id = await saved(eve);
+    const admin = h.admin();
+    const now = (await admin.get("/v1/admin/settings")).body;
+    const save = (callCvs: boolean, version: number) =>
+      admin.put("/v1/admin/settings", {
+        settings: { ...SHIPPED, features: { ...SHIPPED.features, callCvs } },
+        version,
+      });
+    const off = await save(false, now.version);
+    expect((await eve.get("/v1/me")).body.features.callCvs).toBe(false);
+    expect((await eve.post("/v1/cvs", file(`${CV} two`))).status).toBe(403);
+    expect((await eve.del(`/v1/cvs/${id}`)).status).toBe(204);
+    await save(true, off.body.version);
+  });
+});
+
+describe("what the AI may say from a CV", () => {
+  const ask: HelpAsk = {
+    kind: "interview",
+    title: "Platform engineer",
+    company: "Harbour Pay",
+    about: "",
+    cv: CV,
+    items: [],
+    lines: [{ who: "them", text: "What did you do at Copper Lane?" }],
+    asked: true,
+  };
+  const said = (over: object) => ({ question: "What did you do there?", itemId: "cv", points: [], say: "", ...over });
+  it("holds it to what the CV says", () => {
+    const r = checkHelp(
+      said({
+        points: ["Moved forty services", "Saved 90% at Contoso"],
+        say: "I moved forty services at Copper Lane. I saved 90%.",
+      }),
+      ask,
+    );
+    expect(r).toMatchObject({ basis: "cv", item: null, points: ["Moved forty services"] });
+    expect(r.say).toBe("I moved forty services at Copper Lane.");
+  });
+  it("is not called from the CV when nothing true is left, or when there is no CV", () => {
+    expect(checkHelp(said({ points: ["Saved 90% at Contoso"] }), ask).basis).toBe("none");
+    expect(checkHelp(said({ points: ["Check the plan first"] }), { ...ask, cv: "" }).basis).toBe("none");
+  });
+  it("sends the CV only when there is one", async () => {
+    const parse = vi.fn((_: unknown) =>
+      Promise.resolve({
+        stop_reason: "end_turn",
+        parsed_output: said({ points: ["Moved forty services"], say: "I moved forty services." }),
+        usage: { input_tokens: 1, output_tokens: 1 },
+      }),
+    );
+    const brain = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    expect((await brain.help(ask))?.basis).toBe("cv");
+    expect(JSON.stringify(parse.mock.lastCall)).toContain("<cv>");
+    await brain.help({ ...ask, cv: "" });
+    expect(JSON.stringify(parse.mock.lastCall)).not.toContain("<cv>");
+  });
+});

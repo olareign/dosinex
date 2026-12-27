@@ -1,4 +1,4 @@
-import type { CallSummary, Home, MemoryCounts, Page, PlannedCall } from "@dosinex/recall";
+import type { CallSummary, Home, MemoryCounts, Page, PlannedCall, SavedCv } from "@dosinex/recall";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CallSetup } from "@/components/call-setup";
@@ -10,14 +10,19 @@ import { load, requirePerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Live call" };
 
-export default async function LivePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
-  const { page } = await searchParams;
+export default async function LivePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[]; cv?: string | string[] }>;
+}) {
+  const { page, cv } = await searchParams;
   const { features, voice } = await requirePerson();
-  const [past, counts, planned, home] = await Promise.all([
+  const [past, counts, planned, home, cvs] = await Promise.all([
     load<Page<CallSummary>>(`/v1/calls?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
     load<PlannedCall[]>("/v1/calls/planned"),
     load<Home>("/v1/home"),
+    features.callCvs ? load<SavedCv[]>("/v1/cvs") : null,
   ]);
   return (
     <>
@@ -29,7 +34,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
       </div>
       <div className="two">
         {features.live ? (
-          <CallSetup voice={voice} />
+          <CallSetup key={String(cv ?? "")} voice={voice} cvs={cvs} cv={cvs?.find((c) => c.id === cv)?.id ?? null} />
         ) : (
           <section className="card stack" role="status" style={{ alignContent: "start" }}>
             <h2>Live calls are paused</h2>
@@ -70,7 +75,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
         <section className="card stack" aria-labelledby="ahead" style={{ marginTop: 18 }}>
           <div className="row">
             <h2 id="ahead">Calls coming up</h2>
-            <PlanCall />
+            <PlanCall cvs={cvs} />
           </div>
           {planned.length ? (
             <ul className="rows">

@@ -602,3 +602,17 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Walkthrough for new people | A welcome and up to five stops along the menu, once on each device, only while the account is empty. Anyone can ask for it again from the account menu. The admin switch is "Walkthrough for new people" (`welcome`, on by default) | Owner. Remembered in the browser, so no table is needed; a second device shows it again only if the account is still empty |
 | Days left on a pass | Worked out on the server (`lib/pass-time.ts`): days, then hours in the last day | The number is on every page and must not change while the page starts |
 | The tag on the desktop download | "Not available on the App Store" for Mac, "Not available on the Microsoft Store" for Windows, following the chosen computer | Owner |
+
+### Pages, menu and CVs (2026-12-27)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Page width | No upper limit. Every page fills the space beside the menu | Owner: empty strips on a wide screen |
+| Menu | My pass and Payments sit with the other pages. At the foot: Get the app, Sign out, and the account | Owner |
+| "Leave demo" | Says "Sign out" everywhere | Owner |
+| How long a pass runs | "Ends in 22 hours", never "22 hours left" | It was read as hours of live help |
+| A CV for each call | Chosen or uploaded on the call form and on a planned call, for interviews and meetings. The AI gets its words with every question, the likely questions and the remarks | Owner: someone with several interviews sends several CVs |
+| How many CVs | Five. On a call form a sixth asks first, then replaces the oldest. On the CVs page the person deletes one | Owner |
+| What is kept | The words of the CV, not the file, until it is deleted | The AI needs the words, and nothing needs the file |
+| Where an answer came from | "From your CV" when no kept item fits but the CV answers it. Figures and names that are not in the CV or memory are dropped | The same rule as for memory |
+| Admin | "A CV for each call" in Plans & features, and the number of CVs on each person's page | Everything is managed from the admin |

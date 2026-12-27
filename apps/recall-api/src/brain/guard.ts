@@ -147,6 +147,8 @@ export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partia
   return Object.fromEntries(Object.entries(checked).filter(([k]) => k in part && !k.startsWith("followUp")));
 }
 
+/** What stands in for an item's id when the answer comes from the CV itself. */
+export const FROM_CV = "cv";
 const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
 /** Help on a call. From memory: only facts of the person's own. Without memory: never something they "did". */
 export function checkHelp(
@@ -166,6 +168,14 @@ export function checkHelp(
       .slice(0, 4);
   const code = h.code?.trim() && { language: languageName(h.language ?? ""), text: h.code.trimEnd().slice(0, 8000) };
   const extra = code ? { code } : {};
+  const facts = `${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${frame}`;
+  if (!item && ask.cv && h.itemId === FROM_CV) {
+    const points = list(90, (p) => onlyFrom(p, facts));
+    const say = keep(h.say, 700, (s) => onlyFrom(s, facts));
+    // With nothing left that the CV really says, it is not from the CV.
+    if (points.length || !whole)
+      return { question, basis: "cv", item: null, points, say: say || (whole ? fromPoints(points) : "") };
+  }
   if (!item) {
     const points = list(160, (p) => !claims(p));
     return {
@@ -177,7 +187,6 @@ export function checkHelp(
       ...extra,
     };
   }
-  const facts = `${ask.items.map(factsOf).join(" ")} ${frame}`;
   const points = list(90, (p) => onlyFrom(p, facts));
   const say = keep(h.say, 700, (s) => onlyFrom(s, facts));
   if (!whole) return { question, basis: "memory", item: { id: item.id, title: item.title }, points, say };
@@ -195,7 +204,7 @@ export function checkHelp(
 }
 
 export function checkRemarks(r: Remarks, ask: RemarksAsk): Remarks {
-  const source = `${ask.lines.map((l) => l.text).join(" ")} ${ask.items.map(factsOf).join(" ")} ${ask.title} ${ask.company} ${ask.about}`;
+  const source = `${ask.lines.map((l) => l.text).join(" ")} ${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${ask.title} ${ask.company} ${ask.about}`;
   const points = (list: Remarks["well"]) =>
     list
       .map((p) => ({ title: cut(p.title, 120), detail: onlyFrom(p.detail, source) ? cut(p.detail, 500) : "" }))

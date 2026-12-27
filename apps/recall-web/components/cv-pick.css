@@ -1,0 +1,29 @@
+/* The list and the upload button sit side by side, and one under the other where there is no room. */
+.cvpick > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+.cvpick .btn {
+  min-height: 47px;
+}
+.cvrow > svg {
+  flex: none;
+  color: var(--softink);
+}
+.cvrow > div:not(.btns) {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .cvpick > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cvrow {
+    flex-wrap: wrap;
+  }
+  .cvrow .btns {
+    flex: 1 1 100%;
+  }
+}

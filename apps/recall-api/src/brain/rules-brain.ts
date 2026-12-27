@@ -488,7 +488,24 @@ export class RulesBrain implements Brain {
     );
     const story = best ? `${best.i.title} ${best.i.body} ${best.i.organisation}`.toLowerCase() : "";
     const unknown = names.length > 0 && !names.some((n) => story.includes(n));
-    if (!best || best.fit < 0.35 || unknown)
+    if (!best || best.fit < 0.35 || unknown) {
+      const lines = (ask.cv ?? "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.length > 20)
+        .map((l) => ({ l, fit: overlap(question, l) }))
+        .filter((x) => x.fit >= 0.35)
+        .sort((a, b) => b.fit - a.fit)
+        .slice(0, 3)
+        .map((x) => x.l);
+      if (lines.length)
+        return {
+          question,
+          basis: "cv",
+          item: null,
+          points: lines.map((l) => l.slice(0, 90)),
+          say: lines.join(" ").slice(0, 700),
+        };
       return {
         question,
         basis: "none",
@@ -496,6 +513,7 @@ export class RulesBrain implements Brain {
         points: APPROACH,
         say: "First I would find out what a good result looks like and who depends on it. Then I would take the smallest useful step, check it with someone who knows the subject, and go on from there.",
       };
+    }
     const cards = await this.cues(best.i.title, best.i.body);
     return {
       question,

@@ -1,4 +1,4 @@
-import type { Home, Plan, SharedHours } from "@dosinex/recall";
+import type { Home, Plan, SharedHours, SavedCv } from "@dosinex/recall";
 import { sayTime } from "@dosinex/recall";
 import { passesOnSale } from "@dosinex/recall/admin";
 import { Clock } from "lucide-react";
@@ -40,9 +40,10 @@ export default async function HomePage() {
   const [me, home] = await Promise.all([requirePerson(), load<Home>("/v1/home")]);
   const own = me.plan.pass?.tier ? me.plan.pass : null;
   const offer = me.plan.selling && me.plan.access === "free" && !me.plan.pass;
-  const [plan, shared] = await Promise.all([
+  const [plan, shared, cvs] = await Promise.all([
     offer ? load<Plan>("/v1/plan") : null,
     own ? load<SharedHours>("/v1/hours") : null,
+    me.features.callCvs ? load<SavedCv[]>("/v1/cvs") : null,
   ]);
   const first = me.name.split(" ")[0];
   const { next, open, helped, attention, lastCall } = home;
@@ -120,7 +121,7 @@ export default async function HomePage() {
                   </>
                 ) : (
                   <>
-                    <PlanCall lead />
+                    <PlanCall lead cvs={cvs} />
                     <Link className="btn" href="/live">
                       Start a call now
                     </Link>
@@ -216,7 +217,7 @@ export default async function HomePage() {
                   </p>
                 )}
               </div>
-              {next && <PlanCall />}
+              {next && <PlanCall cvs={cvs} />}
             </div>
             {lastCall && (
               <div className="last">
