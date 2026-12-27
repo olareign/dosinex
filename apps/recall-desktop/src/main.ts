@@ -22,7 +22,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, protectCard, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
 import { inTheMiddle, readRelease, saveChecked } from "./update";
 
 /*
@@ -37,11 +37,14 @@ const safe = { contextIsolation: true, sandbox: true, nodeIntegration: false } a
 let home: BrowserWindow | null = null;
 let card: BrowserWindow | null = null;
 let view: CardView | null = null;
+/** The small "AI notes on" window that people the screen is shared with always see. */
+let tag: BrowserWindow | null = null;
+let tagShows = false;
 /** Whether they see the card too. Every call starts with no. */
 let othersSee = false;
 /** The card is asking whether to end the call. Nobody else sees that, whatever they may see of the card. */
 let asking = false;
-/** The person put the card away with its shortcut. The call goes on. */
+/** The person put the card away with its shortcut. The call goes on, and so does the tag. */
 let away = false;
 
 // ── What is kept on this computer: the card's place, and how the app waits in the background ──
@@ -93,10 +96,10 @@ function locked(win: BrowserWindow): void {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 }
 
-/** Ask the computer to keep the card out of a shared screen when requested. */
+/** The card is only ever left out of a shared screen while the tag is on it, saying that Recall is in use. */
 function guard(): void {
   if (!card || !view) return;
-  const out = protectCard(view.hide, othersSee, asking);
+  const out = view.hide && (!othersSee || asking) && tagShows;
   card.setContentProtection(out);
   if (out || !card.isContentProtected()) return;
   // macOS 26 does not let a window back in once it was left out, so a new one takes its place.
@@ -105,6 +108,49 @@ function guard(): void {
   openCard(box);
   was.destroy();
 }
+/** The tag follows the card to another screen, since that may be the shared one, and never leaves it. */
+function keepTagNear(): void {
+  if (!tag || !card) return;
+  const now = tag.getBounds();
+  const to = onScreen(now, areaOf(card.getBounds()));
+  if (to.x !== now.x || to.y !== now.y) tag.setBounds(to);
+}
+function openTag(): void {
+  const area = screen.getDisplayNearestPoint(kept.at ?? screen.getCursorScreenPoint()).workArea;
+  const size = { width: 160, height: 44 };
+  const win = new BrowserWindow({
+    ...{ ...size, x: Math.round(area.x + (area.width - size.width) / 2), y: area.y + 12 },
+    ...FLOATS,
+    title: "AI notes on",
+    focusable: false,
+    webPreferences: safe,
+  });
+  tag = win;
+  locked(win);
+  win.webContents.once("did-finish-load", () => {
+    if (win.isDestroyed()) return;
+    win.showInactive();
+    tagShows = true;
+    keepTagNear();
+    guard();
+  });
+  win.on("moved", keepTagNear);
+  win.on("closed", () => {
+    if (tag !== win) return;
+    tag = null;
+    tagShows = false;
+    // Until the next word from the page brings it back, everybody sees the card.
+    guard();
+  });
+  void win.loadFile(file("tag.html"));
+}
+function closeTag(): void {
+  const was = tag;
+  tag = null;
+  tagShows = false;
+  was?.destroy();
+}
+
 const fitted = (b: Box): Box => (kept.size ? shaped(b, kept.size, areaOf(b)) : b);
 function openCard(place?: Box): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
@@ -128,6 +174,7 @@ function openCard(place?: Box): void {
   win.on("moved", () => {
     const { x, y } = win.getBounds();
     keep({ at: { x, y } });
+    keepTagNear();
   });
   win.on("closed", () => {
     if (card === win) card = null;
@@ -142,6 +189,8 @@ function show(next: CardView | null): void {
   if (first === !!next) drawTray();
   // The call has begun, so the small window that started it is done.
   if (next) closeQuick();
+  if (!next?.hide) closeTag();
+  else if (!tag) openTag();
   guard();
   if (!next) card?.close();
   else if (first || !card) openCard();

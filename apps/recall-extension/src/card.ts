@@ -173,8 +173,8 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
       : others.see
         ? "Others see this card if you share your whole screen."
         : others.sure
-          ? "This computer is expected to keep the card out of your shared screen."
-          : "On this computer they may see this card too, so share only the call’s window.";
+          ? "Kept out of your shared screen. Others see “AI notes on”."
+          : "Others see “AI notes on”. On this computer they may see this card too, so share only the call’s window.";
   };
   /** The app's window follows this corner. */
   const corner = make("button", "z");

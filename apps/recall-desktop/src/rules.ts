@@ -23,10 +23,6 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
   return url.protocol === "https:" ? "browser" : "nowhere";
 }
 
-/** Keep the card out of a shared screen when enabled, including while asking to show or end it. */
-export const protectCard = (hide: boolean, othersSee: boolean, asking: boolean): boolean =>
-  hide && (!othersSee || asking);
-
 /**
  * Whether this computer is known to leave a window out of a shared screen when asked. From macOS 15 many apps capture it
  * anyway, and the ways before that are only known from what Apple and Microsoft write. Nothing is here until it was

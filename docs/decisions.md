@@ -488,7 +488,7 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Decision | Choice | Why |
 | --- | --- | --- |
 | Who sees the card | The person does. Others do not, unless "Show card to others" is turned on. Desktop app only | Owner: keeps the focus on the interview when the whole screen is shared. Replaces "nothing hides Recall from a shared screen" for the card's answers |
-| An "AI notes on" tag | Removed as redundant | The call setup requires the person to confirm that notes and AI help are allowed before starting. A persistent tag repeats that check |
+| An "AI notes on" tag | Always on the shared screen while the card is left out. The app cannot do one without the other | Recall cannot check that the other side agreed to AI help, so its use is always in plain sight. Taken out in 0.1.5 and put back in 0.1.6, both by the owner |
 | Turning it on | Asks first, starts on Cancel. Off for every new call | Owner: nobody shows their answers by accident |
 | Where it may not work | The card says others may see it, on every computer not tried yet | Newer Macs let apps capture such a window. Nobody is told it is hidden before that is known |
 | Admin | "Hidden cue card", on when missing, needs "Desktop app" | Everything is managed from the admin |

@@ -122,7 +122,7 @@ export const RECALL_FEATURE_LABEL: Record<
   },
   hiddenCard: {
     label: "Hidden cue card",
-    on: "The desktop app asks the computer to keep the card out of a shared screen. Some computers may still show it",
+    on: "The desktop app keeps the card out of a shared screen. Others see an “AI notes on” tag instead",
     off: "Everybody sees the card when the whole screen is shared",
     needs: "desktop",
   },

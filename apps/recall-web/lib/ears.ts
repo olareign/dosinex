@@ -21,6 +21,7 @@ type Hears = {
 export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
   const [app, setApp] = useState(false);
+  const [tags, setTags] = useState(false);
   const bridge = useRef<DesktopBridge | undefined>(undefined);
   const shown = useRef<CardView | null>(null);
   const latest = useRef(hears);
@@ -40,6 +41,7 @@ export function useEars(desktop: boolean, hears: Hears) {
     });
     const known = setTimeout(() => {
       setApp(true);
+      setTags(b.tags === true);
     });
     return () => {
       clearTimeout(known);
@@ -62,5 +64,5 @@ export function useEars(desktop: boolean, hears: Hears) {
   const keys = useCallback((on: boolean) => say({ keys: on }), [say]);
   /** How the call stands, for the app: whether to come to the front, or to stay out of the way. */
   const tell = useCallback((call: "ready" | "stuck" | "ended") => say({ call }), [say]);
-  return { app, show, clear, front, keys, tell };
+  return { app, tags, show, clear, front, keys, tell };
 }
