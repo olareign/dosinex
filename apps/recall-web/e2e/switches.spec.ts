@@ -422,6 +422,37 @@ test("a computer is invited to the desktop app, and finds every download with it
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBe(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g-${width}.png`, fullPage: true });
   }
+  // Each computer has its own film of the install. It loads only when asked, and plays.
+  for (const [name, file] of [
+    ["Mac", "mac"],
+    ["Windows", "windows"],
+  ]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const film = page.locator(".watch video");
+    await expect(film).toHaveAttribute("src", `/install/${file}.mp4`);
+    expect((await request.get(`/install/${file}.jpg`)).ok()).toBe(true);
+    expect(await film.evaluate((v: HTMLVideoElement) => v.readyState)).toBe(0);
+    for (const width of [360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = (await film.boundingBox())!;
+      expect(Math.abs(box.width / box.height - 16 / 9), `${file} ${width}`).toBeLessThan(0.03);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      if (process.env.SHOTS)
+        await page.screenshot({ path: `${process.env.SHOTS}/v-${file}-${width}.png`, fullPage: true });
+    }
+    // The test browser may have no H.264, so there the file itself is checked.
+    const plays = await film.evaluate(async (v: HTMLVideoElement) => {
+      if (!v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"')) return "cannot";
+      v.muted = true;
+      await v.play();
+      await new Promise((r) => v.addEventListener("timeupdate", r, { once: true }));
+      v.pause();
+      return "plays";
+    });
+    console.log(file, plays);
+    const part = await request.get(`/install/${file}.mp4`, { headers: { range: "bytes=0-99" } });
+    expect([part.status(), part.headers()["content-type"]]).toEqual([206, "video/mp4"]);
+  }
   // Anyone sees the same page outside, drawn the same way: the public site's own styles once stretched its cards.
   const gap = () =>
     page
