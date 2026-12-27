@@ -154,7 +154,7 @@ export function AddHistory({ prompt, connect }: { prompt: string; connect: boole
           <div>
             <h3>Files are not stored</h3>
             <p className="mut">
-              Recall reads the words and does not keep the file. A CV's words stay in your list until you delete it.
+              Recall reads the words and does not keep the file. A CV’s words stay in your list until you delete it.
             </p>
           </div>
           <div>
