@@ -89,7 +89,8 @@ describe("plans and features", () => {
     const { features } = DEFAULT_RECALL_SETTINGS;
     const page = html({ ...DEFAULT_RECALL_SETTINGS, features: { ...features, live: false } });
     expect(page).toContain("Needs Live calls to be on.");
-    expect(page.split('disabled=""').length).toBe(html().split('disabled=""').length + 1);
+    // Screenshots on a call, and a CV for each call.
+    expect(page.split('disabled=""').length).toBe(html().split('disabled=""').length + 2);
   });
   it("gives every pass its hours, its practices and its own switch, and there are only three", () => {
     const page = html();
