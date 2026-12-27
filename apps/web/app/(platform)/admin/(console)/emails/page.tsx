@@ -8,6 +8,7 @@ import {
   sendEmailAgainAction,
   sendWaitingAction,
   setGmailAction,
+  testGmailAction,
 } from "@/app/(platform)/admin/email-actions";
 import type { Tone } from "@/lib/admin-dashboard";
 import { outgoingQuery, PAGE_SIZE, type SearchParams } from "@/lib/admin-query";
@@ -125,6 +126,13 @@ export default async function AdminEmails({ searchParams }: { searchParams: Prom
               action={setGmailAction}
               args={[!on]}
               ariaLabel={`Switch the Gmail backup ${on ? "off" : "on"}`}
+            />
+            <ActionButton
+              label="Send me a test email"
+              pendingLabel="Sending…"
+              action={testGmailAction}
+              args={[]}
+              ariaLabel="Send me a test email through Gmail"
             />
           </div>
         )}

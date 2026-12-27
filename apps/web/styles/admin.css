@@ -864,6 +864,10 @@ a.ad-kpi:hover b {
   color: var(--ink-muted);
   font-size: 13px;
 }
+/* Nothing said yet: no second gap before the next button. */
+.ad-inline > .ad-result:empty {
+  margin-left: -10px;
+}
 .ad-facts {
   display: grid;
   gap: 0;

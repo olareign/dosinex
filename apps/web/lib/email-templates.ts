@@ -233,6 +233,18 @@ export function adminResetEmail({ url }: { url: string }): EmailContent {
 
 // ── Plans ───────────────────────────────────────────────────────────────────
 
+/** Sent by an Owner to themselves, to see that the Gmail backup works. */
+export function gmailTestEmail(origin: string): EmailContent {
+  const subject = "Your Gmail backup works";
+  const line = "This test came through Gmail. When Resend reaches its daily limit, emails will go out this way.";
+  const footer = "You asked for this test on the Emails page of the Dosinex admin.";
+  return {
+    subject,
+    html: layout({ origin, preheader: line, body: h1(subject) + p(line), footer }),
+    text: [subject, "", line, "", footer].join("\n"),
+  };
+}
+
 export function planEndingEmail({
   name,
   plan,

@@ -2,6 +2,9 @@
 
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-session";
+import { gmailTestEmail } from "@/lib/email-templates";
+import { publicSiteUrl } from "@/lib/env";
+import { GmailError, sendByGmail, type GmailReason } from "@/lib/gmail";
 import { adminAccounts, outgoing } from "@/lib/store";
 import type { AdminRecord } from "@/lib/store/admins";
 import { sendOne, sendWaiting } from "@/lib/waiting-emails";
@@ -25,6 +28,33 @@ export async function setGmailAction(on: unknown): Promise<AdminResult> {
     if (await outgoing().setGmail(parsed.data, new Date()))
       await record(admin, `Switched the Gmail backup ${parsed.data ? "on" : "off"}`);
     return { ok: true, message: `The Gmail backup is ${parsed.data ? "on" : "off"}.` };
+  });
+}
+
+const TEST_PROBLEM: Record<GmailReason, string> = {
+  gmail_login:
+    "Gmail did not accept the app password. Make a new one in your Google account, replace it in Vercel and deploy again.",
+  limit: "Gmail could not be reached, or has no room today. Try again later.",
+  refused: "Gmail refused to send to your address.",
+  no_answer: "Gmail gave no clear answer. Look in your inbox: it may have arrived.",
+};
+
+/**
+ * Straight through Gmail, to the Owner who asked and nobody else. It works while the backup is switched off, and is not
+ * counted: a count for Gmail means Resend is full.
+ */
+export async function testGmailAction(): Promise<AdminResult> {
+  return guarded("system.manage", async (admin): Promise<AdminResult> => {
+    try {
+      await sendByGmail({ to: admin.email, ...gmailTestEmail(publicSiteUrl().origin) });
+    } catch (err) {
+      if (!(err instanceof GmailError)) throw err;
+      console.error("[email] the Gmail test did not go:", err.message);
+      await record(admin, "Tested the Gmail backup: it did not work");
+      return { ok: false, error: TEST_PROBLEM[err.reason] };
+    }
+    await record(admin, "Tested the Gmail backup: it works");
+    return { ok: true, message: `Gmail sent it to ${admin.email}. Look in spam too.` };
   });
 }
 

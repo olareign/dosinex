@@ -40,11 +40,11 @@ Gmail address under the name Dosinex, and replies go to `SUPPORT_EMAIL` or the p
 
 ## Admin
 
-`/admin/emails`, Owners only: sent today by each service, what is waiting, what did not go out, the switch for Gmail, Try
-again, Remove and Send waiting emails now. Problems show in the menu and in "Needs your attention", which also says when
+`/admin/emails`, Owners only: sent today by each service, what is waiting, what did not go out, the switch for Gmail, Send
+me a test email (through Gmail, to the Owner who pressed it, not counted), Try again, Remove and Send waiting emails now. Problems show in the menu and in "Needs your attention", which also says when
 Gmail has taken over and when emails are waiting.
 
 ## What is verified
 
 Tested against stand-ins for Resend and Gmail and a real Postgres. **Not** tested against a real Gmail account. Before
-relying on it: set the two values on staging, and check that a test email arrives when Resend is full.
+relying on it: press Send me a test email on the live Emails page and check that it arrives.
