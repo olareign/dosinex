@@ -41,7 +41,8 @@ Gmail address under the name Dosinex, and replies go to `SUPPORT_EMAIL` or the p
 ## Admin
 
 `/admin/emails`, Owners only: sent today by each service, what is waiting, what did not go out, the switch for Gmail, Try
-again, Remove and Send waiting emails now. Problems show in the menu and in "Needs your attention".
+again, Remove and Send waiting emails now. Problems show in the menu and in "Needs your attention", which also says when
+Gmail has taken over and when emails are waiting.
 
 ## What is verified
 

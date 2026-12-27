@@ -119,7 +119,10 @@ describe("payments", () => {
 describe("attentionFrom", () => {
   it("shows emails that did not go out, and a Gmail backup that cannot sign in", () => {
     const from = (stopped: number, gmailBroken: boolean) =>
-      attentionFrom(null, null, NOW, undefined, { stopped, gmailBroken }).map((i) => [i.title, i.tone]);
+      attentionFrom(null, null, NOW, undefined, { stopped, gmailBroken, byGmail: 0, waiting: 0 }).map((i) => [
+        i.title,
+        i.tone,
+      ]);
     expect(from(0, false)).toEqual([]);
     expect(from(2, true)).toEqual([
       ["2 emails did not go out", "red"],
@@ -136,6 +139,29 @@ describe("attentionFrom", () => {
     expect(items.map((i) => i.tone)).toEqual(["red", "red", "amber"]);
     expect(attentionFrom(null, [person()], NOW)).toEqual([]);
   });
+  it("says when Gmail has taken over and when emails are waiting", () => {
+    const from = (byGmail: number, waiting: number) =>
+      attentionFrom(null, null, NOW, undefined, { stopped: 0, gmailBroken: false, byGmail, waiting }).map((i) => [
+        i.title,
+        i.note,
+        i.tone,
+      ]);
+    expect(from(0, 0)).toEqual([]);
+    expect(from(1, 0)).toEqual([
+      ["Resend is full, so Gmail took over", "Gmail has sent 1 email today. Nothing is waiting.", "amber"],
+    ]);
+    expect(from(3, 2)).toEqual([
+      [
+        "Resend is full, so Gmail took over",
+        "Gmail has sent 3 emails today. 2 emails waiting. They go out by themselves when there is room.",
+        "amber",
+      ],
+    ]);
+    expect(from(0, 1)).toEqual([
+      ["1 email waiting to go out", "They go out by themselves when there is room.", "amber"],
+    ]);
+  });
+
   it("says how many Recall emails did not go out", () => {
     expect(attentionFrom(null, null, NOW, { failedEmails: 2 })).toMatchObject([
       { title: "2 Recall emails did not go out", tone: "red", href: "/admin/recall/emails?state=failed" },

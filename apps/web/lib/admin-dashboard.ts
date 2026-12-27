@@ -31,7 +31,13 @@ export type Attention = {
   href?: string;
 };
 
-export type EmailTrouble = { stopped: number; gmailBroken: boolean };
+export type EmailTrouble = {
+  stopped: number;
+  gmailBroken: boolean;
+  /** Sent by Gmail today, which only happens once Resend is full. */
+  byGmail: number;
+  waiting: number;
+};
 const NO_COUNTS: RecallCounts = { failedEmails: 0 };
 
 /** Dosinex runs on Nigerian time, which has no summer change: always one hour ahead of UTC. */
@@ -120,6 +126,27 @@ export function attentionFrom(
       tone: "amber",
       href: "/admin/emails",
     });
+  if (emails?.byGmail || emails?.waiting) {
+    const { byGmail, waiting } = emails;
+    const count = (k: number) => (k === 1 ? "1 email" : `${k} emails`);
+    items.push({
+      id: "emails-full",
+      kind: "Emails",
+      at: now.toISOString(),
+      title: byGmail ? "Resend is full, so Gmail took over" : `${count(waiting)} waiting to go out`,
+      note: [
+        byGmail && `Gmail has sent ${count(byGmail)} today.`,
+        waiting
+          ? `${byGmail ? `${count(waiting)} waiting. ` : ""}They go out by themselves when there is room.`
+          : "Nothing is waiting.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      label: waiting ? "Waiting" : "Backup in use",
+      tone: "amber",
+      href: "/admin/emails",
+    });
+  }
   for (const a of team ?? []) {
     const s = teamStatus(a, now);
     if (a.status !== "invited" || (s.tone !== "red" && s.tone !== "amber")) continue;
@@ -154,8 +181,8 @@ const teamFor = cache(async (allowed: boolean): Promise<AdminRecord[] | null> =>
 export const emailTrouble = cache(async (role: AdminRole): Promise<EmailTrouble | null> => {
   if (!can(role, "system.manage")) return null;
   try {
-    const { stopped, login } = await outgoing().counts(new Date());
-    return { stopped, gmailBroken: login > 0 || gmailSetup().state === "wrong" };
+    const { stopped, login, gmail, waiting } = await outgoing().counts(new Date());
+    return { stopped, gmailBroken: login > 0 || gmailSetup().state === "wrong", byGmail: gmail, waiting };
   } catch (err) {
     console.error("[email] could not read the waiting list:", err instanceof Error ? err.message : err);
     return null;
