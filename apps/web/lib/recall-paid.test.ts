@@ -45,7 +45,7 @@ describe("a Recall pass paid through Paystack", () => {
     recall({ "payments/check": [200, { state: "paid", days: 30 }], "payments/untold": [200, [sale]] });
     expect(await settleRecallPass(reference)).toBe(true);
     expect(state.mails.map((m) => m.to)).toEqual(["boss@dosinex.test"]);
-    expect(state.mails[0]!.text).toContain("Recall, 30-day pass");
+    expect(state.mails[0]!.text).toContain("Recall, Gold pass (30 days)");
     expect(state.mails[0]!.text).toContain("23,000");
   });
   it("asks Paystack to try again while there is no answer, but not for one Recall never heard of", async () => {

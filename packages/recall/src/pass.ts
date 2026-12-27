@@ -62,6 +62,10 @@ export type PassNow = {
   practices: number;
   liveSecondsLeft: number;
   liveSeconds: number;
+  /** The best pass of their own, for the tag on the account. Null for hours that someone shared. */
+  tier?: PassTier | null;
+  /** That pass came from an admin, not from a payment. Both are missing from an older API. */
+  given?: boolean;
 };
 /**
  * tester: an admin let them in, so nothing is counted. open: passes are not on sale, so nobody needs one.

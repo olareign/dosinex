@@ -2,13 +2,14 @@
 
 import {
   AccessInput,
+  GivePassInput,
   describeRecallChanges,
   InviteInput,
   PersonId,
   RecallSettings,
   type RecallPersonDetail,
 } from "@dosinex/recall/admin";
-import { SettleInput } from "@dosinex/recall";
+import { passDays, passTier, SettleInput } from "@dosinex/recall";
 import type { AdminCapability } from "@dosinex/shared";
 import { z } from "zod";
 import { recallAdmin, RecallProblem } from "@/lib/recall-admin";
@@ -66,6 +67,34 @@ export async function recallAccessAction(id: unknown, to: unknown): Promise<Admi
       free: { message: `${who} has access.`, detail: "Gave access to Recall", target: before.email },
       removed: { message: "Access removed.", detail: "Removed access to Recall", target: before.email },
     }[input.data.to];
+  });
+}
+
+/** A pass of any length for anyone who has opened Recall, whether passes are on sale or not. */
+export async function giveRecallPassAction(id: unknown, value: unknown): Promise<AdminResult> {
+  const person = PersonId.safeParse(id);
+  const input = GivePassInput.safeParse(value);
+  if (!person.success || !input.success) return INVALID;
+  return change("recall.access", async (api) => {
+    const p = await api.givePass(person.data, input.data);
+    const { days, lasts, liveHours, practices, note } = input.data;
+    const tier = passTier(days);
+    return {
+      message: `${tier} pass given.`,
+      detail: `Gave a ${tier} Recall pass (${passDays(lasts)}, ${liveHours} live hours, ${practices} practices)${note ? `: ${note}` : ""}`,
+      target: p.email,
+    };
+  });
+}
+
+/** Only a pass an admin gave. One that was paid for runs to its end. */
+export async function endRecallPassAction(id: unknown, pass: unknown): Promise<AdminResult> {
+  const person = PersonId.safeParse(id);
+  const which = PersonId.safeParse(pass);
+  if (!person.success || !which.success) return INVALID;
+  return change("recall.access", async (api) => {
+    const p = await api.endPass(person.data, which.data);
+    return { message: "The pass has ended.", detail: "Ended a Recall pass an admin gave", target: p.email };
   });
 }
 

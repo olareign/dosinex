@@ -1,5 +1,13 @@
 import { PASS_DAYS, PAYMENT_STATUS, SHARE_SORTS } from "@dosinex/recall";
-import { EMAIL_KINDS, EMAIL_STATES, PersonId, PERSON_STATUS, RANGES, type Range } from "@dosinex/recall/admin";
+import {
+  EMAIL_KINDS,
+  EMAIL_STATES,
+  PersonId,
+  PASS_FILTER,
+  PERSON_STATUS,
+  RANGES,
+  type Range,
+} from "@dosinex/recall/admin";
 import { AdminRole } from "@dosinex/shared";
 import { CollectionNameSchema, Slug, UserPlan, type CollectionName } from "../content/schemas";
 import { PRODUCT_IDS } from "../content/billing";
@@ -97,6 +105,7 @@ export const paymentsQuery = (sp: SearchParams) => ({
 export const recallPeopleQuery = (sp: SearchParams) => ({
   q: text(sp.q),
   status: oneOf(PERSON_STATUS, sp.status),
+  pass: oneOf(PASS_FILTER, sp.pass),
   page: pageOf(sp),
 });
 export const recallPaymentsQuery = (sp: SearchParams) => ({

@@ -2,12 +2,20 @@ import type { PersonStatus, Range } from "@dosinex/recall/admin";
 import { RANGES } from "@dosinex/recall/admin";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { PassTier } from "@dosinex/recall";
 import { Chip } from "@/components/admin/badges";
 import type { RecallProblem } from "@/lib/recall-admin";
 import { compared, PERSON_LABEL, RANGE_LABEL } from "./figures";
 
 export const PersonTag = ({ status }: { status: PersonStatus }) => (
   <Chip tone={PERSON_LABEL[status].tone}>{PERSON_LABEL[status].label}</Chip>
+);
+
+/** The colour of the pass someone has. */
+export const TierTag = ({ tier }: { tier: PassTier }) => (
+  <span className="adr-tier" data-tier={tier.toLowerCase()}>
+    {tier}
+  </span>
 );
 
 export function Head({ title, note, children }: { title: string; note?: string; children?: ReactNode }) {

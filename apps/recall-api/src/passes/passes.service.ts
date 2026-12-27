@@ -11,10 +11,11 @@ import {
   type PlanNow,
   SettleInput,
   type SettleState,
+  passTier,
   type VideoAllowance,
   VIDEO_LONGEST_MINUTES,
 } from "@dosinex/recall";
-import { type PassSold, passesOnSale } from "@dosinex/recall/admin";
+import { type GivePassInput, type PassSold, passesOnSale } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { LettersService } from "../letters/letters.service.js";
@@ -42,6 +43,9 @@ type Active = {
   id: string;
   /** Hours someone else gave, which hold live time and no practices. */
   share: string | null;
+  /** Which pass it is a copy of. Null for shared hours. */
+  days: number | null;
+  given_by_admin: boolean;
   ends_at: unknown;
   practices: number;
   live: number;
@@ -55,7 +59,7 @@ type Active = {
  */
 async function active(q: Q, accountId: string, callId?: string): Promise<Active[]> {
   const rows = await q.query<Active & { given: number }>(
-    `select p.id, null as share, p.ends_at, p.practices, p.live_seconds as live, ${GIVEN},
+    `select p.id, null as share, p.days, p.given as given_by_admin, p.ends_at, p.practices, p.live_seconds as live, ${GIVEN},
             (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds), 0)::int as talked
        from passes p left join pass_uses u on u.pass_id = p.id and u.share_id is null
       where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now()
@@ -65,7 +69,7 @@ async function active(q: Q, accountId: string, callId?: string): Promise<Active[
     [accountId, callId ?? null],
   );
   const got = await q.query<Active>(
-    `select s.pass_id as id, s.id as share, s.ends_at, 0 as practices, s.seconds as live, 0 as did,
+    `select s.pass_id as id, s.id as share, null::int as days, false as given_by_admin, s.ends_at, 0 as practices, s.seconds as live, 0 as did,
             coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int as talked
        from shared_hours s
       where s.guest_id = $1 and s.stopped_at is null
@@ -83,7 +87,13 @@ function together(list: Active[]): PassNow | null {
   const sum = (f: (a: Active) => number) => list.reduce((n, a) => n + Number(f(a)), 0);
   const practices = sum((a) => a.practices);
   const live = sum((a) => a.live);
+  // Longest first; one that has a name wins over the old 90 days, which has none.
+  const best = list
+    .filter((a) => a.days !== null)
+    .sort((a, b) => Number(!!passTier(b.days!)) - Number(!!passTier(a.days!)) || b.days! - a.days!)[0];
   return {
+    tier: best ? passTier(best.days!) : null,
+    given: best?.given_by_admin ?? false,
     endsAt: iso(list.at(-1)!.ends_at),
     practices,
     practicesLeft: Math.max(0, practices - sum((a) => a.did)),
@@ -255,7 +265,7 @@ export class PassesService {
       const { settings } = await readSettings(q);
       const now = await planNow(q, me);
       const payments = await q.query(
-        "select * from passes where account_id = $1 order by created_at desc, id limit 10",
+        "select * from passes where account_id = $1 and not given order by created_at desc, id limit 10",
         [me.id],
       );
       return {
@@ -391,14 +401,17 @@ export class PassesService {
     return { state: (await find())!.status as PaymentStatus, days };
   }
 
-  /** The pass starts now. Time still left on another pass is added to its end, and both allowances can be used. */
+  /**
+   * The pass starts now. Time still left on another one they bought is added to its end, and both allowances can be used.
+   * A pass from an admin runs beside it: a long gift must not stretch a short pass.
+   */
   private async start(reference: string, accountId: string | null, days: number, providerId: string) {
     await this.db.system(async (q) => {
       if (accountId) await oneAtATime(q, accountId);
       const [paid] = await q.query(
         `update passes set status = 'paid', settled_at = now(), provider_id = $2, starts_at = now(),
                 ends_at = greatest(now(), coalesce((select max(x.ends_at) from passes x
-                  where x.account_id = $4 and x.status = 'paid'), now())) + make_interval(days => $3)
+                  where x.account_id = $4 and x.status = 'paid' and not x.given), now())) + make_interval(days => $3)
           where reference = $1 and status = 'pending' returning *`,
         [reference, providerId, days, accountId],
       );
@@ -446,6 +459,58 @@ export class PassesService {
          select $1, gen_random_uuid(), $2 from generate_series(1, 4)`,
         [me.id, made!.id],
       );
+    });
+  }
+
+  /**
+   * A pass from an admin. It starts now and runs beside any other. The hours and practices are the admin's choice; the
+   * video is what that pass gives today. The same key again changes nothing.
+   */
+  async give(accountId: string, input: GivePassInput): Promise<void> {
+    await this.db.system(async (q) => {
+      const like = (await readSettings(q)).settings.passes.find((p) => p.days === input.days)!;
+      await q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds,
+                             video_minutes, video_downloads, video_space_mb, status, starts_at, ends_at, settled_at,
+                             told_at, given, given_note)
+         values ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9, 'paid', now(), now() + make_interval(days => $10), now(),
+                 now(), true, $11)
+         on conflict (account_id, request_key) do nothing`,
+        [
+          accountId,
+          `given_${input.key}`,
+          `given_${randomUUID().replaceAll("-", "")}`,
+          input.days,
+          input.practices,
+          input.liveHours * 3600,
+          like.videoMinutes,
+          like.videoDownloads,
+          like.videoSpaceMb,
+          input.lasts,
+          input.note,
+        ],
+      );
+    });
+  }
+  /** Ends a given pass now, and what was shared from it. A call that is on already runs to its end. */
+  async endGiven(accountId: string, passId: string): Promise<boolean> {
+    return this.db.system(async (q) => {
+      await oneAtATime(q, accountId);
+      const [ended] = await q.query(
+        `update passes set stopped_at = now(), ends_at = greatest(now(), starts_at + interval '1 millisecond')
+          where id = $1 and account_id = $2 and given and ends_at > now() returning id`,
+        [passId, accountId],
+      );
+      if (!ended) return false;
+      const shares = await q.query<{ id: string }>(
+        `update shared_hours s set stopped_at = now(), stopped_by = 'admin',
+                seconds = coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)
+          where s.pass_id = $1 and s.stopped_at is null returning s.id`,
+        [passId],
+      );
+      for (const s of shares)
+        await q.query("delete from letters where kind = 'shared' and state = 'waiting' and ref like $1", [`${s.id}:%`]);
+      return true;
     });
   }
 

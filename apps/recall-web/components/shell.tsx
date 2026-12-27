@@ -21,6 +21,7 @@ import {
   Video,
 } from "lucide-react";
 import type { PlanNow } from "@dosinex/recall";
+import { metal, TierTag } from "./tier-tag";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -237,12 +238,12 @@ export function Shell({
               </button>
             </form>
             <div className="who">
-              <span className="avatar" aria-hidden>
+              <span className="avatar" data-tier={metal(plan.pass?.tier)} aria-hidden>
                 {name.trim().charAt(0).toUpperCase() || "R"}
               </span>
               <span className="words">
                 <b>{name.split(" ")[0]}</b>
-                <span className="mut">Private to you</span>
+                {plan.pass?.tier ? <TierTag plan={plan} /> : <span className="mut">Private to you</span>}
               </span>
               <ThemeButton />
             </div>
@@ -256,7 +257,12 @@ export function Shell({
               <Download size={17} aria-hidden /> Get app
             </GetApp>
             <ThemeButton />
-            <Link href="/account" className="btn icon" aria-label="Account">
+            <Link
+              href="/account"
+              className="btn icon"
+              aria-label={plan.pass?.tier ? `Account, ${plan.pass.tier} pass` : "Account"}
+              data-tier={metal(plan.pass?.tier)}
+            >
               <UserRound size={19} aria-hidden />
             </Link>
           </span>

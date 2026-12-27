@@ -1,4 +1,6 @@
+import { signToken } from "@dosinex/recall/tokens";
 import { expect, type Page } from "@playwright/test";
+import { enter } from "./door";
 import { test } from "./quiet";
 
 /* Signing up and in on Recall's own pages, with a stand-in for Dosinex, which keeps the passwords. */
@@ -142,4 +144,41 @@ test("the desktop app opens on signing in, never on the website's front page", a
     await expect(page.getByText("You are signed out")).toBeHidden();
   }
   await app.close();
+});
+
+test("a pass from an admin puts its colour on the account, and it goes when the pass ends", async ({ page }, info) => {
+  // Each screen size and each try has a person of its own.
+  const email = `gift-${info.project.name}-${info.repeatEachIndex}-${info.retry}@example.com`;
+  const admin = async (method: string, path: string, body?: object) => {
+    const token = signToken({ aud: "dosinex-admin", sub: "owner@example.com", secret: "x".repeat(40) });
+    const r = await fetch(`http://localhost:3117/v1/admin/people${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: body && JSON.stringify(body),
+    });
+    expect(r.ok).toBe(true);
+    return r.json();
+  };
+  const phone = info.project.name === "phone";
+  const corner = page.getByRole("banner").getByRole("link", { name: "Account" });
+  await enter(page, email);
+  await expect(page.locator(".tag")).toHaveCount(0);
+
+  const { id } = (await admin("GET", `?search=${encodeURIComponent(email)}`)).items[0];
+  const gift = { key: `gift-${email}`, days: 30, lasts: 45, liveHours: 12, practices: 6 };
+  const { passes } = await admin("POST", `/${id}/passes`, gift);
+  await page.goto("/plan");
+  await expect(page.getByText("This Gold pass was given to you. There is nothing to pay.")).toBeVisible();
+  await expect(page.locator("main .tag")).toHaveText("Gold pass");
+  if (phone) await expect(corner).toHaveAccessibleName("Account, Gold pass");
+  else await expect(page.locator(".who .tag")).toBeVisible();
+  expect(await fits(page)).toBeLessThanOrEqual(0);
+  await page.goto("/account");
+  await expect(page.locator("main .tag")).toHaveText("Gold pass");
+  expect(await fits(page)).toBeLessThanOrEqual(0);
+
+  await admin("POST", `/${id}/passes/${passes[0].id}/end`, {});
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+  await expect(page.locator(".tag")).toHaveCount(0);
 });

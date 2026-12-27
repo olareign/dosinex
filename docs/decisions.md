@@ -579,3 +579,9 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | While passes are not on sale, and for testers | Nothing is counted, and what was taken then uses up nothing later | Same as practices |
 | Names and colours of the passes | 1 day Bronze, 7 days Silver, 30 days Gold. One list in `packages/recall/src/pass.ts`, one set of colours in `recall-web/components/tiers.css` | Owner |
 | Dollar prices | $4, $10 and $35 on the public pages only. My pass shows naira, which is what people pay | Owner |
+| The tag on the account | Bronze, Silver or Gold beside the name in the menu, on the account button on a phone, on My pass and on Account. The best running pass of one's own names it. Shared hours give none | Owner |
+| A pass from an admin | Owner and Manager give one to anyone who has opened Recall, themselves included: a colour, then any length up to a year, live hours and practices. The video limits are that colour's | Owner |
+| Where it is kept | A row in `passes` with `given`, nothing paid and its own reference | Every limit works the same, and it is in no income, buyer or payment figure |
+| Beside a pass they buy | Both run. A given pass does not push back the end of a bought one | A year as a gift would stretch a one-day pass to a year |
+| Ending it early | Only a given pass, by the same two roles. What was shared from it ends too, and a call that is on runs to its end | A paid pass is theirs |
+| Telling them | No email. They see the tag and a line on My pass | The admin tells them |

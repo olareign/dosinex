@@ -295,7 +295,7 @@ export function ShareOwner({ view, practices }: { view: Owner; practices: { left
     <section className="card stack" aria-label="Your pass">
       <div className="row sharehead">
         <div>
-          <h2>30 days, {sayTime(view.seconds)} live</h2>
+          <h2>Gold, {sayTime(view.seconds)} live</h2>
           <p className="mut">
             Ends <Day at={view.endsAt} />. {practices.left} of {practices.of} practices left.
           </p>

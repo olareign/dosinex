@@ -736,3 +736,74 @@ label.adr-line {
     grid-area: 2 / 1;
   }
 }
+
+/* The colour of a pass: the same metals as in Recall, in light and dark. */
+.adr-tier,
+.adr-tiers label {
+  color: var(--on-metal);
+  background: var(--metal);
+}
+.ad [data-tier="bronze"] {
+  --metal: linear-gradient(150deg, #f3c29a, #c9824a);
+  --on-metal: #3b1b05;
+}
+.ad [data-tier="silver"] {
+  --metal: linear-gradient(150deg, #f1f4f9, #aeb8c9);
+  --on-metal: #1f2738;
+}
+.ad [data-tier="gold"] {
+  --metal: linear-gradient(150deg, #ffe493, #e2a51c);
+  --on-metal: #3f2a00;
+}
+.adr-tier {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 99px;
+  font: 600 12.5px/1.2 var(--font-sans);
+}
+.adr-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.adr-tiers legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font: 600 14px/1.3 var(--font-sans);
+}
+.adr-tiers label {
+  display: grid;
+  gap: 2px;
+  min-height: 60px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font: 400 13px/1.35 var(--font-sans);
+  cursor: pointer;
+}
+.adr-tiers b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.adr-tiers label:not(:has(:checked)) svg {
+  visibility: hidden;
+}
+.adr-tiers label:has(:checked) {
+  box-shadow:
+    0 0 0 2px var(--paper-raised),
+    0 0 0 4px var(--focus-ring);
+}
+.adr-tiers label:has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 5px;
+}
+.adr-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}

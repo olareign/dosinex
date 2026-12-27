@@ -9,13 +9,14 @@ import {
   sayTime,
   type SharedHours,
 } from "@dosinex/recall";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Gift } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GetHistory } from "@/components/ai-apps";
 import { BuyPass, Settle } from "@/components/pass";
 import { SharedPass, ShareOwner } from "@/components/share-hours";
+import { TierTag } from "@/components/tier-tag";
 import { Day } from "@/components/ui";
 import { VideoUse } from "@/components/video-plan";
 import { say } from "@/lib/money";
@@ -61,8 +62,13 @@ export default async function PlanPage({
   return (
     <>
       <div className="head">
-        <h1>My pass</h1>
-        <p className="mut">A pass gives you live help on your calls, more practice and longer videos. It ends by itself.</p>
+        <div className="titled">
+          <h1>My pass</h1>
+          <TierTag plan={plan} />
+        </div>
+        <p className="mut">
+          A pass gives you live help on your calls, more practice and longer videos. It ends by itself.
+        </p>
       </div>
       <div className="stack wide">
         {back && <Settle key={back} reference={back} payment={plan.payments.find((p) => p.reference === back)} />}
@@ -77,6 +83,12 @@ export default async function PlanPage({
           <p className="note okn" role="status">
             <CircleCheck size={18} aria-hidden />
             <span>The hours {newest.by} shared are yours now.</span>
+          </p>
+        )}
+        {own?.given && (
+          <p className="note" role="note">
+            <Gift size={18} aria-hidden />
+            <span>This {own.tier} pass was given to you. There is nothing to pay.</span>
           </p>
         )}
         {shared.owner && own ? (

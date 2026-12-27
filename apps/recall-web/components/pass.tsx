@@ -89,7 +89,7 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
       </button>
       <p className="mut small">
         You pay in naira on Paystack’s page. Nothing renews by itself. Hours you have not used are gone when the pass
-        ends.{has && " This pass is added to the one you have."}
+        ends.{has && " Time left on a pass you bought is added to this one."}
       </p>
     </form>
   );

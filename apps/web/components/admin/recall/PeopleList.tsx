@@ -1,14 +1,20 @@
-import { PERSON_STATUS } from "@dosinex/recall/admin";
+import { PASS_FILTER, PERSON_STATUS } from "@dosinex/recall/admin";
 import { type AdminRole, can } from "@dosinex/shared";
 import Link from "next/link";
 import { Pager } from "@/components/admin/Pager";
 import { PERSON_LABEL } from "@/components/admin/recall/figures";
 import { GiveAccess } from "@/components/admin/recall/GiveAccess";
-import { Head, PersonTag, RecallAway } from "@/components/admin/recall/parts";
+import { Head, PersonTag, RecallAway, TierTag } from "@/components/admin/recall/parts";
 import { LocalTime } from "@/components/cms/LocalTime";
 import { PAGE_SIZE, pageHref, recallPeopleQuery, type SearchParams } from "@/lib/admin-query";
 import { fromRecall, recallAdmin } from "@/lib/recall-admin";
 
+const PASS_LABEL: Record<(typeof PASS_FILTER)[number], string> = {
+  bronze: "Bronze",
+  silver: "Silver",
+  gold: "Gold",
+  given: "Given by an admin",
+};
 const PEOPLE = "/admin/recall/people";
 
 /** Everyone in Recall. The page has already checked that this admin may look. */
@@ -20,10 +26,16 @@ export async function PeopleList({
   search: Promise<SearchParams>;
 }) {
   const q = recallPeopleQuery(await search);
-  const params = { q: q.q, status: q.status };
-  const filtered = !!q.q || !!q.status;
+  const params = { q: q.q, status: q.status, pass: q.pass };
+  const filtered = !!q.q || !!q.status || !!q.pass;
   const answer = await fromRecall(
-    recallAdmin({ email }).people({ search: q.q, status: q.status, page: q.page + 1, pageSize: PAGE_SIZE }),
+    recallAdmin({ email }).people({
+      search: q.q,
+      status: q.status,
+      pass: q.pass,
+      page: q.page + 1,
+      pageSize: PAGE_SIZE,
+    }),
   );
   const opens = can(role, "recall.open");
   const decides = can(role, "recall.access");
@@ -65,6 +77,17 @@ export async function PeopleList({
             ))}
           </select>
         </label>
+        <label className="ad-field">
+          <span className="sp-visually-hidden">Pass</span>
+          <select className="ad-select" name="pass" defaultValue={q.pass ?? ""}>
+            <option value="">Any pass</option>
+            {PASS_FILTER.map((p) => (
+              <option key={p} value={p}>
+                {PASS_LABEL[p]}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="submit" className="sp-btn">
           Apply
         </button>
@@ -80,6 +103,7 @@ export async function PeopleList({
             <tr>
               <th scope="col">Person</th>
               <th scope="col">Status</th>
+              <th scope="col">Pass</th>
               <th scope="col">Practices this week</th>
               <th scope="col">Last used</th>
             </tr>
@@ -102,6 +126,7 @@ export async function PeopleList({
                   <td data-label="Status">
                     <PersonTag status={p.status} />
                   </td>
+                  <td data-label="Pass">{p.tier ? <TierTag tier={p.tier} /> : "None"}</td>
                   <td data-label="Practices this week">{p.practicesThisWeek}</td>
                   <td data-label="Last used">
                     {p.lastSeenAt ? <LocalTime iso={p.lastSeenAt} format="date" /> : "Not yet"}
@@ -111,7 +136,7 @@ export async function PeopleList({
             })}
             {list.items.length === 0 && (
               <tr>
-                <td colSpan={4} className="ad-empty-cell">
+                <td colSpan={5} className="ad-empty-cell">
                   {filtered ? "Nobody matches. Try another name." : "Nobody is in Recall yet."}
                 </td>
               </tr>

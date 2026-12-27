@@ -57,6 +57,7 @@ beforeEach(() => {
 });
 const written = () => asked.filter((a) => a.method !== "GET");
 const newest = async () => (await adminAccounts().history({ page: 0, pageSize: 1 })).rows[0];
+const GIFT = { key: "one-press-1", days: 30, lasts: 90, liveHours: 12, practices: 6, note: "Early tester" };
 const cheaper = { ...SHIPPED, monthlyCapCents: 5000 };
 
 describe("who may change Recall", () => {
@@ -64,6 +65,8 @@ describe("who may change Recall", () => {
     ["give access", () => actions.inviteToRecallAction("new@example.test"), ["owner", "manager"]],
     ["remove access", () => actions.recallAccessAction(ID, "removed"), ["owner", "manager"]],
     ["delete online videos", () => actions.recallClearVideosAction(ID), ["owner", "manager"]],
+    ["give a pass", () => actions.giveRecallPassAction(ID, GIFT), ["owner", "manager"]],
+    ["end a pass", () => actions.endRecallPassAction(ID, ID), ["owner", "manager"]],
     ["sign out", () => actions.recallSignOutAction(ID), ["owner", "manager", "support"]],
     ["give back today's amount", () => actions.recallRefillAction(ID), ["owner", "manager", "support"]],
     ["send an email again", () => actions.sendRecallEmailAction(ID), ["owner", "manager", "support"]],
@@ -100,6 +103,22 @@ describe("asking Recall", () => {
     answer = () => ({ status: 503, body: {} });
     expect(await actions.recallAccessAction(ID, "free")).toMatchObject({ ok: false });
     expect(await newest()).toMatchObject({ detail: "Removed access to Recall" });
+  });
+
+  it("says in the history which pass was given and why, and refuses numbers that make no sense", async () => {
+    expect(await actions.giveRecallPassAction(ID, GIFT)).toMatchObject({ ok: true, message: "Gold pass given." });
+    expect(written().at(-1)).toMatchObject({ path: `/v1/admin/people/${ID}/passes`, body: GIFT });
+    expect(await newest()).toMatchObject({
+      detail: "Gave a Gold Recall pass (90 days, 12 live hours, 6 practices): Early tester",
+      target: "ruth@example.test",
+    });
+    await actions.endRecallPassAction(ID, ID);
+    expect(await newest()).toMatchObject({ detail: "Ended a Recall pass an admin gave" });
+    asked.length = 0;
+    for (const bad of [{ days: 90 }, { lasts: 0 }, { liveHours: 0 }, { practices: 501 }, { key: "" }])
+      expect(await actions.giveRecallPassAction(ID, { ...GIFT, ...bad })).toMatchObject({ ok: false });
+    expect(await actions.endRecallPassAction(ID, "../x")).toMatchObject({ ok: false });
+    expect(asked).toEqual([]);
   });
 
   it("passes on Recall's own words, and says plainly when it is away or not connected", async () => {

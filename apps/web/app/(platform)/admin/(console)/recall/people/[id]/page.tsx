@@ -1,3 +1,4 @@
+import { passName, passTier, sayTime } from "@dosinex/recall";
 import { LIMIT_KEYS, LIMIT_LABEL, PersonId } from "@dosinex/recall/admin";
 import { can } from "@dosinex/shared";
 import { ArrowLeft } from "lucide-react";
@@ -5,9 +6,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { count, dollars, storage } from "@/components/admin/recall/figures";
-import { PersonTag, RecallAway } from "@/components/admin/recall/parts";
+import { GivePass } from "@/components/admin/recall/GivePass";
+import { PersonTag, RecallAway, TierTag } from "@/components/admin/recall/parts";
 import { LocalTime } from "@/components/cms/LocalTime";
 import {
+  endRecallPassAction,
   recallAccessAction,
   recallClearVideosAction,
   recallRefillAction,
@@ -20,7 +23,11 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
   const admin = await requireAdmin("recall.open");
   const id = PersonId.safeParse((await params).id);
   if (!id.success) notFound();
-  const answer = await fromRecall(recallAdmin(admin).person(id.data));
+  const gives = can(admin.role, "recall.access");
+  const [answer, plans] = await Promise.all([
+    fromRecall(recallAdmin(admin).person(id.data)),
+    gives ? fromRecall(recallAdmin(admin).settings()) : null,
+  ]);
   const back = (
     <Link href="/admin/recall/people" className="ad-back">
       <ArrowLeft size={15} aria-hidden="true" /> People
@@ -47,6 +54,7 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
           {p.name && <p>{p.email}</p>}
         </div>
         <div className="ad-badges">
+          {p.tier && <TierTag tier={p.tier} />}
           <PersonTag status={p.status} />
         </div>
       </header>
@@ -69,18 +77,6 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               <dt>Last used</dt>
               <dd>{p.lastSeenAt ? <LocalTime iso={p.lastSeenAt} format="datetime" /> : "Not yet"}</dd>
             </div>
-            <div>
-              <dt>Pass</dt>
-              <dd>
-                {p.passEndsAt ? (
-                  <>
-                    Ends <LocalTime iso={p.passEndsAt} format="date" />
-                  </>
-                ) : (
-                  "None now"
-                )}
-              </dd>
-            </div>
             {can(admin.role, "recall.usage") && (
               <div>
                 <dt>Claude cost this month</dt>
@@ -88,6 +84,55 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               </div>
             )}
           </dl>
+        </section>
+        <section className="ad-card" aria-labelledby="r-pass">
+          <h2 id="r-pass">Pass</h2>
+          {p.passes?.map((x, i) => (
+            <div className={i ? "ad-block" : "ad-block adr-first"} key={x.id}>
+              <h3>{x.given ? `${passTier(x.days) ?? "Old"} pass, given by an admin` : passName(x.days)}</h3>
+              <p className="ad-hint">
+                Ends <LocalTime iso={x.endsAt} format="datetime" />. {sayTime(x.usedSeconds)} of{" "}
+                {sayTime(x.liveSeconds)} live time and {x.practicesUsed} of {x.practices} practices used.
+              </p>
+              {x.note && <p className="ad-hint">Why: {x.note}</p>}
+              {x.given && gives && (
+                <div className="ad-inline">
+                  <ActionButton
+                    label="End this pass"
+                    pendingLabel="Ending…"
+                    danger
+                    action={endRecallPassAction}
+                    args={[p.id, x.id]}
+                    confirm={{
+                      title: `End ${name}’s pass now?`,
+                      body: "The hours and practices left on it are gone, and anyone they share it with loses it too. A call that is on now runs to its end.",
+                      confirmLabel: "End the pass",
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+          {!p.passes?.length && <p className="ad-hint">No pass now.</p>}
+          {gives && p.passes && inside && (
+            <div className={p.passes.length ? "ad-block" : undefined}>
+              {p.joined ? (
+                <div className="ad-inline">
+                  <GivePass
+                    id={p.id}
+                    name={name}
+                    has={p.passes.length > 0}
+                    like={plans && "data" in plans ? plans.data.settings.passes : []}
+                  />
+                </div>
+              ) : (
+                <p className="ad-hint">They have to open Recall once before you can give them a pass.</p>
+              )}
+              {plans && "data" in plans && !plans.data.settings.features.passes && (
+                <p className="ad-hint">Passes are not on sale now, so hours are not counted for anyone.</p>
+              )}
+            </div>
+          )}
         </section>
         <section className="ad-card" aria-labelledby="r-act">
           <h2 id="r-act">Activity</h2>

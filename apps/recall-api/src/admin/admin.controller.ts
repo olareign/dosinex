@@ -56,6 +56,12 @@ export class AdminController {
   @Post("people/:id/videos/clear") @HttpCode(200) clearVideos(@Param("id") id: string) {
     return this.admin.clearVideos(readId(id));
   }
+  @Post("people/:id/passes") givePass(@Param("id") id: string, @Body() body: unknown) {
+    return this.admin.givePass(readId(id), body);
+  }
+  @Post("people/:id/passes/:pass/end") @HttpCode(200) endPass(@Param("id") id: string, @Param("pass") pass: string) {
+    return this.admin.endPass(readId(id), readId(pass));
+  }
   @Get("income") income(@Query() query: unknown) {
     return this.admin.income(query);
   }

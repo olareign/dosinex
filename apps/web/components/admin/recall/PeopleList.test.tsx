@@ -48,6 +48,20 @@ describe("the list of people", () => {
     for (const words of ["Zainab Bello", "zainab@example.com", "Give free access"]) expect(html).toContain(words);
     expect(html).not.toMatch(/waiting/i);
   });
+  it("shows the colour of a pass, and finds people by it", async () => {
+    people.mockResolvedValue(
+      page([
+        { ...person, tier: "Gold", given: true },
+        { ...person, id: "2", tier: null },
+      ]),
+    );
+    const html = await show({ pass: "gold" });
+    expect(people).toHaveBeenCalledWith(expect.objectContaining({ pass: "gold" }));
+    expect(html).toContain('data-tier="gold">Gold<');
+    expect(html).toContain('data-label="Pass">None<');
+    await show({ pass: "platinum" });
+    expect(people).toHaveBeenLastCalledWith(expect.objectContaining({ pass: undefined }));
+  });
   it("says so when nobody is there yet", async () => {
     people.mockResolvedValue(page([]));
     expect(await show()).toContain("Nobody is in Recall yet");

@@ -63,10 +63,11 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
       `insert into letters (account_id, kind, ref, facts)
          select e.account_id, 'ending', extract(epoch from e.ends_at)::bigint::text,
                 jsonb_build_object('endsAt', to_char(e.ends_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
-           from (select distinct on (account_id) account_id, ends_at, days from passes
+           from (select distinct on (account_id) account_id, starts_at, ends_at, days, given from passes
                   where status = 'paid' and account_id is not null order by account_id, ends_at desc) e
            join accounts a on a.id = e.account_id left join people p on p.email = a.email
           where not a.is_demo and coalesce(p.status, 'member') = 'member' and e.days > 1 and e.ends_at > now()
+            and (not e.given or e.ends_at - e.starts_at > interval '4 days')
             and e.ends_at <= now() + make_interval(days => case when e.days >= 30 then 3 else 1 end)
        on conflict (account_id, kind, ref) do nothing`,
     );

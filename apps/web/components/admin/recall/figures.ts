@@ -5,7 +5,7 @@ import type { Tone } from "@/lib/admin-dashboard";
 
 export const PERSON_LABEL: Record<PersonStatus, { label: string; tone: Tone }> = {
   free: { label: "Free access", tone: "blue" },
-  member: { label: "No pass yet", tone: "grey" },
+  member: { label: "Joined", tone: "grey" },
   removed: { label: "Access removed", tone: "grey" },
 };
 export const EMAIL_LABEL: Record<EmailState, { label: string; tone: Tone }> = {

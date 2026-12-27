@@ -3,6 +3,7 @@ import {
   type Page,
   PASS_DAYS,
   type PassDays,
+  passTier,
   type PaymentStatus,
   SettleInput,
   type SettleState,
@@ -10,6 +11,7 @@ import {
 import {
   AccessInput,
   AI_TASKS,
+  GivePassInput,
   type AiTask,
   InviteInput,
   LIMIT_KEYS,
@@ -31,7 +33,7 @@ import {
 import { countInstalls, type Device } from "@dosinex/recall/install";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { PassesService } from "../passes/passes.service.js";
-import { notFound, read } from "../problem.js";
+import { ApiProblem, notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
 import { readSettings, SettingsService } from "../settings.js";
 import { VideosService } from "../videos/videos.service.js";
@@ -40,9 +42,12 @@ const TODAY = "(now() at time zone 'utc')::date";
 const when = (v: unknown) => (v ? iso(v) : null);
 const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 
-const PERSON = `p.id, p.email, p.name, p.status, p.created_at, a.id as account_id, a.last_seen_at,
+const PERSON = `r.best, r.given, p.id, p.email, p.name, p.status, p.created_at, a.id as account_id, a.last_seen_at,
   (select count(*)::int from practices x where x.account_id = a.id and x.created_at >= now() - interval '7 days') as week`;
-const FROM = "people p left join accounts a on a.email = p.email and not a.is_demo";
+/** The best pass that runs now, for everyone who has one. PERSON reads it, so every list of people joins it. */
+const PASS_NOW = `left join lateral (select max(x.days) filter (where x.days <= 30) as best, bool_or(x.given) as given from passes x
+    where x.account_id = a.id and x.status = 'paid' and x.starts_at <= now() and x.ends_at > now()) r on true`;
+const FROM = `people p left join accounts a on a.email = p.email and not a.is_demo ${PASS_NOW}`;
 const toPerson = (r: Row): RecallPerson => ({
   id: r.id as string,
   email: r.email as string,
@@ -50,6 +55,8 @@ const toPerson = (r: Row): RecallPerson => ({
   status: r.status as PersonStatus,
   lastSeenAt: when(r.last_seen_at),
   practicesThisWeek: Number(r.week),
+  tier: r.best ? passTier(Number(r.best)) : null,
+  given: r.given === true,
 });
 
 /**
@@ -67,15 +74,17 @@ export class AdminService {
   ) {}
 
   async people(query: unknown): Promise<Page<RecallPerson>> {
-    const { search, status, page, pageSize } = read(PeopleQuery, query);
-    const where = "($1 = '' or p.name ilike $2 or p.email ilike $2) and ($3::text is null or p.status = $3)";
-    const params = [search, like(search), status ?? null];
+    const { search, status, pass, page, pageSize } = read(PeopleQuery, query);
+    const where = `($1 = '' or p.name ilike $2 or p.email ilike $2) and ($3::text is null or p.status = $3)
+      and ($4::text is null or ($4 = 'given' and r.given) or r.best = $5::int)`;
+    const days = pass && pass !== "given" ? { bronze: 1, silver: 7, gold: 30 }[pass] : null;
+    const params = [search, like(search), status ?? null, pass ?? null, days];
     return this.db.system(async (q) => {
-      const [c] = await q.query<{ n: number }>(`select count(*)::int as n from people p where ${where}`, params);
+      const [c] = await q.query<{ n: number }>(`select count(*)::int as n from ${FROM} where ${where}`, params);
       const rows = await q.query(
         `select ${PERSON} from ${FROM} where ${where}
          order by (p.status = 'removed'), a.last_seen_at desc nulls last, p.created_at desc, p.id
-         limit $4 offset $5`,
+         limit $6 offset $7`,
         [...params, pageSize, (page - 1) * pageSize],
       );
       return {
@@ -132,8 +141,28 @@ export class AdminService {
       `select what, used from usage_days where account_id = $1 and day = ${TODAY}`,
       [r.account_id ?? null],
     );
+    const passes = await q.query(
+      `select x.*, coalesce(sum(u.seconds), 0)::int as used,
+              (count(u.id) filter (where u.what = 'practice'))::int as did
+         from passes x left join pass_uses u on u.pass_id = x.id
+        where x.account_id = $1 and x.status = 'paid' and x.starts_at <= now() and x.ends_at > now()
+        group by x.id order by x.ends_at, x.id`,
+      [r.account_id ?? null],
+    );
     return {
       ...toPerson(r),
+      passes: passes.map((x) => ({
+        id: x.id as string,
+        days: x.days as PassDays,
+        given: x.given as boolean,
+        note: x.given_note as string,
+        startedAt: iso(x.starts_at),
+        endsAt: iso(x.ends_at),
+        liveSeconds: Number(x.live_seconds),
+        usedSeconds: Number(x.used),
+        practices: Number(x.practices),
+        practicesUsed: Number(x.did),
+      })),
       addedAt: iso(r.created_at),
       joined: r.account_id !== null,
       memoryItems: n!.items,
@@ -174,6 +203,27 @@ export class AdminService {
       if (to === "removed") await this.endSessions(q, row.email);
       return this.detail(q, id);
     });
+  }
+  /** Gives someone a pass of their own, whether passes are on sale or not. */
+  async givePass(id: string, body: unknown): Promise<RecallPersonDetail> {
+    const input = read(GivePassInput, body);
+    const who = await this.db.system((q) => this.find(q, id));
+    if (who.status === "removed")
+      throw new ApiProblem(409, "REMOVED", "They cannot open Recall now. Give their access back first.");
+    if (!who.account_id)
+      throw new ApiProblem(
+        409,
+        "NOT_JOINED",
+        "They have not opened Recall yet. Ask them to sign in once, then try again.",
+      );
+    await this.passes.give(who.account_id as string, input);
+    return this.person(id);
+  }
+  /** Ends a given pass early. One that was paid for cannot be ended here. */
+  async endPass(id: string, passId: string): Promise<RecallPersonDetail> {
+    const who = await this.db.system((q) => this.find(q, id));
+    if (!who.account_id || !(await this.passes.endGiven(who.account_id as string, passId))) throw notFound("That pass");
+    return this.person(id);
   }
   private async endSessions(q: Q, email: unknown) {
     return q.query(
@@ -272,7 +322,7 @@ export class AdminService {
         `select ${PERSON}, t.cost from (
            select account_id, sum(cost_micros)::float8 as cost from ai_days
            where account_id is not null and day >= date_trunc('month', now() at time zone 'utc')::date group by account_id) t
-         join accounts a on a.id = t.account_id join people p on p.email = a.email order by t.cost desc, p.id limit 5`,
+         join accounts a on a.id = t.account_id join people p on p.email = a.email ${PASS_NOW} order by t.cost desc, p.id limit 5`,
       );
       const failed = await q.query(
         `select p.id, p.name, p.email from ${FROM} where exists (select 1 from imports i where i.account_id = a.id and i.status = 'failed')

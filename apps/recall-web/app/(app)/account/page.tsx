@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AiApps } from "@/components/ai-apps";
 import { CloseAccount, SharedCv } from "@/components/account";
 import { InstallCard } from "@/components/install";
+import { TierTag } from "@/components/tier-tag";
 import { signOut } from "@/lib/actions";
 import { load, requirePerson } from "@/lib/session";
 
@@ -40,7 +41,10 @@ export default async function AccountPage() {
         <section className="card stack" aria-labelledby="you">
           <h2 id="you">You</h2>
           <div>
-            <h3>{me.name}</h3>
+            <div className="titled">
+              <h3>{me.name}</h3>
+              <TierTag plan={me.plan} />
+            </div>
             <p className="mut wrap">{me.isDemo ? "A made-up person, for the demo" : me.email}</p>
           </div>
           <p className="mut">

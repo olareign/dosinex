@@ -1,6 +1,7 @@
 import "server-only";
 import type { Page, Problem, RecallShare, SettleState } from "@dosinex/recall";
 import type {
+  GivePassInput,
   AccessTo,
   EmailState,
   PassSold,
@@ -71,7 +72,7 @@ const query = (q: Record<string, string | number | undefined>) =>
 
 export const recallAdmin = (admin: { email: string }) => ({
   summary: (days: Range) => ask<RecallSummary>(admin, "GET", `summary?${query({ days })}`),
-  people: (q: { search?: string; status?: string; page: number; pageSize: number }) =>
+  people: (q: { search?: string; status?: string; pass?: string; page: number; pageSize: number }) =>
     ask<Page<RecallPerson>>(admin, "GET", `people?${query(q)}`),
   person: (id: string) => ask<RecallPersonDetail>(admin, "GET", `people/${encodeURIComponent(id)}`),
   invite: (email: string) => ask<RecallPersonDetail>(admin, "POST", "people", { email }),
@@ -81,6 +82,15 @@ export const recallAdmin = (admin: { email: string }) => ({
   refill: (id: string) => ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/refill`, {}),
   clearVideos: (id: string) =>
     ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/videos/clear`, {}),
+  givePass: (id: string, input: GivePassInput) =>
+    ask<RecallPersonDetail>(admin, "POST", `people/${encodeURIComponent(id)}/passes`, input),
+  endPass: (id: string, pass: string) =>
+    ask<RecallPersonDetail>(
+      admin,
+      "POST",
+      `people/${encodeURIComponent(id)}/passes/${encodeURIComponent(pass)}/end`,
+      {},
+    ),
   income: (days: Range) => ask<RecallIncome>(admin, "GET", `income?${query({ days })}`),
   payments: (q: { search?: string; status?: string; days?: number; page: number; pageSize: number }) =>
     ask<Page<RecallPayment>>(admin, "GET", `payments?${query(q)}`),

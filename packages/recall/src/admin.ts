@@ -5,6 +5,7 @@ import {
   FREE_PRACTICES,
   FREE_VIDEO,
   type PassDays,
+  type PassTier,
   PASS_DAYS,
   PASS_SHIPPED,
   PAYMENT_STATUS,
@@ -346,9 +347,12 @@ export type SavedSettings = { settings: RecallSettings; version: number };
 
 export const PERSON_STATUS = ["free", "member", "removed"] as const;
 export type PersonStatus = (typeof PERSON_STATUS)[number];
+/** People by the pass they have now. */
+export const PASS_FILTER = ["bronze", "silver", "gold", "given"] as const;
 export const PeopleQuery = z.object({
   search: z.string().trim().max(100).default("").catch(""),
   status: z.enum(PERSON_STATUS).optional().catch(undefined),
+  pass: z.enum(PASS_FILTER).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10).catch(10),
 });
@@ -372,7 +376,35 @@ export type RecallPerson = {
   status: PersonStatus;
   lastSeenAt: string | null;
   practicesThisWeek: number;
+  /** The pass they have now. Both are missing from an older API. */
+  tier?: PassTier | null;
+  given?: boolean;
 };
+/** A pass that runs now, bought or given. */
+export type RunningPass = {
+  id: string;
+  days: PassDays;
+  given: boolean;
+  note: string;
+  startedAt: string;
+  endsAt: string;
+  liveSeconds: number;
+  /** By them and by the people they share with. */
+  usedSeconds: number;
+  practices: number;
+  practicesUsed: number;
+};
+/** A pass from an admin: the colour and video of a real one, with its own length, hours and practices. */
+export const GivePassInput = z.object({
+  /** One for each time the box is opened, so pressing twice gives one pass. */
+  key: z.string().min(8).max(80),
+  days: z.union([z.literal(1), z.literal(7), z.literal(30)], "Choose Bronze, Silver or Gold"),
+  lasts: whole(1, 365),
+  liveHours: whole(1, 500),
+  practices: whole(0, 500),
+  note: z.string().trim().max(200, "Use 200 characters or fewer").default(""),
+});
+export type GivePassInput = z.infer<typeof GivePassInput>;
 export type RecallPersonDetail = RecallPerson & {
   addedAt: string;
   /** False until they first open Recall. */
@@ -389,6 +421,8 @@ export type RecallPersonDetail = RecallPerson & {
   costThisMonth: number;
   /** When their pass ends, if they have one now. */
   passEndsAt: string | null;
+  /** The one that ends first at the front. Missing from an older API. */
+  passes?: RunningPass[];
   /** Something they pasted or uploaded could not be sorted. */
   sortingFailed: boolean;
 };
