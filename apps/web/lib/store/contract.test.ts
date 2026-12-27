@@ -438,7 +438,9 @@ describe("admin: accounts, enquiries across pages, and removing an account", () 
       savedVersions: 1,
     });
 
+    await db.query("insert into recall_passwords (email, password_hash) values ('ada@example.com', 'x')");
     await store.purgeAccount({ email: "ADA@example.com", slug: "ada" });
+    expect(await db.query("select 1 from recall_passwords")).toEqual([]);
 
     expect(await s.users.get("ada@example.com")).toBeNull();
     expect(await s.creds.get("ada@example.com")).toBeNull();

@@ -12,7 +12,7 @@ vi.mock("next/server", async (real) => ({
 }));
 vi.mock("@/lib/env", () => ({ env: () => state.env, publicSiteUrl: () => new URL("https://dosinex.example") }));
 vi.mock("@/lib/password-reset", () => ({ requestPasswordReset: ask, sendPasswordChangedNotice: notice }));
-vi.mock("@/lib/credentials", () => ({ resetPassword: reset, getCredentials: async () => null }));
+vi.mock("@/lib/credentials", () => ({ resetPasswordOnRecall: reset, getCredentials: async () => null }));
 vi.mock("@/lib/accounts", () => ({ getUserRecord: async () => null }));
 vi.mock("@/lib/store", () => ({ credentialKv: () => ({}), credentialStore: () => ({}) }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
@@ -68,7 +68,16 @@ describe("the new password", () => {
     expect((await chooses(good)).status).toBe(204);
     expect(reset).toHaveBeenCalledWith(good.token, good.password);
     await Promise.all(state.later.map((job) => job()));
-    expect(notice).toHaveBeenCalledWith("ada@example.com", expect.anything());
+    expect(notice).toHaveBeenCalledWith("ada@example.com", expect.not.objectContaining({ recall: expect.anything() }));
+  });
+  it("says it was the Recall password when only that one changed", async () => {
+    reset.mockResolvedValue({ ok: true, email: "ada@example.com", recallOnly: true });
+    await chooses(good);
+    await Promise.all(state.later.map((job) => job()));
+    expect(notice).toHaveBeenCalledWith(
+      "ada@example.com",
+      expect.objectContaining({ recall: "https://recall.example" }),
+    );
   });
   it("is refused with a used or old link, and tells nobody", async () => {
     reset.mockResolvedValue({ ok: false, reason: "INVALID_TOKEN" });

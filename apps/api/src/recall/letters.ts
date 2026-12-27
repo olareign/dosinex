@@ -24,6 +24,12 @@ export const Letter = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("ending"), endsAt: z.iso.datetime() }),
   z.object({
     ...base,
+    kind: z.literal("code"),
+    code: z.string().regex(/^\d{6}$/),
+    minutes: z.number().int().min(1).max(60),
+  }),
+  z.object({
+    ...base,
     kind: z.literal("shared"),
     // Names only: this goes to an address someone typed, so it must not be a way to send them anything else.
     by: z
@@ -59,7 +65,8 @@ type Parts = {
   /** Plain sentences, one for each paragraph. */
   say: string[];
   rows?: [string, string][];
-  action: { label: string; path: string };
+  /** Missing when the person carries on where they were. */
+  action?: { label: string; path: string };
   footer: string;
 };
 
@@ -109,6 +116,18 @@ function parts(l: Letter): Parts {
         action: { label: "See passes", path: "/plan" },
         footer: "The pass does not renew by itself, so nothing is charged unless you buy another one.",
       };
+    case "code":
+      return {
+        subject: `${l.code} is your Recall code`,
+        preheader: `Type it on Recall within ${l.minutes} minutes.`,
+        title: "Your Recall code",
+        say: [
+          "Someone is creating a Recall account with this email, which already has a Dosinex account.",
+          `If it is you, type this code on Recall within ${l.minutes} minutes. Both accounts are then linked, and your Dosinex password stays as it is.`,
+        ],
+        rows: [["Your code", l.code]],
+        footer: "Not you? Ignore this email, and nothing changes. Never give the code to anyone.",
+      };
     case "shared":
       return {
         subject: `${l.by} shared ${some(l.hours, "hour")} of Recall with you`,
@@ -134,7 +153,7 @@ const table = (rows: [string, string][]) =>
 
 export function recallEmail(letter: Letter, home: string): EmailContent {
   const { subject, preheader, title, say, rows, action, footer } = parts(letter);
-  const link = new URL(action.path, home).toString();
+  const link = action && new URL(action.path, home).toString();
   const hello = letter.name ? `Hello ${letter.name.split(/\s+/)[0]},` : "Hello,";
   return {
     subject,
@@ -147,7 +166,7 @@ export function recallEmail(letter: Letter, home: string): EmailContent {
         p(escapeHtml(hello)),
         ...say.map((s) => p(escapeHtml(s))),
         rows ? table(rows) : "",
-        `<div style="margin:24px 0 8px;">${button(link, action.label)}</div>`,
+        action && link ? `<div style="margin:24px 0 8px;">${button(link, action.label)}</div>` : "",
       ].join(""),
       footer: escapeHtml(footer),
     }),
@@ -156,8 +175,7 @@ export function recallEmail(letter: Letter, home: string): EmailContent {
       "",
       ...say.flatMap((s) => [s, ""]),
       ...(rows ? [...rows.map(([k, v]) => `${k}: ${v}`), ""] : []),
-      `${action.label}: ${link}`,
-      "",
+      ...(action ? [`${action.label}: ${link}`, ""] : []),
       footer,
     ].join("\n"),
   };

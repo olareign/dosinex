@@ -53,6 +53,8 @@ export function Field(p: {
   rows?: number;
   type?: "text" | "email" | "password" | "datetime-local";
   autoComplete?: string;
+  /** Numbers only, so a phone shows its number keys. */
+  digits?: boolean;
   onLeave?: () => void;
 }) {
   const id = useId();
@@ -80,6 +82,7 @@ export function Field(p: {
             {...common}
             type={secret && seen ? "text" : p.type}
             autoComplete={p.autoComplete}
+            inputMode={p.digits ? "numeric" : undefined}
             {...((secret || p.type === "email") && { autoCapitalize: "none", spellCheck: false })}
             onChange={(e) => p.onChange(e.target.value)}
           />

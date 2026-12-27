@@ -64,6 +64,13 @@ describe("what Recall's emails say", () => {
     expect(recallEmail({ ...welcome, name: "<img/src=x>" }, HOME).html).not.toContain("<img/src");
     for (const l of [welcome, receipt, ending]) expect(recallEmail(l, HOME).text).not.toMatch(/refund/i);
   });
+  it("gives a code with no button, and says the Dosinex password stays", () => {
+    const { subject, text, html } = recallEmail({ id, kind: "code", name: "", code: "042917", minutes: 30 }, HOME);
+    expect(subject).toBe("042917 is your Recall code");
+    for (const said of [text, html]) expect(said).toContain("042917");
+    expect(text).toContain("Dosinex password stays as it is");
+    expect(text).not.toContain("https://");
+  });
   it("writes midnight and noon the way people read them", () => {
     expect(utc("2026-09-01T00:00:00Z")).toBe("1 Sep 2026, 12:00 AM UTC");
   });

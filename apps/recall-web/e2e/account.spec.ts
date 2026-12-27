@@ -73,11 +73,50 @@ test("a wrong password and a taken email say what to do, and keep what was typed
   await box.getByLabel("Password", { exact: true }).fill("another password");
   await box.getByRole("checkbox").check();
   await box.getByRole("button", { name: "Create account" }).click();
-  await expect(box.getByText("already has a Dosinex account")).toBeVisible();
+  // She has no Recall account yet, so a code goes to her email. She remembers her Dosinex password instead.
+  await expect(box.getByRole("status")).toContainText("You already have a Dosinex account");
   await box.getByRole("button", { name: "Sign in with it" }).click();
   await expect(box).toBeHidden();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByLabel("Email")).toHaveValue("Gina@Example.com");
+});
+
+test("someone with a Dosinex account signs up on Recall with a password of its own", async ({
+  page,
+  request,
+}, info) => {
+  const email = `linked.${info.project.name}.${info.retry}.${info.repeatEachIndex}@example.com`;
+  const code = async () =>
+    (await (await request.get(`http://localhost:3118/inbox?email=${email}`)).json()).code as string;
+  // A network of its own, so the tests together stay under the limit on new accounts from one.
+  await page.setExtraHTTPHeaders({ "x-vercel-forwarded-for": `linked-${info.project.name}` });
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Lara Bello");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("only for recall");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("You already have a Dosinex account")).toContainText(email);
+  expect(await fits(page)).toBeLessThanOrEqual(0);
+
+  // Going back keeps what was typed.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  const field = page.getByLabel("Code", { exact: true });
+  await field.fill("12");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Type the 6 numbers from the email")).toBeVisible();
+  const old = await code();
+  await field.fill(old === "000000" ? "111111" : "000000");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("That code is wrong or too old")).toBeVisible();
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.getByText("A new code is on its way")).toBeVisible();
+  await field.fill(await code());
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Lara" })).toBeVisible();
 });
 
 test("a forgotten password is changed without leaving Recall", async ({ page, request }, info) => {

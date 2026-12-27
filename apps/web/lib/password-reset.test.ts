@@ -53,7 +53,7 @@ describe("requestPasswordReset", () => {
     await requestPasswordReset("ada@example.com", d);
     const mail = d.send.mock.calls[0]?.[0] as { subject: string; html: string; text: string };
     expect(mail.subject).toBe("Choose a new password for Dosinex Recall");
-    expect(mail.text).toContain("same password for Recall and Dosinex");
+    expect(mail.text).toContain("one password for Recall and Dosinex, this changes it for both");
     const token = /https:\/\/recall\.dosinex\.com\/new-password\?token=([\w-]+)/.exec(mail.text)?.[1] as string;
     expect(await peekResetToken(kv, token)).toBe("ada@example.com");
     expect(mail.html).not.toContain("/reset-password");
@@ -111,6 +111,16 @@ describe("sendPasswordChangedNotice", () => {
     expect(mail).toMatchObject({ to: "ada@example.com", subject: "Your Dosinex password was changed" });
     expect(mail.text).toContain("https://dosinex.com/forgot-password");
     expect(mail.text).toContain("21 Oct 2026 09:30:00 UTC");
+  });
+
+  it("says it was the Recall password, and points back to Recall", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    await sendPasswordChangedNotice("ada@example.com", { send, origin, now, recall: "https://recall.dosinex.com" });
+    const mail = send.mock.calls[0]?.[0] as { subject: string; text: string };
+    expect(mail.subject).toBe("Your Recall password was changed");
+    expect(mail.text).toContain("https://recall.dosinex.com/sign-in");
+    expect(mail.text).toContain("Your Dosinex password is still the same");
+    expect(mail.text).not.toContain("signed out");
   });
 
   it("never throws when the email cannot be sent, because the change already happened", async () => {

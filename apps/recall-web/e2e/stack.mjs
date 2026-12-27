@@ -55,6 +55,7 @@ const files = new Map();
 const passwords = new Map();
 // The link in the last email to each person, as they would find it in their inbox.
 const links = new Map();
+const codes = new Map();
 const read = (req) =>
   new Promise((done) => {
     let sent = "";
@@ -66,7 +67,10 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
   const json = (status, body) =>
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-  if (url.pathname === "/inbox") return json(200, { link: links.get(url.searchParams.get("email")) ?? null });
+  if (url.pathname === "/inbox") {
+    const email = url.searchParams.get("email");
+    return json(200, { link: links.get(email) ?? null, code: codes.get(email) ?? null });
+  }
   if (url.pathname === "/api/recall/forgot") {
     const { aud, sub } = asker(req);
     if (aud !== "recall-forgot") return json(401, {});
@@ -116,9 +120,10 @@ createServer(async (req, res) => {
   const account = /^\/v1\/recall\/accounts\/(sign-in|sign-up)$/.exec(url.pathname)?.[1];
   if (account) {
     const email = asker(req).sub;
-    const { name = "", password, state } = await read(req);
+    const { name = "", password, state, confirmed } = await read(req);
     if (account === "sign-up") {
-      if (passwords.has(email) || email === "gina@example.com") return json(409, {});
+      const known = passwords.has(email) || email === "gina@example.com" || email.startsWith("linked.");
+      if (known && !confirmed && password !== (passwords.get(email) ?? "correct horse")) return json(409, {});
       passwords.set(email, password);
     }
     const right = password === (passwords.get(email) ?? "correct horse");
@@ -128,7 +133,11 @@ createServer(async (req, res) => {
     });
   }
   // Dosinex writes and sends the emails. Here it only says it did.
-  if (url.pathname === "/v1/recall/letters") return json(200, { state: "sent" });
+  if (url.pathname === "/v1/recall/letters") {
+    const { kind, code } = await read(req);
+    if (kind === "code") codes.set(asker(req).sub, code);
+    return json(200, { state: "sent" });
+  }
   // Paystack, by way of Dosinex: it opens a page, and the money has arrived the first time anyone asks.
   if (url.pathname.startsWith("/v1/recall/payments")) {
     let sent = "";

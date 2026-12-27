@@ -1,12 +1,20 @@
 "use client";
 
-import { ForgotPassword, NewPassword, PASSWORD_MIN, PasswordSignIn, PasswordSignUp } from "@dosinex/recall";
+import {
+  ConfirmSignUp,
+  ForgotPassword,
+  NewPassword,
+  PASSWORD_MIN,
+  PasswordSignIn,
+  PasswordSignUp,
+} from "@dosinex/recall";
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { chooseNewPassword, createAccount, forgotPassword, signInHere } from "@/lib/actions";
 import type { Result } from "@/lib/result";
 import { Modal } from "./modal";
+import { useFeedback } from "./feedback";
 import { Field, Spinner, useJob } from "./ui";
 
 type Check = {
@@ -191,11 +199,80 @@ export function NewPasswordForm({ token }: { token: string }) {
   );
 }
 
+type NewAccount = { name: string; email: string; password: string; agree: boolean };
+const NEEDS_CODE = "CONFIRM_EMAIL";
+
+/** That email has a Dosinex account. The code shows it is theirs, and then the password they chose works on Recall. */
+function CodeForm({
+  account,
+  after,
+  onBack,
+  signIn,
+}: {
+  account: NewAccount;
+  after: { ask?: string; join?: string };
+  onBack: () => void;
+  signIn: ReactNode;
+}) {
+  const f = useDoor({ code: "" }, ConfirmSignUp, ({ code }) => createAccount({ ...account, code }, after));
+  const again = useJob();
+  const { toast } = useFeedback();
+  const resend = () =>
+    again.run(
+      () => createAccount(account, after),
+      undefined,
+      (r) => (r.code === NEEDS_CODE ? toast("A new code is on its way") : toast(r.message, true)),
+    );
+  return (
+    <form className="stack" onSubmit={f.submit} noValidate aria-label="Type the code from your email">
+      <p role="status" className="wrap">
+        You already have a Dosinex account. To link it and use your new password on Recall, type the code we sent to{" "}
+        <b>{account.email.trim()}</b>. Look in your spam folder if it does not come.
+      </p>
+      <Failed>{f.failed}</Failed>
+      <Field
+        label="Code"
+        name="code"
+        autoComplete="one-time-code"
+        digits
+        placeholder="6 numbers"
+        max={6}
+        value={f.values.code}
+        onChange={f.set("code")}
+        error={f.errors.code}
+      />
+      <Go busy={f.busy} text="Create account" doing="Creating your account" />
+      <p className="row small">
+        <button type="button" className="linkish flush" onClick={onBack}>
+          Back
+        </button>
+        <button type="button" className="linkish flush" onClick={resend} disabled={again.busy || f.busy}>
+          {again.busy ? "Sending" : "Send a new code"}
+        </button>
+      </p>
+      <p className="small">Know your Dosinex password? {signIn}</p>
+    </form>
+  );
+}
+
 /** `onSignIn` closes the box this is in. On its own page, signing in is another page. */
 export function SignUpForm({ dosinex, ask, join, onSignIn }: Place & { onSignIn?: () => void }) {
-  const f = useDoor({ name: "", email: "", password: "", agree: false as boolean }, PasswordSignUp, (v) =>
-    createAccount(v, { ask, join }),
+  const after = { ask, join };
+  const [asked, setAsked] = useState<NewAccount | null>(null);
+  const f = useDoor<NewAccount>({ name: "", email: "", password: "", agree: false }, PasswordSignUp, async (v) => {
+    const r = await createAccount(v, after);
+    if (r.ok || r.code !== NEEDS_CODE) return r;
+    setAsked(v);
+    return { ok: true, data: undefined };
+  });
+  const signIn = onSignIn ? (
+    <button type="button" className="linkish flush" onClick={onSignIn}>
+      Sign in with it
+    </button>
+  ) : (
+    <Link href="/sign-in">Sign in with it</Link>
   );
+  if (asked) return <CodeForm account={asked} after={after} onBack={() => setAsked(null)} signIn={signIn} />;
   return (
     <form className="stack" onSubmit={f.submit} noValidate aria-label="Create your account">
       <Failed>{f.failed}</Failed>
@@ -252,16 +329,7 @@ export function SignUpForm({ dosinex, ask, join, onSignIn }: Place & { onSignIn?
         )}
       </div>
       <Go busy={f.busy} text="Create account" doing="Creating your account" />
-      <p className="small">
-        Have a Recall or Dosinex account?{" "}
-        {onSignIn ? (
-          <button type="button" className="linkish flush" onClick={onSignIn}>
-            Sign in with it
-          </button>
-        ) : (
-          <Link href="/sign-in">Sign in with it</Link>
-        )}
-      </p>
+      <p className="small">Have a Recall or Dosinex account? {signIn}</p>
     </form>
   );
 }

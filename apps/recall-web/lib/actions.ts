@@ -96,7 +96,7 @@ export async function signInHere(input: { email: string; password: string }, aft
   return enter("/v1/auth/sign-in", input, after);
 }
 export async function createAccount(
-  input: { name: string; email: string; password: string; agree: boolean },
+  input: { name: string; email: string; password: string; agree: boolean; code?: string },
   after?: After,
 ): Promise<Result> {
   return enter("/v1/auth/sign-up", input, after);

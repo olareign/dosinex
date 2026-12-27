@@ -171,6 +171,7 @@ export function adminStore(db: () => Db): AdminStore {
         { text: "delete from stats_cv where slug = $1", params: [slug] },
         { text: "delete from sites where slug = $1", params: [slug] },
         { text: "delete from credentials where email = $1", params: [e] },
+        { text: "delete from recall_passwords where email = $1", params: [e] },
         { text: "delete from session_epochs where email = $1", params: [e] },
         { text: "delete from billing_notices where email = $1", params: [e] },
         { text: "delete from outgoing_emails where to_email = $1", params: [e] },

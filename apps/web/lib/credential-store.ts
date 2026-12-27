@@ -133,12 +133,16 @@ export async function peekResetToken(kv: KV, token: string): Promise<string | nu
   return parsed.success ? parsed.data.email : null;
 }
 
-export type ResetResult = { ok: true; email: string } | { ok: false; reason: "INVALID_TOKEN" };
+/** `recallOnly`: they have a password for Recall alone, and only that one changed. */
+export type ResetResult = { ok: true; email: string; recallOnly?: true } | { ok: false; reason: "INVALID_TOKEN" };
 
 /**
  * Spends the token, sets the new password (keeping the username) and signs the account out
  * everywhere. The password is validated before the token is spent, so a too-short password
  * does not burn the link.
+ *
+ * `onRecall`: the new password was chosen on Dosinex Recall. Someone with a password for Recall alone changes that one,
+ * and their Dosinex password and sessions stay as they are.
  */
 export async function resetPassword(
   kv: KV,
@@ -146,6 +150,7 @@ export async function resetPassword(
   token: string,
   newPassword: string,
   now?: Date,
+  { onRecall = false } = {},
 ): Promise<ResetResult> {
   const password = NewPassword.parse(newPassword);
   if (!TOKEN_SHAPE.test(token)) return { ok: false, reason: "INVALID_TOKEN" };
@@ -155,6 +160,10 @@ export async function resetPassword(
 
   const { email } = parsed.data;
   await kv.del(credentialKeys.resetLatest(email));
+  if (onRecall) {
+    const record = { hash: await hashPassword(password), updatedAt: (now ?? new Date()).toISOString() };
+    if (await creds.saveRecall(email, record)) return { ok: true, email, recallOnly: true };
+  }
   await setPassword(creds, { email, password, now });
   await creds.bumpEpoch(email);
   return { ok: true, email };

@@ -390,12 +390,20 @@ export const PasswordSignIn = z.object({
   email: Email,
   password: z.string().min(1, "Type your password").max(128, "At most 128 characters"),
 });
+const SignUpCode = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "Type the 6 numbers from the email");
 export const PasswordSignUp = z.object({
   name: z.string().trim().min(2, "Type your name").max(120, "At most 120 characters"),
   email: Email,
   password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(128, "At most 128 characters"),
   agree: z.literal(true, "Tick the box to agree to the terms and privacy policy"),
+  /** From the email, when the email already has a Dosinex account and the password is not that one. */
+  code: SignUpCode.optional(),
 });
+/** The code alone, for the step that asks for it. */
+export const ConfirmSignUp = z.object({ code: SignUpCode });
 export type PasswordSignUp = z.infer<typeof PasswordSignUp>;
 export const ForgotPassword = z.object({ email: Email });
 export const NewPassword = z.object({

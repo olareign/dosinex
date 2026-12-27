@@ -43,6 +43,8 @@ export interface CredStore {
   save(email: string, record: CredentialRecord): Promise<SaveResult>;
   /** The email behind a username, or null. */
   emailFor(username: string): Promise<string | null>;
+  /** Changes the password someone has for Recall alone. False when they have none: one password opens both. */
+  saveRecall(email: string, record: { hash: string; updatedAt: string }): Promise<boolean>;
   epoch(email: string): Promise<number>;
   bumpEpoch(email: string): Promise<number>;
 }
@@ -83,6 +85,13 @@ export function credStore(db: () => Db): CredStore {
         username.toLowerCase(),
       ]);
       return rows[0]?.email ?? null;
+    },
+    async saveRecall(email, record) {
+      const rows = await db().query(
+        "update recall_passwords set password_hash = $2, updated_at = $3 where email = $1 returning email",
+        [email.toLowerCase(), record.hash, record.updatedAt],
+      );
+      return rows.length > 0;
     },
     async epoch(email) {
       const rows = await db().query<{ epoch: number }>("select epoch from session_epochs where email = $1", [

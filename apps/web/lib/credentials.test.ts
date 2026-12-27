@@ -18,6 +18,7 @@ const {
   isSessionCurrent,
   peekResetToken,
   resetPassword,
+  resetPasswordOnRecall,
   setPassword,
 } = await import("./credentials");
 
@@ -204,6 +205,27 @@ describe("password reset", () => {
     expect(await authenticate("ada", "a brand new password")).toEqual({ email });
     expect(await authenticate("ada", "correct horse battery")).toBeNull();
     expect(await getSessionEpoch(email)).toBe(1);
+  });
+
+  it("chosen on Recall, changes the Recall password alone for someone who has one", async () => {
+    await db().query("insert into recall_passwords (email, password_hash) values ($1, 'old')", [email]);
+    const token = await createResetToken(email);
+    expect(await resetPasswordOnRecall(token, "a brand new password")).toEqual({ ok: true, email, recallOnly: true });
+    const [row] = await db().query<{ password_hash: string }>("select password_hash from recall_passwords");
+    expect(row!.password_hash).toMatch(/^scrypt/);
+    expect(await authenticate("ada", "a brand new password")).toBeNull();
+    expect(await authenticate("ada", "correct horse battery")).toEqual({ email });
+    expect(await getSessionEpoch(email)).toBe(0);
+    expect(await resetPasswordOnRecall(token, "a brand new password")).toEqual({ ok: false, reason: "INVALID_TOKEN" });
+    await db().query("delete from recall_passwords");
+  });
+
+  it("chosen on Recall, changes the shared password for everyone else", async () => {
+    expect(await resetPasswordOnRecall(await createResetToken(email), "a brand new password")).toEqual({
+      ok: true,
+      email,
+    });
+    expect(await authenticate("ada", "a brand new password")).toEqual({ email });
   });
 
   it("works only once", async () => {
