@@ -71,9 +71,9 @@ describe("what people are sent", () => {
       to: EMAIL,
       reference,
       days: 7,
-      amountKobo: 1_000_000,
+      amountKobo: 1_500_000,
       practices: 8,
-      liveHours: 12,
+      liveHours: 10,
     });
     expect(Date.parse(endsAt as string) - Date.parse(paidAt as string)).toBe(7 * 86_400_000);
   });

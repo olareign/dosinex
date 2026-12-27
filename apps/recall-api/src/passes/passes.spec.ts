@@ -301,3 +301,23 @@ describe("what the admin sees", () => {
     expect(list.items).toMatchObject([{ status: "paid", person: null }]);
   });
 });
+
+describe("live time used", () => {
+  it("adds up real calls for the top of every page, for the person who made them only", async () => {
+    // An earlier test let this person in, which counts nothing.
+    await sql("delete from people");
+    ada = await h.signIn("member@example.com");
+    await pay(7);
+    const { id } = (await call()).body;
+    await later(30);
+    expect((await ada.post(`/v1/calls/${id}/beat`, { seconds: 600 })).status).toBeLessThan(300);
+    const mine = (await ada.get("/v1/me")).body.plan;
+    expect(mine).toMatchObject({ access: "pass", usedSeconds: 600 });
+    expect(mine.pass.liveSeconds - mine.pass.liveSecondsLeft).toBe(600);
+    await sql("update calls set sample = true where id = $1", [id]);
+    expect((await ada.get("/v1/me")).body.plan.usedSeconds).toBe(0);
+    await sql("update calls set sample = false where id = $1", [id]);
+    const bo = await h.signIn("bo@example.com");
+    expect((await bo.get("/v1/me")).body.plan.usedSeconds).toBe(0);
+  });
+});

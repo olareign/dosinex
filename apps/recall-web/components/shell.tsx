@@ -20,7 +20,7 @@ import {
   UserRound,
   Video,
 } from "lucide-react";
-import { type PlanNow, sayTime } from "@dosinex/recall";
+import type { PlanNow } from "@dosinex/recall";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -28,6 +28,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { resetDemo, signOut } from "@/lib/actions";
 import { isHere, MENU_KEY, WIDE } from "@/lib/menu";
 import { useFeedback } from "./feedback";
+import { Hours } from "./hours";
 import { GetApp } from "./install";
 import { Spinner, ThemeButton, useJob } from "./ui";
 
@@ -59,6 +60,11 @@ const TABS: Place[] = [
   { href: "/practice", text: "Practice", Icon: Mic },
   { href: "/live", text: "Live", Icon: Radio },
   { href: "/memory", text: "Memory", Icon: BookOpen },
+];
+
+const FOOT: Place[] = [
+  { href: "/plan", text: "My pass", Icon: Ticket },
+  { href: "/account", text: "Account", Icon: UserRound },
 ];
 
 const AHEAD = new Set(TABS.map((t) => t.href));
@@ -219,8 +225,7 @@ export function Shell({
             ))}
           </nav>
           <div className="foot">
-            {plan.selling && <PassLeft plan={plan} />}
-            <Links places={[{ href: "/account", text: "Account", Icon: UserRound }]} />
+            <Links places={FOOT} />
             <GetApp>
               <Download size={20} aria-hidden />
               <span className="words">Get the app</span>
@@ -257,6 +262,7 @@ export function Shell({
           </span>
         </header>
         <main className="main" id="main" inert={over}>
+          <Hours plan={plan} />
           <div className="inner">{children}</div>
         </main>
         <nav className="tabs" aria-label="Main, phone">
@@ -304,6 +310,7 @@ export function ShellSoon() {
         <Logo href="/home" />
       </header>
       <main className="main">
+        <div className="hours sk" aria-hidden />
         <div className="inner">
           <div className="stack wide" role="status" aria-label="Loading">
             <p className="waking">Recall is waking up. This can take up to a minute after a quiet spell.</p>
@@ -323,32 +330,6 @@ export function ShellSoon() {
         </button>
       </nav>
     </div>
-  );
-}
-
-/** How much live help is left, always in sight because it is what the pass is for. */
-function PassLeft({ plan: { pass } }: { plan: PlanNow }) {
-  const here = usePathname() === "/plan";
-  const part = pass ? (pass.liveSecondsLeft / pass.liveSeconds) * 100 : 0;
-  return (
-    <Link href="/plan" className="passleft" title="My pass" aria-current={here ? "page" : undefined}>
-      <Ticket size={20} aria-hidden />
-      <span className="words">
-        {pass ? (
-          <>
-            <b>{sayTime(pass.liveSecondsLeft)}</b> live help
-            <i className="meter" aria-hidden>
-              <i style={{ width: `${part}%` }} />
-            </i>
-          </>
-        ) : (
-          <>
-            <b>Get a pass</b>
-            <span className="mut small"> for live calls</span>
-          </>
-        )}
-      </span>
-    </Link>
   );
 }
 

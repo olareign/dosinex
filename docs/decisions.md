@@ -530,3 +530,14 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Links that run out | Never wait | An old link is worse than none |
 | No clear answer | Never repeated by itself | Better one email late than two |
 | Who sees the page | Owners | It lists people's addresses |
+
+## Recall: hours in sight (27 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Where hours show | A bar across the top of every page: used, limit and left. On a call the call's own bar shows them | Owner: people pay by the hour, so they must see it move |
+| When it changes colour | Orange from 1 hour left, red from 30 minutes. The words change too | Owner's marks. Colour is never the only sign |
+| The end of a call's time | Counts down every second from 30 minutes, stronger from 10, on the page, the floating window and the desktop card | Owner. It is a bar and not a pop-up, which would cover the call buttons |
+| Where the countdown comes from | The server's answer every 30 seconds, counted down in between and still while paused | The server decides what is used; the page only shows it |
+| Hours not used | Gone when the pass ends. The buy form and the pricing page say so | Owner |
+| What stays in sight | The sidebar, the hours bar, the call's bar and its buttons all stick. One name, `--bar`, was both a height and a chart colour, which had stopped the sidebar and the call's bar from sticking on the website. The colour is now `--trace` | Found while testing the countdown |

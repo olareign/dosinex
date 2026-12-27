@@ -61,6 +61,8 @@ export type PlanNow = {
   /** Passes can be bought now. */
   selling: boolean;
   pass: PassNow | null;
+  /** Everything listened to on real calls so far, whichever pass it came from. Missing from an older API. */
+  usedSeconds?: number;
 };
 export type Plan = PlanNow & {
   freePracticesLeft: number;
@@ -69,6 +71,34 @@ export type Plan = PlanNow & {
   payments: PassPayment[];
 };
 export type SettleState = { state: PaymentStatus; days: PassDays };
+
+/** From an hour left it is time to say so, and from half an hour to say it loudly. */
+const LOW = 60 * 60;
+const LAST = 30 * 60;
+export type HoursNow = {
+  /** Null when nothing is counted down. */
+  leftSeconds: number | null;
+  usedSeconds: number;
+  ofSeconds: number;
+  /** How much of it is used, from 0 to 1. */
+  part: number;
+  state: "none" | "unlimited" | "fine" | "low" | "last" | "out";
+};
+/** Live time used and left, in the one shape every page shows. */
+export function hoursNow({ access, pass, usedSeconds = 0 }: PlanNow): HoursNow {
+  if (access === "open" || access === "tester")
+    return { leftSeconds: null, usedSeconds, ofSeconds: 0, part: 0, state: "unlimited" };
+  if (!pass) return { leftSeconds: 0, usedSeconds, ofSeconds: 0, part: 0, state: "none" };
+  const { liveSecondsLeft: left, liveSeconds: of } = pass;
+  return {
+    leftSeconds: left,
+    usedSeconds: Math.max(0, of - left),
+    ofSeconds: of,
+    part: of ? Math.min(1, Math.max(0, 1 - left / of)) : 1,
+    // Less than a minute shows as 0 min, and is too little to start a call with.
+    state: left < 60 ? "out" : left <= LAST ? "last" : left <= LOW ? "low" : "fine",
+  };
+}
 
 /** "2 h 10 min", "45 min". Rounded down, so nobody is promised a minute they do not have. */
 export function sayTime(seconds: number): string {

@@ -82,8 +82,8 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
         {busy ? "Opening Paystack" : `Pay ${say("ngn", price.ngnKobo)}`}
       </button>
       <p className="mut small">
-        You pay in naira on Paystack’s page. Nothing renews by itself.
-        {has && " Your days and hours are added to the pass you have."}
+        You pay in naira on Paystack’s page. Nothing renews by itself. Hours you have not used are gone when the pass
+        ends.{has && " This pass is added to the one you have."}
       </p>
     </form>
   );

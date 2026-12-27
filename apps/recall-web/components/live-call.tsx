@@ -30,6 +30,7 @@ import { CallChat, type Shot } from "./call-chat";
 import { Dock, Keys, PictureSheet } from "./call-dock";
 import { WHERE_SOUND_GOES } from "./call-setup";
 import { useFeedback } from "./feedback";
+import { COUNTDOWN, Ending, endsIn } from "./hours";
 import { PlannedView } from "./planned";
 import { Remarks } from "./remarks";
 import { Spinner, useJob } from "./ui";
@@ -275,24 +276,33 @@ function OnCall({
     void help(false);
   };
   const float = useFloat();
-  /** Live time left on the pass, once the server has said so. */
-  const [left, setLeft] = useState<number | null>(null);
+  /** Live time left on the pass as the server last said, and how far into the call that was. */
+  const [told, setTold] = useState<{ left: number; at: number } | null>(null);
+  /** The same, counted down between answers. It stands still while paused. */
+  const left = told && Math.max(0, told.left - Math.max(0, seconds - told.at));
   const heard = useRef(0);
   useEffect(() => {
     heard.current = ear.seconds;
   }, [ear.seconds]);
   const { stop } = ear;
+  const used = left === 0;
   useEffect(() => {
     if (ear.state !== "on" || sample) return;
     // A lost beat is not a reason to stop: the next one says the whole time again.
-    const t = setInterval(async () => {
-      const r = await beatCall(call.id, heard.current).catch(() => null);
+    const beat = async () => {
+      const at = heard.current;
+      const r = await beatCall(call.id, at).catch(() => null);
       if (!r?.ok) return;
-      setLeft(r.data.secondsLeft);
-      if (r.data.secondsLeft === 0) stop();
-    }, BEAT);
+      const { secondsLeft } = r.data;
+      setTold(secondsLeft === null ? null : { left: secondsLeft, at });
+      if (secondsLeft === 0) stop();
+    };
+    // Straight away, so the time left shows from the start, and again the moment it runs out.
+    void beat();
+    const t = setInterval(() => void beat(), BEAT);
     return () => clearInterval(t);
-  }, [call.id, ear.state, sample, stop]);
+  }, [call.id, ear.state, sample, stop, used]);
+  const counting = on && left !== null && left > 0 && left <= COUNTDOWN;
   const end = async (sure = false) => {
     if (!sample && !sure) {
       const yes = await confirm({
@@ -378,7 +388,10 @@ function OnCall({
   useEffect(() => {
     if (ears.app) takeKeys(on && keys);
   }, [ears.app, keys, on, takeKeys]);
-  const note = failed || ear.problem || (left === 0 ? "Your live time is used up. Press End to see your remarks." : "");
+  const note =
+    failed ||
+    ear.problem ||
+    (used ? "Your live time is used up. Press End to see your remarks." : counting ? endsIn(left) : "");
   useEffect(() => {
     show(
       on
@@ -432,12 +445,15 @@ function OnCall({
                 : ear.state === "paused"
                   ? `Paused, ${clock(ear.seconds)}`
                   : "Not listening"}
+            {on && left !== null && left > COUNTDOWN && `. ${sayTime(left)} left`}
           </p>
         </div>
+        {counting && <Ending seconds={left} />}
       </div>
       {float.at &&
         createPortal(
           <main className="floaty">
+            {counting && <Ending seconds={left} />}
             {failed && (
               <p className="note warnn" role="alert">
                 {failed}
@@ -456,19 +472,15 @@ function OnCall({
               {failed || ear.problem}
             </p>
           )}
-          {left !== null && left <= 600 && (
-            <p className="note warnn" role="status">
-              {left > 0 ? (
-                `${sayTime(left)} of live time left on your pass.`
-              ) : (
-                <span>
-                  Your live time is used up, so Recall stopped listening. Press End to see your remarks, or{" "}
-                  <Link href="/plan" target="_blank">
-                    add another pass
-                  </Link>{" "}
-                  and listen again.
-                </span>
-              )}
+          {used && (
+            <p className="note badn" role="alert">
+              <span>
+                Your live time is used up, so Recall stopped listening. Press End to see your remarks, or{" "}
+                <Link href="/plan" target="_blank">
+                  add another pass
+                </Link>{" "}
+                and listen again.
+              </span>
             </p>
           )}
           {on && ear.without && (

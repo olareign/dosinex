@@ -14,6 +14,10 @@ const QUESTIONS = [
     "You can still open your stories, cue words and recordings. You’ll need a new pass for live calls and more practices.",
   ],
   [
+    "What if I don’t use all my hours?",
+    "Use them before the pass ends. Hours left over then are gone, and the next pass comes with its own.",
+  ],
+  [
     "Is this included in Dosinex Pro?",
     "No. Pro is for your portfolio and CV. Recall has its own pass on the same account.",
   ],

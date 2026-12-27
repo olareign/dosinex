@@ -78,7 +78,11 @@ export async function planNow(q: Q, me: Who): Promise<PlanNow> {
   const on = (await readSettings(q)).settings.features.passes;
   const pass = together(await active(q, me.id));
   const access: PlanAccess = me.isDemo ? "pass" : me.tester ? "tester" : !on ? "open" : pass ? "pass" : "free";
-  return { access, selling: on || me.isDemo, pass };
+  const [total] = await q.query<{ used: number }>(
+    "select coalesce(sum(seconds), 0)::int as used from calls where account_id = $1 and not sample",
+    [me.id],
+  );
+  return { access, selling: on || me.isDemo, pass, usedSeconds: total!.used };
 }
 
 const needPass = (message: string) => new ApiProblem(403, "NEED_PASS", message);

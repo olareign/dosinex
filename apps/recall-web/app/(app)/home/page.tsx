@@ -15,7 +15,6 @@ export default async function HomePage() {
   const first = me.name.split(" ")[0];
   const { next, open, helped, attention, lastCall } = home;
   const bare = home.stories === 0 && home.toCheck === 0;
-  const { pass, selling } = me.plan;
   return (
     <div className="stage-page">
       <h1 className="sr">{home.practices || home.calls ? `Welcome back, ${first}` : `Welcome, ${first}`}</h1>
@@ -112,29 +111,13 @@ export default async function HomePage() {
           <dd>{sayTime(helped.seconds)}</dd>
           <dd className="by">with Recall beside you</dd>
         </div>
-        {selling ? (
-          <div>
-            <dt>Live help left</dt>
-            <dd>{sayTime(pass?.liveSecondsLeft ?? 0)}</dd>
-            <dd className="by">
-              {pass ? (
-                <>
-                  pass ends <Day at={pass.endsAt} />
-                </>
-              ) : (
-                <Link href="/plan">Get a pass</Link>
-              )}
-            </dd>
-          </div>
-        ) : (
-          <div>
-            <dt>Stories ready</dt>
-            <dd>{home.stories}</dd>
-            <dd className="by">
-              <Link href="/memory?state=kept&kind=story">See your stories</Link>
-            </dd>
-          </div>
-        )}
+        <div>
+          <dt>Stories ready</dt>
+          <dd>{home.stories}</dd>
+          <dd className="by">
+            <Link href="/memory?state=kept&kind=story">See your stories</Link>
+          </dd>
+        </div>
       </dl>
 
       <div className="cols">

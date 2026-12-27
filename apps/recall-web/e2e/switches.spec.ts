@@ -1,5 +1,5 @@
 import { signToken } from "@dosinex/recall/tokens";
-import { type APIRequestContext, expect } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { signIn } from "./door";
 import { test } from "./quiet";
 
@@ -24,6 +24,20 @@ const speaking = async (request: APIRequestContext, on: boolean) => {
   now.settings.features.speaking = on;
   await request.put(settings, { headers: headers(), data: now });
 };
+/** Pictures for a person to look at, only when asked for. */
+async function shots(page: Page, name: string) {
+  const to = process.env.SHOTS;
+  if (!to) return;
+  const was = page.viewportSize()!;
+  for (const theme of ["light", "dark"])
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${to}/${name}-${width}-${theme}.png` });
+    }
+  await page.setViewportSize(was);
+}
 test.afterEach(async ({ request }) => {
   await turn(request, true);
   await speaking(request, true);
@@ -62,6 +76,7 @@ test("switching things off is said in words, and answers can still be typed", as
 });
 
 test("someone without a pass is told so, buys one, and sees their live time", async ({ page, request }) => {
+  test.setTimeout(120_000);
   const sell = async (on: boolean) => {
     const now = await (await request.get(settings, { headers: headers() })).json();
     now.settings.features.passes = on;
@@ -88,8 +103,66 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await page.getByRole("button", { name: "Pay ₦50,000" }).click();
     await expect(page.getByText("Payment received. Your 30-day pass has started.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
-    await page.goto("/home");
-    await expect(page.getByText("Live help left")).toBeVisible();
+    // Used and left are at the top of every page, and nothing is wider than the phone.
+    for (const place of ["/home", "/memory", "/practice", "/live", "/account"]) {
+      await page.goto(place);
+      await expect(page.locator("a.hours")).toContainText("40 h left");
+      await expect(page.locator("a.hours")).toContainText("0 min used of 40 h");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await shots(page, "fine");
+    for (const state of process.env.SHOTS ? ["low", "last"] : []) {
+      await page.locator("a.hours").evaluate((a, st) => {
+        a.setAttribute("data-state", st);
+        a.querySelector("b")!.textContent = st === "low" ? "55 min left" : "You have 25 min left";
+        a.querySelector("i")!.style.width = st === "low" ? "97.7%" : "99%";
+        a.insertAdjacentHTML("beforeend", '<span class="do">Add more time</span>');
+        if (st === "last") a.querySelector(".do")!.remove();
+      }, state);
+      await shots(page, `bar-${state}`);
+    }
+
+    // The last half hour counts down on the call itself, in red, with a way to add time.
+    let left = 1805;
+    await page.route(/\/live\/[\w-]+$/, async (r) => {
+      if (r.request().method() !== "POST") return r.fallback();
+      const answer = await r.fetch();
+      const body = (await answer.text()).replace(/"secondsLeft":\d+/, `"secondsLeft":${left}`);
+      await r.fulfill({ response: answer, body });
+    });
+    await page.routeWebSocket(/speech-to-text\/realtime/, (ws) =>
+      ws.send(JSON.stringify({ message_type: "session_started" })),
+    );
+    await page.goto("/live");
+    await page.getByLabel("Job title").fill("Product designer");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Go to the call screen" }).click();
+    await page.getByRole("button", { name: "My call is on speaker" }).click();
+    const ending = page.getByRole("timer");
+    await expect(page.getByText(/Listening, 0:\d\d\. 30 min left/)).toBeVisible({ timeout: 25_000 });
+    await expect(ending).toContainText(/Your live time ends in 29:5\d/, { timeout: 15_000 });
+    await expect(ending.getByRole("link", { name: "Add more time" })).toHaveAttribute("href", "/plan");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await shots(page, "call");
+    // It stands still while paused, and stops at nothing left.
+    await page.getByRole("button", { name: "Pause" }).click();
+    const stood = await ending.textContent();
+    await page.waitForTimeout(2200);
+    expect(await ending.textContent()).toBe(stood);
+    left = 590;
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect(ending).toHaveAttribute("data-last", "true");
+    // The page ends where its content ends, so the countdown and the call buttons stay in sight however far down it is.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(ending).toBeInViewport();
+    await expect(page.getByRole("toolbar", { name: "Call controls" })).toBeInViewport({ ratio: 1 });
+    await shots(page, "last");
+    await page.getByRole("button", { name: "Pause" }).click();
+    left = 0;
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Your live time is used up" })).toBeVisible();
+    await expect(page.getByText("Not listening")).toBeVisible();
+    await expect(ending).toBeHidden();
   } finally {
     await sell(false);
   }

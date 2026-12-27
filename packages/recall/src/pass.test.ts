@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RECALL_SETTINGS, describeRecallChanges, passesOnSale, RecallSettings } from "./admin.js";
-import { returnedPass } from "./pass.js";
+import { hoursNow, type PlanNow, returnedPass } from "./pass.js";
 
 const REF = `rcl_${"a".repeat(32)}`;
 
@@ -37,5 +37,34 @@ describe("which passes are sold", () => {
         passes: [day, { ...week, liveHours: 8 }, month, { ...season, onSale: true }],
       }),
     ).toEqual(["7-day pass, live hours: 10 to 8", "90-day pass: not on sale to on sale"]);
+  });
+});
+
+describe("live time used and left", () => {
+  const plan = (left: number, of = 36_000, over: Partial<PlanNow> = {}): PlanNow => ({
+    access: "pass",
+    selling: true,
+    usedSeconds: 99_999,
+    pass: { endsAt: "", practices: 8, practicesLeft: 8, liveSeconds: of, liveSecondsLeft: left },
+    ...over,
+  });
+  it("counts what was used from the pass, not from passes before it", () => {
+    expect(hoursNow(plan(27_000))).toEqual({
+      leftSeconds: 27_000,
+      usedSeconds: 9_000,
+      ofSeconds: 36_000,
+      part: 0.25,
+      state: "fine",
+    });
+  });
+  it("says when it is running low and when it is gone", () => {
+    const states = [3_601, 3_600, 1_801, 1_800, 60, 59, 0].map((left) => hoursNow(plan(left)).state);
+    expect(states).toEqual(["fine", "low", "low", "last", "last", "out", "out"]);
+    expect(hoursNow(plan(0, 0))).toMatchObject({ state: "out", part: 1 });
+  });
+  it("shows only what was used when nothing is counted, even with a pass, and copes with an older API", () => {
+    expect(hoursNow(plan(100, 200, { access: "open" }))).toMatchObject({ state: "unlimited", usedSeconds: 99_999 });
+    expect(hoursNow({ access: "tester", selling: true, pass: null })).toMatchObject({ usedSeconds: 0 });
+    expect(hoursNow({ access: "free", selling: true, pass: null, usedSeconds: 60 })).toMatchObject({ state: "none" });
   });
 });

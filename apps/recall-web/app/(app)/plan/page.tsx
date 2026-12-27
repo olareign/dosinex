@@ -61,7 +61,9 @@ export default async function PlanPage({
               <span className="meter" aria-hidden>
                 <i style={{ width: `${(pass.liveSecondsLeft / pass.liveSeconds) * 100}%` }} />
               </span>
-              <p>of {sayTime(pass.liveSeconds)}</p>
+              <p>
+                {sayTime(pass.liveSeconds - pass.liveSecondsLeft)} used of {sayTime(pass.liveSeconds)}
+              </p>
             </div>
             <dl>
               <div>
