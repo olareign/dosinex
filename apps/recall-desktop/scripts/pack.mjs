@@ -4,6 +4,7 @@
 import { packager } from "@electron/packager";
 import { Arch, build, Platform } from "electron-builder";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -140,6 +141,16 @@ try {
     });
     cpSync(one, join(out, file));
     console.log(join(out, file));
+    // The website tells every Windows app which file is the right one. A build for another address is not for people.
+    if (platform === "win32" && !process.env.RECALL_URL) {
+      const at = join(root, "../../packages/recall/src/downloads.ts");
+      const print = createHash("sha256").update(readFileSync(one)).digest("hex");
+      const now = readFileSync(at, "utf8")
+        .replace(/(DOWNLOADS_VERSION = )"[^"]*"/, `$1"${version}"`)
+        .replace(/(WINDOWS_SHA256 = )"[^"]*"/, `$1"${print}"`);
+      if (!now.includes(print)) throw new Error(`${at} has no place for the fingerprint`);
+      writeFileSync(at, now);
+    }
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

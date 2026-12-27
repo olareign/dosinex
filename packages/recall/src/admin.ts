@@ -118,7 +118,7 @@ export const RECALL_FEATURE_LABEL: Record<
   desktop: {
     label: "Desktop app",
     on: "Hears a call in any app and shows a card above it",
-    off: "It cannot be downloaded. The app still opens Recall, but shows no card",
+    off: "It cannot be downloaded or updated. The app still opens Recall, but shows no card",
   },
   hiddenCard: {
     label: "Hidden cue card",

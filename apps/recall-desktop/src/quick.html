@@ -14,34 +14,35 @@
         font:
           600 18px/1.3 system-ui,
           sans-serif;
-        background: light-dark(#fff, #1b1c3a);
-        color: light-dark(#17142e, #fff);
+        background: light-dark(#fff, #1a1b38);
+        color: light-dark(#17172b, #f2f1fd);
       }
+      /* One soft light across every line together, as on the pages that follow. */
       i {
         display: block;
         height: 48px;
         margin-top: 14px;
         border-radius: 12px;
-        background: light-dark(#ece9fb, #2b2c52);
-        overflow: hidden;
+        background: linear-gradient(
+            100deg,
+            light-dark(#ebe8f4, #25264d) 40%,
+            light-dark(#fff, #34356a) 50%,
+            light-dark(#ebe8f4, #25264d) 60%
+          )
+          fixed;
+        background-size: 300% 100%;
+        animation: light 1.5s linear infinite;
       }
-      i::after {
-        content: "";
-        display: block;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, light-dark(#fff9, #fff2), transparent);
-        animation: sweep 1.5s infinite;
-      }
-      @keyframes sweep {
+      @keyframes light {
         from {
-          transform: translateX(-100%);
+          background-position: 120% 0;
         }
         to {
-          transform: translateX(100%);
+          background-position: -60% 0;
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        i::after {
+        i {
           animation: none;
         }
       }

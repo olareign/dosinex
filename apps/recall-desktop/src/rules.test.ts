@@ -78,7 +78,7 @@ describe("the small window that starts a call", () => {
   });
 });
 describe("what is kept on this computer", () => {
-  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, size: null, quick: true, told: false };
+  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, size: null, quick: true, told: false, behind: false };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {
     expect(readKept({ place: { x: 0, y: 1, solid: 20 }, at: { x: 5, y: 6 } })).toEqual({

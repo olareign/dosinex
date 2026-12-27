@@ -24,7 +24,8 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
 }
 
 /** Keep the card out of a shared screen when enabled, including while asking to show or end it. */
-export const protectCard = (hide: boolean, othersSee: boolean, asking: boolean): boolean => hide && (!othersSee || asking);
+export const protectCard = (hide: boolean, othersSee: boolean, asking: boolean): boolean =>
+  hide && (!othersSee || asking);
 
 /**
  * Whether this computer is known to leave a window out of a shared screen when asked. From macOS 15 many apps capture it
@@ -65,7 +66,7 @@ export function quickAt(tall: number, area: Box, now?: Box): Box {
 
 /**
  * `size`: the size they gave the card; without one it fits its answer. `quick`: the shortcut works in every app.
- * `told`: they know closing the window leaves Recall ready.
+ * `told`: they know closing the window leaves Recall ready. `behind`: it restarts for a new version with no window open.
  */
 export type Kept = {
   place: CardPlace;
@@ -73,6 +74,7 @@ export type Kept = {
   size: Size | null;
   quick: boolean;
   told: boolean;
+  behind: boolean;
 };
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
@@ -86,5 +88,6 @@ export function readKept(found: unknown): Kept {
     size: all(k.size?.w, k.size?.h) ? (k.size as Size) : null,
     quick: k.quick !== false,
     told: k.told === true,
+    behind: k.behind === true,
   };
 }

@@ -49,13 +49,22 @@ half a minute, without sound.
 
 ## Giving people a new version
 
-1. Raise `version` in `apps/recall-desktop/package.json` and `DOWNLOADS_VERSION` in `packages/recall/src/downloads.ts`.
-2. `pnpm --filter @dosinex/recall-desktop build`, then `node scripts/pack.mjs --all` in its folder.
+1. Raise `version` in `apps/recall-desktop/package.json`.
+2. `pnpm --filter @dosinex/recall-desktop build`, then `node scripts/pack.mjs --all` in its folder. It writes the version and the
+   fingerprint of the Windows file to `packages/recall/src/downloads.ts`. Commit that file.
 3. Put the three installers in a GitHub release named `recall-apps-` and the version, marked as a pre-release until the apps are signed.
-4. Release the website. Its pages `/get` (anyone) and `/apps` (signed in) link to those files, with the steps for each computer.
+4. Release the website, only after step 3: the apps look for the files as soon as it is live. Its pages `/get` (anyone) and `/apps` (signed in) link to those files, with the steps for each computer.
 
-Once Apple and Microsoft have checked the app, set it to true in `PUBLISHED`: the "Not published yet"
-tag goes. Then shorten the steps too.
+**How the app updates itself** (`src/update.ts`). It asks `/api/release` 20 seconds after it opens and every 4 hours.
+
+- Windows: it saves the setup program, checks its fingerprint, and restarts into the new version. During a call, a practice or a
+  recording it waits until that is over.
+- Mac: a notification and a line in the menu at the top of the screen lead to `/get`. An unsigned Mac app that replaces itself loses
+  its microphone and screen permissions, so this stays a choice until the app is signed.
+- Version 0.1.5 and older cannot do this. Everybody downloads one more version by hand.
+- The "Desktop app" switch in the admin stops updates too.
+
+Once Apple and Microsoft have checked the app, set it to true in `PUBLISHED`: the "Not available on the App Store" tag goes. Then shorten the steps too.
 
 ## What others see on a shared screen
 
@@ -79,6 +88,7 @@ needs macOS 14.2 or later. Windows only has its microphone switch.
 - **Never tried with a real call.** Tests use a stand-in for the computer's sound. Try one call in Zoom or Teams on a Mac, and one on
   Windows, before anyone is given the app.
 - Windows: the code is written for it, but it has only run on a Mac.
-- Signing and updates by itself. Without signing, a computer that downloaded it warns before opening it. The download page
+- Updating on Windows was not tried on a real Windows computer. Try it once: install one version, release the next.
+- Signing. Without signing, a computer that downloaded it warns before opening it. The download page
   shows how to get past that.
 - Keeping the card out of a shared screen was not tried with real screen sharing on any computer. See below.

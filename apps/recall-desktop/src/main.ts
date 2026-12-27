@@ -17,11 +17,13 @@ import {
   Tray,
   type WebFrameMain,
 } from "electron";
-import { readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
 import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, protectCard, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import { inTheMiddle, readRelease, saveChecked } from "./update";
 
 /*
  * Recall's website in its own window, with two things a browser cannot give it: the sound of any app without a question
@@ -324,6 +326,66 @@ function quickKey(): void {
   drawTray();
 }
 
+// ── New versions ────────────────────────────────────────────────────────────
+
+/** The version they can get by hand. A Mac forgets the permissions of an app that changes itself until it is signed. */
+let fresh: string | null = null;
+const getFresh = () => void shell.openExternal(`${__RECALL_URL__}/get`);
+const busy = () => {
+  if (view || starting || quick) return true;
+  const at = home?.webContents.getURL();
+  return at ? inTheMiddle(new URL(at).pathname) : false;
+};
+function sayFresh(version: string): void {
+  if (fresh === version) return;
+  fresh = version;
+  drawTray();
+  const word = new Notification({ title: `Recall ${version} is ready`, body: "Press here to get it.", silent: true });
+  word.on("click", getFresh);
+  word.show();
+}
+let updating = false;
+/** Asks the website now and then. On Windows the new version is saved, checked, put in and opened, when nothing is going on. */
+async function update(): Promise<void> {
+  if (updating) return;
+  updating = true;
+  try {
+    const answer = await fetch(`${__RECALL_URL__}/api/release`, { signal: AbortSignal.timeout(20_000) });
+    if (!answer.ok) return;
+    const release = readRelease(await answer.json(), app.getVersion());
+    if (!release) return;
+    if (process.platform !== "win32" || !release.windows) return sayFresh(release.version);
+    const setup = join(mkdtempSync(join(app.getPath("temp"), "recall-update-")), "Dosinex-Recall-Setup.exe");
+    const { body } = await fetch(release.windows.url, { signal: AbortSignal.timeout(30 * 60_000) });
+    if (!body) return;
+    await saveChecked(body, release.windows.sha256, setup);
+    while (busy()) await new Promise((r) => setTimeout(r, 30_000));
+    new Notification({ title: "Updating Recall", body: "It opens again by itself in a moment.", silent: true }).show();
+    keep({ behind: !home?.isVisible() });
+    spawn(setup, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" })
+      .on("error", (err) => {
+        keep({ behind: false });
+        console.warn("[recall] the new version did not start:", err.message);
+      })
+      .on("spawn", () => {
+        // Nothing is open that would be lost, so no page is asked whether it may close.
+        leaving = true;
+        app.quit();
+      })
+      .unref();
+  } catch (err) {
+    // Tried again later. The version they have goes on working.
+    console.warn("[recall] no new version this time:", err instanceof Error ? err.message : err);
+  } finally {
+    updating = false;
+  }
+}
+function watchForUpdates(): void {
+  if (!app.isPackaged) return;
+  setTimeout(() => void update(), 20_000);
+  setInterval(() => void update(), 4 * 60 * 60_000);
+}
+
 // ── Waiting in the background ───────────────────────────────────────────────
 
 let tray: Tray | null = null;
@@ -371,6 +433,7 @@ function drawTray(): void {
         click: (i) => void openAtLogin(i.checked),
       },
       { type: "separator" },
+      ...(fresh ? [{ label: `Get Recall ${fresh}`, click: getFresh }] : []),
       { label: "Quit Recall", click: () => app.quit() },
     ]),
   );
@@ -650,7 +713,10 @@ else {
     permissions();
     openTray();
     quickKey();
-    // Opened by the computer itself, it waits without a window.
-    if (!process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin) openHome("/home");
+    watchForUpdates();
+    const { behind } = kept;
+    if (behind) keep({ behind: false });
+    // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
+    if (!behind && !process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin) openHome("/home");
   });
 }
