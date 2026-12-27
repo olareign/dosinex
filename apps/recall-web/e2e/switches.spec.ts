@@ -68,7 +68,7 @@ test("switching things off is said in words, and answers can still be typed", as
   await expect(page.getByText("paused for now")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/account");
-  await page.locator("#menu").getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Be ready for every interview question" })).toBeVisible();
   await page.goto("/sign-in");
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
