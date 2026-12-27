@@ -1,6 +1,6 @@
 "use client";
 
-import { passDays, passTier, saySpace } from "@dosinex/recall";
+import { SHARE_DAYS, SHARE_PLACES, passDays, passTier, saySpace } from "@dosinex/recall";
 import type { Pass } from "@dosinex/recall/admin";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import "../tiers.css";
 
 const PICK = 30;
 
-export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }) {
+export function Passes({ passes, selling, sharing }: { passes: Pass[]; selling: boolean; sharing: boolean }) {
   const [currency, setCurrency] = useState<Currency>("usd");
   return (
     <>
@@ -79,6 +79,12 @@ export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }
                       <Ico name="cloud-48" />
                       {saySpace(p.videoSpaceMb)} online space
                     </li>
+                    {sharing && p.days === SHARE_DAYS && (
+                      <li>
+                        <Ico name="link-32" />
+                        Share your hours with up to {SHARE_PLACES} people
+                      </li>
+                    )}
                   </ul>
                   {selling ? (
                     <Link className={p.days === PICK ? "b p" : "b"} href={`/plan?days=${p.days}`}>

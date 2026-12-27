@@ -52,7 +52,13 @@ export default async function PricingPage() {
         </div>
       }
     >
-      <Prices passes={door.passes} selling={door.selling} free={door.freePractices} video={door.freeVideo} />
+      <Prices
+        passes={door.passes}
+        selling={door.selling}
+        sharing={door.sharing}
+        free={door.freePractices}
+        video={door.freeVideo}
+      />
       <GoodToKnow items={QUESTIONS} />
     </Frame>
   );

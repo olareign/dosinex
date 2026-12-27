@@ -356,10 +356,13 @@ describe("sharing in the admin dashboard", () => {
     const id = await joined(5);
     await set({ sharing: false });
     expect((await share()).body.code).toBe("PAUSED");
+    // The prices stop saying that it can be shared.
+    expect((await plan(amina)).sharing).toBe(false);
     expect((await view()).owner).toMatchObject({ canGive: 0, people: [{ id }] });
     expect((await plan(amina)).pass!.liveSecondsLeft).toBe(5 * 3600);
     expect((await tobi.post(`/v1/hours/${id}/stop`)).status).toBe(200);
     expect((await view()).owner).toBeNull();
     await set({ sharing: true });
+    expect((await plan(amina)).sharing).toBe(true);
   });
 });

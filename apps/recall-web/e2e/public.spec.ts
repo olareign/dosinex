@@ -33,7 +33,26 @@ test("the landing and pricing pages read well on every screen, in both colours",
 
 test("prices switch to naira, quotes move, and the way in is one tap away", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("$35");
+  const gold = page.getByRole("article", { name: "Gold, 30 days" });
+  await expect(gold).toContainText("$35");
+  await expect(page.getByRole("article").filter({ hasText: "Share your hours with up to 4 people" })).toHaveCount(1);
+  await expect(gold).toContainText("Share your hours with up to 4 people");
+  // One card says more, and the buttons of a row still stand on one line.
+  const at = page.viewportSize()!;
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const ends = await page.locator(".tk").evaluateAll((all) =>
+      all.map((c) => {
+        const [card, b] = [c.getBoundingClientRect(), c.querySelector(".bd > .b")!.getBoundingClientRect()];
+        return { row: Math.round(card.top), y: Math.round(b.top) };
+      }),
+    );
+    for (const e of ends) expect(ends.filter((o) => o.row === e.row).every((o) => Math.abs(o.y - e.y) <= 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS)
+      await page.locator("#prices").screenshot({ path: `${process.env.SHOTS}/prices-${at.width}-${width}.png` });
+  }
+  await page.setViewportSize(at);
   await page.getByRole("button", { name: "Naira" }).click();
   await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("₦50,000");
   await expect(page.getByRole("link", { name: "Hire from real work" })).toHaveAttribute("href", /\/hiring$/);

@@ -205,12 +205,14 @@ export const Facts = ({ free }: { free: number }) => (
 export const Prices = ({
   passes,
   selling,
+  sharing,
   title,
   free,
   video,
 }: {
   passes: Passes_;
   selling: boolean;
+  sharing: boolean;
   title?: boolean;
   free: number;
   video: VideoPlan;
@@ -224,7 +226,7 @@ export const Prices = ({
           <p className="m">Buy a pass for the time you need. Nothing renews by itself.</p>
         </div>
       )}
-      <Passes passes={passes} selling={selling} />
+      <Passes passes={passes} selling={selling} sharing={sharing} />
       <div className="fr">
         <Ico name="premium-32" size="big" />
         <div>

@@ -1322,7 +1322,6 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 22px;
-    align-items: start;
   }
   .pg[data-n="3"] {
     grid-template-columns: repeat(3, 1fr);
@@ -1344,7 +1343,11 @@
       transform: rotate(24deg);
     }
   }
+  /* Cards of a row are one height, with their buttons on one line. */
   .tk > div {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100%;
     --y: 262px;
     border-radius: 32px;
     overflow: hidden;
@@ -1413,6 +1416,7 @@
     padding: 30px 26px 26px;
     border-top: 2px dashed var(--line);
     display: grid;
+    grid-template-rows: auto auto 1fr auto;
     gap: 4px;
   }
   .tk strong {
@@ -1423,6 +1427,7 @@
   }
   .tk ul {
     display: grid;
+    align-content: start;
     gap: 13px;
     margin: 22px 0 28px;
   }

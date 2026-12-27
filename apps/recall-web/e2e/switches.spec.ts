@@ -189,6 +189,16 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     );
     await enter(page, "owner@example.com");
     await page.goto("/plan");
+    // Before paying, the one pass that can be shared says so.
+    const cards = page.getByRole("group", { name: "How long" }).locator("label");
+    await expect(cards.filter({ hasText: "Share your hours with up to 4 people" })).toHaveCount(1);
+    await expect(cards.filter({ hasText: "Gold" })).toContainText("Share your hours with up to 4 people");
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await fits(page);
+      await shots(page, `gold-${width}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 820 });
     await page.getByText("30 days", { exact: true }).click();
     await page.getByRole("button", { name: /^Pay ₦50,000/ }).click();
     const pass = page.getByRole("region", { name: "Your pass" });

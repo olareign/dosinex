@@ -5,6 +5,7 @@ import {
   type HoursFromSomeone,
   type Page,
   type RecallShare,
+  SHARE_DAYS,
   SHARE_EMAILS_A_DAY,
   SHARE_LINK_HOURS,
   SHARE_PLACES,
@@ -131,9 +132,9 @@ export class HoursService {
     const rows = await q.query<{ id: string; ends_at: unknown; live: number; own: number; given: number }>(
       `select p.id, p.ends_at, p.live_seconds as live, ${GIVEN},
               coalesce((select sum(u.seconds) from pass_uses u where u.pass_id = p.id and u.share_id is null), 0)::int as own
-         from passes p where p.account_id = $1 and p.status = 'paid' and p.days = 30
+         from passes p where p.account_id = $1 and p.status = 'paid' and p.days = $2
           and p.starts_at <= now() and p.ends_at > now() order by p.ends_at, p.id`,
-      [ownerId],
+      [ownerId, SHARE_DAYS],
     );
     return rows.map((r) => {
       const [live, own, given] = [Number(r.live), Number(r.own), Number(r.given)];

@@ -100,7 +100,14 @@ export default async function LandingPage() {
         </section>
       )}
       <Bring dosinex={DOSINEX_URL} connect={door.connect} />
-      <Prices passes={door.passes} selling={door.selling} title free={door.freePractices} video={door.freeVideo} />
+      <Prices
+        passes={door.passes}
+        selling={door.selling}
+        sharing={door.sharing}
+        title
+        free={door.freePractices}
+        video={door.freeVideo}
+      />
       <GoodToKnow items={QUESTIONS} />
     </Frame>
   );

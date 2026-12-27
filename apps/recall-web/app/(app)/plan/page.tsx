@@ -140,6 +140,7 @@ export default async function PlanPage({
               has={pass !== null}
               first={Number(days) || undefined}
               currency={currency}
+              sharing={plan.sharing ?? false}
             />
           </section>
         )}

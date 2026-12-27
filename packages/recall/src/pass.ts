@@ -105,6 +105,8 @@ export type Plan = PlanNow & {
   freePracticesLeft: number;
   /** Only the ones on sale. */
   passes: Pass[];
+  /** The hours of a 30-day pass can be shared. Missing from an API older than saying so. */
+  sharing?: boolean;
   payments: PassPayment[];
 };
 export type SettleState = { state: PaymentStatus; days: PassDays };

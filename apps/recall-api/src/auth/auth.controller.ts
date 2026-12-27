@@ -41,6 +41,7 @@ export class AuthController {
       freePractices: saved.settings.freePractices,
       freeVideo: saved.settings.freeVideo,
       selling: saved.settings.features.passes,
+      sharing: saved.settings.features.sharing,
       install: saved.settings.features.install,
       desktop: saved.settings.features.desktop,
     };

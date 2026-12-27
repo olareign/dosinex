@@ -15,6 +15,7 @@ export async function frontDoor(): Promise<{
   freePractices: number;
   freeVideo: VideoPlan;
   selling: boolean;
+  sharing: boolean;
   live: boolean;
   install: boolean;
   desktop: boolean;
@@ -38,6 +39,7 @@ export async function frontDoor(): Promise<{
     freePractices: door?.freePractices ?? DEFAULT_RECALL_SETTINGS.freePractices,
     freeVideo: door?.freeVideo ?? DEFAULT_RECALL_SETTINGS.freeVideo,
     selling: door?.selling ?? false,
+    sharing: door?.sharing ?? false,
     install: door?.install ?? DEFAULT_RECALL_SETTINGS.features.install,
     desktop: door?.desktop ?? false,
     live: new URL(DOSINEX_URL).hostname === "dosinex.com",

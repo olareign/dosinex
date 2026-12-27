@@ -1,6 +1,16 @@
 "use client";
 
-import { type PassPayment, type Plan, passDays, passName, passTier, saySpace, type SettleState } from "@dosinex/recall";
+import {
+  SHARE_DAYS,
+  SHARE_PLACES,
+  type PassPayment,
+  type Plan,
+  passDays,
+  passName,
+  passTier,
+  saySpace,
+  type SettleState,
+} from "@dosinex/recall";
 import { Check, Info, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,11 +40,14 @@ export function BuyPass({
   has,
   first,
   currency,
+  sharing,
 }: {
   passes: Plan["passes"];
   has: boolean;
   first?: number;
   currency: Currency;
+  /** Hours can be shared at the moment. */
+  sharing: boolean;
 }) {
   const [shown, setShown] = useState(currency);
   const dollars = shown === "usd";
@@ -103,6 +116,9 @@ export function BuyPass({
               <span className="gives">Videos up to {p.videoMinutes} min</span>
               <span className="gives">{p.videoDownloads} video downloads</span>
               <span className="gives">{saySpace(p.videoSpaceMb)} online space</span>
+              {sharing && p.days === SHARE_DAYS && (
+                <span className="gives">Share your hours with up to {SHARE_PLACES} people</span>
+              )}
             </label>
           );
         })}

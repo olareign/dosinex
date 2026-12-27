@@ -2,6 +2,8 @@ import { z } from "zod";
 
 /* Sharing the hours of a 30-day pass: what the owner, the guest and the admin send and see. */
 
+/** The only pass whose hours can be shared. The shorter ones have few to give away. */
+export const SHARE_DAYS = 30;
 /** People one owner can share with at a time. */
 export const SHARE_PLACES = 4;
 /** How long a link waits to be used. */

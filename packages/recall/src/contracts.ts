@@ -367,6 +367,8 @@ export type OpenDoor = {
   /** Only the ones on sale. */
   passes: Pass[];
   selling: boolean;
+  /** The hours of a 30-day pass can be shared. Missing from an API older than saying so. */
+  sharing?: boolean;
   /** Practices without a pass. Missing from an API older than the setting. */
   freePractices?: number;
   /** Video without a pass. Missing from the same older ones. */

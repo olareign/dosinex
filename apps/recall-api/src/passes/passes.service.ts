@@ -285,6 +285,7 @@ export class PassesService {
         ...now,
         freePracticesLeft: await freeLeft(q, me.id),
         passes: passesOnSale(settings.passes),
+        sharing: me.isDemo || settings.features.sharing,
         payments: payments.map(toPayment),
       };
     });
