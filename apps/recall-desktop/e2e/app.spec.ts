@@ -174,14 +174,14 @@ test("hears a call in any app with no question, and answers on a card above ever
     const g = globalThis as unknown as { told: string[]; answer: number };
     g.answer = 2;
     BrowserWindow.getAllWindows()
-      .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+      .find((w) => w.getTitle() !== "Recall answers")!
       .close();
     await new Promise((r) => setTimeout(r, 1000));
     g.answer = 0;
     return g.told.at(-1);
   });
   expect(asked).toBe("Keep the card on?");
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(3);
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
   expect(await cardWindow(desk)).toMatchObject({ shown: true });
 
   await card.getByRole("button", { name: "Pause" }).click();
@@ -198,7 +198,7 @@ test("hears a call in any app with no question, and answers on a card above ever
   await expect(card.getByRole("button", { name: "Help me" })).toBeVisible();
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+      .find((w) => w.getTitle() !== "Recall answers")!
       .minimize(),
   );
   // The shortcut asks the same question.
@@ -271,7 +271,7 @@ test("other sites open in the person's browser and never get the app's powers", 
   const at = () =>
     app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
-        .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+        .find((w) => w.getTitle() !== "Recall answers")!
         .webContents.getURL(),
     );
   expect(await at()).toBe(`${WEB}/pricing`);
@@ -294,9 +294,9 @@ test("the demo's sample call shows on the card, and switched off there is none",
   await sample();
   const card = await cardOf(desk);
   await expect(card.getByText("Listening for a question")).toBeVisible();
-  // The demo has the tag and the switch too.
+  // The demo has the switch too.
   await expect(card.getByRole("switch", { name: "Show card to others" })).toBeVisible();
-  await expect.poll(async () => (await seen(desk)).tag?.shown).toBe(true);
+  expect((await seen(desk)).tag).toBeUndefined();
   await turnDesktop(false);
   await sample();
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
@@ -360,11 +360,11 @@ test("the card goes on without the window, can be put away, switches language an
   await corner.dblclick();
   await expect.poll(async () => (await box()).width).toBe(was.width);
 
-  // Away and back with its shortcut, while the tag stays up. Then the question about showing it to others.
+  // Away and back with its shortcut, then ask about showing it to others.
   const key = (k: string) => app.evaluate((_, name) => (globalThis as unknown as Keys).pressed[name]!(), k);
   await key("Alt+W");
   await expect.poll(async () => (await seen(desk)).card?.shown).toBe(false);
-  expect((await seen(desk)).tag?.shown).toBe(true);
+  expect((await seen(desk)).tag).toBeUndefined();
   await key("Alt+W");
   await expect.poll(async () => (await seen(desk)).card?.shown).toBe(true);
   await key("Alt+V");
@@ -378,7 +378,7 @@ test("the card goes on without the window, can be put away, switches language an
   await expect((await cardOf(desk)).getByRole("switch", { name: "Show card to others" })).not.toBeChecked();
 });
 
-test("others see a tag and not the card, until the person says yes twice", async ({ desk }) => {
+test("the card can be shown to others after confirmation without a separate tag", async ({ desk }) => {
   const { app, home } = desk;
   const sample = async () => {
     await home.goto(`${WEB}/live`);
@@ -396,27 +396,17 @@ test("others see a tag and not the card, until the person says yes twice", async
     await lets().click();
     await ask().getByRole("button", { name: "Show it to them" }).click();
     // The computer may only do it for a new window, which opens in the same place.
-    await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true }, tag: { shown: true } });
+    await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true }, tag: undefined });
     card = await cardOf(desk);
     await expect(lets()).toHaveAttribute("aria-checked", "true");
   };
   await expect(lets()).toHaveAttribute("aria-checked", "false");
-  const HIDDEN = { card: { out: true, shown: true }, tag: { out: false, shown: true, top: true } };
+  const HIDDEN = { card: { out: true, shown: true }, tag: undefined };
   await expect.poll(() => seen(desk)).toMatchObject(HIDDEN);
   // Not tried on this computer yet, so it does not say the card is hidden.
   await expect(card.getByText("On this computer they may see this card too")).toBeVisible();
-  const tag = app.windows().find((w) => w.url().endsWith("tag.html"))!;
-  await expect(tag.getByText("AI notes on")).toBeVisible();
-  await expect(tag.locator("svg")).toBeVisible();
-  await tag.screenshot({ path: "test-results/shots/tag.png", omitBackground: true });
+  expect(app.windows().some((w) => w.url().endsWith("tag.html"))).toBe(false);
   await card.screenshot({ path: "test-results/shots/card-hidden.png", omitBackground: true });
-  // The whole tag fits in its window.
-  expect(
-    await tag.evaluate(() => {
-      const b = document.querySelector("p")!.getBoundingClientRect();
-      return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
-    }),
-  ).toBe(true);
 
   // The first press only asks, and starts on Cancel.
   await lets().click();
@@ -445,14 +435,7 @@ test("others see a tag and not the card, until the person says yes twice", async
   await expect(lets()).toHaveAttribute("aria-checked", "false");
   expect(await seen(desk)).toMatchObject(HIDDEN);
 
-  // Never out of a shared screen without the tag on it, and the tag comes back by itself.
-  const alone = await app.evaluate(({ BrowserWindow }) => {
-    const of = (title: string) => BrowserWindow.getAllWindows().filter((w) => w.getTitle() === title);
-    of("AI notes on")[0]!.destroy();
-    // A new card has no title of its own until it loads, and starts seen.
-    return of("Recall answers").some((w) => w.isContentProtected());
-  });
-  expect(alone).toBe(false);
+  // The card remains protected without a separate tag.
   await expect.poll(() => seen(desk)).toMatchObject(HIDDEN);
 
   // The next call starts with no again.
@@ -563,7 +546,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   const page = app.windows().find((w) => w.url().includes("/live/"))!;
   expect(await page.evaluate(() => (globalThis as { asked?: boolean }).asked)).toBe(true);
   expect(sockets.length).toBe(2);
-  // Only the card and its tag are on the screen.
+  // Only the card is on the screen.
   expect(
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
@@ -571,7 +554,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
         .map((w) => w.getTitle())
         .sort(),
     ),
-  ).toEqual(["AI notes on", "Recall answers"]);
+  ).toEqual(["Recall answers"]);
 
   await pressX(desk);
   await card.getByRole("alertdialog").getByRole("button", { name: "End call" }).click();

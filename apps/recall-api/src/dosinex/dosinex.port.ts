@@ -17,7 +17,7 @@ const Said = z.object({
 });
 const Sent = z.object({ state: z.enum(["sent", "off", "refused"]) });
 /** An email to someone: what it is, and the figures in it. Dosinex writes the words. `id` is taken once. */
-export type LetterOut = { id: string; kind: EmailKind; name: string } & Record<string, unknown>;
+export type LetterOut = { id: string; kind: EmailKind | "code"; name: string } & Record<string, unknown>;
 export type LetterSaid = z.infer<typeof Sent>["state"];
 export type PayOpened = z.infer<typeof Opened>;
 export type PaySaid = z.infer<typeof Said>;
@@ -31,8 +31,14 @@ export interface DosinexPort {
   page(email: string, slug: string): Promise<CvFacts | null>;
   /** A one-use pass for the person, or null: that email and password do not go together. */
   signIn(email: string, input: { password: string; state: string }): Promise<string | null>;
-  /** A one-use pass for a new account, or null: that email already has one. */
-  signUp(email: string, input: { name: string; password: string; state: string }): Promise<string | null>;
+  /**
+   * A one-use pass for a new account, or for one that exists when the password is right. null: the email has an account
+   * and this is not its password. `confirmed` says they proved the email is theirs, and keeps it as their Recall password.
+   */
+  signUp(
+    email: string,
+    input: { name: string; password: string; state: string; confirmed: boolean },
+  ): Promise<string | null>;
   /** Paystack's page for this payment, or why it was not opened. A throw means nobody knows. */
   payStart(email: string, input: { reference: string; amountKobo: number; back: string }): Promise<PayOpened>;
   /** What Paystack says about a payment. A throw means nobody knows. */

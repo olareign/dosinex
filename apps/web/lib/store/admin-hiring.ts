@@ -276,6 +276,7 @@ export function adminHiringStore(db: () => Db): AdminHiringStore {
       // they are the business's own records.
       await db().batch([
         { text: "delete from credentials where email = $1", params: [email] },
+        { text: "delete from recall_passwords where email = $1", params: [email] },
         { text: "delete from session_epochs where email = $1", params: [email] },
         { text: "delete from recruiters where email = $1 and not is_demo", params: [email] },
       ]);

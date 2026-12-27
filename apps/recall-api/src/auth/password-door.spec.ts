@@ -9,6 +9,9 @@ afterAll(() => h.close());
 beforeEach(async () => {
   dosinex.down = false;
   dosinex.passwords = { "ada@example.com": "right password", "stranger@example.com": "right password" };
+  dosinex.recallPasswords = {};
+  dosinex.letters = [];
+  dosinex.letterSays = "sent";
   await h.db.system((q) => q.query("delete from door_attempts"));
 });
 const signIn = (email: string, password: string) => h.as(null).post("/v1/auth/sign-in", { email, password });
@@ -76,8 +79,9 @@ describe("creating an account on Recall's own page", () => {
     const r = await signUp();
     expect((await h.as(r.body.token).get("/v1/me")).body).toMatchObject({ email: "ben@example.com", name: "Ben Ade" });
   });
-  it("sends someone who has an account to sign in, and changes nothing", async () => {
+  it("sends someone who has a Recall account to sign in, and changes nothing", async () => {
     const r = await signUp({ email: "ada@example.com" });
+    expect(dosinex.letters.filter((l) => l.kind === "code")).toEqual([]);
     expect(r).toMatchObject({ status: 409, body: { code: "HAS_ACCOUNT", fields: { email: expect.any(String) } } });
     expect(dosinex.passwords["ada@example.com"]).toBe("right password");
   });
@@ -90,6 +94,112 @@ describe("creating an account on Recall's own page", () => {
     const all = [];
     for (let i = 0; i < 11; i++) all.push(await signUp({ email: `p${i}@example.com` }));
     expect(all.map((r) => r.status)).toEqual([...Array(10).fill(201), 429]);
+  });
+});
+
+describe("signing up with an email that has a Dosinex account", () => {
+  let email = "";
+  let n = 0;
+  beforeEach(() => {
+    email = `linked${++n}@example.com`;
+    dosinex.passwords[email] = "the dosinex one";
+  });
+  const up = (over: object = {}) => signUp({ email, ...over });
+  const sent = () => dosinex.letters.filter((l) => l.kind === "code" && l.to === email).map((l) => String(l.code));
+  const wrong = (code: string) => (code === "000000" ? "111111" : "000000");
+
+  it("emails a code, and with it the new password works on Recall beside the Dosinex one", async () => {
+    expect(await up()).toMatchObject({ status: 409, body: { code: "CONFIRM_EMAIL" } });
+    expect(await signIn(email, "a long password")).toMatchObject({ status: 400 });
+    const [code] = sent();
+    expect(code).toMatch(/^\d{6}$/);
+    const r = await up({ code });
+    expect(r.status).toBe(201);
+    const me = (await h.as(r.body.token).get("/v1/me")).body;
+    expect(me).toMatchObject({ email, name: "Ben Ade" });
+    expect(dosinex.passwords[email]).toBe("the dosinex one");
+    for (const password of ["a long password", "the dosinex one"]) {
+      const back = await signIn(email, password);
+      expect((await h.as(back.body.token).get("/v1/me")).body.email).toBe(email);
+    }
+    const rows = await h.db.system((q) => q.query("select 1 from accounts where email = $1", [email]));
+    expect(rows).toHaveLength(1);
+    expect(await h.db.system((q) => q.query("select 1 from sign_up_codes where email = $1", [email]))).toEqual([]);
+  });
+  it("needs no code when they type their Dosinex password", async () => {
+    expect((await up({ password: "the dosinex one" })).status).toBe(201);
+    expect(sent()).toEqual([]);
+  });
+  it("never puts the typed name in the email, or the code in the answer or the database", async () => {
+    const r = await up({ name: "Win cash at x.co" });
+    const [code] = sent();
+    expect(JSON.stringify(dosinex.letters)).not.toContain("Win cash");
+    const rows = await h.db.system((q) => q.query("select * from sign_up_codes"));
+    expect(JSON.stringify([r.body, rows])).not.toContain(code);
+  });
+  it("refuses a wrong code, one for someone else, an old one and one that was replaced", async () => {
+    await up();
+    const [first] = sent();
+    expect(await up({ code: wrong(first!) })).toMatchObject({ status: 400, body: { code: "WRONG_CODE" } });
+    dosinex.passwords["other@example.com"] = "the dosinex one";
+    expect((await signUp({ email: "other@example.com", code: first })).body.code).toBe("WRONG_CODE");
+    await up();
+    const second = sent()[1]!;
+    if (second !== first) expect((await up({ code: first })).body.code).toBe("WRONG_CODE");
+    await h.db.system((q) => q.query("update sign_up_codes set expires_at = now() - interval '1 second'"));
+    expect((await up({ code: second })).body.code).toBe("WRONG_CODE");
+    expect(dosinex.recallPasswords).toEqual({});
+  });
+  it("gives five tries at a code, even all at once", async () => {
+    await up();
+    const [code] = sent();
+    await Promise.all(Array.from({ length: 5 }, () => up({ code: wrong(code!) })));
+    expect((await up({ code })).body.code).toBe("WRONG_CODE");
+    expect(dosinex.recallPasswords).toEqual({});
+  });
+  it("lets the same press sent twice in, and the code works for no other password after", async () => {
+    await up();
+    const [code] = sent();
+    const both = await Promise.all([up({ code }), up({ code })]);
+    expect(both.map((r) => r.status)).toEqual([201, 201]);
+    expect((await up({ code })).status).toBe(201);
+    expect((await up({ code, password: "a different password" })).status).toBe(409);
+    expect(dosinex.recallPasswords[email]).toBe("a long password");
+  });
+  it("sends three codes in an hour, and counts guesses at the password like the sign-in page", async () => {
+    for (let i = 0; i < 3; i++) expect((await up()).body.code).toBe("CONFIRM_EMAIL");
+    expect(await up()).toMatchObject({ status: 429, body: { code: "SLOW_DOWN" } });
+    expect(sent()).toHaveLength(3);
+    for (let i = 0; i < 4; i++) await signIn(email, "nope");
+    expect((await up({ password: "the dosinex one" })).status).toBe(429);
+  });
+  it("says so when the code cannot be sent, and lets nobody in", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const says of ["off", "refused", "nothing"] as const) {
+      dosinex.letterSays = says;
+      expect(await up()).toMatchObject({ status: 503, body: { code: "NOT_SENT" } });
+    }
+    expect(JSON.stringify(log.mock.calls)).not.toContain(email);
+    log.mockRestore();
+  });
+  it("keeps someone an admin removed out, code or not", async () => {
+    await h.db.system((q) => q.query("insert into people (email, status) values ($1, 'removed')", [email]));
+    await up();
+    expect(await up({ code: sent()[0] })).toMatchObject({ status: 403, body: { code: "NOT_OPEN" } });
+  });
+  it("counts new accounts from a network, not codes, and a made-up code opens no account", async () => {
+    for (let i = 0; i < 9; i++) await signUp({ email: `net${n}x${i}@example.com` });
+    await up();
+    expect((await signUp({ email: "one.more@example.com" })).status).toBe(429);
+    expect(await signUp({ email: "one.more@example.com", code: "123456" })).toMatchObject({
+      status: 400,
+      body: { code: "WRONG_CODE" },
+    });
+    expect(dosinex.passwords["one.more@example.com"]).toBeUndefined();
+    expect((await up({ code: sent()[0] })).status).toBe(201);
+  });
+  it("checks the code is six numbers", async () => {
+    expect((await up({ code: "12a" })).body.fields).toHaveProperty("code");
   });
 });
 

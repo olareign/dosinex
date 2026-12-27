@@ -26,7 +26,7 @@ export function passwordResetEmail({
 }): EmailContent {
   const expiry = minutesLabel(expiresInMinutes);
   const subject = recall ? "Choose a new password for Dosinex Recall" : "Reset your Dosinex password";
-  const same = "It is the same password for Recall and Dosinex.";
+  const same = "If you use one password for Recall and Dosinex, this changes it for both.";
   const html = layout({
     origin: recall?.frame ?? new URL(url).origin,
     preheader: `Choose a new password. The link expires in ${expiry}.`,
@@ -59,32 +59,37 @@ export function passwordChangedEmail({
   email,
   changedAt,
   resetUrl,
+  recall,
 }: {
   email: string;
   changedAt: Date;
   /** Absolute link to the forgot-password page, for "this wasn't me". */
   resetUrl: string;
+  /** Only their password for Recall changed. `frame` is the site the email's own pictures come from. */
+  recall?: { frame: string };
 }): EmailContent {
   const when = changedAt.toUTCString().replace(" GMT", " UTC");
-  const subject = "Your Dosinex password was changed";
+  const product = recall ? "Recall" : "Dosinex";
+  const subject = `Your ${product} password was changed`;
+  const then = recall
+    ? "Your Dosinex password is still the same."
+    : "Every device was signed out, so you'll sign in again with the new password.";
   const html = layout({
-    origin: new URL(resetUrl).origin,
+    origin: recall?.frame ?? new URL(resetUrl).origin,
     preheader: "Your password was just changed. If that wasn't you, reset it now.",
     body: [
       h1("Your password was changed"),
-      p(
-        `The password for <strong>${escapeHtml(email)}</strong> was changed on ${escapeHtml(when)}. Every device was signed out, so you'll sign in again with the new password.`,
-      ),
+      p(`The password for <strong>${escapeHtml(email)}</strong> was changed on ${escapeHtml(when)}. ${then}`),
       p(`If you made this change, there's nothing more to do.`),
       p(`<strong>If this wasn't you</strong>, someone else may have access. Reset your password now:`),
       `<div style="margin:24px 0;">${button(resetUrl, "Reset my password")}</div>`,
     ].join(""),
-    footer: `You get this email whenever a Dosinex password changes, so a change you didn't make never goes unnoticed.`,
+    footer: `You get this email whenever a ${product} password changes, so a change you didn't make never goes unnoticed.`,
   });
   const text = [
-    "Your Dosinex password was changed",
+    subject,
     "",
-    `The password for ${email} was changed on ${when}. Every device was signed out, so you'll sign in again with the new password.`,
+    `The password for ${email} was changed on ${when}. ${then}`,
     "",
     "If you made this change, there's nothing more to do.",
     "",

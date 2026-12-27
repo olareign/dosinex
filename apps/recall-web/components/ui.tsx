@@ -53,6 +53,8 @@ export function Field(p: {
   rows?: number;
   type?: "text" | "email" | "password" | "datetime-local";
   autoComplete?: string;
+  /** Numbers only, so a phone shows its number keys. */
+  digits?: boolean;
   onLeave?: () => void;
 }) {
   const id = useId();
@@ -80,6 +82,7 @@ export function Field(p: {
             {...common}
             type={secret && seen ? "text" : p.type}
             autoComplete={p.autoComplete}
+            inputMode={p.digits ? "numeric" : undefined}
             {...((secret || p.type === "email") && { autoCapitalize: "none", spellCheck: false })}
             onChange={(e) => p.onChange(e.target.value)}
           />
@@ -184,6 +187,24 @@ export function Day({ at }: { at: string }) {
               month: "short",
               ...(ago > 300 && { year: "numeric" }),
             }).format(d),
+    );
+  }, [at]);
+  return <time dateTime={at}>{text}</time>;
+}
+/** The day and the time, in the reader's own time zone. */
+export function Moment({ at }: { at: string }) {
+  const [text, setText] = useState(() => at.slice(0, 10));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows the reader's time zone
+    setText(
+      new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }).format(new Date(at)),
     );
   }, [at]);
   return <time dateTime={at}>{text}</time>;

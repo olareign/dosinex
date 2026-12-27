@@ -49,12 +49,15 @@ SILENCE.writeUInt32LE(1600, 40);
 
 // Dosinex: checks passwords, emails links to choose a new one, and answers Recall's questions about people's CVs.
 const paid = new Map();
+// What Paystack answers for a payment. A test changes it with POST /paystack.
+let paystack = "success";
 // Private storage: keeps files in memory, and takes only what the signed address was made for.
 const files = new Map();
 // People who made an account in a test. Everyone else is Ada, with the password in door.ts.
 const passwords = new Map();
 // The link in the last email to each person, as they would find it in their inbox.
 const links = new Map();
+const codes = new Map();
 const read = (req) =>
   new Promise((done) => {
     let sent = "";
@@ -66,7 +69,14 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${DOSINEX}`);
   const json = (status, body) =>
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-  if (url.pathname === "/inbox") return json(200, { link: links.get(url.searchParams.get("email")) ?? null });
+  if (url.pathname === "/inbox") {
+    const email = url.searchParams.get("email");
+    return json(200, { link: links.get(email) ?? null, code: codes.get(email) ?? null });
+  }
+  if (url.pathname === "/paystack") {
+    paystack = (await read(req)).says;
+    return json(200, {});
+  }
   if (url.pathname === "/api/recall/forgot") {
     const { aud, sub } = asker(req);
     if (aud !== "recall-forgot") return json(401, {});
@@ -116,9 +126,10 @@ createServer(async (req, res) => {
   const account = /^\/v1\/recall\/accounts\/(sign-in|sign-up)$/.exec(url.pathname)?.[1];
   if (account) {
     const email = asker(req).sub;
-    const { name = "", password, state } = await read(req);
+    const { name = "", password, state, confirmed } = await read(req);
     if (account === "sign-up") {
-      if (passwords.has(email) || email === "gina@example.com") return json(409, {});
+      const known = passwords.has(email) || email === "gina@example.com" || email.startsWith("linked.");
+      if (known && !confirmed && password !== (passwords.get(email) ?? "correct horse")) return json(409, {});
       passwords.set(email, password);
     }
     const right = password === (passwords.get(email) ?? "correct horse");
@@ -128,7 +139,11 @@ createServer(async (req, res) => {
     });
   }
   // Dosinex writes and sends the emails. Here it only says it did.
-  if (url.pathname === "/v1/recall/letters") return json(200, { state: "sent" });
+  if (url.pathname === "/v1/recall/letters") {
+    const { kind, code } = await read(req);
+    if (kind === "code") codes.set(asker(req).sub, code);
+    return json(200, { state: "sent" });
+  }
   // Paystack, by way of Dosinex: it opens a page, and the money has arrived the first time anyone asks.
   if (url.pathname.startsWith("/v1/recall/payments")) {
     let sent = "";
@@ -137,7 +152,7 @@ createServer(async (req, res) => {
       const { reference, amountKobo, back } = JSON.parse(sent);
       if (url.pathname.endsWith("/check"))
         return json(200, {
-          status: "success",
+          status: paystack,
           amountKobo: paid.get(reference),
           currency: "NGN",
           reference,

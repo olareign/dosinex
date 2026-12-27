@@ -17,26 +17,25 @@ describe("the pass someone comes back from paying for", () => {
 
 describe("which passes are sold", () => {
   const old = [1, 7, 30, 90].map((days) => ({ days, usdCents: 500, ngnKobo: 500_000 }));
-  it("fills in settings saved before passes had their own hours and switch", () => {
+  it("fills in settings saved before passes had their own hours and switch, and drops the old 90 days", () => {
     const { passes } = RecallSettings.parse({ ...DEFAULT_RECALL_SETTINGS, passes: old });
     expect(passes.map((p) => [p.usdCents, p.liveHours, p.onSale])).toEqual([
       [500, 3, true],
       [500, 10, true],
       [500, 40, true],
-      [500, 45, false],
     ]);
     expect(passesOnSale(old).map((p) => p.days)).toEqual([1, 7, 30]);
   });
   it("needs one on sale, and says each change in plain words", () => {
-    const [day, week, month, season] = DEFAULT_RECALL_SETTINGS.passes;
-    const none = [day, week, month, season].map((p) => ({ ...p, onSale: false }));
+    const [day, week, month] = DEFAULT_RECALL_SETTINGS.passes;
+    const none = [day, week, month].map((p) => ({ ...p, onSale: false }));
     expect(RecallSettings.safeParse({ ...DEFAULT_RECALL_SETTINGS, passes: none }).success).toBe(false);
     expect(
       describeRecallChanges(DEFAULT_RECALL_SETTINGS, {
         ...DEFAULT_RECALL_SETTINGS,
-        passes: [day, { ...week, liveHours: 8 }, month, { ...season, onSale: true }],
+        passes: [day, { ...week, liveHours: 8 }, { ...month, onSale: false }],
       }),
-    ).toEqual(["7-day pass, live hours: 10 to 8", "90-day pass: not on sale to on sale"]);
+    ).toEqual(["7-day pass, live hours: 10 to 8", "30-day pass: on sale to not on sale"]);
   });
 });
 
@@ -70,8 +69,8 @@ describe("live time used and left", () => {
 });
 
 describe("the name of a pass", () => {
-  it("goes by its length, and the one not sold any more has none", () => {
-    expect([1, 7, 30, 90].map(passTier)).toEqual(["Bronze", "Silver", "Gold", null]);
-    expect([1, 30, 90].map(passName)).toEqual(["Bronze pass (1 day)", "Gold pass (30 days)", "90-day pass"]);
+  it("goes by its length", () => {
+    expect([1, 7, 30].map(passTier)).toEqual(["Bronze", "Silver", "Gold"]);
+    expect([1, 30].map(passName)).toEqual(["Bronze pass (1 day)", "Gold pass (30 days)"]);
   });
 });

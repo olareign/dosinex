@@ -86,6 +86,29 @@ const Steps = ({ items }: { items: ReactNode[] }) => (
   </ol>
 );
 
+/** Installing it from start to end. Nothing but the cover loads until the person presses play. */
+const Watch = ({ system }: { system: System }) => {
+  const name = system === "mac" ? "a Mac" : "Windows";
+  return (
+    <figure className="watch">
+      <figcaption>
+        Watch how to install it on {name} <span>About a minute</span>
+      </figcaption>
+      <video
+        key={system}
+        controls
+        playsInline
+        preload="none"
+        width={1600}
+        height={900}
+        poster={`/install/${system}.jpg`}
+        src={`/install/${system}.mp4`}
+        aria-label={`How to install Dosinex Recall on ${name}`}
+      />
+    </figure>
+  );
+};
+
 /** What each key does, in the words of the person's own keyboard. */
 const Shortcuts = ({ system }: { system: System }) => (
   <div className="shortcuts">
@@ -142,6 +165,7 @@ function DesktopWay() {
             Not sure which? Open the Apple menu and choose About This Mac. M1, M2 and later are Apple chips. It needs
             macOS 14.2 or later.
           </p>
+          <Watch system="mac" />
           <Steps items={MAC} />
         </>
       ) : (
@@ -154,6 +178,7 @@ function DesktopWay() {
           <p className="aside">
             For Windows 10 and 11. This is the first Windows version, so tell us if something is off.
           </p>
+          <Watch system="windows" />
           <Steps items={WINDOWS} />
         </>
       )}

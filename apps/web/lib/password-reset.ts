@@ -61,11 +61,19 @@ export async function requestPasswordReset(identifier: string, deps: RequestDeps
  */
 export async function sendPasswordChangedNotice(
   email: string,
-  deps: { send: Send; origin: string; now?: Date },
+  /** `recall`: only their password for Recall changed, and this is Recall's address. */
+  deps: { send: Send; origin: string; recall?: string; now?: Date },
 ): Promise<void> {
   try {
-    const resetUrl = `${deps.origin.replace(/\/$/, "")}/forgot-password`;
-    const content = passwordChangedEmail({ email, changedAt: deps.now ?? new Date(), resetUrl });
+    const origin = deps.origin.replace(/\/$/, "");
+    const resetUrl = deps.recall ? new URL("/sign-in", deps.recall).toString() : `${origin}/forgot-password`;
+    const changedAt = deps.now ?? new Date();
+    const content = passwordChangedEmail({
+      email,
+      changedAt,
+      resetUrl,
+      ...(deps.recall && { recall: { frame: origin } }),
+    });
     await deps.send({ to: email, ...content });
   } catch (err) {
     console.error("[auth] password-changed notice failed:", err instanceof Error ? err.message : err);

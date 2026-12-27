@@ -44,6 +44,28 @@ describe("accounts made and used from Recall", () => {
       await expect(up(email, { password: "someone else's" })).rejects.toThrow(ConflictException);
     expect(await door.signIn(at("ada@x.co"), { password: "someone else's", state })).toEqual({ pass: null });
   });
+  it("lets someone in when the password they sign up with is the one they have", async () => {
+    expect(claims((await up("ada@x.co")).pass).sub).toBe("ada@x.co");
+    expect(await db.query("select 1 from recall_passwords")).toEqual([]);
+  });
+  it("keeps a password for Recall alone once the email is confirmed, and leaves the Dosinex one", async () => {
+    const hash = async () =>
+      (await db.query<{ password_hash: string }>("select password_hash from credentials where email = 'ada@x.co'"))[0]!;
+    const before = await hash();
+    await up("ada@x.co", { password: "only for recall", confirmed: true });
+    await up("page@x.co", { password: "only for recall", confirmed: true });
+    expect(await hash()).toEqual(before);
+    for (const password of ["only for recall", "a long password"])
+      expect((await door.signIn(at("ada@x.co"), { password, state })).pass).toBeTruthy();
+    expect((await door.signIn(at("page@x.co"), { password: "only for recall", state })).pass).toBeTruthy();
+    expect((await door.signIn(at("page@x.co"), { password: "a long password", state })).pass).toBeNull();
+    // Choosing again replaces it.
+    await up("ada@x.co", { password: "another for recall", confirmed: true });
+    expect((await door.signIn(at("ada@x.co"), { password: "only for recall", state })).pass).toBeNull();
+  });
+  it("gives the demo no password, confirmed or not", async () => {
+    await expect(up("professional@demo.dosinex.invalid", { confirmed: true })).rejects.toThrow(ConflictException);
+  });
   it("lets only one of two sign-ups at once through", async () => {
     const both = await Promise.allSettled([
       up("two@x.co", { password: "first password" }),

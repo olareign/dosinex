@@ -21,3 +21,6 @@ export const createResetToken = (email: string) => store.createResetToken(creden
 export const peekResetToken = (token: string) => store.peekResetToken(credentialKv(), token);
 export const resetPassword = (token: string, newPassword: string) =>
   store.resetPassword(credentialKv(), credentialStore(), token, newPassword);
+/** Chosen on Dosinex Recall: changes the password for Recall alone, for someone who has one. */
+export const resetPasswordOnRecall = (token: string, newPassword: string) =>
+  store.resetPassword(credentialKv(), credentialStore(), token, newPassword, undefined, { onRecall: true });

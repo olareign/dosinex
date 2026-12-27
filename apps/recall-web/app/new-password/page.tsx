@@ -18,7 +18,10 @@ export default async function NewPassword({
 }) {
   const { token } = await searchParams;
   return (
-    <Door title="Choose a new password" lead="It is the same password for Recall and Dosinex.">
+    <Door
+      title="Choose a new password"
+      lead="If you use one password for Recall and Dosinex, this changes it for both."
+    >
       {typeof token === "string" && token ? (
         <NewPasswordForm token={token} />
       ) : (

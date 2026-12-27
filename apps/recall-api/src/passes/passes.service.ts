@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   BuyInput,
+  MyPaymentsQuery,
+  type Page,
+  PASS_DAYS,
+  passName,
+  type PassReceipt,
+  type PaymentSort,
+  receiptNo,
   type PassDays,
   type PassNow,
   type PassPayment,
@@ -87,7 +94,7 @@ function together(list: Active[]): PassNow | null {
   const sum = (f: (a: Active) => number) => list.reduce((n, a) => n + Number(f(a)), 0);
   const practices = sum((a) => a.practices);
   const live = sum((a) => a.live);
-  // Longest first; one that has a name wins over the old 90 days, which has none.
+  // Longest first.
   const best = list
     .filter((a) => a.days !== null)
     .sort((a, b) => Number(!!passTier(b.days!)) - Number(!!passTier(a.days!)) || b.days! - a.days!)[0];
@@ -245,7 +252,13 @@ const toPayment = (r: Row): PassPayment => ({
   amountKobo: Number(r.amount_kobo),
   status: r.status as PaymentStatus,
   createdAt: iso(r.created_at),
+  receiptNo: r.receipt_no === null ? null : receiptNo(Number(r.receipt_no)),
 });
+const ORDER: Record<PaymentSort, string> = {
+  newest: "created_at desc, id",
+  oldest: "created_at, id",
+  highest: "amount_kobo desc, created_at desc, id",
+};
 
 /**
  * Buying a pass. The money side stays with Dosinex, which holds the one Paystack key: it opens the checkout and says
@@ -276,12 +289,59 @@ export class PassesService {
       };
     });
   }
-  /** Someone who paid and closed the page still gets their pass, even if Paystack's own message never arrives. */
+  /** Everything they ever started to pay for, so they can see where each payment is. */
+  async mine(me: Account, query: unknown): Promise<Page<PassPayment>> {
+    const { search, status, sort, page, pageSize } = read(MyPaymentsQuery, query);
+    await this.catchUp(me);
+    // "gold" and "30 days" find a pass by its name.
+    const named = PASS_DAYS.filter((d) => passName(d).toLowerCase().includes(search.toLowerCase()));
+    const from = `passes where account_id = $1 and not given and ($2::text is null or status = $2)
+      and ($3 = '' or days = any($5::int[]) or reference ilike $4 or 'RCL-' || lpad(receipt_no::text, 6, '0') ilike $4)`;
+    const like = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const params = [me.id, status ?? null, search, like, named];
+    return this.db.as(me.id, async (q) => {
+      const [c] = await q.query<{ n: number }>(`select count(*)::int as n from ${from}`, params);
+      const rows = await q.query(`select * from ${from} order by ${ORDER[sort]} limit $6 offset $7`, [
+        ...params,
+        pageSize,
+        (page - 1) * pageSize,
+      ]);
+      return {
+        items: rows.map(toPayment),
+        total: c!.n,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(c!.n / pageSize)),
+      };
+    });
+  }
+  /** One payment, for its receipt. Someone else's looks the same as a missing one. */
+  async receipt(me: Account, reference: string): Promise<PassReceipt> {
+    const [r] = await this.db.as(me.id, (q) =>
+      q.query("select * from passes where reference = $1 and account_id = $2 and not given", [reference, me.id]),
+    );
+    if (!r) throw notFound("That payment");
+    const paid = r.status === "paid";
+    return {
+      ...toPayment(r),
+      name: me.name,
+      email: me.email,
+      paidAt: paid ? iso(r.settled_at) : null,
+      endsAt: paid ? iso(r.ends_at) : null,
+      practices: Number(r.practices),
+      liveSeconds: Number(r.live_seconds),
+    };
+  }
+  /**
+   * Someone who paid and closed the page still gets their pass, even if Paystack's own message never arrives. That goes
+   * for one that looked unfinished a little while ago too: they may have gone back and paid.
+   */
   private async catchUp(me: Account) {
     if (me.isDemo) return;
     const open = await this.db.as(me.id, (q) =>
       q.query<{ reference: string }>(
-        `select reference from passes where account_id = $1 and status = 'pending' and checkout_url is not null
+        `select reference from passes where account_id = $1 and checkout_url is not null
+          and (status = 'pending' or (status = 'failed' and created_at > now() - interval '2 hours'))
           and created_at between now() - interval '2 days' and now() - interval '1 minute' order by created_at desc limit 2`,
         [me.id],
       ),
@@ -354,10 +414,11 @@ export class PassesService {
 
   private close(reference: string, status: "failed" | "review") {
     return this.db.system((q) =>
-      q.query("update passes set status = $2, settled_at = now() where reference = $1 and status = 'pending'", [
-        reference,
-        status,
-      ]),
+      q.query(
+        `update passes set status = $2, settled_at = now()
+          where reference = $1 and (status = 'pending' or (status = 'failed' and $2 = 'review'))`,
+        [reference, status],
+      ),
     );
   }
 
@@ -371,21 +432,27 @@ export class PassesService {
     return (await this.settle(reference))!;
   }
 
-  /** Asks what Paystack says and acts on it. Safe to call any number of times, from anywhere, at once. */
+  /**
+   * Asks what Paystack says and acts on it. Safe to call any number of times, from anywhere, at once. Paystack calls a
+   * page that is still open "abandoned", and a card can be tried again, so "failed" is not the end: money that arrives
+   * later still starts the pass.
+   */
   async settle(reference: string): Promise<SettleState | null> {
     const find = async () =>
       (await this.db.system((q) => q.query("select * from passes where reference = $1", [reference])))[0];
     const row = await find();
     if (!row) return null;
     const days = row.days as PassDays;
-    if (row.status !== "pending" || !reference.startsWith("rcl_")) return { state: row.status as PaymentStatus, days };
+    const state = row.status as PaymentStatus;
+    const open = state === "pending" || (state === "failed" && row.checkout_url !== null);
+    if (!open || !reference.startsWith("rcl_")) return { state, days };
     let said;
     try {
       said = await this.providers.dosinex({ isDemo: false }).payCheck(reference);
     } catch (err) {
       // Not knowing is not a no. It stays open, and the next look asks again.
       console.error("[passes] could not check:", err instanceof Error ? err.message.slice(0, 120) : "unknown");
-      return { state: "pending", days };
+      return { state, days };
     }
     if (said.status === "failed" || said.status === "abandoned") await this.close(reference, "failed");
     else if (said.status === "success") {
@@ -412,10 +479,18 @@ export class PassesService {
         `update passes set status = 'paid', settled_at = now(), provider_id = $2, starts_at = now(),
                 ends_at = greatest(now(), coalesce((select max(x.ends_at) from passes x
                   where x.account_id = $4 and x.status = 'paid' and not x.given), now())) + make_interval(days => $3)
-          where reference = $1 and status = 'pending' returning *`,
+          where reference = $1 and status in ('pending', 'failed') returning *`,
         [reference, providerId, days, accountId],
       );
-      if (paid && accountId)
+      if (!paid) return;
+      await q.query(
+        `with next as (
+           insert into receipt_counter (id, last_no) values (1, 1)
+           on conflict (id) do update set last_no = receipt_counter.last_no + 1 returning last_no)
+         update passes set receipt_no = next.last_no from next where reference = $1`,
+        [reference],
+      );
+      if (accountId)
         await this.letters.write(q, accountId, "receipt", reference, {
           reference,
           days,
@@ -452,6 +527,13 @@ export class PassesService {
           month.videoDownloads,
           month.videoSpaceMb,
         ],
+      );
+      // One that was not finished, so the list of payments shows more than one kind.
+      const week = (await readSettings(q)).settings.passes[1];
+      await q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status, settled_at, created_at)
+         values ($1, 'demo-unfinished', $2, 7, $3, $4, $5, 'failed', now() - interval '21 days', now() - interval '21 days')`,
+        [me.id, `demo_${randomUUID()}`, week.ngnKobo, week.practices, week.liveHours * 3600],
       );
       // Four videos downloaded already, so the count has something to show.
       await q.query(

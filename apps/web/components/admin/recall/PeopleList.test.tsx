@@ -91,14 +91,15 @@ describe("plans and features", () => {
     expect(page).toContain("Needs Live calls to be on.");
     expect(page.split('disabled=""').length).toBe(html().split('disabled=""').length + 1);
   });
-  it("gives every pass its hours, its practices and its own switch, with 90 days off sale", () => {
+  it("gives every pass its hours, its practices and its own switch, and there are only three", () => {
     const page = html();
-    for (const days of [1, 7, 30, 90]) {
+    expect(page).not.toMatch(/90.days?/);
+    for (const days of [1, 7, 30]) {
       expect(page).toContain(`Live hours in the ${days}-day pass`);
       expect(page).toContain(`Practices in the ${days}-day pass`);
       expect(
         page.match(new RegExp(`<input[^>]*aria-label="${days}-day pass on sale"[^>]*>`))![0].includes("checked"),
-      ).toBe(days !== 90);
+      ).toBe(true);
     }
   });
   it("lets the length, downloads and online space of every plan be changed, the free one included", () => {

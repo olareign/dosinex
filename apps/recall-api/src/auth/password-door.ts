@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { ForgotPassword, PasswordSignIn, PasswordSignUp, type SessionStart } from "@dosinex/recall";
 import { signToken } from "@dosinex/recall/tokens";
@@ -15,7 +15,10 @@ const LIMITS = {
   address: { most: 30, minutes: 15 },
   signUp: { most: 10, minutes: 60 },
   forgot: { most: 10, minutes: 60 },
+  code: { most: 3, minutes: 60 },
 } as const;
+const CODE_MINUTES = 30;
+const CODE_TRIES = 5;
 
 /**
  * Recall's own sign-in and sign-up pages. Dosinex keeps the account and checks the password; Recall passes it on and
@@ -48,16 +51,85 @@ export class PasswordDoor {
   }
 
   async signUp(body: unknown, ip = "unknown"): Promise<SessionStart> {
-    const { name, email, password } = read(PasswordSignUp, body);
-    if (!(await this.allow(key("sign-up", ip), LIMITS.signUp)))
-      throw new ApiProblem(429, "SLOW_DOWN", "Too many new accounts from this network. Try again in an hour.");
+    const { name, email, password, code } = read(PasswordSignUp, body);
+    // Typing the code is not a new account from this network, so it is not counted as one. It cannot open one either.
+    const free = code
+      ? await this.allow(key("address", ip), LIMITS.address)
+      : await this.allow(key("sign-up", ip), LIMITS.signUp);
+    if (!free) throw new ApiProblem(429, "SLOW_DOWN", "Too many new accounts from this network. Try again in an hour.");
+    // A right password opens an account that exists, so this page counts tries at it like the sign-in page.
+    if (!(await this.allow(key("account", email), LIMITS.account)))
+      throw new ApiProblem(429, "SLOW_DOWN", "Too many tries. Wait 15 minutes, then try again.");
+    const confirmed = !!code && (await this.codeIsRight(email, code));
     const state = randomBytes(24).toString("base64url");
-    const pass = await this.ask(() => this.dosinex.signUp(email, { name, password, state }));
-    if (!pass) {
-      const message = "That email already has a Dosinex account. Sign in with it instead.";
+    const pass = await this.ask(() =>
+      code && !confirmed
+        ? // The same press sent twice: the first one used the code up and saved the password.
+          this.dosinex.signIn(email, { password, state })
+        : this.dosinex.signUp(email, { name, password, state, confirmed }),
+    );
+    if (pass) {
+      const session = await this.auth.handoff(pass, state);
+      if (confirmed) await this.db.system((q) => q.query("delete from sign_up_codes where email = $1", [email]));
+      return session;
+    }
+    const [here] = await this.db.system((q) => q.query("select 1 from accounts where email = $1", [email]));
+    if (here) {
+      const message = "You already have a Recall account. Sign in, or set a new password.";
       throw new ApiProblem(409, "HAS_ACCOUNT", message, { email: message });
     }
-    return this.auth.handoff(pass, state);
+    if (code) {
+      const message = "That code is wrong or too old. Check the newest email, or send a new code.";
+      throw new ApiProblem(400, "WRONG_CODE", message, { code: message });
+    }
+    await this.sendCode(email);
+    throw new ApiProblem(409, "CONFIRM_EMAIL", "That email has a Dosinex account. We sent a code to it.");
+  }
+
+  /** Only the owner of the email can read it, so nobody can choose a password for someone else's account. */
+  private async sendCode(email: string): Promise<void> {
+    if (!(await this.allow(key("code", email), LIMITS.code)))
+      throw new ApiProblem(
+        429,
+        "SLOW_DOWN",
+        "We sent enough codes to that email for now. Use the newest one, or sign in with your Dosinex password.",
+      );
+    const code = String(randomInt(1_000_000)).padStart(6, "0");
+    await this.db.system(async (q) => {
+      await q.query("delete from sign_up_codes where expires_at < now()");
+      await q.query(
+        `insert into sign_up_codes (email, code_hash, expires_at) values ($1, $2, now() + make_interval(mins => $3))
+         on conflict (email) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0`,
+        [email, this.codeHash(email, code), CODE_MINUTES],
+      );
+    });
+    // No name in it: whoever typed the name may not be the person who reads the email.
+    const letter = { id: randomUUID(), kind: "code", name: "", code, minutes: CODE_MINUTES } as const;
+    const said = await this.dosinex.letter(email, letter).catch((err: unknown) => {
+      console.error("[auth] the code was not sent:", err instanceof Error ? err.message : "unknown");
+      return "refused" as const;
+    });
+    if (said !== "sent")
+      throw new ApiProblem(
+        503,
+        "NOT_SENT",
+        "That email has a Dosinex account, and we could not send it a code. Sign in with your Dosinex password instead.",
+      );
+  }
+
+  /** Every look counts as a try, in the same statement, so many at once cannot get more of them. */
+  private async codeIsRight(email: string, code: string): Promise<boolean> {
+    const [row] = await this.db.system((q) =>
+      q.query<{ code_hash: string }>(
+        `update sign_up_codes set tries = tries + 1 where email = $1 and tries < $2 and expires_at > now()
+         returning code_hash`,
+        [email, CODE_TRIES],
+      ),
+    );
+    return !!row && timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(this.codeHash(email, code)));
+  }
+  private codeHash(email: string, code: string): string {
+    return createHmac("sha256", this.env.DOSINEX_SHARED_SECRET).update(`sign-up:${email}:${code}`).digest("hex");
   }
 
   /**

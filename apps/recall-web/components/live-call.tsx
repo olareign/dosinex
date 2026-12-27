@@ -543,7 +543,6 @@ function OnCall({
               sample={sample}
               share={share}
               app={app}
-              tagged={hide && ears.tags}
               busy={ear.state === "starting"}
               again={!!shown}
               start={start}
@@ -832,10 +831,7 @@ function Ready({
   onSpeaker,
   again,
   see,
-  tagged,
 }: {
-  /** People the screen is shared with see a tag that says Recall is on. */
-  tagged: boolean;
   see: boolean;
   voice: boolean;
   sample: boolean;
@@ -871,7 +867,7 @@ function Ready({
       <h2 id="ready">{busy ? "Starting to listen" : again ? "Carry on listening" : "Ready for your call"}</h2>
       <p className="mut">
         {app
-          ? `Recall hears your call in any app, and you through your microphone. The answers show on a card above your call. If you share your whole screen, others see ${tagged ? "a small “AI notes on” tag, and the card tells you whether they can see it too" : "the card too"}.`
+          ? `Recall hears your call in any app, and you through your microphone. The answers show on a card above your call. If you share your whole screen, the card tells you whether others may see it.`
           : share
             ? "When your browser asks, pick the tab with your call and keep its sound on. For Zoom, Teams or another app, pick your whole screen."
             : "Keep the call on speaker, so both voices are heard."}

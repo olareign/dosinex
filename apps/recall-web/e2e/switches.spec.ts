@@ -100,7 +100,7 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
     await page.getByText("30 days", { exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole("button", { name: "Pay ₦50,000" }).click();
+    await page.getByRole("button", { name: /^Pay ₦50,000/ }).click();
     await expect(page.getByText("Payment received. Your Gold pass (30 days) has started.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
     // Used and left are at the top of every page, and nothing is wider than the phone.
@@ -190,7 +190,7 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await enter(page, "owner@example.com");
     await page.goto("/plan");
     await page.getByText("30 days", { exact: true }).click();
-    await page.getByRole("button", { name: "Pay ₦50,000" }).click();
+    await page.getByRole("button", { name: /^Pay ₦50,000/ }).click();
     const pass = page.getByRole("region", { name: "Your pass" });
     await expect(pass.getByText("0 of 4 places used")).toBeVisible();
 
@@ -422,6 +422,37 @@ test("a computer is invited to the desktop app, and finds every download with it
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBe(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g-${width}.png`, fullPage: true });
   }
+  // Each computer has its own film of the install. It loads only when asked, and plays.
+  for (const [name, file] of [
+    ["Mac", "mac"],
+    ["Windows", "windows"],
+  ]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const film = page.locator(".watch video");
+    await expect(film).toHaveAttribute("src", `/install/${file}.mp4`);
+    expect((await request.get(`/install/${file}.jpg`)).ok()).toBe(true);
+    expect(await film.evaluate((v: HTMLVideoElement) => v.readyState)).toBe(0);
+    for (const width of [360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = (await film.boundingBox())!;
+      expect(Math.abs(box.width / box.height - 16 / 9), `${file} ${width}`).toBeLessThan(0.03);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      if (process.env.SHOTS)
+        await page.screenshot({ path: `${process.env.SHOTS}/v-${file}-${width}.png`, fullPage: true });
+    }
+    // The test browser may have no H.264, so there the file itself is checked.
+    const plays = await film.evaluate(async (v: HTMLVideoElement) => {
+      if (!v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"')) return "cannot";
+      v.muted = true;
+      await v.play();
+      await new Promise((r) => v.addEventListener("timeupdate", r, { once: true }));
+      v.pause();
+      return "plays";
+    });
+    console.log(file, plays);
+    const part = await request.get(`/install/${file}.mp4`, { headers: { range: "bytes=0-99" } });
+    expect([part.status(), part.headers()["content-type"]]).toEqual([206, "video/mp4"]);
+  }
   // Anyone sees the same page outside, drawn the same way: the public site's own styles once stretched its cards.
   const gap = () =>
     page
@@ -435,4 +466,141 @@ test("a computer is invited to the desktop app, and finds every download with it
   await offered(false);
   await page.reload();
   await expect(desktop).toHaveCount(0);
+});
+
+test("a pass is bought, received, kept as a receipt, and runs out", async ({ page, request }, info) => {
+  // Each run buys as someone new.
+  const buyer = `buyer${info.repeatEachIndex}.${info.retry}@example.com`;
+  test.setTimeout(150_000);
+  const now = async () => (await request.get(settings, { headers: headers() })).json();
+  const before = (await now()).settings;
+  const save = async (change: (s: typeof before) => void) => {
+    const next = await now();
+    change(next.settings);
+    expect((await request.put(settings, { headers: headers(), data: next })).status()).toBe(200);
+  };
+  const paystack = (says: string) => request.post("http://localhost:3118/paystack", { data: { says } });
+  const fits = async () =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // One practice in the smallest pass and none for free, so the end of it is quickly reached.
+  await save((s) => {
+    s.features.passes = true;
+    s.freePractices = 0;
+    s.passes[0].practices = 1;
+  });
+  try {
+    await page.route("https://checkout.paystack.test/**", (r) =>
+      r.fulfill({ status: 302, headers: { Location: new URL(r.request().url()).searchParams.get("back")! } }),
+    );
+    // In Nigeria prices start in naira, and anywhere else in dollars.
+    await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "NG" });
+    await enter(page, buyer);
+    await page.goto("/plan");
+    const buy = page.getByRole("form", { name: "Buy a pass" });
+    await expect(buy.getByRole("button", { name: "Naira" })).toHaveAttribute("aria-pressed", "true");
+    await expect(buy.getByRole("button", { name: "Pay ₦15,000", exact: true })).toBeVisible();
+    await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "GB" });
+    await page.reload();
+    await expect(buy.getByRole("button", { name: "Dollars" })).toHaveAttribute("aria-pressed", "true");
+    await expect(buy.locator(".price")).toHaveText(["$4", "$10", "$35"]);
+    await fits();
+    await shots(page, "buy-dollars");
+    await buy.getByRole("button", { name: "Naira" }).click();
+    await expect(buy.locator(".price")).toHaveText(["₦5,000", "₦15,000", "₦50,000"]);
+    await shots(page, "buy-naira");
+    await buy.getByRole("button", { name: "Dollars" }).click();
+
+    // Nothing to use yet.
+    const practise = async () => {
+      await page.goto("/practice");
+      await page.getByLabel("Job title").fill("Product designer");
+      await page.getByRole("button", { name: "Start the practice" }).click();
+    };
+    await practise();
+    await expect(page.getByText("You have used your free practices.")).toBeVisible();
+
+    // They come back without paying: no pass, and the payment says so.
+    await paystack("abandoned");
+    await page.getByRole("link", { name: "See passes" }).click();
+    await buy.getByText("1 day", { exact: true }).click();
+    await buy.getByRole("button", { name: "Pay ₦5,000 (about $4)" }).click();
+    await expect(page.getByText("That payment was not completed")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
+    await page.getByRole("link", { name: "See all payments" }).click();
+    await expect(page.getByRole("heading", { name: "Payments", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: /Bronze pass/ }).click();
+    await expect(page.getByRole("article", { name: "Payment" })).toContainText("Not completed");
+    await shots(page, "payment-open");
+
+    // Then the money arrives after all.
+    await paystack("success");
+    await page.getByRole("button", { name: "Check this payment" }).click();
+    const receipt = page.getByRole("article", { name: "Receipt" });
+    await expect(receipt).toContainText("₦5,000");
+    await expect(receipt).toContainText(/RCL-\d{6}/);
+    await expect(receipt).toContainText(buyer);
+    await expect(receipt).toContainText("3 h of live help and 1 practice");
+    await fits();
+    await shots(page, "receipt");
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("navigation", { name: "Main" }).first()).toBeHidden();
+    await expect(receipt.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+    await page.emulateMedia({ media: null });
+
+    // The pass is there, gives its one practice, and then says it is used up.
+    await page.goto("/plan");
+    const pass = page.getByRole("region", { name: "Your pass" });
+    await expect(pass).toContainText("3 h");
+    await expect(pass).toContainText("1 of 1");
+    await practise();
+    await expect(page.getByLabel("Your answer")).toBeVisible();
+    await page.goto("/plan");
+    await expect(pass).toContainText("0 of 1");
+    await practise();
+    await expect(page.getByText("You have used the practices in your pass.")).toBeVisible();
+
+    // Another one adds to it.
+    await page.getByRole("link", { name: "See passes" }).click();
+    await buy.getByText("7 days", { exact: true }).click();
+    await buy.getByRole("button", { name: /^Pay ₦15,000/ }).click();
+    await expect(page.getByText("Payment received. Your Silver pass (7 days) has started.")).toBeVisible();
+    await expect(pass).toContainText("8 of 9");
+    await expect(pass).toContainText("13 h");
+    await page.getByRole("link", { name: "See receipt" }).click();
+    await expect(receipt).toContainText("₦15,000");
+
+    await page.goto("/plan/payments");
+    await expect(page.locator(".pays li")).toHaveCount(2);
+    await fits();
+    await expect(page.getByLabel("Sort", { exact: true })).toBeVisible();
+    // On a tablet and a phone the two lists share a row, the same size.
+    for (const width of [360, 768]) {
+      await page.setViewportSize({ width, height: 820 });
+      const [a, b] = await Promise.all(
+        ["Status", "Sort"].map((n) => page.getByLabel(n, { exact: true }).boundingBox()),
+      );
+      expect([a!.y, Math.round(a!.width)]).toEqual([b!.y, Math.round(b!.width)]);
+      await fits();
+    }
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await shots(page, "payments");
+    await page.getByLabel("Search payments").fill("silver");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.locator(".pays li")).toHaveCount(1);
+    await page.goto("/plan/payments?status=review");
+    await expect(page.getByRole("heading", { name: "Nothing matches" })).toBeVisible();
+
+    // Nobody else can open the receipt.
+    const link = await (async () => {
+      await page.goto("/plan/payments");
+      return (await page.locator(".pays a").first().getAttribute("href"))!;
+    })();
+    await enter(page, "stranger2@example.com");
+    await page.goto(link);
+    await expect(page.getByText("₦15,000")).toBeHidden();
+    await expect(page.getByRole("article")).toHaveCount(0);
+  } finally {
+    await paystack("success");
+    await save((s) => Object.assign(s, before));
+  }
 });

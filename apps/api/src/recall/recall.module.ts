@@ -76,6 +76,8 @@ const SignUp = z.object({
   password: z.string().min(10).max(128),
   name: z.string().trim().min(2).max(120),
   state: State,
+  /** Recall checked a code it emailed to this person. */
+  confirmed: z.boolean().default(false),
 });
 
 /**
@@ -99,8 +101,13 @@ export class RecallAccountsController {
     return { pass: found && this.pass(me.email, found.name, state) };
   }
   @Post("sign-up") @HttpCode(200) async signUp(@CurrentCaller() me: Caller, @Body() body: unknown) {
-    const { password, name, state } = checked(SignUp, body);
-    if (!(await this.accounts.create(me.email, password))) throw new ConflictException();
+    const { password, name, state, confirmed } = checked(SignUp, body);
+    const open =
+      (await this.accounts.create(me.email, password)) ||
+      (confirmed
+        ? await this.accounts.chooseForRecall(me.email, password)
+        : (await this.accounts.check(me.email, password)) !== null);
+    if (!open) throw new ConflictException();
     return { pass: this.pass(me.email, name, state) };
   }
   private pass(email: string, name: string, state: string): string {

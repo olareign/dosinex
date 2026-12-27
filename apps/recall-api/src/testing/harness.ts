@@ -36,12 +36,18 @@ export class StubDosinex implements DosinexPort {
   }
   async signIn(email: string, input: { password: string; state: string }) {
     this.up();
-    return this.passwords[email] === input.password ? this.pass(email, input.state) : null;
+    return [this.passwords[email], this.recallPasswords[email]].includes(input.password)
+      ? this.pass(email, input.state)
+      : null;
   }
-  async signUp(email: string, input: { name: string; password: string; state: string }) {
+  /** Passwords chosen for Recall alone. */
+  recallPasswords: Record<string, string> = {};
+  async signUp(email: string, input: { name: string; password: string; state: string; confirmed: boolean }) {
     this.up();
-    if (this.passwords[email]) return null;
-    this.passwords[email] = input.password;
+    const has = this.passwords[email];
+    if (has && input.confirmed) this.recallPasswords[email] = input.password;
+    else if (has && has !== input.password) return null;
+    else this.passwords[email] = input.password;
     return this.pass(email, input.state, input.name);
   }
   /** What Paystack would say, by reference. Tests change it. */

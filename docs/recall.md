@@ -11,8 +11,7 @@ when they need them. "It knows me better than my CV does."
 
 - **Before:** spoken practice interviews with follow-up questions and feedback.
 - **During:** a visible companion that hears the question and shows short cues from the person's own examples, or a
-  clearly labelled suggested approach when they have none. The other side can always see that it is
-  in use: the desktop app may keep the answers out of a shared screen, but never without an "AI notes on" tag there.
+  clearly labelled suggested approach when they have none. Call setup asks the person to confirm that notes and AI help are allowed before starting.
 - **After:** the questions that went badly become the next practice.
 
 It is a separate product under Dosinex: one Dosinex account, its own plan. Someone on Dosinex opens it from their
@@ -411,7 +410,7 @@ anonymous, duplicate and concurrent requests, a migration check, and a browser c
 | Public pages | Recall has its own landing and pricing pages | Owner |
 | Address | `recall.dosinex.com` | Default, can change |
 | Branch | `staging` only for now, not `main` | Owner |
-| Live help | Its use is never hidden. In the desktop app the answers may be, behind an "AI notes on" tag | Owner, 2026-12-26 |
+| Live help | The desktop app may keep answers out of a shared screen. The separate tag was removed as redundant after the pre-call permission check | Owner, 2026-12-27 |
 | Dosinex Pro | Does not include Recall | Default, can change |
 
 ## Open questions
