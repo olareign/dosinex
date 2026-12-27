@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import { CARD_WIDTH, cornerOf, keepsOut, onScreen, protectCard, quickAt, readKept, shaped, sized, whereTo } from "./rules";
 
 const area = { x: 0, y: 25, width: 1440, height: 875 };
 const box = { x: 1000, y: 500, width: CARD_WIDTH, height: 200 };
@@ -96,5 +96,19 @@ describe("what is kept on this computer", () => {
       ...usual,
       quick: false,
     });
+  });
+});
+
+describe("screen protection for the cue card", () => {
+  it("protects the card when hiding is enabled and others have not been allowed to see it", () => {
+    expect(protectCard(true, false, false)).toBe(true);
+    expect(protectCard(true, true, false)).toBe(false);
+  });
+  it("protects the question while asking even if others can see the card", () => {
+    expect(protectCard(true, true, true)).toBe(true);
+  });
+  it("does not request protection when hiding is disabled", () => {
+    for (const othersSee of [false, true])
+      for (const asking of [false, true]) expect(protectCard(false, othersSee, asking)).toBe(false);
   });
 });

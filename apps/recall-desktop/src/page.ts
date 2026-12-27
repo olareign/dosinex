@@ -4,7 +4,6 @@ import { contextBridge, ipcRenderer } from "electron";
 /* Lets Recall's own page speak to the app. Other pages, such as the sign-in, get nothing. */
 if (location.origin === __RECALL_URL__) {
   const bridge: DesktopBridge = {
-    tags: true,
     quick: true,
     post: (m: FromPage) => ipcRenderer.send("page", m),
     on: (hear: (m: ToPage) => void) => {
