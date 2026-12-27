@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Pass } from "./admin.js";
+import type { VideoPlan } from "./video.js";
 
 /* Passes: what each one gives, and what a person has now. Prices are set in the admin dashboard. */
 
@@ -9,12 +10,14 @@ export type PassDays = (typeof PASS_DAYS)[number];
  * What a pass gives, and whether it can be bought, until an admin says otherwise. A pass already sold keeps what it was
  * sold with. 90 days is not sold any more, and stays here for the people who may have one.
  */
-export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number }> = {
-  1: { onSale: true, liveHours: 3, practices: 3 },
-  7: { onSale: true, liveHours: 10, practices: 8 },
-  30: { onSale: true, liveHours: 40, practices: 25 },
-  90: { onSale: false, liveHours: 45, practices: 70 },
+export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number } & VideoPlan> = {
+  1: { onSale: true, liveHours: 3, practices: 3, videoMinutes: 10, videoDownloads: 3, videoSpaceMb: 200 },
+  7: { onSale: true, liveHours: 10, practices: 8, videoMinutes: 15, videoDownloads: 8, videoSpaceMb: 500 },
+  30: { onSale: true, liveHours: 40, practices: 25, videoMinutes: 20, videoDownloads: 20, videoSpaceMb: 1000 },
+  90: { onSale: false, liveHours: 45, practices: 70, videoMinutes: 20, videoDownloads: 20, videoSpaceMb: 1000 },
 };
+/** What everyone gets without a pass. */
+export const FREE_VIDEO: VideoPlan = { videoMinutes: 3, videoDownloads: 1, videoSpaceMb: 100 };
 export const FREE_PRACTICES = 2;
 export const passName = (days: number) => `${days}-day pass`;
 

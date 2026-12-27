@@ -541,3 +541,39 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Where the countdown comes from | The server's answer every 30 seconds, counted down in between and still while paused | The server decides what is used; the page only shows it |
 | Hours not used | Gone when the pass ends. The buy form and the pricing page say so | Owner |
 | What stays in sight | The sidebar, the hours bar, the call's bar and its buttons all stick. One name, `--bar`, was both a height and a chart colour, which had stopped the sidebar and the call's bar from sticking on the website. The colour is now `--trace` | Found while testing the countdown |
+
+## Recall: sharing hours, code answers and the card (27 December 2026)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Who can share | The owner of a running 30-day pass, with up to 4 people at a time | Owner |
+| How hours are given | A set number for each person, in whole hours. No shared pool | Nobody can use up someone else's time |
+| The invitation | One link each: works once, for one person, for 48 hours. Copy it, or have it emailed once per link, 10 a day for one owner | Owner. A link costs no email |
+| Links are not stored | Worked out from the share, its version and a server secret; only a fingerprint is kept | A leaked table opens nothing, and the owner can still copy the link again |
+| Hours not used | Go back to the owner when sharing stops or a link runs out. Everything ends with the pass | Owner |
+| Stopping during a call | The owner waits until the call ends. An admin can stop it at once | Nobody loses help halfway through an interview because of a disagreement |
+| What the owner sees | Hours used, and whether they are on a call now. Never a title or a word | Calls are private |
+| Practices | Stay with the owner. Friends keep their own free ones. How many are free is a setting now | Owner |
+| Demo links | Can be opened and looked at, never accepted, and a demo cannot accept a real one | Made-up hours must not reach real accounts |
+| Emails to addresses without an account | Only this one kind. It takes names, a number, a date and a link, and no free text | It must not become a way to send people messages |
+| Language of a code answer | The one asked for, then the one on the screenshot, then the last one chosen, then JavaScript. A switch on every code answer | A JavaScript question was answered in C++ |
+| A follow-up such as "in JavaScript" | The helper is given the code it wrote before | It could not see it, so it could not change it |
+| Changing the language | Kept once written, so going back is free and at once. A new one counts as one answer | Cost |
+| Closing the desktop app in a call | Asks whether to keep the card on | Owner |
+| Sizes | The script card and the floating card are dragged by a corner, or moved with the arrow keys | Owner |
+
+## Recall: video in each plan (2026-12-27)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Where it is sold | Inside the passes and the free plan. Never on its own | Owner |
+| What is counted | The longest one video can be, how many different videos are downloaded, and the room online. Recording is not counted | Owner |
+| Numbers | Free 3 min, 1 download, 100 MB. 1 day 10, 3, 200 MB. 7 days 15, 8, 500 MB. 30 days 20, 20, 1 GB. All changed in the admin | Owner |
+| Free people and the recorder | Open to them now. It came with a pass before | Owner: free has its own video plan |
+| The same video again | Free, on any device. A download is taken from the pass that ends first | Nobody pays twice for one video |
+| Two passes | Downloads add up. The longest length and the largest space win | Same as hours and practices |
+| Shared hours | Live time only. Friends keep the free video plan | A share gives hours |
+| At a limit, or when a pass ends | Nothing is deleted. Copies online can still be watched | Nobody loses a video |
+| Quality | Full HD up to 5 minutes, HD after. Lowered further when a video of that length would not fit the space | A 20-minute Full HD file could not be sent or kept |
+| Where the length and download limits are held | The server counts downloads and space. The length is held by the recorder: the video never reaches us unless it is kept online | RCL-12 |
+| While passes are not on sale, and for testers | Nothing is counted, and what was taken then uses up nothing later | Same as practices |

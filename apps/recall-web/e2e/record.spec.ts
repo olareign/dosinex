@@ -46,6 +46,23 @@ test("records a video in parts, does one again, and downloads it", async ({ page
   await fits(page);
   await page.getByRole("button", { name: "Open the camera" }).click();
   const booth = page.getByRole("dialog", { name: "Recording" });
+  // The script card takes the size it is dragged to, and gives it up again.
+  const lines = booth.locator(".lines");
+  const usual = (await lines.boundingBox())!;
+  const corner = booth.getByRole("button", { name: /Change the size of the script/ });
+  const at = (await corner.boundingBox())!;
+  await page.mouse.move(at.x + 14, at.y + 14);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 26, at.y - 46, { steps: 4 });
+  await page.mouse.up();
+  const now = (await lines.boundingBox())!;
+  expect(Math.abs(usual.width - now.width - 80)).toBeLessThan(3);
+  expect(Math.abs(usual.height - now.height - 60)).toBeLessThan(3);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/script-card.png` });
+  await corner.press("ArrowDown");
+  expect(Math.abs((await lines.boundingBox())!.height - now.height - 24)).toBeLessThan(3);
+  await corner.dblclick();
+  expect((await lines.boundingBox())!.width).toBe(usual.width);
   await booth.getByRole("button", { name: "Start recording" }).click();
   await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
   await fits(page);
@@ -76,10 +93,17 @@ test("records a video in parts, does one again, and downloads it", async ({ page
   expect(film.width).toBeGreaterThan(0);
   await fits(page);
   await page.screenshot({ path: `test-results/filmed-${info.project.name}.png`, fullPage: true });
+  const use = page.getByRole("region", { name: "Your video plan" });
+  await expect(use.getByText("16 of 20")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/filmed.png`, fullPage: true });
   const [file] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Download" }).click(),
+    page.getByRole("button", { name: "Download" }).click(),
   ]);
+  await expect(page.getByText("You have 15 of 20 downloads left")).toBeVisible();
+  await expect(use.getByText("15 of 20")).toBeVisible();
+  // The same video again takes nothing.
+  await expect(page.locator("li.isnew").getByRole("link", { name: "Download" })).toBeVisible();
   expect(file.suggestedFilename()).toMatch(/^hello-to-harbour-pay\.(mp4|webm)$/);
   const path = await file.path();
   expect((await stat(path)).size).toBeGreaterThan(20_000);
@@ -332,7 +356,7 @@ test("a copy is kept online only when asked, opens on another device, and goes w
   await page.getByRole("button", { name: "Keep online" }).click();
   await expect(page.getByText("Kept online. Only you can open it.")).toBeVisible();
   const shelf = page.getByRole("region", { name: "Kept online" });
-  await expect(shelf.getByText("1 of 20")).toBeVisible();
+  await expect(shelf.getByText(/of 1 GB used/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Keep online" })).toBeHidden();
   await fits(page);
 

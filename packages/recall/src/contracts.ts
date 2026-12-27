@@ -1,3 +1,4 @@
+import type { VideoPlan } from "./video.js";
 import type { Pass } from "./admin.js";
 import { z } from "zod";
 import type { CallHelp, CallSummary, PlannedCall } from "./call.js";
@@ -366,6 +367,10 @@ export type OpenDoor = {
   /** Only the ones on sale. */
   passes: Pass[];
   selling: boolean;
+  /** Practices without a pass. Missing from an API older than the setting. */
+  freePractices?: number;
+  /** Video without a pass. Missing from the same older ones. */
+  freeVideo?: VideoPlan;
   /** Visitors may be invited to get the app. */
   install: boolean;
   /** Which downloads are offered. Missing from an API older than them. */

@@ -5,6 +5,8 @@ import type {
   Call,
   CallHelp,
   CallInput,
+  CallMoment,
+  CodeLanguage,
   ConnectGo,
   Cue,
   DosinexCvs,
@@ -22,9 +24,12 @@ import type {
   ScriptText,
   SessionStart,
   SettleState,
+  SharedHours,
+  VideoAllowance,
+  ShareLink,
   ShareResult,
 } from "@dosinex/recall";
-import { ConnectAskId, FILE_MAX_BYTES, NewPassword } from "@dosinex/recall";
+import { ConnectAskId, FILE_MAX_BYTES, NewPassword, SHARE_TOKEN } from "@dosinex/recall";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -54,10 +59,21 @@ const id = (v: string) => encodeURIComponent(v);
 // ── Signing in and out ──────────────────────────────────────────────────────
 
 /** Where to go after the door: back to an AI app that was asking, or Home. Never an address someone made up. */
-type After = { ask?: string };
+type After = { ask?: string; join?: string };
 function placeAfter({ ask }: After = {}): string {
   const id = ConnectAskId.safeParse(ask).data;
   return id ? `/connect?ask=${id}` : "/home";
+}
+/** They pressed Accept before signing in. If it does not work now, the link's own page says why. */
+async function takeHours(token: string): Promise<string> {
+  if (!SHARE_TOKEN.test(token)) return "/home";
+  try {
+    await post("/v1/hours/accept", { token });
+    return "/plan?joined=1";
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    return `/join/${token}?no=${encodeURIComponent(err.problem.code)}`;
+  }
 }
 /** Both doors end the same way: a session, or the page that says why not. */
 async function enter(path: string, body: unknown, after?: After): Promise<Result> {
@@ -67,6 +83,7 @@ async function enter(path: string, body: unknown, after?: After): Promise<Result
     const s = await post<SessionStart>(path, body);
     const seconds = Math.floor((Date.parse(s.expiresAt) - Date.now()) / 1000);
     jar.set(SESSION, s.token, cookieOptions(Math.max(60, seconds)));
+    if (after?.join) to = await takeHours(after.join);
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     if (err.problem.code !== "NOT_OPEN") return { ok: false, ...err.problem };
@@ -291,6 +308,10 @@ export async function fillGap(input: GapInput): Promise<Result<Item>> {
 export async function tryQuestion(question: string): Promise<Result<CallHelp>> {
   return run(() => post("/v1/calls/try", { question }), false);
 }
+/** The code of an answer in another language, or back in one it was already written in. */
+export async function recode(callId: string, moment: string, language: CodeLanguage): Promise<Result<CallMoment>> {
+  return run(() => post(`/v1/calls/${id(callId)}/code`, { moment, language }), false);
+}
 /** Says how long this call has been listened to. */
 export async function beatCall(callId: string, seconds: number): Promise<Result<BeatReply>> {
   return run(() => post(`/v1/calls/${id(callId)}/beat`, { seconds }), false);
@@ -304,4 +325,32 @@ export async function practiseCall(callId: string): Promise<Result<Practice>> {
 }
 export async function deleteCall(callId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/calls/${id(callId)}`, { method: "DELETE" }));
+}
+
+/** Counted once for each video, whichever device it is on. */
+export async function countDownload(key: string): Promise<Result<VideoAllowance>> {
+  return run(() => post<VideoAllowance>("/v1/videos/downloads", { key }));
+}
+
+// ── Sharing the hours of a pass ─────────────────────────────────────────────
+
+export async function shareHours(input: { key: string; name: string; hours: number }): Promise<Result<ShareLink>> {
+  return run(() => post<ShareLink>("/v1/hours", input));
+}
+export async function shareLink(share: string): Promise<Result<ShareLink>> {
+  return run(() => post<ShareLink>(`/v1/hours/${id(share)}/link`));
+}
+export async function emailShare(share: string, email: string): Promise<Result<{ sent: true }>> {
+  return run(() => post<{ sent: true }>(`/v1/hours/${id(share)}/email`, { email }), false);
+}
+export async function changeHours(share: string, hours: number): Promise<Result<SharedHours>> {
+  return run(() => post<SharedHours>(`/v1/hours/${id(share)}/change`, { hours }));
+}
+export async function stopSharing(share: string): Promise<Result<SharedHours>> {
+  return run(() => post<SharedHours>(`/v1/hours/${id(share)}/stop`));
+}
+export async function joinHours(token: string): Promise<Result> {
+  const r = await run(() => post("/v1/hours/accept", { token }));
+  if (r.ok) redirect("/plan?joined=1");
+  return r;
 }

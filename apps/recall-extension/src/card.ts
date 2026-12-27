@@ -30,6 +30,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #b9a8ff;outline-offse
 p{margin:0 0 8px}.q{color:#ece7ff;font-size:13.5px}.n{color:#fcd34d}.m{font-size:12.5px;color:#ece7ff}
 ul{margin:0 0 8px;padding:0 0 0 18px}li{font-size:18px;line-height:1.35;margin-bottom:6px}
 pre{margin:0 0 8px;padding:10px;border-radius:10px;background:rgb(0 0 0 / 45%);font:13px/1.45 ui-monospace,monospace;overflow:auto;white-space:pre}
+.l{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.l button{background:rgb(66 58 120 / 80%);min-height:32px;padding:4px 10px}
+.l button[aria-pressed=true]{background:#5a31f4;font-weight:600}.l button:disabled{opacity:.55;cursor:default}
 .t{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:10px 16px 14px;border-top:1px solid rgb(255 255 255 / 16%)}
 .t button{background:rgb(66 58 120 / 80%);min-height:40px;padding:6px 4px}.t .p{background:#5a31f4}.t .e{background:#b42318}
 label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.5px}input{flex:1;accent-color:#b9a8ff;min-height:24px}
@@ -43,6 +45,11 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
 .ending{--a:1!important}.asking .less,.asking .s,.asking .w,.asking .b,.asking .t,.asking label{display:none}
 .small .b,.small .t,.small label,.small .s,.small .w{display:none}.out label,.out .go,.out .less{display:none}
 .app{width:380px;max-height:540px;backdrop-filter:none}.app .bar,.app .grip{app-region:drag}.app .less{app-region:no-drag}.app .go{display:none}
+.z{display:none}.app .z{display:block;position:absolute;right:0;bottom:0;width:24px;height:24px;min-height:0;padding:0;border-radius:0;cursor:nwse-resize;touch-action:none;app-region:no-drag}
+.app .z::after{content:"";position:absolute;right:5px;bottom:5px;width:9px;height:9px;border:solid rgb(255 255 255 / 65%);border-width:0 2px 2px 0;border-radius:0 0 5px}
+.app{position:relative}.app.small .z,.asking .z{display:none}
+.app.sized:not(.small){width:calc(100vw - 24px);height:calc(100vh - 24px);max-height:none}.app.sized.small{width:calc(100vw - 24px)}
+.app.sized.low>label{display:none}.app.sized .b{min-height:60px}
 [hidden]{display:none!important}`;
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -169,7 +176,39 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
           ? "Kept out of your shared screen. Others see “AI notes on”."
           : "Others see “AI notes on”. On this computer they may see this card too, so share only the call’s window.";
   };
-  card.append(bar, lets, who, ask, body, fade, tools);
+  /** The app's window follows this corner. */
+  const corner = make("button", "z");
+  corner.type = "button";
+  corner.title = "Drag to change the size. Press twice to fit the answer again";
+  corner.setAttribute("aria-label", "Change the size of the card. Use the arrow keys");
+  const shape = (size: { w: number; h: number } | null) => {
+    card.classList.toggle("sized", size !== null);
+    send({ size });
+  };
+  let held: { x: number; y: number; w: number; h: number } | null = null;
+  corner.addEventListener("pointerdown", (e) => {
+    if (!e.isTrusted) return;
+    held = { x: e.screenX, y: e.screenY, w: innerWidth, h: innerHeight };
+    corner.setPointerCapture(e.pointerId);
+  });
+  corner.addEventListener("pointermove", (e) => {
+    if (!held || Math.hypot(e.screenX - held.x, e.screenY - held.y) < 3) return;
+    shape({ w: held.w + e.screenX - held.x, h: held.h + e.screenY - held.y });
+  });
+  const release = () => (held = null);
+  corner.addEventListener("pointerup", release);
+  corner.addEventListener("pointercancel", release);
+  corner.addEventListener("dblclick", (e) => e.isTrusted && shape(null));
+  corner.addEventListener("keydown", (e) => {
+    const by = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    shape({ w: innerWidth + by[0]!, h: innerHeight + by[1]! });
+  });
+  const low = () => card.classList.toggle("low", innerHeight < 420);
+  low();
+  addEventListener("resize", low);
+  card.append(bar, lets, who, ask, body, fade, tools, corner);
   root.append(card);
 
   let at: CardPlace = { x: 1, y: 1, solid: 70 };
@@ -219,7 +258,9 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   });
   solid.addEventListener("change", () => send({ place: at }));
   press(less, () => {
-    less.textContent = card.classList.toggle("small") ? "Show" : "Make small";
+    const small = card.classList.toggle("small");
+    less.textContent = small ? "Show" : "Make small";
+    if (card.classList.contains("app")) send({ small });
     settle();
   });
   addEventListener("resize", settle);
@@ -259,6 +300,35 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
   });
 
   let was = "";
+  /** Every language is on offer, not only the usual ones. */
+  let wide = false;
+  const languages = (v: CardView) => {
+    const row = make("div", "l");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Language of the code");
+    row.append(
+      ...v.langs
+        .filter((l) => wide || l.near || l.on)
+        .map((l) => {
+          const b = make("button", "", l.name === v.turning ? `Writing ${l.name}` : l.name);
+          b.type = "button";
+          b.ariaPressed = String(l.on);
+          b.disabled = v.turning !== "";
+          press(b, () => l.on || send({ language: l.name }));
+          return b;
+        }),
+    );
+    if (v.langs.some((l) => !l.near && !l.on)) {
+      const more = make("button", "", wide ? "Fewer" : "More");
+      more.type = "button";
+      press(more, () => {
+        wide = !wide;
+        row.replaceWith(languages(v));
+      });
+      row.append(more);
+    }
+    return row;
+  };
   const draw = (v: CardView) => {
     card.classList.toggle("paused", v.state === "paused");
     status.textContent = `${v.state === "paused" ? "Paused" : "Listening"}, ${v.clock}`;
@@ -276,7 +346,10 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
       list.append(...v.points.map((p) => make("li", "", p)));
       parts.push(list);
     }
-    if (v.code) parts.push(make("pre", "", v.code));
+    if (v.code) {
+      if (v.langs.length) parts.push(languages(v));
+      parts.push(make("pre", "", v.code));
+    }
     if (v.say) parts.push(make("p", "", v.say));
     if (v.basis) parts.push(make("p", "m", v.basis));
     if (v.writing && !v.points.length) parts.push(make("p", "", "Writing your answer"));
@@ -288,6 +361,7 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
     if (sender.id !== chrome.runtime.id) return;
     if ("view" in m) {
       if (m.app) card.classList.add("app");
+      if (m.sized !== undefined) card.classList.toggle("sized", m.sized);
       if (m.place) {
         at = m.place;
         solid.value = String(at.solid);
@@ -297,8 +371,9 @@ label{display:flex;align-items:center;gap:10px;padding:0 16px 10px;font-size:12.
       if (host.isConnected) return;
       document.documentElement.append(host);
       settle();
-    } else if ("ask" in m) question("end");
-    else if ("clear" in m) host.style.visibility = m.clear ? "hidden" : "visible";
+    } else if ("ask" in m) {
+      if (m.ask === "end" || !lets.hidden) question(m.ask);
+    } else if ("clear" in m) host.style.visibility = m.clear ? "hidden" : "visible";
     else {
       outside?.close();
       host.remove();

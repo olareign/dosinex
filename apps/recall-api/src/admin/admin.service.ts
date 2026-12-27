@@ -111,6 +111,7 @@ export class AdminService {
       items: number;
       cues: number;
       videos: number;
+      downloads: number;
       bytes: number;
       failed: boolean;
       cost: number;
@@ -119,6 +120,7 @@ export class AdminService {
       `select (select count(*)::int from items where account_id = $1 and state <> 'removed') as items,
               (select count(*)::int from cues where account_id = $1) as cues,
               (select count(*)::int from videos where account_id = $1 and state = 'kept') as videos,
+              (select count(*)::int from video_downloads where account_id = $1) as downloads,
               (select coalesce(sum(bytes), 0)::float8 from videos where account_id = $1 and state = 'kept') as bytes,
               exists (select 1 from imports where account_id = $1 and status = 'failed') as failed,
               (select max(ends_at) from passes where account_id = $1 and status = 'paid' and ends_at > now()) as pass,
@@ -137,6 +139,7 @@ export class AdminService {
       memoryItems: n!.items,
       cueCards: n!.cues,
       onlineVideos: { count: n!.videos, bytes: Number(n!.bytes) },
+      videoDownloads: n!.downloads,
       sortingFailed: n!.failed,
       passEndsAt: when(n!.pass),
       costThisMonth: Number(n!.cost),

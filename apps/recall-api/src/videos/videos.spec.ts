@@ -90,7 +90,7 @@ describe("keeping a video online", () => {
     expect(to.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;content-type;host");
     expect(to.searchParams.get("X-Amz-Expires")).toBe("900");
     expect(JSON.stringify(body)).not.toContain(SECRET);
-    expect((await ada.get("/v1/videos")).body).toEqual({ items: [], most: 20 });
+    expect((await ada.get("/v1/videos")).body).toMatchObject({ items: [], most: 20, downloaded: [] });
 
     // Saying it arrived when it did not changes nothing.
     expect((await ada.post(`/v1/videos/${body.video.id}/arrived`)).body.code).toBe("NOT_ARRIVED");
@@ -183,12 +183,109 @@ describe("limits and switches", () => {
     expect((await ada.post("/v1/videos", about())).body.code).toBe("PAUSED");
     expect((await ada.get(`/v1/videos/${v.id}/open`)).status).toBe(200);
   });
-  it("needs a pass while passes are on sale, and old copies still open without one", async () => {
-    const cara = await h.signIn("cara@example.com");
-    const v = await keep(cara);
-    await save({ features: { ...SHIPPED.features, passes: true } });
-    expect((await cara.post("/v1/videos", about())).body.code).toBe("NEED_PASS");
-    expect((await cara.get(`/v1/videos/${v.id}/open`)).status).toBe(200);
+});
+
+describe("what a plan gives", () => {
+  const selling = { features: { ...SHIPPED.features, passes: true } };
+  let n = 0;
+  const someone = () => h.signIn(`film${++n}@example.com`);
+  const idOf = async (who: Caller) => (await who.get("/v1/me")).body.id as string;
+  const pass = async (who: Caller, days: number, over = "null, null, null", ends = "3 days") => {
+    const account = await idOf(who);
+    return h.db.system((q) =>
+      q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status,
+                             starts_at, ends_at, settled_at, video_minutes, video_downloads, video_space_mb)
+         values ($1, $2, $3, $4, 100, 3, 3600, 'paid', now() - interval '1 day', now() + $5::interval, now(), ${over})`,
+        [account, crypto.randomUUID(), `rcl_${crypto.randomUUID().replaceAll("-", "")}`, days, ends],
+      ),
+    );
+  };
+  const can = async (who: Caller) => (await who.get("/v1/videos")).body.can;
+  const take = (who: Caller, key: string = crypto.randomUUID()) => who.post("/v1/videos/downloads", { key });
+
+  it("counts nothing while passes are not on sale, and what was taken then uses up nothing later", async () => {
+    const who = await someone();
+    expect(await can(who)).toMatchObject({ minutes: 20, downloads: null });
+    for (let i = 0; i < 3; i++) expect((await take(who)).status).toBe(200);
+    await save(selling);
+    expect(await can(who)).toMatchObject({ minutes: 3, downloads: { left: 1, of: 1 }, space: { ofBytes: 100e6 } });
+  });
+  it("gives one free download, the same video again for nothing, and then asks for a pass", async () => {
+    await save(selling);
+    const who = await someone();
+    const key = crypto.randomUUID();
+    expect((await take(who, key)).body.downloads).toEqual({ left: 0, of: 1 });
+    expect((await take(who, key)).body.downloads).toEqual({ left: 0, of: 1 });
+    const no = await take(who);
+    expect([no.status, no.body.code]).toEqual([403, "NEED_PASS"]);
+    expect((await who.get("/v1/videos")).body.downloaded).toEqual([key]);
+  });
+  it("never gives the last download twice, even to two devices at once", async () => {
+    await save(selling);
+    const who = await someone();
+    const two = await Promise.all([take(who), take(who)]);
+    expect(two.map((r) => r.status).sort()).toEqual([200, 403]);
+  });
+  it("follows the pass, adds downloads of two, and takes the longest and the largest", async () => {
+    await save(selling);
+    const who = await someone();
+    await pass(who, 1);
+    expect(await can(who)).toMatchObject({ minutes: 10, downloads: { left: 3, of: 3 }, space: { ofBytes: 200e6 } });
+    await pass(who, 7, "null, null, null", "5 days");
+    expect(await can(who)).toMatchObject({ minutes: 15, downloads: { left: 11, of: 11 }, space: { ofBytes: 500e6 } });
+    // The pass that ends first is used first.
+    for (let i = 0; i < 4; i++) await take(who);
+    expect((await can(who)).downloads).toEqual({ left: 7, of: 11 });
+  });
+  it("keeps what a pass was sold with when an admin changes it, and drops back when it ends", async () => {
+    const passes = SHIPPED.passes.map((p) => ({ ...p, videoMinutes: 2, videoDownloads: 1 }));
+    await save({ ...selling, passes });
+    const who = await someone();
+    await pass(who, 30, "20, 20, 1000");
+    expect(await can(who)).toMatchObject({ minutes: 20, downloads: { left: 20, of: 20 } });
+    const late = await someone();
+    await pass(late, 30, "20, 20, 1000", "-1 hours");
+    expect(await can(late)).toMatchObject({ minutes: 3, downloads: { left: 1, of: 1 } });
+  });
+  it("stops at the space of the plan, also for two at once, and says what to do", async () => {
+    await save(selling);
+    const who = await someone();
+    const big = await who.post("/v1/videos", about({ bytes: 100e6 + 1 }));
+    expect([big.status, big.body.code]).toEqual([409, "NO_ROOM"]);
+    expect(big.body.message).toContain("bigger than your 100 MB");
+    const two = await Promise.all([
+      who.post("/v1/videos", about({ bytes: 60e6 })),
+      who.post("/v1/videos", about({ bytes: 60e6 })),
+    ]);
+    expect(two.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(two.find((r) => r.status === 409)!.body.message).toContain("40 MB of your 100 MB left");
+  });
+  it("hands out the file of an online copy only once its download is counted, and always lets it be watched", async () => {
+    const who = await someone();
+    const v = await keep(who);
+    const w = await keep(who);
+    await save(selling);
+    expect((await who.get(`/v1/videos/${v.id}/open`)).body).toMatchObject({
+      watch: expect.any(String),
+      download: null,
+    });
+    await take(who, v.key);
+    expect((await who.get(`/v1/videos/${v.id}/open`)).body.download).toContain("attachment");
+    expect((await who.get(`/v1/videos/${w.id}/open`)).body.download).toBeNull();
+  });
+  it("keeps one person's count away from another's, and is closed to nobody signed in", async () => {
+    await save(selling);
+    const [a, b] = [await someone(), await someone()];
+    const key = crypto.randomUUID();
+    await take(a, key);
+    expect((await b.get("/v1/videos")).body).toMatchObject({ downloaded: [], can: { downloads: { left: 1, of: 1 } } });
+    expect((await h.as(null).post("/v1/videos/downloads", { key })).status).toBe(401);
+    expect((await take(a, "not-a-key")).status).toBe(400);
+  });
+  it("shows the counts in the demo", async () => {
+    const demo = h.as((await h.as(null).post("/v1/auth/demo")).body.token);
+    expect(await can(demo)).toMatchObject({ minutes: 20, downloads: { left: 16, of: 20 } });
   });
 });
 

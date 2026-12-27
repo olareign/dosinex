@@ -1,5 +1,6 @@
 "use client";
 
+import { saySpace } from "@dosinex/recall";
 import type { Pass } from "@dosinex/recall/admin";
 import Link from "next/link";
 import { useState } from "react";
@@ -57,7 +58,15 @@ export function Passes({ passes, selling }: { passes: Pass[]; selling: boolean }
                     </li>
                     <li>
                       <Ico name="video-48" />
-                      Video recorder
+                      Videos up to {p.videoMinutes} min
+                    </li>
+                    <li>
+                      <Ico name="arrow-download-48" />
+                      {p.videoDownloads} video downloads
+                    </li>
+                    <li>
+                      <Ico name="cloud-48" />
+                      {saySpace(p.videoSpaceMb)} online space
                     </li>
                   </ul>
                   {selling ? (

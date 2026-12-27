@@ -1,6 +1,15 @@
 import { z } from "zod";
 import type { InstallCount } from "./install.js";
-import { type PassDays, PASS_DAYS, PASS_SHIPPED, PAYMENT_STATUS, type PassPayment } from "./pass.js";
+import { saySpace, VIDEO_LONGEST_MINUTES, type VideoPlan } from "./video.js";
+import {
+  FREE_PRACTICES,
+  FREE_VIDEO,
+  type PassDays,
+  PASS_DAYS,
+  PASS_SHIPPED,
+  PAYMENT_STATUS,
+  type PassPayment,
+} from "./pass.js";
 
 /*
  * The one description of what passes between the Dosinex admin dashboard and Recall's API. Admins see names, status
@@ -35,6 +44,8 @@ export const RECALL_FEATURES = [
   "emails",
   "install",
   "passes",
+  "sharing",
+  "shareEmails",
 ] as const;
 export type RecallFeature = (typeof RECALL_FEATURES)[number];
 /** `on` and `off` say what people get either way. `needs` is a feature that has to be on for this one to do anything. */
@@ -127,6 +138,18 @@ export const RECALL_FEATURE_LABEL: Record<
     on: "People buy a pass for real calls",
     off: "Nobody can buy, and nobody needs a pass",
   },
+  sharing: {
+    label: "Sharing a 30-day pass",
+    on: "An owner gives hours to up to 4 people by link",
+    off: "Nobody can share more. What is shared goes on",
+    needs: "passes",
+  },
+  shareEmails: {
+    label: "Sharing by email",
+    on: "An owner can also send the link by email",
+    off: "Owners copy the link and send it themselves",
+    needs: "sharing",
+  },
 };
 /** How the switches are sorted in the dashboard. Every feature is in exactly one group. */
 export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: RecallFeature[] }[] = [
@@ -146,19 +169,25 @@ export const RECALL_FEATURE_GROUPS: { title: string; about: string; features: Re
   {
     title: "Visitors and payments",
     about: "Joining, paying and hearing from Recall.",
-    features: ["demo", "install", "emails", "passes"],
+    features: ["demo", "install", "emails", "passes", "sharing", "shareEmails"],
   },
 ];
 /** Switched on, and so is whatever it needs. */
 export const featureWorks = (on: Record<RecallFeature, boolean>, name: RecallFeature): boolean => {
   const { needs } = RECALL_FEATURE_LABEL[name];
-  return on[name] && (!needs || on[needs]);
+  return on[name] && (!needs || featureWorks(on, needs));
 };
 
 const whole = (min: number, max: number) => {
   const say = `Use a whole number from ${min.toLocaleString("en")} to ${max.toLocaleString("en")}`;
   return z.number({ error: say }).int(say).min(min, say).max(max, say);
 };
+/** With defaults, so settings and dashboards from before these existed still work. */
+const video = (d: VideoPlan) => ({
+  videoMinutes: whole(1, VIDEO_LONGEST_MINUTES).default(d.videoMinutes),
+  videoDownloads: whole(0, 1000).default(d.videoDownloads),
+  videoSpaceMb: whole(50, 20_000).default(d.videoSpaceMb),
+});
 const pass = <D extends PassDays>(days: D) =>
   z.object({
     days: z.literal(days),
@@ -166,6 +195,7 @@ const pass = <D extends PassDays>(days: D) =>
     onSale: z.boolean().default(PASS_SHIPPED[days].onSale),
     liveHours: whole(1, 500).default(PASS_SHIPPED[days].liveHours),
     practices: whole(1, 500).default(PASS_SHIPPED[days].practices),
+    ...video(PASS_SHIPPED[days]),
     usdCents: z
       .number({ error: "Use an amount from $1 to $1,000" })
       .int()
@@ -226,8 +256,15 @@ export const RecallSettings = z.object({
     install: z.boolean().default(true),
     // Off until a test payment has passed.
     passes: z.boolean().default(false),
+    // On when missing, so an older dashboard that does not know them can still save.
+    sharing: z.boolean().default(true),
+    shareEmails: z.boolean().default(true),
   }),
-  /** How many videos one person may keep online at a time. */
+  /** Practices everyone gets without a pass. */
+  freePractices: z.number({ error: "Use a whole number from 0 to 50" }).int().min(0).max(50).default(FREE_PRACTICES),
+  /** Video for people without a pass. */
+  freeVideo: z.object(video(FREE_VIDEO)).default(FREE_VIDEO),
+  /** How many videos one person may keep online at a time, however small they are. */
   onlineVideos: whole(1, 200).default(20),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
@@ -265,7 +302,11 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     emails: true,
     install: true,
     passes: false,
+    sharing: true,
+    shareEmails: true,
   },
+  freePractices: FREE_PRACTICES,
+  freeVideo: FREE_VIDEO,
   onlineVideos: 20,
   monthlyCapCents: 2000,
 };
@@ -275,6 +316,11 @@ const money = (n: number) => (n / 100).toLocaleString("en", { minimumFractionDig
 export function describeRecallChanges(a: RecallSettings, b: RecallSettings): string[] {
   const out: string[] = [];
   const add = (label: string, from: string, to: string) => from !== to && out.push(`${label}: ${from} to ${to}`);
+  const addVideo = (name: string, was: VideoPlan, now: VideoPlan) => {
+    add(`${name}, longest video`, `${was.videoMinutes} min`, `${now.videoMinutes} min`);
+    add(`${name}, videos to download`, String(was.videoDownloads), String(now.videoDownloads));
+    add(`${name}, online space`, saySpace(was.videoSpaceMb), saySpace(now.videoSpaceMb));
+  };
   b.passes.forEach((p, i) => {
     const was = a.passes[i]!;
     const name = `${p.days}-day pass`;
@@ -282,10 +328,13 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
     add(name, `₦${money(was.ngnKobo)}`, `₦${money(p.ngnKobo)}`);
     add(`${name}, live hours`, String(was.liveHours), String(p.liveHours));
     add(`${name}, practices`, String(was.practices), String(p.practices));
+    addVideo(name, was, p);
     add(name, was.onSale ? "on sale" : "not on sale", p.onSale ? "on sale" : "not on sale");
   });
   add("Naira to one dollar", a.nairaPerDollar.toLocaleString("en"), b.nairaPerDollar.toLocaleString("en"));
   for (const k of LIMIT_KEYS) add(`${LIMIT_LABEL[k]} a day`, String(a.limits[k]), String(b.limits[k]));
+  add("Free practices", String(a.freePractices), String(b.freePractices));
+  addVideo("Without a pass", a.freeVideo, b.freeVideo);
   add("Online videos for each person", String(a.onlineVideos), String(b.onlineVideos));
   for (const f of RECALL_FEATURES)
     add(RECALL_FEATURE_LABEL[f].label, a.features[f] ? "on" : "off", b.features[f] ? "on" : "off");
@@ -332,6 +381,8 @@ export type RecallPersonDetail = RecallPerson & {
   cueCards: number;
   /** Videos they keep online. Admins see how many and how big, never the videos or their names. */
   onlineVideos: { count: number; bytes: number };
+  /** Different videos downloaded so far. Missing from an older API. */
+  videoDownloads?: number;
   usedToday: Record<LimitKey, number>;
   limits: Record<LimitKey, number>;
   /** Millionths of a dollar. */
@@ -415,12 +466,13 @@ export type RecallPayment = PassPayment & { person: { id: string; name: string; 
 export type PassSold = { reference: string; payer: string; days: PassDays; amountKobo: number; paidAt: string };
 
 // ── Emails to people ────────────────────────────────────────────────────────
-export const EMAIL_KINDS = ["welcome", "receipt", "ending"] as const;
+export const EMAIL_KINDS = ["welcome", "receipt", "ending", "shared"] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 export const EMAIL_KIND_LABEL: Record<EmailKind, string> = {
   welcome: "Welcome",
   receipt: "Receipt",
   ending: "Pass ending soon",
+  shared: "Shared hours invite",
 };
 export const EMAIL_STATES = ["waiting", "sent", "failed"] as const;
 export type EmailState = (typeof EMAIL_STATES)[number];
@@ -441,5 +493,7 @@ export type RecallEmail = {
   createdAt: string;
   /** When it went out, or when we stopped trying. */
   doneAt: string | null;
+  /** For an invite: the address the person sent it to. */
+  to?: string;
   person: { id: string; name: string; email: string };
 };

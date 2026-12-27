@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from "@nestjs/common";
 import { AdminOnly } from "../auth/auth.js";
+import { HoursService } from "../hours/hours.service.js";
 import { LettersService } from "../letters/letters.service.js";
 import { PassesService } from "../passes/passes.service.js";
 import { readId } from "../problem.js";
@@ -16,6 +17,7 @@ export class AdminController {
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(PassesService) private readonly passes: PassesService,
     @Inject(LettersService) private readonly letters: LettersService,
+    @Inject(HoursService) private readonly hours: HoursService,
   ) {}
   @Get("counts") counts() {
     return this.admin.counts();
@@ -66,6 +68,12 @@ export class AdminController {
   }
   @Post("payments/untold") @HttpCode(200) untold() {
     return this.passes.untold();
+  }
+  @Get("shares") shares(@Query() query: unknown) {
+    return this.hours.list(query);
+  }
+  @Post("shares/:id/stop") @HttpCode(200) stopShare(@Param("id") id: string) {
+    return this.hours.stopFor(readId(id));
   }
   @Get("settings") settings() {
     return this.admin.readSettings();

@@ -1,3 +1,4 @@
+import { saySpace, type VideoPlan } from "@dosinex/recall";
 import type { Pass } from "@dosinex/recall/admin";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,11 +15,16 @@ import "./site.css";
 type Passes_ = Pass[];
 
 /** What both public pages share: the menu over the violet top, the last call and the footer. */
+/** Small numbers read better as words. */
+const words = (n: number) =>
+  ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? String(n);
+
 export function Frame({
   top,
   here,
   dosinex,
   passes,
+  free,
   invite,
   desktop,
   children,
@@ -27,6 +33,8 @@ export function Frame({
   here: "/" | "/pricing" | "/get";
   dosinex: string;
   passes: Passes_;
+  /** Practices everyone gets without a pass. */
+  free: number;
   /** The admin's switch for the invitation to get the app, and whether there is one for computers. */
   invite: boolean;
   desktop: boolean;
@@ -74,7 +82,13 @@ export function Frame({
               <Rings />
               <div>
                 <h2>Your next interview could be your best one</h2>
-                <p>Add your history today and try your first two practices free.</p>
+                <p>
+                  Add your history today
+                  {free
+                    ? ` and try your first ${free === 1 ? "practice" : `${words(free)} practices`} free`
+                    : " for free"}
+                  .
+                </p>
                 <Link className="b" href="/sign-up">
                   Start free
                 </Link>
@@ -92,20 +106,21 @@ export function Frame({
           </div>
         </div>
       </main>
-      <Foot dosinex={dosinex} from={passes[0]!.usdCents} />
+      <Foot dosinex={dosinex} from={passes[0]!.usdCents} free={free} />
       <Motion />
     </div>
   );
 }
 
-const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
+const Foot = ({ dosinex, from, free }: { dosinex: string; from: number; free: number }) => (
   <footer>
     <Slopes />
     <div className="w">
       <ul className="md" aria-label="How Recall is paid for">
         <li>
           <Ico name="mic-48" />
-          <b>Free to start</b>Your memory and two practices
+          <b>Free to start</b>Your memory
+          {free ? ` and ${words(free)} ${free === 1 ? "practice" : "practices"}` : " and the sample call"}
         </li>
         <li>
           <Ico name="coin-multiple-48" />
@@ -160,12 +175,14 @@ const Foot = ({ dosinex, from }: { dosinex: string; from: number }) => (
   </footer>
 );
 
-export const Facts = () => (
+export const Facts = ({ free }: { free: number }) => (
   <div className="w facts">
     <div>
       <Ico name="mic-48" size="big" />
-      <strong>2</strong>
-      <span className="m">free practices to start</span>
+      <strong>{free || "Free"}</strong>
+      <span className="m">
+        {free ? `free ${free === 1 ? "practice" : "practices"} to start` : "to add your history"}
+      </span>
     </div>
     <div>
       <Ico name="calendar-48" size="big" />
@@ -185,7 +202,19 @@ export const Facts = () => (
   </div>
 );
 
-export const Prices = ({ passes, selling, title }: { passes: Passes_; selling: boolean; title?: boolean }) => (
+export const Prices = ({
+  passes,
+  selling,
+  title,
+  free,
+  video,
+}: {
+  passes: Passes_;
+  selling: boolean;
+  title?: boolean;
+  free: number;
+  video: VideoPlan;
+}) => (
   <section className="sec say" id="prices">
     <Contours />
     <div className="w">
@@ -201,7 +230,11 @@ export const Prices = ({ passes, selling, title }: { passes: Passes_; selling: b
         <div>
           <b>Try it free first</b>
           <br />
-          <span className="m">Your memory, 2 practices and cue words for 3 stories. No card needed.</span>
+          <span className="m">
+            Your memory, {free} {free === 1 ? "practice" : "practices"} and cue words for 3 stories. Videos up to{" "}
+            {video.videoMinutes} minutes, {video.videoDownloads} {video.videoDownloads === 1 ? "download" : "downloads"}{" "}
+            and {saySpace(video.videoSpaceMb)} online. No card needed.
+          </span>
         </div>
         <Link className="b" href="/sign-up">
           Start free

@@ -85,10 +85,10 @@ const Email = ({ f }: { f: ReturnType<typeof useDoor<{ email: string }>> }) => (
   />
 );
 
-type Place = { dosinex: string; ask?: string };
+type Place = { dosinex: string; ask?: string; join?: string };
 /** Signing in, with creating an account and a forgotten password in a box over it, so nobody loses their place. */
-export function SignInForm({ dosinex, ask }: Place) {
-  const after = { ask };
+export function SignInForm({ dosinex, ask, join }: Place) {
+  const after = { ask, join };
   const f = useDoor({ email: "", password: "" }, PasswordSignIn, (v) => signInHere(v, after));
   const [box, setBox] = useState<"new" | "forgot" | null>(null);
   const shut = () => setBox(null);
@@ -120,7 +120,7 @@ export function SignInForm({ dosinex, ask }: Place) {
       </form>
       {box === "new" && (
         <Modal title="Create your account" onClose={shut}>
-          <SignUpForm dosinex={dosinex} ask={ask} onSignIn={shut} />
+          <SignUpForm dosinex={dosinex} ask={ask} join={join} onSignIn={shut} />
         </Modal>
       )}
       {box === "forgot" && (
@@ -192,9 +192,9 @@ export function NewPasswordForm({ token }: { token: string }) {
 }
 
 /** `onSignIn` closes the box this is in. On its own page, signing in is another page. */
-export function SignUpForm({ dosinex, ask, onSignIn }: Place & { onSignIn?: () => void }) {
+export function SignUpForm({ dosinex, ask, join, onSignIn }: Place & { onSignIn?: () => void }) {
   const f = useDoor({ name: "", email: "", password: "", agree: false as boolean }, PasswordSignUp, (v) =>
-    createAccount(v, { ask }),
+    createAccount(v, { ask, join }),
   );
   return (
     <form className="stack" onSubmit={f.submit} noValidate aria-label="Create your account">

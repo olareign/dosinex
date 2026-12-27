@@ -22,6 +22,12 @@
   --bad: #b42318;
   --badsoft: #ffecea;
   --trace: #c9d0fb;
+  /* The owner of a pass and the four people they can share it with */
+  --p0: #5a31f4;
+  --p1: #eb6834;
+  --p2: #a61e4d;
+  --p3: #e0a100;
+  --p4: #087f6f;
   --dock: 0 12px 32px rgb(48 30 130 / 18%), 0 2px 6px rgb(48 30 130 / 8%);
   --ctl-h: 44px;
   --r: 20px;
@@ -52,6 +58,11 @@
   --badsoft: #3b1619;
   --trace: #525698;
   --dock: 0 14px 34px rgb(0 0 0 / 55%);
+  --p0: #8f78ff;
+  --p1: #ff8a50;
+  --p2: #c2407a;
+  --p3: #f5c451;
+  --p4: #12907e;
 }
 * {
   box-sizing: border-box;
@@ -2450,7 +2461,46 @@ kbd {
     monospace;
   background: var(--sunk);
 }
-.code > div {
+.langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.langs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  background: var(--card);
+  cursor: pointer;
+}
+.langs button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--softink);
+  font-weight: 600;
+  background: var(--soft);
+}
+.langs button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.langs .more {
+  border-color: transparent;
+  color: var(--mut);
+  background: none;
+}
+@media (max-width: 699px) {
+  .langs button {
+    min-height: 44px;
+  }
+}
+.code > div:not(.langs) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3060,7 +3110,7 @@ dialog[open]::backdrop {
   font-size: 15px;
   font-weight: 600;
 }
-.scale {
+.hours .scale {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3069,7 +3119,7 @@ dialog[open]::backdrop {
   color: var(--mut);
   white-space: nowrap;
 }
-.scale .meter {
+.hours .scale .meter {
   flex: 1;
   height: 6px;
   min-width: 60px;
@@ -3143,7 +3193,7 @@ dialog[open]::backdrop {
   .hours b {
     margin: 0;
   }
-  .scale {
+  .hours .scale {
     grid-row: 2;
     grid-column: 1 / -1;
     font-size: 13px;
@@ -3584,9 +3634,11 @@ dialog[open]::backdrop {
   background: #ff4d5e;
 }
 .lines {
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  width: min(780px, 100%);
+  width: min(var(--w, 780px), 100%);
+  height: var(--h);
   max-height: 44dvh;
   margin: 0 auto auto;
   border-radius: 20px;
@@ -3630,6 +3682,33 @@ dialog[open]::backdrop {
 }
 .lfoot .btn {
   min-width: 112px;
+}
+/* Dragged to a size of its own. The buttons below always keep their place. */
+.lines[data-shaped] {
+  max-height: calc(100dvh - 260px);
+}
+.lcorner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.lcorner::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 11px;
+  height: 11px;
+  border: solid rgb(255 255 255 / 75%);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 6px;
 }
 .lines .tag {
   padding: 3px 12px;

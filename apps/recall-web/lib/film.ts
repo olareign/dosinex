@@ -1,3 +1,5 @@
+import { isLong, videoBits } from "@dosinex/recall";
+
 /*
  * Recording a video in pieces. Every stop makes a piece, and "this part again" cuts the last one back to where the part
  * began, so the finished film holds only what the person kept. Pieces are joined without touching the picture, on the
@@ -20,12 +22,17 @@ const TYPES = [
 ];
 export const canFilm = () =>
   typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
-/** Enough for the size of the picture: about 3 million a second at 720p and 7 million at 1080p. */
-export const bitsFor = (w: number, h: number) =>
-  Math.round(Math.min(8_000_000, Math.max(2_500_000, w * h * 30 * 0.11)));
-export const openCamera = () =>
+/** What the finished film may be: its longest length, and the space it should fit online. */
+export type Size = { seconds: number; space: number };
+export const openCamera = (seconds: number) =>
   navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 }, facingMode: "user" },
+    video: {
+      // A long video is HD, so it stays small enough to send.
+      width: { ideal: isLong(seconds) ? 1280 : 1920 },
+      height: { ideal: isLong(seconds) ? 720 : 1080 },
+      frameRate: { ideal: 30 },
+      facingMode: "user",
+    },
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
 /** What went wrong with the camera, in words the person can act on. */
@@ -45,7 +52,10 @@ export class Filming {
   private now: { recorder: MediaRecorder; began: number } | null = null;
 
   /** `onLost`: the camera stopped by itself, such as when a call comes in. What was recorded is kept. */
-  constructor(private readonly onLost: () => void) {}
+  constructor(
+    private readonly onLost: () => void,
+    private readonly size: Size,
+  ) {}
 
   get rolling() {
     return this.now !== null;
@@ -63,7 +73,7 @@ export class Filming {
     const { width = 1280, height = 720 } = stream.getVideoTracks()[0]?.getSettings() ?? {};
     const recorder = new MediaRecorder(stream, {
       ...(mimeType && { mimeType }),
-      videoBitsPerSecond: bitsFor(width, height),
+      videoBitsPerSecond: videoBits(width, height, this.size.seconds, this.size.space),
       audioBitsPerSecond: 128_000,
     });
     const chunks: Blob[] = [];

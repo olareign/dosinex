@@ -1,5 +1,5 @@
-import { PASS_DAYS, PAYMENT_STATUS } from "@dosinex/recall";
-import { EMAIL_KINDS, EMAIL_STATES, PERSON_STATUS, RANGES, type Range } from "@dosinex/recall/admin";
+import { PASS_DAYS, PAYMENT_STATUS, SHARE_SORTS } from "@dosinex/recall";
+import { EMAIL_KINDS, EMAIL_STATES, PersonId, PERSON_STATUS, RANGES, type Range } from "@dosinex/recall/admin";
 import { AdminRole } from "@dosinex/shared";
 import { CollectionNameSchema, Slug, UserPlan, type CollectionName } from "../content/schemas";
 import { PRODUCT_IDS } from "../content/billing";
@@ -109,6 +109,14 @@ export const recallEmailsQuery = (sp: SearchParams) => ({
   q: text(sp.q),
   state: oneOf(EMAIL_STATES, sp.state),
   kind: oneOf(EMAIL_KINDS, sp.kind),
+  page: pageOf(sp),
+});
+export const recallSharesQuery = (sp: SearchParams) => ({
+  q: text(sp.q),
+  state: oneOf(["running", "ended"] as const, sp.state),
+  sort: oneOf(SHARE_SORTS, sp.sort),
+  /** The pass whose people are shown. */
+  open: PersonId.safeParse(first(sp.open)).data,
   page: pageOf(sp),
 });
 /** How far back Recall's figures go. */

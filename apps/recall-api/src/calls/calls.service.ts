@@ -7,6 +7,7 @@ import {
   CallInput,
   type CallMoment,
   type CallSummary,
+  type CodeAnswer,
   type CueCard,
   EndCallInput,
   GapInput,
@@ -21,7 +22,9 @@ import {
   PlanCallInput,
   type PlannedCall,
   type Practice,
+  RecodeInput,
   type Remarks,
+  showIn,
   TryInput,
 } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
@@ -414,7 +417,7 @@ export class CallsService {
             where m.account_id = $1 and m.request_key = $2`,
           [me.id, input.key],
         );
-      const { had, call, items } = await this.db.as(me.id, async (q) => {
+      const { had, call, items, before } = await this.db.as(me.id, async (q) => {
         const call = await this.one(q, me, id);
         const [had] = await moment(q);
         if (!had && ahead(call)) throw notYet();
@@ -431,7 +434,20 @@ export class CallsService {
                 : "Your live time is used up. End the call to see your remarks, or get another pass.",
             );
         }
-        return { had, call, items: had ? [] : await this.items(q, me) };
+        const [last] =
+          had || input.picture
+            ? []
+            : await q.query<{ question: string; code: CodeAnswer }>(
+                `select question, code from call_moments where account_id = $1 and call_id = $2 and code is not null
+                  order by created_at desc limit 1`,
+                [me.id, id],
+              );
+        return {
+          had,
+          call,
+          items: had ? [] : await this.items(q, me),
+          before: last && { question: last.question, language: last.code.language, text: last.code.text },
+        };
       });
       if (had) return toMoment(had);
       const began = Date.now();
@@ -448,6 +464,8 @@ export class CallsService {
             asked: input.asked,
             picture: input.picture,
             sample: call.sample as boolean,
+            prefer: input.prefer,
+            before,
           },
           onPart &&
             ((part) => {
@@ -495,6 +513,52 @@ export class CallsService {
         return moment(q);
       });
       return toMoment(saved!);
+    });
+  }
+
+  /** Puts the code of an answer in another language on show. One already written comes back at once and costs nothing. */
+  async recode(me: Account, id: string, body: unknown): Promise<CallMoment> {
+    const { moment, language } = read(RecodeInput, body);
+    return this.once.run(`${me.id}:code:${moment}`, async () => {
+      /** Locked, so two changes at the same moment never lose one of them. */
+      const one = async (q: Q) => {
+        const [row] = await q.query(
+          `select m.*, (select title from items i where i.id = m.item_id) as item_title from call_moments m
+            where m.account_id = $1 and m.call_id = $2 and m.id = $3 and m.code is not null for update of m`,
+          [me.id, id, moment],
+        );
+        if (!row) throw notFound("That answer");
+        return row;
+      };
+      const keep = async (q: Q, row: Row, code: CodeAnswer) => {
+        await q.query("update call_moments set code = $3::jsonb where id = $1 and account_id = $2", [
+          moment,
+          me.id,
+          JSON.stringify(code),
+        ]);
+        return toMoment({ ...row, code });
+      };
+      const had = await this.db.as(me.id, async (q) => {
+        const row = await one(q);
+        const code = row.code as CodeAnswer;
+        const shown = showIn(code, language);
+        if (shown) return { done: await keep(q, row, shown) };
+        const call = await this.one(q, me, id);
+        if (call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
+        await need(q, me, "live");
+        await takeHelp(q, me);
+        return { from: { question: row.question as string, language: code.language, text: code.text } };
+      });
+      if (had.done) return had.done;
+      const { result } = await this.providers.think(me, (b) => b.recode(had.from, language));
+      if (!result)
+        throw new ApiProblem(503, "NOT_WRITTEN", `The ${language} version could not be written just now. Try again.`);
+      return this.db.as(me.id, async (q) => {
+        const row = await one(q);
+        const was = row.code as CodeAnswer;
+        const all = [{ language: was.language, text: was.text }, ...(was.others ?? [])];
+        return keep(q, row, { language, text: result, others: all.filter((v) => v.language !== language) });
+      });
     });
   }
 

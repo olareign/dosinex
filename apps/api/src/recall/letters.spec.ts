@@ -83,6 +83,30 @@ describe("sending for Recall", () => {
       expect(await r.door.send(at(email), welcome)).toEqual({ state: "refused" });
     expect(r.send).not.toHaveBeenCalled();
   });
+  it("sends an invitation to someone who has no account, and nothing else", async () => {
+    const r = resend(200);
+    const invite = {
+      id,
+      kind: "shared",
+      name: "Amina",
+      by: "Tobi",
+      hours: 10,
+      linkEndsAt: "2027-01-02T09:00:00.000Z",
+      token: "k7Qm-9fXa_2LpTk7Qm-9fXa_2LpTabcd",
+    };
+    expect(await r.door.send(at("nobody@x.co"), invite)).toEqual({ state: "sent" });
+    const mail = JSON.parse(r.send.mock.calls[0]![1]!.body as string);
+    expect(mail).toMatchObject({ to: "nobody@x.co", subject: "Tobi shared 10 hours of Recall with you" });
+    expect(mail.text).toContain(`/join/${invite.token}`);
+    // A made-up sender or token cannot carry a message of its own.
+    await r.door.send(at("nobody@x.co"), { ...invite, by: "Win cash http://x.co" });
+    expect(JSON.parse(r.send.mock.calls[1]![1]!.body as string).subject).toBe(
+      "Someone shared 10 hours of Recall with you",
+    );
+    await expect(r.door.send(at("nobody@x.co"), { ...invite, token: "../../evil" })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
   it("tells a refusal from not knowing, and a repeat from a failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(await resend(422).door.send(at("ada@x.co"), welcome)).toEqual({ state: "refused" });

@@ -55,11 +55,12 @@ const test = base.extend<{ desk: Desk }>({
       systemPreferences.askForMediaAccess = () => Promise.resolve(true);
       // "Leave", when it asks before a call is lost.
       dialog.showMessageBoxSync = () => 1;
-      const g = globalThis as unknown as { told: string[] };
+      const g = globalThis as unknown as { told: string[]; answer: number };
       g.told = [];
+      g.answer = 0;
       dialog.showMessageBox = ((o: { message: string }) => {
         g.told.push(o.message);
-        return Promise.resolve({ response: 0, checkboxChecked: false });
+        return Promise.resolve({ response: g.answer, checkboxChecked: false });
       }) as never;
     });
     await app.context().addInitScript(() => {
@@ -68,6 +69,8 @@ const test = base.extend<{ desk: Desk }>({
     });
     const home = await app.firstWindow();
     await use({ app, home });
+    // Quitting during a call asks too. This time: end it.
+    await app.evaluate(() => void ((globalThis as unknown as { answer: number }).answer = 1));
     await app.close();
     rmSync(data, { recursive: true, force: true });
   },
@@ -166,18 +169,19 @@ test("hears a call in any app with no question, and answers on a card above ever
   const taken = () =>
     app.evaluate(({ globalShortcut }) => ["Alt+S", "Alt+A", "Alt+P"].map((k) => globalShortcut.isRegistered(k)));
   expect(await taken()).toEqual([true, true, true]);
-  // Closing in the middle of a call asks first, and staying keeps the call.
-  const asked = await app.evaluate(async ({ BrowserWindow, dialog }) => {
-    let said = "";
-    dialog.showMessageBoxSync = ((_: unknown, o: { message: string }) => ((said = o.message), 0)) as never;
+  // Closing in the middle of a call asks first, and Cancel keeps everything as it was.
+  const asked = await app.evaluate(async ({ BrowserWindow }) => {
+    const g = globalThis as unknown as { told: string[]; answer: number };
+    g.answer = 2;
     BrowserWindow.getAllWindows()
       .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
       .close();
     await new Promise((r) => setTimeout(r, 1000));
-    return said;
+    g.answer = 0;
+    return g.told.at(-1);
   });
-  await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 1));
-  expect(asked).toBe("Leave this page?");
+  expect(asked).toBe("Keep the card on?");
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(3);
   expect(await cardWindow(desk)).toMatchObject({ shown: true });
 
   await card.getByRole("button", { name: "Pause" }).click();
@@ -297,6 +301,81 @@ test("the demo's sample call shows on the card, and switched off there is none",
   await sample();
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect((await seen(desk)).tag).toBeUndefined();
+});
+
+test("the card goes on without the window, can be put away, switches language and takes any size", async ({ desk }) => {
+  const { app, home } = desk;
+  await home.goto(`${WEB}/sign-in`);
+  await home.getByRole("button", { name: "Try the demo" }).click();
+  await expect(home.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await home.goto(`${WEB}/live`);
+  await home.getByRole("button", { name: "Try a sample call" }).click();
+  await home.getByRole("button", { name: "Play the sample call" }).click();
+  const card = await cardOf(desk);
+  await expect(card.getByText("Listening for a question")).toBeVisible();
+  await expect.poll(async () => (await seen(desk)).card?.shown).toBe(true);
+
+  // Closing asks. The stand-in answers "Keep the card on".
+  const windowShows = () =>
+    app.evaluate(
+      ({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes("/live/"))
+          ?.isVisible() ?? null,
+    );
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes("/live/"))!
+      .close(),
+  );
+  await expect.poll(windowShows).toBe(false);
+  expect(await app.evaluate(() => (globalThis as unknown as { told: string[] }).told)).toEqual(["Keep the card on?"]);
+  expect((await seen(desk)).card?.shown).toBe(true);
+
+  // The call goes on: a screenshot is still answered, and its code turns into Python from the card.
+  await card.getByRole("button", { name: "Screenshot" }).click();
+  await expect(card.getByText("function firstUnique(text) {")).toBeVisible({ timeout: 20_000 });
+  const languages = card.getByRole("group", { name: "Language of the code" });
+  await languages.getByRole("button", { name: "Python" }).click();
+  await expect(card.getByText("def first_unique(text):")).toBeVisible();
+  await languages.getByRole("button", { name: "More" }).click();
+  await expect(languages.getByRole("button", { name: "Rust" })).toBeVisible();
+  await card.screenshot({ path: "test-results/shots/languages.png" });
+
+  // Any size, by its corner or with the arrow keys, and back to fitting the answer.
+  const box = async () => (await cardWindow(desk))!.box;
+  const was = await box();
+  const corner = card.getByRole("button", { name: /Change the size of the card/ });
+  for (let i = 0; i < 4; i++) await corner.press("ArrowRight");
+  await expect.poll(async () => (await box()).width).toBe(was.width + 96);
+  for (let i = 0; i < 3; i++) await corner.press("ArrowUp");
+  await expect.poll(async () => (await box()).height).toBeLessThan(was.height);
+  expect(await card.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await card.screenshot({ path: "test-results/shots/sized.png" });
+  const mine = await box();
+  await card.getByRole("button", { name: "Make small" }).click();
+  await expect.poll(async () => (await box()).height).toBeLessThan(100);
+  await card.getByRole("button", { name: "Show" }).click();
+  await expect.poll(async () => (await box()).height).toBe(mine.height);
+  await corner.dblclick();
+  await expect.poll(async () => (await box()).width).toBe(was.width);
+
+  // Away and back with its shortcut, while the tag stays up. Then the question about showing it to others.
+  const key = (k: string) => app.evaluate((_, name) => (globalThis as unknown as Keys).pressed[name]!(), k);
+  await key("Alt+W");
+  await expect.poll(async () => (await seen(desk)).card?.shown).toBe(false);
+  expect((await seen(desk)).tag?.shown).toBe(true);
+  await key("Alt+W");
+  await expect.poll(async () => (await seen(desk)).card?.shown).toBe(true);
+  await key("Alt+V");
+  const ask = card.getByRole("alertdialog", { name: "Show your cue card to others?" });
+  await ask.getByRole("button", { name: "Show it to them" }).click();
+  // The computer may only do it for a new window, which opens in the same place.
+  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true } });
+  await expect((await cardOf(desk)).getByRole("switch", { name: "Show card to others" })).toBeChecked();
+  await key("Alt+V");
+  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: true, shown: true } });
+  await expect((await cardOf(desk)).getByRole("switch", { name: "Show card to others" })).not.toBeChecked();
 });
 
 test("others see a tag and not the card, until the person says yes twice", async ({ desk }) => {

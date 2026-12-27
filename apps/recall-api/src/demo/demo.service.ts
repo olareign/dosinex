@@ -7,13 +7,22 @@ import { CallsService } from "../calls/calls.service.js";
 import { CuesService } from "../cues/cues.service.js";
 import { Database } from "../database/database.js";
 import { SharesService } from "../dosinex/shares.service.js";
+import { HoursService } from "../hours/hours.service.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { SortWorker } from "../memory/sort-worker.js";
 import { PassesService } from "../passes/passes.service.js";
 import { PracticeService } from "../practice/practice.service.js";
 import { notFound } from "../problem.js";
 import { SettingsService } from "../settings.js";
-import { DEMO_ANSWERS, DEMO_CALLS, DEMO_HISTORY, DEMO_JOBS, DEMO_NEXT, DEMO_PASTE_LATER } from "./seed.js";
+import {
+  DEMO_ANSWERS,
+  DEMO_CALLS,
+  DEMO_FRIENDS,
+  DEMO_HISTORY,
+  DEMO_JOBS,
+  DEMO_NEXT,
+  DEMO_PASTE_LATER,
+} from "./seed.js";
 
 /**
  * A demo is a real account flagged `is_demo`, filled through the same services everyone uses. Each visitor gets their
@@ -33,6 +42,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(CuesService) private readonly cues: CuesService,
     @Inject(CallsService) private readonly calls: CallsService,
     @Inject(PassesService) private readonly passes: PassesService,
+    @Inject(HoursService) private readonly hours: HoursService,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
@@ -80,6 +90,29 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
     });
     await this.fill(me);
     return { ok: true };
+  }
+
+  /** Two made-up friends with hours, one of them part used, and a link nobody opened yet. */
+  private async shareHours(me: Account) {
+    for (const f of DEMO_FRIENDS) {
+      const { person } = await this.hours.share(me, { key: `seed-${randomUUID()}`, name: f.name, hours: f.hours });
+      if (!f.used) continue;
+      await this.db.system(async (q) => {
+        const [guest] = await q.query<{ id: string }>(
+          "insert into accounts (email, name, is_demo) values ($1, $2, true) returning id",
+          [`demo-${randomUUID()}@recall.invalid`, f.name],
+        );
+        await q.query("update shared_hours set guest_id = $2, accepted_at = now() where id = $1", [
+          person.id,
+          guest!.id,
+        ]);
+        await q.query(
+          `insert into pass_uses (account_id, pass_id, share_id, what, ref, seconds)
+           select $1, pass_id, id, 'call', 'seed', $3 from shared_hours where id = $2`,
+          [guest!.id, person.id, f.used],
+        );
+      });
+    }
   }
 
   private async fill(me: Account) {
@@ -161,6 +194,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
         ]);
       });
     }
+    await this.shareHours(me);
     const tomorrow = new Date(Date.now() + 86_400_000);
     tomorrow.setUTCHours(10, 0, 0, 0);
     await this.calls.plan(me, { key: `seed-${randomUUID()}`, at: tomorrow.toISOString(), ...DEMO_NEXT });

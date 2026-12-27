@@ -15,19 +15,25 @@ offered for download, and an app someone already has still opens Recall but show
 | The computer's sound      | The app answers the page's request by itself (`main.ts`, `permissions`)                            |
 | The card                  | `apps/recall-extension/src/card.ts`, first written for the browser extension, in its own window     |
 | Between the page and app  | The messages at the end of `packages/recall/src/extension.ts`, found as `recallDesktop`            |
-| Shortcuts from other apps | Alt+S screenshot, Alt+A help, Alt+P pause. Only during a call, and only if the person wants them   |
+| Shortcuts from other apps | Alt+S screenshot, Alt+A help, Alt+P pause, Alt+W put the card away or bring it back, Alt+V let others see the card or not. Only during a call, and only if the person wants them. The list people read is `APP_KEYS` in `apps/recall-web/lib/keys.ts` |
 | Alt+X, in every app       | Starts a call, or asks to end the one that is on. Works while Recall waits in the background       |
 | Starting from Alt+X       | A small window with the website's `/quick` page. The call then opens in Recall's own window, out of sight |
 | Ending                    | The card asks, in the same window, so a shared screen shows it no more than the card. Recall stays out of the way afterwards |
 | Back and Forward          | A bar on the website's pages, shown only in the app (`components/app-bar.tsx`)                     |
 
-Closing the window leaves Recall ready, with an icon at the top of the screen (Mac) or near the clock (Windows). Its menu starts a
+**Closing the window during a call** asks "Keep the card on?": keep the card on (the window goes, the call and the card carry on),
+end the call, or cancel. Quitting asks the same. The icon's menu hides and shows the card.
+
+**The card takes any size.** Drag its corner, or use the arrow keys on it; double-click fits it to the answer again. The size is kept
+for the next call.
+
+Closing the window when there is no call leaves Recall ready, with an icon at the top of the screen (Mac) or near the clock (Windows). Its menu starts a
 call, turns Alt+X off, opens Recall when the person signs in to the computer (off at first), and quits. Once it has quit, it cannot
 hear a key.
 
 Only Recall's own address opens in the app, and only it can speak to the app. Every other site, Dosinex too, opens in the person's
 browser. Someone who is not signed in sees Recall's own sign-in page (`apps/recall-web/proxy.ts`), never the website's front page. The app keeps one small file: where the
-card was, how see-through, and whether Alt+X is wanted.
+card was, its size, how see-through, and whether Alt+X is wanted.
 
 ## Commands
 

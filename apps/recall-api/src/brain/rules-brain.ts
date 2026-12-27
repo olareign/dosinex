@@ -8,7 +8,10 @@ import {
   type Part,
   PART_SIGNS as IS,
   type Remarks,
+  type CodeLanguage,
+  type CodeText,
   SAMPLE_ANSWER,
+  SAMPLE_CODE,
   sentences,
 } from "@dosinex/recall";
 import type {
@@ -456,6 +459,11 @@ export class RulesBrain implements Brain {
       else if (same.details.length < 3) same.details.push(plain.slice(0, 140));
     }
     return cards.slice(0, 4);
+  }
+
+  /** Rules cannot write code. Only the sample exercise is known in every language. */
+  async recode({ text }: CodeText, language: CodeLanguage): Promise<string | null> {
+    return Object.values(SAMPLE_CODE).includes(text) ? SAMPLE_CODE[language] : null;
   }
 
   async help(ask: HelpAsk): Promise<CallHelp | null> {

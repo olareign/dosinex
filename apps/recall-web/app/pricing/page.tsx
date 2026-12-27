@@ -18,6 +18,10 @@ const QUESTIONS = [
     "Use them before the pass ends. Hours left over then are gone, and the next pass comes with its own.",
   ],
   [
+    "Do videos cost extra?",
+    "No. Recording is part of every pass, and of the free plan. A pass gives you longer videos, more downloads and more online space. Downloading the same video again is free.",
+  ],
+  [
     "Is this included in Dosinex Pro?",
     "No. Pro is for your portfolio and CV. Recall has its own pass on the same account.",
   ],
@@ -30,6 +34,7 @@ export default async function PricingPage() {
       here="/pricing"
       dosinex={env().DOSINEX_URL}
       passes={door.passes}
+      free={door.freePractices}
       invite={door.install}
       desktop={door.desktop}
       top={
@@ -47,7 +52,7 @@ export default async function PricingPage() {
         </div>
       }
     >
-      <Prices passes={door.passes} selling={door.selling} />
+      <Prices passes={door.passes} selling={door.selling} free={door.freePractices} video={door.freeVideo} />
       <GoodToKnow items={QUESTIONS} />
     </Frame>
   );

@@ -94,6 +94,21 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByRole("button", { name: "Screenshot" }).click();
   await expect(help.getByText("From your screenshot")).toBeVisible();
   await expect(help.getByText("function firstUnique(text) {")).toBeVisible();
+  // The same answer in another language, and back again.
+  const languages = help.getByRole("group", { name: "Language of the code" });
+  await expect(languages.getByRole("button", { name: "JavaScript" })).toHaveAttribute("aria-pressed", "true");
+  await languages.getByRole("button", { name: "Python" }).click();
+  await expect(help.getByText("def first_unique(text):")).toBeVisible();
+  await languages.getByRole("button", { name: "More" }).click();
+  await languages.getByRole("button", { name: "Kotlin" }).click();
+  await expect(help.getByText("fun firstUnique(text: String)")).toBeVisible();
+  await fits(page);
+  await shot(page, "languages", info.project.name);
+  await languages.getByRole("button", { name: "Fewer" }).click();
+  await expect(languages.getByRole("button", { name: "Swift" })).toHaveCount(0);
+  await expect(languages.getByRole("button", { name: "Kotlin" })).toBeVisible();
+  await languages.getByRole("button", { name: "JavaScript" }).click();
+  await expect(help.getByText("function firstUnique(text) {")).toBeVisible();
   await expect(page.getByRole("log").getByAltText("Your screenshot")).toBeVisible();
   await expect(page.getByRole("log").getByText("Answer is ready")).toBeVisible();
   await fits(page);

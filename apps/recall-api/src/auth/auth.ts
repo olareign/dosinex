@@ -149,6 +149,13 @@ export class AuthService implements OnApplicationBootstrap {
   async erase(accountId: string) {
     await this.db.system(async (q) => {
       // An invitation belongs to the admin who gave it, so it stays, without the name. Any other record goes.
+      // Hours used stay used, though who used them goes: the owner gets back only what is left.
+      await q.query(
+        `update shared_hours s set stopped_at = now(), stopped_by = 'guest', seconds = least(s.seconds,
+                coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int)
+          where s.guest_id = $1 and s.stopped_at is null`,
+        [accountId],
+      );
       const mine = "email = (select email from accounts where id = $1 and not is_demo)";
       await q.query(`update people set name = '' where status = 'free' and ${mine}`, [accountId]);
       await q.query(`delete from people where status <> 'free' and ${mine}`, [accountId]);

@@ -22,6 +22,18 @@ export const Letter = z.discriminatedUnion("kind", [
     liveHours: z.number().int().min(0),
   }),
   z.object({ ...base, kind: z.literal("ending"), endsAt: z.iso.datetime() }),
+  z.object({
+    ...base,
+    kind: z.literal("shared"),
+    // Names only: this goes to an address someone typed, so it must not be a way to send them anything else.
+    by: z
+      .string()
+      .regex(/^[\p{L}\p{M}'’-]{1,40}$/u)
+      .catch("Someone"),
+    hours: z.number().int().min(1).max(500),
+    linkEndsAt: z.iso.datetime(),
+    token: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
+  }),
 ]);
 export type Letter = z.infer<typeof Letter>;
 
@@ -96,6 +108,18 @@ function parts(l: Letter): Parts {
         ],
         action: { label: "See passes", path: "/plan" },
         footer: "The pass does not renew by itself, so nothing is charged unless you buy another one.",
+      };
+    case "shared":
+      return {
+        subject: `${l.by} shared ${some(l.hours, "hour")} of Recall with you`,
+        preheader: "Help beside you on interviews and calls. Already paid for.",
+        title: `${l.by} shared Recall with you`,
+        say: [
+          `You have ${some(l.hours, "hour")} of live help on interviews and calls, from your own stories. ${l.by} has already paid for it.`,
+          `The link works once, for one person, until ${utc(l.linkEndsAt)}. ${l.by} sees how many hours you use, never your calls.`,
+        ],
+        action: { label: `Accept ${some(l.hours, "hour")}`, path: `/join/${l.token}` },
+        footer: `You got this because ${l.by} typed your email in Recall. Not expecting it? Ignore it, and nothing happens.`,
       };
   }
 }

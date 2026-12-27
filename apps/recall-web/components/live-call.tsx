@@ -4,20 +4,23 @@ import {
   type Call,
   type CallHelp,
   type CallMoment,
+  CodeLanguage,
   HELP_BASIS,
+  languagesFor,
   mayBeQuestion,
   type Picture,
   SAMPLE_CALL,
   SAMPLE_EXERCISE,
   sayTime,
+  showIn,
 } from "@dosinex/recall";
 import type { CardPress } from "@dosinex/recall/extension";
-import { AppWindow, Copy, Headphones, Mic, Play, Radio, SendHorizontal } from "lucide-react";
+import { AppWindow, Copy, Headphones, LoaderCircle, Mic, Play, Radio, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { beatCall, endCall } from "@/lib/actions";
+import { beatCall, endCall, recode } from "@/lib/actions";
 import { canShare, forget, type Hear, rememberSpeaker, useCallListener, wasOnSpeaker } from "@/lib/call";
 import { desktopApp, useEars } from "@/lib/ears";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
@@ -114,6 +117,8 @@ function OnCall({
   /** Screenshots waiting to be sent, or to be sent again. They live only here. */
   const pictures = useRef(new Map<string, Picture>());
   const queue = useRef<string[]>([]);
+  /** The answer whose code is being turned into another language. */
+  const [turning, setTurning] = useState<{ id: string; to: string } | null>(null);
   const [helped, setHelped] = useState<ReadonlySet<number>>(new Set());
 
   const help = useCallback(
@@ -136,7 +141,7 @@ function OnCall({
       if (picture) mark("reading");
       const r = await helpLive(
         call.id,
-        { key: crypto.randomUUID(), asked, lines, ...(picture && { picture }) },
+        { key: crypto.randomUUID(), asked, lines, ...(picture && { picture, prefer: likes() }) },
         (part) => setWriting(part),
       );
       going.current = false;
@@ -164,6 +169,23 @@ function OnCall({
     },
     [call.id, router],
   );
+  const turn = async (m: CallMoment, name: string) => {
+    const language = CodeLanguage.safeParse(name).data;
+    if (!m.code || turning || m.code.language === name) return;
+    if (language) like(language);
+    const put = (made: CallMoment) => setMoments((all) => all.map((x) => (x.id === m.id ? made : x)));
+    const had = showIn(m.code, name);
+    // Already written once: it shows at once, and the server is told for the next question about it.
+    if (had) put({ ...m, code: had });
+    if (!language) return;
+    if (!had) setTurning({ id: m.id, to: name });
+    setFailed("");
+    const r = await recode(call.id, m.id, language).catch(() => null);
+    setTurning(null);
+    if (had) return;
+    if (r?.ok) put(r.data);
+    else setFailed(r?.message ?? `The ${name} version did not arrive. Check your connection and press ${name} again.`);
+  };
   useEffect(() => {
     helpRef.current = (asked) => void help(asked);
   }, [help]);
@@ -185,10 +207,15 @@ function OnCall({
     }, SETTLE);
   }, []);
   const screen = useScreen();
-  const pressed = useRef<{ press: (p: CardPress, sure: boolean) => void; start: () => void }>(null);
+  const pressed = useRef<{
+    press: (p: CardPress, sure: boolean) => void;
+    start: () => void;
+    language: (name: string) => void;
+  }>(null);
   const ears = useEars(desktop, {
     press: (p, sure) => pressed.current?.press(p, sure),
     start: () => pressed.current?.start(),
+    language: (name) => pressed.current?.language(name),
   });
   const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
@@ -351,6 +378,12 @@ function OnCall({
       () => toast("It could not be copied. Select it and copy it yourself.", true),
     );
   };
+  const tongues = (m: CallMoment | undefined) =>
+    m && {
+      turning: turning?.id === m.id ? turning.to : "",
+      busy: turning !== null,
+      turn: (name: string) => void turn(m, name),
+    };
   const now = (
     <HelpCard
       help={shown}
@@ -358,6 +391,7 @@ function OnCall({
       listening={on}
       speaker={ear.via === "mic"}
       copy={(c) => void copy(c)}
+      languages={writing ? undefined : tongues(moments.at(-1))}
     />
   );
   const [keys] = useKeysWanted();
@@ -378,6 +412,10 @@ function OnCall({
         else void end(sure);
       },
       start: () => (share ? void start("share") : onSpeaker()),
+      language: (name) => {
+        const m = moments.at(-1);
+        if (m) void turn(m, name);
+      },
     };
   });
   const { show, front, keys: takeKeys, tell } = ears;
@@ -403,6 +441,8 @@ function OnCall({
             basis: shown?.basis ? HELP_BASIS[shown.basis] : "",
             points: (shown?.points ?? []).slice(0, 12).map(cut),
             code: (shown?.code?.text ?? "").slice(0, 8000),
+            langs: shown?.code && !writing ? offered(shown.code) : [],
+            turning: turning && turning.id === moments.at(-1)?.id ? turning.to : "",
             say: cut(shown?.say),
             note: cut(note),
             shots: see,
@@ -410,7 +450,7 @@ function OnCall({
           }
         : null,
     );
-  }, [ear.state, hide, note, on, see, seconds, show, shown, writing]);
+  }, [ear.state, hide, note, on, see, seconds, show, shown, writing, turning, moments]);
   // Once everything is allowed and heard, back to the call. The answers are on the card there.
   useEffect(() => {
     if (on && !sample) front();
@@ -534,7 +574,7 @@ function OnCall({
                   <li key={m.id}>
                     <details>
                       <summary className="wrap">{m.question}</summary>
-                      <Points help={m} />
+                      <Points help={m} languages={tongues(m)} />
                     </details>
                   </li>
                 ))}
@@ -627,20 +667,75 @@ function OnCall({
   );
 }
 
-const Points = ({ help }: { help: Partial<CallHelp> }) => (
+const Points = ({ help, languages }: { help: Partial<CallHelp>; languages?: Languages }) => (
   <div className="stack tight" style={{ paddingTop: 10 }}>
     <ul className="bullets">
       {help.points?.map((p) => (
         <li key={p}>{p}</li>
       ))}
     </ul>
-    {help.code && <Code code={help.code} />}
+    {help.code && <Code code={help.code} languages={languages} />}
     {help.say && <p className="mut wrap">{help.say}</p>}
   </div>
 );
 
-const Code = ({ code, copy }: { code: NonNullable<CallHelp["code"]>; copy?: (code: string) => void }) => (
+type Shown = NonNullable<CallHelp["code"]>;
+const offered = (code: Shown) => {
+  const { near, more } = languagesFor(code);
+  return [...near, ...more].map((name) => ({ name, on: name === code.language, near: near.includes(name) }));
+};
+const LIKED = "recall-code-language";
+/** The language they last switched to, on this device. Only used when an exercise does not show its own. */
+function likes() {
+  try {
+    return CodeLanguage.safeParse(localStorage.getItem(LIKED)).data;
+  } catch {
+    return undefined;
+  }
+}
+function like(language: CodeLanguage) {
+  try {
+    localStorage.setItem(LIKED, language);
+  } catch {
+    // Then the exercise decides each time.
+  }
+}
+type Languages = {
+  /** Being written right now. */
+  turning: string;
+  busy: boolean;
+  turn: (name: string) => void;
+};
+function LanguageSwitch({ code, turning, busy, turn }: Languages & { code: Shown }) {
+  const [wide, setWide] = useState(false);
+  const all = offered(code);
+  return (
+    <div className="langs" role="group" aria-label="Language of the code">
+      {all
+        .filter((l) => wide || l.near || l.on)
+        .map((l) => (
+          <button key={l.name} type="button" aria-pressed={l.on} disabled={busy} onClick={() => turn(l.name)}>
+            {l.name === turning && <LoaderCircle size={15} className="spin" aria-hidden />}
+            {l.name === turning ? `Writing ${l.name}` : l.name}
+          </button>
+        ))}
+      <button type="button" className="more" aria-expanded={wide} onClick={() => setWide(!wide)}>
+        {wide ? "Fewer" : "More"}
+      </button>
+    </div>
+  );
+}
+const Code = ({
+  code,
+  copy,
+  languages,
+}: {
+  code: Shown;
+  copy?: (code: string) => void;
+  languages?: Languages | undefined;
+}) => (
   <div className="code arrive">
+    {languages && <LanguageSwitch code={code} {...languages} />}
     <pre tabIndex={0} aria-label="Code">
       <code>{code.text}</code>
     </pre>
@@ -663,6 +758,7 @@ function HelpCard({
   listening,
   speaker,
   copy,
+  languages,
 }: {
   help: Partial<CallHelp> | undefined;
   writing: boolean;
@@ -670,6 +766,7 @@ function HelpCard({
   /** One microphone hears everyone. */
   speaker: boolean;
   copy: (what: string) => void;
+  languages: Languages | undefined;
 }) {
   if (!help)
     return (
@@ -709,7 +806,7 @@ function HelpCard({
       ) : (
         soon(3)
       )}
-      {help.code && <Code code={help.code} copy={copy} />}
+      {help.code && <Code code={help.code} copy={copy} languages={languages} />}
       {help.say ? (
         <div className="better arrive">
           <p className="mut small">{help.code ? "One way to explain it" : "One way to say it"}</p>

@@ -12,6 +12,9 @@ export class VideosController {
   @Post() start(@Me() me: Account, @Body() body: unknown) {
     return this.videos.start(me, body);
   }
+  @Post("downloads") @HttpCode(200) download(@Me() me: Account, @Body() body: unknown) {
+    return this.videos.download(me, body);
+  }
   @Post(":id/arrived") @HttpCode(200) arrived(@Me() me: Account, @Param("id") id: string) {
     return this.videos.arrived(me, readId(id));
   }

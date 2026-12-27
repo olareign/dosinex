@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   BuyInput,
-  FREE_PRACTICES,
   type PassDays,
   type PassNow,
   type PassPayment,
@@ -12,6 +11,8 @@ import {
   type PlanNow,
   SettleInput,
   type SettleState,
+  type VideoAllowance,
+  VIDEO_LONGEST_MINUTES,
 } from "@dosinex/recall";
 import { type PassSold, passesOnSale } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
@@ -26,7 +27,7 @@ type Who = Pick<Account, "id" | "isDemo" | "tester">;
 const LEAST_CALL = 60;
 
 /** One change to a person's allowance at a time, so two presses at once cannot both take the last one. */
-const oneAtATime = (q: Q, accountId: string) =>
+export const oneAtATime = (q: Q, accountId: string) =>
   q.query("select pg_advisory_xact_lock(hashtextextended('recall-pass:' || $1, 0))", [accountId]);
 
 /** Whether this person's use is counted. A demo always is, so it shows the whole product. */
@@ -34,23 +35,48 @@ async function counted(q: Q, me: Who): Promise<boolean> {
   return me.isDemo || (!me.tester && (await readSettings(q)).settings.features.passes);
 }
 
-type Active = { id: string; ends_at: unknown; practices: number; live: number; did: number; talked: number };
+/** Seconds of a pass `p` that others hold: joined, waiting for their link to be used, or used before sharing stopped. */
+export const GIVEN = `coalesce((select sum(s.seconds) from shared_hours s where s.pass_id = p.id
+  and (s.accepted_at is not null or (s.stopped_at is null and s.expires_at > now()))), 0)::int as given`;
+type Active = {
+  id: string;
+  /** Hours someone else gave, which hold live time and no practices. */
+  share: string | null;
+  ends_at: unknown;
+  practices: number;
+  live: number;
+  did: number;
+  talked: number;
+};
 /**
  * The passes that run now, the one that ends first at the front, with what was used from each. A pass that ends in the
- * middle of a call still covers that call (`callId`): nobody loses their help halfway through an interview.
+ * middle of a call still covers that call (`callId`): nobody loses their help halfway through an interview. Hours given
+ * away are not the owner's to use, and hours received count like a pass of one's own.
  */
 async function active(q: Q, accountId: string, callId?: string): Promise<Active[]> {
-  const rows = await q.query<Active>(
-    `select p.id, p.ends_at, p.practices, p.live_seconds as live,
+  const rows = await q.query<Active & { given: number }>(
+    `select p.id, null as share, p.ends_at, p.practices, p.live_seconds as live, ${GIVEN},
             (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds), 0)::int as talked
-       from passes p left join pass_uses u on u.pass_id = p.id
+       from passes p left join pass_uses u on u.pass_id = p.id and u.share_id is null
       where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now()
         and (p.ends_at > now() or p.id = (select c.pass_id from pass_uses c where c.account_id = $1 and c.what = 'call'
                and c.ref = $2 and c.created_at > now() - interval '6 hours'))
       group by p.id order by p.ends_at, p.id`,
     [accountId, callId ?? null],
   );
-  return rows;
+  const got = await q.query<Active>(
+    `select s.pass_id as id, s.id as share, s.ends_at, 0 as practices, s.seconds as live, 0 as did,
+            coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int as talked
+       from shared_hours s
+      where s.guest_id = $1 and s.stopped_at is null
+        and (s.ends_at > now() or s.id = (select c.share_id from pass_uses c where c.account_id = $1 and c.what = 'call'
+               and c.ref = $2 and c.created_at > now() - interval '6 hours'))
+      order by s.ends_at, s.id`,
+    [accountId, callId ?? null],
+  );
+  return [...rows.map(({ given, ...r }) => ({ ...r, live: Math.max(0, Number(r.live) - Number(given)) })), ...got].sort(
+    (a, b) => new Date(a.ends_at as string).getTime() - new Date(b.ends_at as string).getTime(),
+  );
 }
 function together(list: Active[]): PassNow | null {
   if (!list.length) return null;
@@ -65,12 +91,14 @@ function together(list: Active[]): PassNow | null {
     liveSecondsLeft: Math.max(0, live - sum((a) => a.talked)),
   };
 }
+/** Free practices for everyone. An admin sets how many. */
 async function freeLeft(q: Q, accountId: string): Promise<number> {
+  const { freePractices } = (await readSettings(q)).settings;
   const [r] = await q.query<{ n: number }>(
     "select count(*)::int as n from pass_uses where account_id = $1 and pass_id is null",
     [accountId],
   );
-  return Math.max(0, FREE_PRACTICES - r!.n);
+  return Math.max(0, freePractices - r!.n);
 }
 
 /** What this person has now, in the few words every page shows. */
@@ -83,6 +111,63 @@ export async function planNow(q: Q, me: Who): Promise<PlanNow> {
     [me.id],
   );
   return { access, selling: on || me.isDemo, pass, usedSeconds: total!.used };
+}
+
+/**
+ * What this person can do with video, and which pass pays for the next download. Only passes of their own count: shared
+ * hours are live time. With several, downloads add up, and the longest length and the largest space win.
+ */
+export async function videoNow(q: Q, me: Who): Promise<VideoAllowance & { from: string | null }> {
+  const { settings } = await readSettings(q);
+  const month = settings.passes[2];
+  const [used] = await q.query<{ bytes: string }>(
+    `select coalesce(sum(bytes), 0)::text as bytes from videos
+      where account_id = $1 and (state = 'kept' or created_at > now() - interval '1 hour')`,
+    [me.id],
+  );
+  const space = (mb: number) => ({ usedBytes: Number(used!.bytes), ofBytes: mb * 1_000_000 });
+  // The demo shows the counts of its made-up pass.
+  if (!me.isDemo && !(await counted(q, me)))
+    return { minutes: VIDEO_LONGEST_MINUTES, downloads: null, space: space(month.videoSpaceMb), from: null };
+  const rows = await q.query<{
+    id: string;
+    days: number;
+    m: number | null;
+    d: number | null;
+    s: number | null;
+    n: number;
+  }>(
+    `select p.id, p.days, p.video_minutes as m, p.video_downloads as d, p.video_space_mb as s,
+            (select count(*) from video_downloads v where v.pass_id = p.id)::int as n
+       from passes p where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now() and p.ends_at > now()
+      order by p.ends_at, p.id`,
+    [me.id],
+  );
+  const passes = rows.map((r) => {
+    const sold = settings.passes.find((p) => p.days === r.days) ?? month;
+    const of = r.d ?? sold.videoDownloads;
+    return {
+      id: r.id,
+      minutes: r.m ?? sold.videoMinutes,
+      mb: r.s ?? sold.videoSpaceMb,
+      of,
+      left: Math.max(0, of - r.n),
+    };
+  });
+  const [free] = await q.query<{ n: number }>(
+    "select count(*)::int as n from video_downloads where account_id = $1 and pass_id is null and counted",
+    [me.id],
+  );
+  const freeLeft = Math.max(0, settings.freeVideo.videoDownloads - free!.n);
+  const sum = (f: (p: (typeof passes)[number]) => number) => passes.reduce((n, p) => n + f(p), 0);
+  return {
+    minutes: Math.max(settings.freeVideo.videoMinutes, ...passes.map((p) => p.minutes)),
+    downloads: passes.length
+      ? { left: sum((p) => p.left), of: sum((p) => p.of) }
+      : { left: freeLeft, of: settings.freeVideo.videoDownloads },
+    space: space(Math.max(settings.freeVideo.videoSpaceMb, ...passes.map((p) => p.mb))),
+    from: passes.find((p) => p.left)?.id ?? null,
+  };
 }
 
 const needPass = (message: string) => new ApiProblem(403, "NEED_PASS", message);
@@ -99,24 +184,29 @@ export async function spend(q: Q, me: Who, what: "practice" | "call", ref: strin
   if (had.length) return;
   const list = await active(q, me.id);
   const now = together(list);
-  let from: string | null = null;
+  let from: Active | undefined;
   if (what === "practice") {
-    if (now?.practicesLeft) from = (list.find((a) => a.practices > a.did) ?? list.at(-1)!).id;
+    if (now?.practicesLeft) from = list.find((a) => a.practices > a.did) ?? list.findLast((a) => a.practices > 0);
     else if (!(await freeLeft(q, me.id)))
       throw needPass(
-        now
+        now?.practices
           ? "You have used the practices in your pass. Another pass adds more."
           : "You have used your free practices. Get a pass to carry on.",
       );
   } else {
     if (!now) throw needPass("Live calls need a pass. The sample call is free, so you can see how it works.");
     if (now.liveSecondsLeft < LEAST_CALL)
-      throw needPass("You have used the live time in your pass. Another pass adds more.");
-    from = (list.find((a) => a.live > a.talked) ?? list.at(-1)!).id;
+      throw needPass(
+        list.every((a) => a.share)
+          ? "You have used the hours that were shared with you. Ask for more, or get a pass of your own."
+          : "You have used the live time in your pass. Another pass adds more.",
+      );
+    from = list.find((a) => a.live > a.talked) ?? list.at(-1)!;
   }
-  await q.query("insert into pass_uses (account_id, pass_id, what, ref) values ($1, $2, $3, $4)", [
+  await q.query("insert into pass_uses (account_id, pass_id, share_id, what, ref) values ($1, $2, $3, $4, $5)", [
     me.id,
-    from,
+    from?.id ?? null,
+    from?.share ?? null,
     what,
     ref,
   ]);
@@ -130,7 +220,7 @@ export async function countTime(q: Q, me: Who, callId: string, seconds: number):
   if (!(await counted(q, me))) return null;
   await oneAtATime(q, me.id);
   const rows = await q.query(
-    `update pass_uses u set seconds = greatest(u.seconds, least($3::int, ceil(extract(epoch from now() - coalesce(c.started_at, c.created_at)))::int))
+    `update pass_uses u set seen_at = now(), seconds = greatest(u.seconds, least($3::int, ceil(extract(epoch from now() - coalesce(c.started_at, c.created_at)))::int))
        from calls c where c.id = $2::uuid and u.account_id = $1 and u.what = 'call' and u.ref = $2::text returning u.id`,
     [me.id, callId, seconds],
   );
@@ -205,8 +295,9 @@ export class PassesService {
           "That pass is not sold any more. Refresh the page and choose another.",
         );
       await q.query(
-        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds)
-         values ($1, $2, $3, $4, $5, $6, $7) on conflict (account_id, request_key) do nothing`,
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds,
+                             video_minutes, video_downloads, video_space_mb)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (account_id, request_key) do nothing`,
         [
           me.id,
           input.key,
@@ -216,6 +307,9 @@ export class PassesService {
           pass.ngnKobo,
           pass.practices,
           pass.liveHours * 3600,
+          pass.videoMinutes,
+          pass.videoDownloads,
+          pass.videoSpaceMb,
         ],
       );
       const [r] = await q.query("select * from passes where account_id = $1 and request_key = $2", [me.id, input.key]);
@@ -326,11 +420,31 @@ export class PassesService {
   async startDemo(me: Account): Promise<void> {
     await this.db.system(async (q) => {
       const month = (await readSettings(q)).settings.passes[2];
-      await q.query("delete from passes where account_id = $1", [me.id]);
       await q.query(
-        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, status, starts_at, ends_at, settled_at, created_at)
-         values ($1, 'demo', $2, 30, $5, $3, $4, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days')`,
-        [me.id, `demo_${randomUUID()}`, month.practices, month.liveHours * 3600, month.ngnKobo],
+        "delete from accounts where is_demo and id in (select guest_id from shared_hours where owner_id = $1)",
+        [me.id],
+      );
+      await q.query("delete from video_downloads where account_id = $1", [me.id]);
+      await q.query("delete from passes where account_id = $1", [me.id]);
+      const [made] = await q.query(
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, video_minutes, video_downloads, video_space_mb, status, starts_at, ends_at, settled_at, created_at)
+         values ($1, 'demo', $2, 30, $5, $3, $4, $6, $7, $8, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days') returning id`,
+        [
+          me.id,
+          `demo_${randomUUID()}`,
+          month.practices,
+          month.liveHours * 3600,
+          month.ngnKobo,
+          month.videoMinutes,
+          month.videoDownloads,
+          month.videoSpaceMb,
+        ],
+      );
+      // Four videos downloaded already, so the count has something to show.
+      await q.query(
+        `insert into video_downloads (account_id, video_key, pass_id)
+         select $1, gen_random_uuid(), $2 from generate_series(1, 4)`,
+        [me.id, made!.id],
       );
     });
   }

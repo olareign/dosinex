@@ -97,6 +97,7 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               [p.practicesThisWeek, "Practices this week"],
               [p.cueCards, "Cue cards"],
               [p.onlineVideos.count, "Videos kept online"],
+              [p.videoDownloads ?? 0, "Videos downloaded"],
             ].map(([n, label]) => (
               <li key={label}>
                 <div>

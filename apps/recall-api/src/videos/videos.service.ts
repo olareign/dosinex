@@ -5,12 +5,15 @@ import {
   type OnlineVideo,
   type OnlineVideos,
   type OpenVideo,
+  saySpace,
+  type VideoAllowance,
+  VideoKeyInput,
   type VideoType,
 } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
-import { planNow } from "../passes/passes.service.js";
+import { oneAtATime, videoNow } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
 import { need, readSettings } from "../settings.js";
@@ -68,7 +71,45 @@ export class VideosService implements OnApplicationBootstrap, OnApplicationShutd
         )
       ).map(toVideo),
       most: (await readSettings(q)).settings.onlineVideos,
+      can: await this.can(q, me),
+      downloaded: (
+        await q.query<{ video_key: string }>(
+          "select video_key from video_downloads where account_id = $1 order by created_at desc limit 1000",
+          [me.id],
+        )
+      ).map((r) => r.video_key),
     }));
+  }
+  private async can(q: Q, me: Account): Promise<VideoAllowance> {
+    const { minutes, downloads, space } = await videoNow(q, me);
+    return { minutes, downloads, space };
+  }
+
+  /** Counts a video the first time it is downloaded, wherever it is kept. Asking again changes nothing. */
+  async download(me: Account, body: unknown): Promise<VideoAllowance> {
+    const { key } = read(VideoKeyInput, body);
+    return this.db.as(me.id, async (q) => {
+      await oneAtATime(q, me.id);
+      const had = await q.query("select 1 from video_downloads where account_id = $1 and video_key = $2", [me.id, key]);
+      if (!had.length) {
+        const { downloads, from } = await videoNow(q, me);
+        if (downloads && !downloads.left)
+          throw new ApiProblem(
+            403,
+            "NEED_PASS",
+            downloads.of
+              ? `You have used ${downloads.of === 1 ? "your download" : `all ${downloads.of} downloads`}. The video is safe. A pass gives you more.`
+              : "Downloading comes with a pass. The video is safe.",
+          );
+        await q.query("insert into video_downloads (account_id, video_key, pass_id, counted) values ($1, $2, $3, $4)", [
+          me.id,
+          key,
+          from,
+          downloads !== null,
+        ]);
+      }
+      return this.can(q, me);
+    });
   }
 
   /** Gives the browser an address to send the file to. Asking again for the same video carries on with it. */
@@ -85,11 +126,20 @@ export class VideosService implements OnApplicationBootstrap, OnApplicationShutd
       ]);
       if (had?.state === "kept") return had;
       await need(q, me, "online");
-      if ((await planNow(q, me)).access === "free")
-        throw new ApiProblem(403, "NEED_PASS", "Keeping videos online comes with a pass.");
       // Only the file first announced fits the record, so a changed one starts again.
       if (had && Number(had.bytes) === input.bytes && had.type === input.type) return had;
       if (had) await q.query("delete from videos where id = $1 and account_id = $2", [had.id, me.id]);
+      const { space } = await videoNow(q, me);
+      if (space.usedBytes + input.bytes > space.ofBytes) {
+        const [of, left] = [space.ofBytes, Math.max(0, space.ofBytes - space.usedBytes)].map((b) => saySpace(b / 1e6));
+        throw new ApiProblem(
+          409,
+          "NO_ROOM",
+          input.bytes > space.ofBytes
+            ? `This video is bigger than your ${of} of online space. It stays on this device, and you can download it.`
+            : `You have ${left} of your ${of} left online. Delete a video there, or get a pass with more space.`,
+        );
+      }
       const most = (await readSettings(q)).settings.onlineVideos;
       // One that is on its way holds a place for an hour, so giving up half way does not use it up for long.
       const [n] = await q.query<{ n: number }>(
@@ -134,9 +184,16 @@ export class VideosService implements OnApplicationBootstrap, OnApplicationShutd
     if (row.state !== "kept") throw notFound("That video");
     const v = toVideo(row);
     const key = objectKey(me.id, id);
+    const counted = await this.db.as(me.id, async (q) => {
+      const had = await q.query("select 1 from video_downloads where account_id = $1 and video_key = $2", [
+        me.id,
+        v.key,
+      ]);
+      return had.length > 0 || (await videoNow(q, me)).downloads === null;
+    });
     const [watch, download] = await Promise.all([
       store.open(key, v.type),
-      store.open(key, v.type, fileName(v.title, v.type)),
+      counted ? store.open(key, v.type, fileName(v.title, v.type)) : null,
     ]);
     return { watch, download };
   }

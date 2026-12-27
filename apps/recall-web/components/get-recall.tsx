@@ -4,6 +4,7 @@ import { DOWNLOADS, PUBLISHED } from "@dosinex/recall/downloads";
 import { ArrowRight, Download, Link2, Monitor, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { APP_KEYS } from "@/lib/keys";
 import { GetApp } from "./install";
 import "./get-recall.css";
 
@@ -85,6 +86,29 @@ const Steps = ({ items }: { items: ReactNode[] }) => (
   </ol>
 );
 
+/** What each key does, in the words of the person's own keyboard. */
+const Shortcuts = ({ system }: { system: System }) => (
+  <div className="shortcuts">
+    <h3>Shortcuts on {system === "mac" ? "Mac" : "Windows"}</h3>
+    <dl>
+      {APP_KEYS.map((k) => (
+        <div key={k.key}>
+          <dt>
+            <kbd>{system === "mac" ? "Option" : "Alt"}</kbd>
+            <kbd>{k.key}</kbd>
+          </dt>
+          <dd>{k.text}</dd>
+        </div>
+      ))}
+    </dl>
+    <p className="aside">
+      Hold {system === "mac" ? "Option (⌥)" : "Alt"} and press the letter. They work in every app while Recall is open
+      or waiting {system === "mac" ? "at the top of your screen" : "near the clock"}. All but X work during a call only.{" "}
+      To move the card, drag its top. To change its size, drag its bottom right corner.
+    </p>
+  </div>
+);
+
 function DesktopWay() {
   const mine = useSyncExternalStore(nothing, thisSystem, (): System => "mac");
   const [chosen, choose] = useState<System | null>(null);
@@ -133,6 +157,7 @@ function DesktopWay() {
           <Steps items={WINDOWS} />
         </>
       )}
+      <Shortcuts system={system} />
     </Way>
   );
 }

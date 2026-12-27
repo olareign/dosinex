@@ -1,4 +1,14 @@
-import { type CallHelp, CueCard, DID, Feedback, ITEM_KINDS, PARTS, type Remarks, sentences } from "@dosinex/recall";
+import {
+  type CallHelp,
+  CueCard,
+  DID,
+  Feedback,
+  ITEM_KINDS,
+  languageName,
+  PARTS,
+  type Remarks,
+  sentences,
+} from "@dosinex/recall";
 import type {
   FeedbackInput,
   FeedbackResult,
@@ -154,7 +164,7 @@ export function checkHelp(
       .map((p) => cut(p, max))
       .filter((p) => p && ok(p))
       .slice(0, 4);
-  const code = h.code?.trim() && { language: cut(h.language ?? "", 40), text: h.code.trimEnd().slice(0, 8000) };
+  const code = h.code?.trim() && { language: languageName(h.language ?? ""), text: h.code.trimEnd().slice(0, 8000) };
   const extra = code ? { code } : {};
   if (!item) {
     const points = list(160, (p) => !claims(p));

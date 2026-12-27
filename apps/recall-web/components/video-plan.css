@@ -1,0 +1,129 @@
+/* What a plan gives for video */
+.vuse {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.vuse > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.vuse > div + div {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+.vuse .ring {
+  width: 56px;
+}
+.vuse small {
+  font-size: 13px;
+}
+.vuse p {
+  display: grid;
+}
+.vuse b {
+  font-size: 17px;
+  font-weight: 500;
+}
+.lengths {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.lengths button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--card);
+  cursor: pointer;
+}
+.lengths [aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--ac);
+  color: var(--softink);
+  background: var(--soft);
+}
+.lengths [data-locked] {
+  color: var(--mut);
+  background: var(--sunk);
+}
+/* A copy online has no picture until it is opened, so this holds its place, as tall as the video. */
+.poster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--r2);
+  color: #fff;
+  background: radial-gradient(120% 150% at 88% 0, #4a34b8, #1d1558 62%);
+  cursor: pointer;
+}
+.poster > span {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 18%);
+}
+.poster:hover > span {
+  background: rgb(255 255 255 / 30%);
+}
+.poster > i {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-style: normal;
+  background: rgb(0 0 0 / 45%);
+}
+/* The script takes whatever height the settings beside it need. */
+@media (min-width: 1100px) {
+  .writer {
+    grid-template-rows: auto 1fr auto;
+  }
+  .writer > .field:nth-child(2) {
+    display: flex;
+    flex-direction: column;
+  }
+  .writer textarea {
+    flex: 1;
+  }
+}
+@media (max-width: 699px) {
+  .vuse {
+    grid-template-columns: 1fr 1fr 1.35fr;
+    gap: 8px;
+  }
+  .vuse > div {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .vuse > div + div {
+    padding-left: 8px;
+  }
+  .vuse b {
+    font-size: 14px;
+  }
+  .passes[data-n] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -79,11 +79,12 @@ export default async function LandingPage() {
       here="/"
       dosinex={DOSINEX_URL}
       passes={door.passes}
+      free={door.freePractices}
       invite={door.install}
       desktop={door.desktop}
       top={<Welcome demo={door.demo} />}
     >
-      <Facts />
+      <Facts free={door.freePractices} />
       <Features />
       <CueWords />
       <Steps />
@@ -99,7 +100,7 @@ export default async function LandingPage() {
         </section>
       )}
       <Bring dosinex={DOSINEX_URL} connect={door.connect} />
-      <Prices passes={door.passes} selling={door.selling} title />
+      <Prices passes={door.passes} selling={door.selling} title free={door.freePractices} video={door.freeVideo} />
       <GoodToKnow items={QUESTIONS} />
     </Frame>
   );

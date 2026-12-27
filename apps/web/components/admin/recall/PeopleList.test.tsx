@@ -87,6 +87,23 @@ describe("plans and features", () => {
       ).toBe(days !== 90);
     }
   });
+  it("lets the length, downloads and online space of every plan be changed, the free one included", () => {
+    const page = html();
+    for (const [at, name, minutes, downloads, space] of [
+      ["freeVideo", "Free", 3, 1, 100],
+      ["passes.0", "1 day", 10, 3, 200],
+      ["passes.1", "7 days", 15, 8, 500],
+      ["passes.2", "30 days", 20, 20, 1000],
+    ] as const) {
+      expect(page).toContain(`Longest video in minutes, ${name}`);
+      for (const [key, n] of [
+        ["videoMinutes", minutes],
+        ["videoDownloads", downloads],
+        ["videoSpaceMb", space],
+      ] as const)
+        expect(page.match(new RegExp(`<input[^>]*id="${at}\\.${key}"[^>]*>`))![0]).toContain(`value="${n}"`);
+    }
+  });
   it("keeps the selling switch beside the prices, and the limits that Usage links to", () => {
     const page = html();
     expect(page.slice(page.indexOf('id="panel-passes"'), page.indexOf('id="panel-limits"'))).toContain(

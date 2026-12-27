@@ -5,6 +5,7 @@ import {
   PICTURE_MOST,
   type Remarks,
   SAMPLE_ANSWER,
+  SAMPLE_CODE,
 } from "@dosinex/recall";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Brain, HelpAsk } from "../brain/brain.js";
@@ -171,6 +172,44 @@ describe("a screenshot on a call", () => {
     expect(marks).toMatchObject([{ known: false }]);
     const kept = await h.db.system((q) => q.query("select to_jsonb(m) as m from call_moments m"));
     expect(JSON.stringify(kept)).not.toContain("AAAAAAAA");
+  });
+
+  it("turns the code into another language once, and goes back and forth for free", async () => {
+    const id = await sampleCall();
+    const { done } = await help(gina, id, { picture });
+    const turn = (language: string, who = gina, moment = done!.id) =>
+      who.post(`/v1/calls/${id}/code`, { moment, language });
+    const used = async () =>
+      (
+        await h.db.system((q) => q.query("select coalesce(sum(used), 0)::int as n from usage_days where what = 'help'"))
+      )[0]!.n;
+    const before = await used();
+    // Pressed twice at the same moment: one answer, taken once.
+    const [a, b] = await Promise.all([turn("Python"), turn("Python")]);
+    expect(a).toEqual(b);
+    expect(a.body.code).toEqual({
+      language: "Python",
+      text: SAMPLE_CODE.Python,
+      others: [{ language: "JavaScript", text: SAMPLE_CODE.JavaScript }],
+    });
+    expect(await used()).toBe(Number(before) + 1);
+    const back = (await turn("JavaScript")).body;
+    expect(back.code).toMatchObject({ language: "JavaScript", others: [{ language: "Python" }] });
+    expect(await used()).toBe(Number(before) + 1);
+    // Two languages asked for together: neither is lost.
+    await Promise.all([turn("Go"), turn("Rust")]);
+    const { code } = (await gina.get(`/v1/calls/${id}`)).body.moments[0];
+    expect([code.language, ...code.others.map((o: { language: string }) => o.language)].sort()).toEqual(
+      expect.arrayContaining(["JavaScript", "Python"]),
+    );
+    expect((await turn("Klingon")).status).toBe(400);
+    expect((await turn("Python", bola)).status).toBe(404);
+    expect((await turn("Python", gina, crypto.randomUUID())).status).toBe(404);
+    expect((await h.as(null).post(`/v1/calls/${id}/code`, { moment: done!.id, language: "Go" })).status).toBe(401);
+    await gina.post(`/v1/calls/${id}/end`, { seconds: 5, lines: [] });
+    // After the call: what is written can still be read, and nothing new is made.
+    expect((await turn("Python")).status).toBe(200);
+    expect((await turn("Swift")).body.code).toBe("ENDED");
   });
 
   it("says so when nothing can look at it, and refuses what is no picture", async () => {
@@ -409,6 +448,32 @@ describe("Claude on a call", () => {
       type: "image",
       source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo" },
     });
+  });
+  it("follows the language asked for or shown, and never guesses one", async () => {
+    const parsed_output = { question: "Two sum", itemId: "", points: [], say: "", language: "javascript", code: "x" };
+    const parse = vi.fn(async (_: { system: { text: string }[] }) => ({ stop_reason: "end_turn", parsed_output }));
+    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const picture = { type: "image/png" as const, data: "iVBORw0KGgo" };
+    expect((await b.help({ ...ask, picture }))?.code).toEqual({ language: "JavaScript", text: "x" });
+    expect(parse.mock.calls[0]![0].system[0]!.text).toContain("without one JavaScript");
+    await b.help({ ...ask, picture, prefer: "Python" });
+    expect(parse.mock.calls[1]![0].system[0]!.text).toContain("3: Python.");
+  });
+  it("sees the code they already have when they ask to change it", async () => {
+    const parsed_output = {
+      question: "Write it in Python",
+      itemId: "",
+      points: ["Count"],
+      say: "I would count.",
+      language: "python3",
+      code: "def f(): pass",
+    };
+    const parse = vi.fn(async (_: { messages: { content: string }[] }) => ({ stop_reason: "end_turn", parsed_output }));
+    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const before = { question: "Two sum", language: "C++", text: "int f();" };
+    const got = await b.help({ ...ask, lines: [them("change it to python")], asked: true, before });
+    expect(got?.code).toEqual({ language: "Python", text: "def f(): pass" });
+    expect(parse.mock.calls[0]![0].messages[0]!.content).toContain("int f();");
   });
   it("answers null when nothing was asked", async () => {
     const parsed_output = { question: "", itemId: "", points: [], say: "" };

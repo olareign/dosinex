@@ -1,24 +1,12 @@
 "use client";
 
-import { type OnlineVideos, SCRIPT_MAX } from "@dosinex/recall";
-import {
-  ArrowDown,
-  Cloud,
-  Download,
-  FileUp,
-  Pause,
-  Play,
-  RotateCcw,
-  Share2,
-  SquareCheck,
-  Trash2,
-  Video,
-  X,
-} from "lucide-react";
+import { type OnlineVideos, SCRIPT_MAX, type VideoAllowance } from "@dosinex/recall";
+import type { Pass } from "@dosinex/recall/admin";
+import { ArrowDown, Cloud, FileUp, Pause, Play, RotateCcw, Share2, SquareCheck, Trash2, Video, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { readScriptFile } from "@/lib/actions";
 import { type Backdrop, BACKDROPS, isBackdrop, pictureOf, Stage } from "@/lib/backdrop";
-import { cameraProblem, canFilm, Filming, type Mark, openCamera } from "@/lib/film";
+import { cameraProblem, canFilm, Filming, type Mark, openCamera, type Size } from "@/lib/film";
 import { type Glide, glideFrom, hear, steady, withVoice } from "@/lib/glide";
 import { CALM, readingTime, readScript, type Script, shortEnding, wrapUpAt } from "@/lib/script";
 import { fileName, type Saved, savedVideos, saveVideo, removeVideo, saySize } from "@/lib/shelf";
@@ -27,18 +15,13 @@ import { clock } from "@/lib/words";
 import type { Listener } from "@/lib/listen";
 import { useFeedback } from "./feedback";
 import { KeepOnline, OnlineShelf } from "./online-videos";
+import { DownloadVideo, Lengths, VideoUse } from "./video-plan";
 import { ScriptView } from "./script-view";
+import { ShapeCorner } from "./shape-corner";
 import { Day, Field, Segments, Spinner, useJob } from "./ui";
 
 type Story = { id: string; title: string; body: string };
 type Plan = { title: string; text: string; ending: string; limit: string; move: "voice" | "pace" };
-const LIMITS = [
-  ["30", "30 s"],
-  ["60", "1 min"],
-  ["120", "2 min"],
-  ["180", "3 min"],
-  ["300", "5 min"],
-] as const;
 const EMPTY: Plan = { title: "", text: "", ending: "", limit: "60", move: "voice" };
 
 // On iPhone and iPad a second listener takes the microphone away from the camera, so the script keeps a steady pace.
@@ -50,6 +33,8 @@ export function Recorder({
   demo,
   open,
   online,
+  can,
+  passes,
   canKeep,
   backdrops,
   stories,
@@ -59,6 +44,10 @@ export function Recorder({
   demo: boolean;
   open: boolean;
   online: OnlineVideos;
+  /** The length, downloads and online space of this person's plan. */
+  can: VideoAllowance;
+  /** What a longer video would take. */
+  passes: Pass[];
   /** Whether a copy of a video can be kept online now. */
   canKeep: boolean;
   /** Whether the background may be changed. */
@@ -74,6 +63,9 @@ export function Recorder({
   const [problem, setProblem] = useState("");
   const key = `recall-script-${owner}`;
   const kept = new Set(online.items.map((v) => v.key));
+  const had = new Set(online.downloaded);
+  // A length kept from before may be longer than the plan allows now.
+  const limit = Math.min(Number(plan.limit) || 60, can.minutes * 60);
 
   const read = useCallback(
     () =>
@@ -139,7 +131,13 @@ export function Recorder({
 
   if (filming)
     return (
-      <Booth plan={plan} backdrops={backdrops} onDone={(films) => void keep(films)} onLeave={() => setFilming(false)} />
+      <Booth
+        plan={plan}
+        size={{ seconds: limit, space: can.space.ofBytes }}
+        backdrops={backdrops}
+        onDone={(films) => void keep(films)}
+        onLeave={() => setFilming(false)}
+      />
     );
   return (
     <div className="stack wide" aria-busy={videos === null}>
@@ -158,6 +156,8 @@ export function Recorder({
                 video={v}
                 isNew
                 online={kept.has(v.id)}
+                free={had.has(v.id) || !can.downloads}
+                left={can.downloads?.left ?? 0}
                 canKeep={canKeep}
                 gone={() => (setFresh(null), void read())}
                 again={() => setFilming(true)}
@@ -166,7 +166,18 @@ export function Recorder({
         </ul>
       )}
       {open ? (
-        <ScriptForm plan={plan} change={change} stories={stories} start={() => setFilming(true)} />
+        <>
+          <VideoUse can={can} />
+          <ScriptForm
+            plan={plan}
+            limit={limit}
+            can={can}
+            passes={passes}
+            change={change}
+            stories={stories}
+            start={() => setFilming(true)}
+          />
+        </>
       ) : (
         <section className="card stack">{children}</section>
       )}
@@ -183,24 +194,38 @@ export function Recorder({
               {videos
                 .filter((v) => v.id !== fresh)
                 .map((v) => (
-                  <VideoCard key={v.id} video={v} online={kept.has(v.id)} canKeep={canKeep} gone={() => void read()} />
+                  <VideoCard
+                    key={v.id}
+                    video={v}
+                    online={kept.has(v.id)}
+                    free={had.has(v.id) || !can.downloads}
+                    left={can.downloads?.left ?? 0}
+                    canKeep={canKeep}
+                    gone={() => void read()}
+                  />
                 ))}
             </ul>
           </section>
         )
       )}
-      <OnlineShelf videos={online} />
+      <OnlineShelf videos={online} can={can} />
     </div>
   );
 }
 
 function ScriptForm({
   plan,
+  limit,
+  can,
+  passes,
   change,
   stories,
   start,
 }: {
   plan: Plan;
+  limit: number;
+  can: VideoAllowance;
+  passes: Pass[];
   change: (p: Partial<Plan>) => void;
   stories: Story[];
   start: () => void;
@@ -210,7 +235,6 @@ function ScriptForm({
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const script = readScript(plan.text);
-  const limit = Number(plan.limit);
   const time = readingTime(script.words.length);
   const over = script.words.length > 0 && time > limit;
   // The ending follows the script until the person writes their own.
@@ -238,7 +262,7 @@ function ScriptForm({
         start();
       }}
     >
-      <section className="card stack">
+      <section className="card stack writer">
         <Field
           label="What is the video"
           name="title"
@@ -304,7 +328,7 @@ function ScriptForm({
         </div>
       </section>
       <section className="card stack" style={{ alignContent: "start" }}>
-        <Segments label="Time limit" value={plan.limit} options={LIMITS} onChange={(v) => change({ limit: v })} />
+        <Lengths value={limit} can={can} passes={passes} onChange={(s) => change({ limit: String(s) })} />
         <p className={over ? "note warnn" : "mut"} role="status">
           {!script.words.length
             ? "Recall works out how long your script takes to read."
@@ -353,11 +377,13 @@ const KEPT_BACKDROP = "recall-backdrop";
 /** The camera with the script beside it. */
 function Booth({
   plan,
+  size,
   backdrops,
   onDone,
   onLeave,
 }: {
   plan: Plan;
+  size: Size;
   backdrops: boolean;
   onDone: (films: { data: Blob; seconds: number }[]) => void;
   onLeave: () => void;
@@ -365,7 +391,9 @@ function Booth({
   const { confirm } = useFeedback();
   const [main] = useState(() => readScript(plan.text));
   const [ending] = useState(() => readScript(plan.ending));
-  const limit = Number(plan.limit);
+  // Fixed when the camera opens. A pass that ends halfway must not restart a recording.
+  const [fixed] = useState(size);
+  const limit = fixed.seconds;
   const [phase, setPhase] = useState<Phase>("opening");
   const [note, setNote] = useState("");
   const [count, setCount] = useState(3);
@@ -424,7 +452,7 @@ function Booth({
   const camera = useCallback(async () => {
     if (stream.current?.getTracks().every((t) => t.readyState === "live")) return true;
     try {
-      const s = await openCamera();
+      const s = await openCamera(limit);
       if (gone.current) return (s.getTracks().forEach((t) => t.stop()), false);
       stream.current = s;
       if (view.current) {
@@ -436,7 +464,7 @@ function Booth({
       if (!gone.current) setNote(cameraProblem(err));
       return false;
     }
-  }, []);
+  }, [limit]);
   const listen = useCallback(async () => {
     if (listener.current) return;
     if (oneMicrophone()) {
@@ -521,7 +549,7 @@ function Booth({
   // The box takes the whole screen, so what is behind it must not scroll or take the keys.
   useEffect(() => {
     gone.current = false;
-    film.current = new Filming(lost);
+    film.current = new Filming(lost, fixed);
     marks.current = [];
     void camera().then((ok) => {
       if (gone.current) return;
@@ -548,7 +576,7 @@ function Booth({
       stage.current = null;
       shown.current?.stop();
     };
-  }, [backdrops, camera, dress, listen, lost]);
+  }, [backdrops, camera, dress, fixed, listen, lost]);
 
   const finish = useCallback(async () => {
     setPhase("joining");
@@ -717,6 +745,7 @@ function Booth({
               Next <ArrowDown size={17} aria-hidden />
             </button>
           </div>
+          <ShapeCorner />
         </div>
       )}
       {phase === "count" && (
@@ -849,6 +878,8 @@ function VideoCard({
   video,
   isNew,
   online,
+  free,
+  left,
   canKeep,
   gone,
   again,
@@ -857,6 +888,9 @@ function VideoCard({
   isNew?: boolean;
   /** There is a copy online already. */
   online: boolean;
+  /** Downloading it takes nothing: it was counted before, or nothing is. */
+  free: boolean;
+  left: number;
   canKeep: boolean;
   gone: () => void;
   again?: () => void;
@@ -912,10 +946,9 @@ function VideoCard({
           </p>
         )}
         <div className="btns">
-          <a className={`btn ${isNew ? "primary" : ""}`} href={url || undefined} download={name}>
-            <Download size={17} aria-hidden /> Download
-          </a>
-          {canShare && (
+          <DownloadVideo id={video.id} url={url} name={name} free={free} left={left} lead={isNew} />
+          {/* Sharing hands over the file too, so it waits until the download is counted. */}
+          {canShare && free && (
             <button
               type="button"
               className="btn"

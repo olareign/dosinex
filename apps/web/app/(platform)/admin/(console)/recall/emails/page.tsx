@@ -24,7 +24,7 @@ export default async function RecallEmailsPage({ searchParams }: { searchParams:
   const head = (
     <Head
       title="Recall emails"
-      note="A welcome, a receipt for each pass, and a reminder before a pass ends. They go out by themselves. Switch them off in Plans & features."
+      note="A welcome, a receipt for each pass, a reminder before a pass ends, and invites to shared hours. They go out by themselves. Switch them off in Plans & features."
     />
   );
   if ("problem" in answer)
@@ -96,7 +96,11 @@ export default async function RecallEmailsPage({ searchParams }: { searchParams:
                     <Link href={`/admin/recall/people/${e.person.id}`} className="ad-name">
                       {name}
                     </Link>
-                    {e.person.name && <small className="rc-email">{e.person.email}</small>}
+                    {e.to ? (
+                      <small className="rc-email">Invited {e.to}</small>
+                    ) : (
+                      e.person.name && <small className="rc-email">{e.person.email}</small>
+                    )}
                   </td>
                   <td data-label="Email">{EMAIL_KIND_LABEL[e.kind]}</td>
                   <td data-label="Status">
@@ -116,7 +120,7 @@ export default async function RecallEmailsPage({ searchParams }: { searchParams:
                         ariaLabel={`Send the ${what} email to ${name} again`}
                         confirm={{
                           title: `Send this email to ${name}?`,
-                          body: `${EMAIL_WHY[e.why ?? "refused"]}. This sends the ${what} email to ${e.person.email} again.`,
+                          body: `${EMAIL_WHY[e.why ?? "refused"]}. This sends the ${what} email to ${e.to ?? e.person.email} again.`,
                           confirmLabel: "Send it",
                         }}
                       />

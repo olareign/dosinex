@@ -188,7 +188,8 @@ export class RecallLettersController {
     @Body() body: unknown,
   ): Promise<{ state: "sent" | "off" | "refused" }> {
     const letter = checked(Letter, body);
-    if (!(await this.accounts.known(me.email))) return { state: "refused" };
+    // An invitation goes to someone who may have no account yet. Recall limits how many one person can send.
+    if (letter.kind !== "shared" && !(await this.accounts.known(me.email))) return { state: "refused" };
     const content = recallEmail(letter, this.config.env.RECALL_URL);
     try {
       return { state: await this.mailer.send({ to: me.email, key: `recall-${letter.id}`, ...content }) };

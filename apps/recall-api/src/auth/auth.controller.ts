@@ -38,6 +38,8 @@ export class AuthController {
       demo,
       connect: await this.connect.isOpen(),
       passes: passesOnSale(saved.settings.passes),
+      freePractices: saved.settings.freePractices,
+      freeVideo: saved.settings.freeVideo,
       selling: saved.settings.features.passes,
       install: saved.settings.features.install,
       desktop: saved.settings.features.desktop,

@@ -14,15 +14,23 @@ import { type CardPlace, getLocal, getSession, saveCard, setSession } from "./st
  */
 
 /** From the card, back to here. */
-export type FromCard = { card: CardPress } | { asking: boolean } | { place: CardPlace } | { others: boolean };
+export type FromCard =
+  | { card: CardPress }
+  | { language: string }
+  | { asking: boolean }
+  | { place: CardPlace }
+  | { others: boolean }
+  /** Dragged to a size of its own, or back to fitting its answer. */
+  | { size: { w: number; h: number } | null }
+  | { small: boolean };
 /** Whether people the screen is shared with see the card. `sure`: this computer is known to keep a window out of it. */
 export type Others = { see: boolean; sure: boolean };
 /** `app`: the card is in the desktop app, in a window of its own that the computer moves. */
 export type ToCard =
-  | { view: CardView; place: CardPlace | undefined; app?: true; others?: Others | undefined }
+  | { view: CardView; place: CardPlace | undefined; app?: true; others?: Others | undefined; sized?: boolean }
   | { clear: boolean }
-  /** The app's shortcut for ending was pressed. */
-  | { ask: "end" }
+  /** The app's shortcut for ending, or for letting others see the card, was pressed. */
+  | { ask: "end" | "others" }
   | { gone: true };
 
 let page: chrome.runtime.Port | undefined;

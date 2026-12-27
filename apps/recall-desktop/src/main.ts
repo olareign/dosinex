@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, sized, whereTo } from "./rules";
+import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
 
 /*
  * Recall's website in its own window, with two things a browser cannot give it: the sound of any app without a question
@@ -42,6 +42,8 @@ let tagShows = false;
 let othersSee = false;
 /** The card is asking whether to end the call. Nobody else sees that, whatever they may see of the card. */
 let asking = false;
+/** The person put the card away with its shortcut. The call goes on, and so does the tag. */
+let away = false;
 
 // ── What is kept on this computer: the card's place, and how the app waits in the background ──
 
@@ -147,12 +149,13 @@ function closeTag(): void {
   was?.destroy();
 }
 
+const fitted = (b: Box): Box => (kept.size ? shaped(b, kept.size, areaOf(b)) : b);
 function openCard(place?: Box): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const size = { x: 0, y: 0, width: CARD_WIDTH, height: 200 };
   const from = kept.at ? { ...size, ...kept.at } : cornerOf(size, kept.place, area);
   const win = new BrowserWindow({
-    ...(place ?? onScreen(from, kept.at ? areaOf(from) : area)),
+    ...(place ?? fitted(onScreen(from, kept.at ? areaOf(from) : area))),
     title: "Recall answers",
     ...FLOATS,
     webPreferences: { ...safe, preload: file("overlay.cjs"), backgroundThrottling: false },
@@ -161,10 +164,10 @@ function openCard(place?: Box): void {
   locked(win);
   win.webContents.once("did-finish-load", () => {
     if (!view || win.isDestroyed()) return;
-    toCard({ view, place: kept.place, app: true, others: others() });
+    toCard({ view, place: kept.place, app: true, others: others(), sized: kept.size !== null });
     guard();
     // Without taking the keyboard from the call.
-    win.showInactive();
+    if (!away) win.showInactive();
   });
   win.on("moved", () => {
     const { x, y } = win.getBounds();
@@ -179,7 +182,7 @@ function openCard(place?: Box): void {
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
-  if (first) othersSee = asking = false;
+  if (first) othersSee = asking = away = false;
   keys();
   if (first === !!next) drawTray();
   // The call has begun, so the small window that started it is done.
@@ -192,9 +195,40 @@ function show(next: CardView | null): void {
   else toCard({ view: next, place: undefined, app: true, others: others() });
 }
 
+function letOthers(see: boolean): void {
+  if (!view) return;
+  othersSee = see;
+  guard();
+  toCard({ view, place: undefined, app: true, others: others() });
+}
+/** Puts the card away, or brings it back, while the call goes on. */
+function putAway(to: boolean): void {
+  if (!view || !card) return;
+  away = to;
+  if (away) card.hide();
+  else card.showInactive();
+  drawTray();
+}
+/** Brings the card up to ask something only this person sees. */
+function askOnCard(what: "end" | "others"): void {
+  if (!card) return;
+  putAway(false);
+  card.show();
+  card.focus();
+  toCard({ ask: what });
+}
+
 ipcMain.on("card", (e, m: unknown) => {
   if (!card || e.sender !== card.webContents || typeof m !== "object" || m === null) return;
-  const c = m as Partial<{ card: CardPress; place: CardPlace; others: boolean; asking: boolean }>;
+  const c = m as Partial<{
+    card: CardPress;
+    language: string;
+    place: CardPlace;
+    others: boolean;
+    asking: boolean;
+    size: { w: number; h: number } | null;
+    small: boolean;
+  }>;
   if (c.place) {
     const { x, y } = c.place;
     // The slider and the arrow keys both report the place. Only the arrows change the corner.
@@ -204,11 +238,17 @@ ipcMain.on("card", (e, m: unknown) => {
     }
     keep({ place: c.place });
   }
-  if (typeof c.others === "boolean" && view) {
-    othersSee = c.others;
-    guard();
-    toCard({ view, place: undefined, app: true, others: others() });
+  if (typeof c.others === "boolean") letOthers(c.others);
+  if (typeof c.language === "string" && view?.langs.some((l) => l.name === c.language)) tell({ language: c.language });
+  if (c.size === null) {
+    keep({ size: null });
+    card.setBounds(onScreen({ ...card.getBounds(), width: CARD_WIDTH }, areaOf(card.getBounds())));
+  } else if (c.size && Number.isFinite(c.size.w) && Number.isFinite(c.size.h)) {
+    const now = shaped(card.getBounds(), c.size, areaOf(card.getBounds()));
+    keep({ size: { w: now.width, h: now.height } });
+    card.setBounds(now);
   }
+  if (c.small === false) card.setBounds(fitted(card.getBounds()));
   if (typeof c.asking === "boolean") {
     asking = c.asking;
     guard();
@@ -324,10 +364,7 @@ function stands(call: "ready" | "stuck" | "ended"): void {
 const QUICK_KEY = "Alt+X";
 function quickPress(): void {
   if (!view) return openQuick();
-  if (!card) return;
-  card.show();
-  card.focus();
-  toCard({ ask: "end" });
+  askOnCard("end");
 }
 let quickTaken = false;
 function quickKey(): void {
@@ -363,6 +400,7 @@ function drawTray(): void {
         ...(kept.quick && !quickTaken && { accelerator: QUICK_KEY, registerAccelerator: false }),
         click: quickPress,
       },
+      ...(view ? [{ label: away ? "Show the card" : "Hide the card", click: () => putAway(!away) }] : []),
       { label: "Open Recall", click: toFront },
       { type: "separator" },
       {
@@ -406,6 +444,50 @@ async function sayWaiting(): Promise<void> {
   if (checkboxChecked) await openAtLogin(true);
 }
 
+/** Closing or quitting during a call asks first: the card can go on without the window. */
+let closing = false;
+let leaving = false;
+async function askToClose(quit: boolean): Promise<void> {
+  if (closing) return;
+  closing = true;
+  const { response } = await dialog
+    .showMessageBox({
+      type: "question",
+      message: "Keep the card on?",
+      detail: "Your call is still on. Recall can go on listening and answering on the card, without this window.",
+      buttons: ["Keep the card on", quit ? "End the call and quit" : "End the call", "Cancel"],
+      defaultId: 0,
+      cancelId: 2,
+    })
+    .finally(() => (closing = false));
+  if (response === 2) return;
+  if (response === 1 && quit) {
+    leaving = true;
+    return app.quit();
+  }
+  const onCall = view !== null;
+  hideHome();
+  if (response === 1) return onCall ? press("end") : undefined;
+  // The call may have ended while the question was up.
+  if (!onCall) return;
+  const on = new Notification({
+    title: "The card is still on",
+    body: `Open Recall again from its icon ${MAC ? "at the top of your screen" : "near the clock"}.`,
+    silent: true,
+  });
+  on.on("click", toFront);
+  on.show();
+}
+/** Out of sight, with its page and the call going on. */
+function hideHome(): void {
+  const win = home;
+  if (!win) return;
+  if (!win.isFullScreen()) return win.hide();
+  // A Mac leaves an empty black screen behind when a full-screen window is hidden.
+  win.once("leave-full-screen", () => win.hide());
+  win.setFullScreen(false);
+}
+
 // ── Recall's page ───────────────────────────────────────────────────────────
 
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
@@ -422,13 +504,22 @@ function press(what: CardPress): void {
 }
 
 /** The same keys as on Recall's page. Taken from other apps only during a call, and only when the person wants them. */
-const KEYS: Record<string, CardPress> = { "Alt+S": "shot", "Alt+A": "help", "Alt+P": "pause" };
+const KEYS: Record<string, () => void> = {
+  "Alt+S": () => press("shot"),
+  "Alt+A": () => press("help"),
+  "Alt+P": () => press("pause"),
+  "Alt+W": () => putAway(!away),
+  // Showing it asks first, on the card. Hiding it again never needs a question.
+  "Alt+V": () => {
+    if (view?.hide) othersSee ? letOthers(false) : askOnCard("others");
+  },
+};
 let keysWanted = false;
 function keys(): void {
   const on = keysWanted && view !== null;
-  for (const [key, what] of Object.entries(KEYS)) {
+  for (const [key, job] of Object.entries(KEYS)) {
     if (!on) globalShortcut.unregister(key);
-    else if (!globalShortcut.isRegistered(key) && !globalShortcut.register(key, () => press(what)))
+    else if (!globalShortcut.isRegistered(key) && !globalShortcut.register(key, job))
       console.warn(`[recall] another app already uses ${key}`);
   }
 }
@@ -557,6 +648,7 @@ function openHome(path: string, shown = true): void {
   });
   // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
   web.on("will-prevent-unload", (e) => {
+    if (leaving) return e.preventDefault();
     toFront();
     const leave = dialog.showMessageBoxSync(win, {
       type: "question",
@@ -568,6 +660,11 @@ function openHome(path: string, shown = true): void {
     });
     if (leave === 1) e.preventDefault();
     else quitting = false;
+  });
+  win.on("close", (e) => {
+    if (!view || leaving) return;
+    e.preventDefault();
+    void askToClose(false);
   });
   web.on("render-process-gone", () => show(null));
   web.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
@@ -588,7 +685,13 @@ else {
   app.on("second-instance", toFront);
   // It waits for its shortcut, with its icon at the top of the screen or near the clock.
   app.on("window-all-closed", () => undefined);
-  app.on("before-quit", () => (quitting = true));
+  app.on("before-quit", (e) => {
+    if (view && !leaving) {
+      e.preventDefault();
+      return void askToClose(true);
+    }
+    quitting = true;
+  });
   app.on("activate", toFront);
   app.on("will-quit", () => globalShortcut.unregisterAll());
   void app.whenReady().then(() => {

@@ -68,6 +68,13 @@ export const CardView = z.object({
   basis: z.string().max(80),
   points: z.array(short).max(12),
   code: z.string().max(8000),
+  /** The languages the code can be switched to. `on`: the one shown. `near`: offered straight away, not behind "More". */
+  langs: z
+    .array(z.object({ name: z.string().max(40), on: z.boolean(), near: z.boolean() }))
+    .max(20)
+    .default([]),
+  /** The language it is being turned into right now. */
+  turning: z.string().max(40).default(""),
   say: short,
   note: short,
   shots: z.boolean(),
@@ -105,6 +112,8 @@ export type ToPage =
   | { stream: string | null }
   /** `sure`: they were already asked, so the page does not ask again. */
   | { press: CardPress; sure?: true }
+  /** The code of the answer on the card, in this language. */
+  | { language: string }
   | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */

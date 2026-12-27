@@ -3,7 +3,7 @@
 import { AppWindow, Camera, CircleHelp, Images, Pause, Phone, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { desktopApp } from "@/lib/ears";
-import { CALL_KEYS, isMac, useKeysWanted } from "@/lib/keys";
+import { APP_KEYS, CALL_KEYS, isMac, useKeysWanted } from "@/lib/keys";
 import { Spinner } from "./ui";
 
 /* The controls of a call, at the bottom in the middle, as on a video call. */
@@ -152,7 +152,7 @@ export function Keys() {
             <dd>Start a call, or end this one</dd>
           </div>
         )}
-        {CALL_KEYS.map((k) => (
+        {(everywhere ? [...APP_KEYS.slice(1), ...CALL_KEYS.filter((k) => k.does === "copy")] : CALL_KEYS).map((k) => (
           <div key={k.key}>
             <dt>
               <kbd>{say(k.key)}</kbd>
@@ -163,7 +163,7 @@ export function Keys() {
       </dl>
       <p className="mut small">
         {everywhere
-          ? "X, S, A and P work in every app, even while Recall is out of sight. The others work on this page."
+          ? "They work in every app, even while Recall is out of sight. Copying works on this page only."
           : "They work while this page or the floating window is in front. After clicking in another app, click the floating window first."}
       </p>
       <label className="check">

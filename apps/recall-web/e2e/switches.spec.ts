@@ -1,6 +1,6 @@
 import { signToken } from "@dosinex/recall/tokens";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
-import { signIn } from "./door";
+import { enter, signIn } from "./door";
 import { test } from "./quiet";
 
 // Changes settings everyone shares, so it runs by itself, last (see playwright.config.ts).
@@ -168,6 +168,171 @@ test("someone without a pass is told so, buys one, and sees their live time", as
   }
 });
 
+test("an owner shares hours by a link, a friend accepts them, and the owner takes back what is left", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const sell = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.passes = on;
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  const fits = async (p: Page) =>
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await sell(true);
+  const theirs = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.route("https://checkout.paystack.test/**", (r) =>
+      r.fulfill({ status: 302, headers: { Location: new URL(r.request().url()).searchParams.get("back")! } }),
+    );
+    await enter(page, "owner@example.com");
+    await page.goto("/plan");
+    await page.getByText("30 days", { exact: true }).click();
+    await page.getByRole("button", { name: "Pay ₦50,000" }).click();
+    const pass = page.getByRole("region", { name: "Your pass" });
+    await expect(pass.getByText("0 of 4 places used")).toBeVisible();
+
+    const invite = async (name: string, more = 0) => {
+      await pass.getByRole("button", { name: "Share hours" }).click();
+      const box = page.getByRole("dialog", { name: "Share your hours" });
+      await box.getByRole("button", { name: "Make the link" }).click();
+      await expect(box.getByText("Type their name, so you can tell people apart")).toBeVisible();
+      await box.getByLabel("Their name").fill(name);
+      for (let i = 0; i < more; i++) await box.getByRole("button", { name: "One hour more" }).click();
+      if (more) await expect(box.getByText("You keep 30 h.")).toBeVisible();
+      if (more) await shots(page, "share-box");
+      await box.getByRole("button", { name: "Make the link" }).click();
+      const made = page.getByRole("dialog", { name: `Invite ${name}` });
+      const link = await made.getByLabel(`${name}'s own link`).inputValue();
+      expect(link).toMatch(/^http:\/\/localhost:3110\/join\/[\w-]{32}$/);
+      return { made, link };
+    };
+    const { made, link } = await invite("Amina", 6);
+    await made.getByRole("button", { name: "Copy link" }).click();
+    await expect(made.getByText(/Paste it to Amina|Select the link above/)).toBeVisible();
+    await made.getByLabel("Or send it by email").fill("amina");
+    await made.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(made.getByText(/full email address/)).toBeVisible();
+    await made.getByLabel("Or send it by email").fill("amina@example.com");
+    await made.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(made.getByText("Sent to amina@example.com.")).toBeVisible();
+    await fits(page);
+    await shots(page, "share-link");
+    await made.getByRole("button", { name: "Done" }).click();
+    await expect(pass.getByText("Link not opened yet")).toBeVisible();
+
+    // The friend has no account. One form, and the hours are theirs.
+    const friend = await theirs.newPage();
+    await friend.goto(link);
+    await expect(friend.getByRole("heading", { name: "Ada shared a Recall pass with you" })).toBeVisible();
+    await expect(friend.getByText("Hours used only")).toBeVisible();
+    await fits(friend);
+    await shots(friend, "share-ticket");
+    await friend.getByRole("button", { name: "Accept 10 hours" }).click();
+    const join = friend.getByRole("dialog", { name: "Create your free account" });
+    await join.getByLabel("Your name").fill("Amina Bello");
+    await join.getByLabel("Email").fill("amina-friend@example.com");
+    await join.getByLabel("Password", { exact: true }).fill("a long enough password");
+    await join.getByRole("checkbox").check();
+    await join.getByRole("button", { name: "Create account" }).click();
+    await expect(friend.getByText("The hours Ada shared are yours now.")).toBeVisible({ timeout: 20_000 });
+    await expect(friend.getByRole("region", { name: "Hours shared by Ada" })).toContainText("left of 10 h");
+    await expect(friend.locator("a.hours")).toContainText("10 h left");
+    await fits(friend);
+    await shots(friend, "share-friend");
+    // The link is used up, and says nothing about whose it was.
+    await friend.goto(link);
+    await expect(friend.getByRole("heading", { name: "This link was already used" })).toBeVisible();
+    await expect(friend.getByText("Ada")).toBeHidden();
+    await friend.goto("/join/nonsense");
+    await expect(friend.getByRole("heading", { name: "This link does not work any more" })).toBeVisible();
+    await shots(friend, "share-gone");
+
+    await page.goto("/plan");
+    await (await invite("Daniel")).made.getByRole("button", { name: "Done" }).click();
+    await expect(pass.getByText("2 of 4 places used")).toBeVisible();
+    await expect(pass.getByText("0 min used", { exact: true })).toHaveCount(2);
+    await fits(page);
+    await pass.getByRole("button", { name: "Change Amina" }).click();
+    await shots(page, "share-owner");
+    await pass.getByRole("button", { name: "One hour more" }).click();
+    await pass.getByRole("button", { name: "Save" }).click();
+    await expect(pass.getByText("11 h left")).toBeVisible();
+    await pass.getByRole("button", { name: "Change Amina" }).click();
+    await pass.getByRole("button", { name: "Stop sharing" }).click();
+    await expect(pass.getByText("11 h come back to you.")).toBeVisible();
+    await pass.getByRole("button", { name: "Yes, stop sharing" }).click();
+    await expect(pass.getByText("1 of 4 places used")).toBeVisible();
+    await expect(page.locator("a.hours")).toContainText("36 h left");
+    await friend.goto("/plan");
+    await expect(friend.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
+  } finally {
+    await sell(false);
+    await theirs.close();
+  }
+});
+
+test("without a pass, videos are three minutes with one download, and a longer one names its pass", async ({
+  page,
+  request,
+}) => {
+  const sell = async (on: boolean) => {
+    const now = await (await request.get(settings, { headers: headers() })).json();
+    now.settings.features.passes = on;
+    expect((await request.put(settings, { headers: headers(), data: now })).status()).toBe(200);
+  };
+  await page.goto("/sign-in");
+  // Its one free download is used here, so each run needs a person of its own.
+  await signIn(page, `friend${test.info().repeatEachIndex}-${test.info().retry}@example.com`);
+  await expect(page).toHaveURL(/\/home/);
+  await sell(true);
+  try {
+    await page.goto("/record");
+    const use = page.getByRole("region", { name: "Your video plan" });
+    await expect(use).toContainText("3 minutes");
+    await expect(use).toContainText("1 of 1");
+    await expect(use).toContainText("0 MB of 100 MB");
+    const lengths = page.getByRole("radiogroup", { name: "Longest it can be" });
+    await lengths.getByRole("radio", { name: "3 min", exact: true }).click();
+    await expect(lengths.getByRole("radio", { name: "3 min", exact: true })).toHaveAttribute("aria-checked", "true");
+    // One that needs a pass says which, and changes nothing.
+    await lengths.getByRole("radio", { name: "15 min" }).click();
+    await expect(page.getByText("Videos of 15 min come with the 7-day pass.")).toBeVisible();
+    await expect(lengths.getByRole("radio", { name: "3 min", exact: true })).toHaveAttribute("aria-checked", "true");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/record-free.png`, fullPage: true });
+
+    // Two videos on this device: the second has no download left.
+    await page.getByLabel("Your script", { exact: true }).fill("Hello, I am Femi. Thank you for watching.");
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("button", { name: "Open the camera" }).click();
+      const booth = page.getByRole("dialog", { name: "Recording" });
+      await booth.getByRole("button", { name: "Start recording" }).click({ timeout: 30_000 });
+      await expect(booth.getByText("Recording", { exact: true })).toBeVisible();
+      await page.waitForTimeout(1500);
+      await booth.getByRole("button", { name: "Finish" }).click();
+      const card = page.locator("li.isnew");
+      if (!i) {
+        const [file] = await Promise.all([
+          page.waitForEvent("download"),
+          card.getByRole("button", { name: "Download" }).click(),
+        ]);
+        expect(file.suggestedFilename()).toMatch(/^my-video/);
+        await expect(use).toContainText("0 of 1");
+      } else {
+        await expect(card.getByRole("link", { name: "Get more downloads" })).toHaveAttribute("href", "/plan");
+        // The one that was counted can be downloaded again.
+        await expect(
+          page.getByRole("region", { name: "Saved on this device" }).getByRole("link", { name: "Download" }),
+        ).toBeVisible();
+      }
+    }
+  } finally {
+    await sell(false);
+  }
+});
+
 test("with video backgrounds off, people record with their own room and are offered no other", async ({
   page,
   request,
@@ -239,9 +404,15 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop.getByRole("link", { name: "Mac with Apple chip" })).toHaveAttribute("href", /Mac-Apple\.dmg$/);
   await expect(desktop.getByRole("link", { name: "Mac with Intel chip" })).toHaveAttribute("href", /Mac-Intel\.dmg$/);
   await expect(desktop).toContainText("Open Anyway");
+  await expect(desktop.getByRole("heading", { name: "Shortcuts on Mac" })).toBeVisible();
+  await expect(desktop.locator("dl")).toContainText("Option");
+  await expect(desktop.locator("dl")).toContainText("Open or close the cue card");
   await desktop.getByRole("button", { name: "Windows" }).click();
   await expect(desktop.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", /Setup\.exe$/);
   await expect(desktop).toContainText("Run anyway");
+  await expect(desktop.getByRole("heading", { name: "Shortcuts on Windows" })).toBeVisible();
+  await expect(desktop.locator("dl")).toContainText("Alt");
+  await expect(desktop.locator("dl")).not.toContainText("Option");
   await expect(page.getByText("extension")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
   await page.getByRole("complementary", { name: "Menu" }).getByRole("button", { name: "Get the app" }).click();

@@ -224,3 +224,10 @@ export const DEMO_NEXT = {
   company: "Harbour Pay",
   about: "You will build payment services with Node.js, PostgreSQL and Kafka, and share on-call.",
 };
+
+/** Who the demo's pass is shared with, and the seconds each has used. */
+export const DEMO_FRIENDS = [
+  { name: "Amina", hours: 10, used: 4320 },
+  { name: "Daniel", hours: 8, used: 19_800 },
+  { name: "Grace", hours: 3, used: 0 },
+];

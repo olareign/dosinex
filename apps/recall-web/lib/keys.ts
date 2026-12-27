@@ -13,6 +13,16 @@ export const CALL_KEYS = [
 ] as const;
 export type CallKey = (typeof CALL_KEYS)[number]["does"];
 
+/** For the download page: everything the desktop app hears while the person is in another app. */
+export const APP_KEYS = [
+  { key: "X", text: "Start a call. During a call: end it" },
+  { key: "S", text: "Take a screenshot and get the answer" },
+  { key: "A", text: "Help me now" },
+  { key: "W", text: "Open or close the cue card" },
+  { key: "V", text: "Show the cue card to others, or keep it to yourself" },
+  { key: "P", text: "Pause or carry on" },
+] as const;
+
 type Pressed = Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "repeat" | "code">;
 /** What a press asks for. Goes by where the key is: on a Mac, Option changes the letter it types. */
 export function keyOf(e: Pressed): CallKey | null {

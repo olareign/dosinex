@@ -207,6 +207,8 @@ describe("limits and switches", () => {
       passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
       install: true,
+      freePractices: SHIPPED.freePractices,
+      freeVideo: SHIPPED.freeVideo,
     });
     await save({
       features: { ...SHIPPED.features, demo: false, practice: false },
@@ -219,6 +221,8 @@ describe("limits and switches", () => {
       passes: SHIPPED.passes.filter((p) => p.onSale),
       selling: false,
       install: true,
+      freePractices: SHIPPED.freePractices,
+      freeVideo: SHIPPED.freeVideo,
     });
     expect((await h.as(null).post("/v1/auth/demo")).status).toBe(404);
     // Open again with practice paused: the demo still shows the whole product.

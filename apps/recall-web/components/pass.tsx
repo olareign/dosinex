@@ -1,6 +1,6 @@
 "use client";
 
-import { type PassPayment, type Plan, passName, type SettleState } from "@dosinex/recall";
+import { type PassPayment, type Plan, passName, saySpace, type SettleState } from "@dosinex/recall";
 import { Check, Info, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,6 +72,9 @@ export function BuyPass({ passes, has, first }: { passes: Plan["passes"]; has: b
                 <b>{p.liveHours} hours</b> of live help
               </span>
               <span className="gives">{p.practices} practices</span>
+              <span className="gives">Videos up to {p.videoMinutes} min</span>
+              <span className="gives">{p.videoDownloads} video downloads</span>
+              <span className="gives">{saySpace(p.videoSpaceMb)} online space</span>
               <Check className="tick" size={16} aria-hidden />
             </label>
           );

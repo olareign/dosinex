@@ -15,6 +15,8 @@ type Hears = {
   press: (p: CardPress, sure: boolean) => void;
   /** They pressed Start in the app's small window, so listening begins without another press. */
   start: () => void;
+  /** They chose another language for the code on the card. */
+  language: (name: string) => void;
 };
 export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
@@ -34,6 +36,7 @@ export function useEars(desktop: boolean, hears: Hears) {
     bridge.current = b;
     const stop = b.on((m) => {
       if ("press" in m) latest.current.press(m.press, m.sure === true);
+      else if ("language" in m) latest.current.language(m.language);
       else if ("start" in m) latest.current.start();
     });
     const known = setTimeout(() => {

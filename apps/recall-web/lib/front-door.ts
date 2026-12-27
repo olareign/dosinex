@@ -1,6 +1,6 @@
 import "server-only";
 import { DEFAULT_RECALL_SETTINGS, type Pass, passesOnSale } from "@dosinex/recall/admin";
-import type { OpenDoor } from "@dosinex/recall";
+import type { OpenDoor, VideoPlan } from "@dosinex/recall";
 import { connection } from "next/server";
 import { env } from "./env";
 
@@ -12,6 +12,8 @@ export async function frontDoor(): Promise<{
   demo: boolean;
   connect: boolean;
   passes: Pass[];
+  freePractices: number;
+  freeVideo: VideoPlan;
   selling: boolean;
   live: boolean;
   install: boolean;
@@ -32,6 +34,9 @@ export async function frontDoor(): Promise<{
     demo: DEMO_ENABLED && (door?.demo ?? true),
     connect: door?.connect ?? false,
     passes: passesOnSale(door?.passes ?? DEFAULT_RECALL_SETTINGS.passes),
+    // Missing from an API that is one release behind.
+    freePractices: door?.freePractices ?? DEFAULT_RECALL_SETTINGS.freePractices,
+    freeVideo: door?.freeVideo ?? DEFAULT_RECALL_SETTINGS.freeVideo,
     selling: door?.selling ?? false,
     install: door?.install ?? DEFAULT_RECALL_SETTINGS.features.install,
     desktop: door?.desktop ?? false,

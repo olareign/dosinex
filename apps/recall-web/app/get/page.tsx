@@ -17,6 +17,7 @@ export default async function GetPage() {
       here="/get"
       dosinex={env().DOSINEX_URL}
       passes={door.passes}
+      free={door.freePractices}
       invite={false}
       desktop={door.desktop}
       top={

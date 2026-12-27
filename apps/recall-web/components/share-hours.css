@@ -1,0 +1,291 @@
+/* Sharing the hours of a pass */
+.ring {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 44px;
+  aspect-ratio: 1;
+}
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 6;
+}
+.ring circle:first-child:last-child {
+  stroke: var(--line);
+}
+.ring > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ring.big {
+  width: min(100%, 280px);
+}
+.held .ring.big {
+  width: min(100%, 236px);
+}
+.ring.big circle {
+  stroke-width: 5;
+}
+.held .ring.big circle:first-child {
+  stroke: var(--soft);
+}
+.ring.big > span {
+  gap: 4px;
+  padding: 0 18%;
+  font-size: 15px;
+  font-weight: 400;
+}
+.ring.big b {
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.sharepass {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px 56px;
+  align-items: center;
+}
+.sharepass > .ring {
+  justify-self: center;
+}
+.sharer {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 84px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.sharer:first-child {
+  border-top: 0;
+}
+.sharer[data-off] .ring {
+  color: var(--mut);
+}
+.sharer .remains {
+  display: grid;
+  justify-items: end;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+.sharer .remains > span {
+  display: flex;
+  gap: 18px;
+}
+.linkish.bad {
+  color: var(--bad);
+}
+.rehours {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  padding-block: 4px 10px;
+}
+.rehours .err {
+  flex-basis: 100%;
+}
+.hourstep {
+  display: grid;
+  grid-template-columns: 44px minmax(64px, 1fr) 44px;
+  height: var(--ctl-h);
+  border: 1px solid var(--rule);
+  border-radius: var(--r2);
+  background: var(--card);
+  overflow: hidden;
+}
+.hourstep button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: var(--softink);
+  background: var(--soft);
+  cursor: pointer;
+}
+.hourstep button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.hourstep button:focus-visible {
+  outline-offset: -3px;
+}
+.hourstep output {
+  display: grid;
+  place-items: center;
+  font-weight: 500;
+}
+.sendmail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 10px;
+  align-items: start;
+}
+.sendmail > .btn {
+  margin-top: 30px;
+}
+.sendmail > p {
+  grid-column: 1 / -1;
+}
+.heldby {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 20px;
+}
+.held {
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+}
+.held .btn {
+  width: 100%;
+}
+.held dl,
+.ttear dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+}
+.held dl {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.held dt,
+.ttear dt {
+  color: var(--mut);
+  font-size: 14px;
+}
+.held dd,
+.ttear dd {
+  margin: 0;
+  font-weight: 500;
+}
+.heldby .askmore {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* The page a shared link opens */
+.invite {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 22px;
+  padding: 32px 16px;
+  color: #fff;
+  background: #17104a;
+}
+.invite > p {
+  color: #c9c0f5;
+  text-align: center;
+}
+.ticket {
+  --notch: 13px;
+  width: 100%;
+  max-width: 420px;
+  filter: drop-shadow(0 24px 40px rgb(6 3 30 / 45%));
+}
+.tstub {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding: 32px 28px 30px;
+  border-radius: 28px 28px 0 0;
+  text-align: center;
+  background: #3417b0;
+  mask:
+    radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+}
+/* The logo in white, on the violet. */
+.tstub > img {
+  filter: brightness(0) invert(1);
+}
+.tstub h1 {
+  font-size: 25px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.tstub p {
+  text-wrap: balance;
+}
+.tstub .ring {
+  width: 176px;
+}
+.tstub .ring circle {
+  stroke-width: 3.4;
+}
+.tstub .ring > span {
+  font-size: 16px;
+  font-weight: 400;
+}
+.tstub .ring b {
+  font-size: 46px;
+  font-weight: 500;
+  line-height: 1;
+}
+.ttear {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  border-radius: 0 0 28px 28px;
+  color: var(--ink);
+  background: var(--card);
+  mask:
+    radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.ttear::before {
+  content: "";
+  position: absolute;
+  inset: 0 24px auto;
+  border-top: 2px dashed var(--rule);
+}
+.ttear > p.small {
+  text-align: center;
+}
+@media (max-width: 899px) {
+  .sharepass,
+  .heldby {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  .sharer {
+    column-gap: 12px;
+  }
+  .rehours {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rehours > :is(.linkish, .small, .err) {
+    grid-column: 1 / -1;
+  }
+  .sharehead,
+  .sharefoot {
+    display: grid;
+  }
+}

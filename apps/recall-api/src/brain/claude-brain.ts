@@ -1,7 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { AiTask } from "@dosinex/recall/admin";
-import { type CallHelp, type CallLine, type CueCard, type Feedback, ITEM_KINDS, PARTS, Remarks } from "@dosinex/recall";
+import {
+  type CallHelp,
+  type CallLine,
+  type CodeLanguage,
+  type CodeText,
+  type CueCard,
+  type Feedback,
+  ITEM_KINDS,
+  PARTS,
+  Remarks,
+} from "@dosinex/recall";
 import { z } from "zod";
 import type {
   Brain,
@@ -304,7 +314,7 @@ Never ask about age, family, health, religion, pay history or anything else an e
 - itemId: only when it asks about their own experience and one item truly answers that: the id of that item. Otherwise "".
 - points: 2 to 4 steps of at most 12 words, in order. For a choice between answers, the first point is the right one, word for word, and the next says why. Work through sums and logic before you write.
 - say: how to explain it out loud, in the first person, 2 to 4 short plain sentences. For code, say how it works and how the time grows. ${ANSWER}
-- language: the language of the code, as shown in the picture or else the one the exercise suggests. "" without code.
+- language: the language to write the code in. Decide it in this order. 1: the one asked for in <said>. 2: the one the picture shows, which you read from the language menu, the file name, or the code already there: "const", "=>" and "/** @param {number[]} */" are JavaScript, "def" is Python, "vector<int>" is C++. 3: ${ask.prefer ?? "the main one in the notes about the call or in <items>, and without one JavaScript"}. Never pick a language only because this kind of site often uses it. "" without code.
 - code: a complete, correct, readable solution that keeps to the names, the signature and the limits shown, with line breaks and spaces for indents. "" when no code is asked for.
 If question is "", leave everything else empty.`,
         [
@@ -317,22 +327,43 @@ If question is "", leave everything else empty.`,
       );
       return s.question.trim() ? checkHelp(s, ask) : null;
     }
+    const { before } = ask;
     const h = await this.ask(
       "help",
-      Help,
+      before ? Seen : Help,
       `You sit beside a person on a live ${ask.kind === "interview" ? "job interview" : "work call"} and remind them of their own experience, so a question does not leave them blank. They glance at you for a second while someone waits, so be very short.
 You get the last things said, newest last, from speech recognition: read past small mistakes. <items> is everything the person has saved about their own work.
 - question: the last thing the person was asked and has not answered yet, as one clear sentence. "" if nothing was asked of them, if it was small talk, or if it is about the call itself.
 - itemId: the id of the one item that answers it best. "" when no item truly fits; never stretch one.
 - points: with an item, 3 or 4 reminders of at most 8 words, in the order to say them: what was wrong, what they did, the result. Only facts from <items>. Without an item, 3 short points that carry the answer: the facts for a knowledge question, or the real steps they would take. Never advice on how to answer.
 - say: what they could say, in the first person, natural and plain. With an item, 2 or 3 short sentences using only facts from <items>. Without one, the full answer in 3 to 5 short sentences. ${ANSWER}
-If question is "", leave everything else empty.`,
-      `<said>\n${script(ask.lines)}\n</said>${ask.asked ? '\nThe person pressed "Help me now": work out what they need help with, even if it was not worded as a question.' : ""}`,
-      3_000,
+${
+  before
+    ? `They already have the code in <before> on their screen. When the last thing said is about that code, such as another language, a faster way, a change or a mistake in it:
+- question: what is asked for now, as one short sentence. It counts as a question even when it is worded as an order. itemId: "".
+- points: 2 to 4 short steps of what the code does now. say: how to explain it out loud.
+- language and code: the whole new solution, complete and correct, in the language asked for, or else in the language of <before>. Both "" when no code has to change.
+When it is about anything else, forget <before> and leave language and code "".
+`
+    : ""
+}If question is "", leave everything else empty.`,
+      `<said>\n${script(ask.lines)}\n</said>${ask.asked ? '\nThe person pressed "Help me now": work out what they need help with, even if it was not worded as a question.' : ""}${before ? `\n<before>\n${JSON.stringify(before)}\n</before>` : ""}`,
+      before ? 8_000 : 3_000,
       show,
       known,
     );
     return h.question.trim() ? checkHelp(h, ask) : null;
+  }
+
+  async recode(before: { question: string } & CodeText, language: CodeLanguage): Promise<string | null> {
+    const { code } = await this.ask(
+      "help",
+      z.object({ code: z.string() }),
+      `You turn a solution to a coding exercise into ${language}. Keep what it does, its approach and its names, in the way ${language} is normally written, with the signature this exercise normally has in ${language}. Complete, correct and readable, with line breaks and spaces for indents. No explanation around it. If the solution has a mistake, put it right.`,
+      `<solution>\n${JSON.stringify(before)}\n</solution>`,
+      6_000,
+    );
+    return code.trim() ? code.trimEnd().slice(0, 8000) : null;
   }
 
   async remarks(ask: RemarksAsk): Promise<Remarks> {

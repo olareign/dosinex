@@ -26,6 +26,8 @@ import { DOSINEX, type DosinexPort, HttpDosinex } from "./dosinex/dosinex.port.j
 import { SharesController } from "./dosinex/shares.controller.js";
 import { SharesService } from "./dosinex/shares.service.js";
 import { HomeController } from "./home/home.controller.js";
+import { HoursController } from "./hours/hours.controller.js";
+import { HoursService } from "./hours/hours.service.js";
 import { LettersService } from "./letters/letters.service.js";
 import { MemoryController, ScriptsController } from "./memory/memory.controller.js";
 import { MemoryService } from "./memory/memory.service.js";
@@ -84,6 +86,7 @@ class AppModule {
         VideosController,
         CuesController,
         PassesController,
+        HoursController,
         AdminController,
         ConnectController,
         AiAppsController,
@@ -122,6 +125,7 @@ class AppModule {
         VoiceService,
         VideosService,
         PassesService,
+        HoursService,
         DemoService,
       ],
     };

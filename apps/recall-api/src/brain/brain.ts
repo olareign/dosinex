@@ -3,6 +3,8 @@ import type {
   CallKind,
   CallLine,
   Certainty,
+  CodeLanguage,
+  CodeText,
   CueCard,
   Feedback,
   ItemKind,
@@ -56,6 +58,10 @@ export type HelpAsk = OnCall & {
   asked: boolean;
   /** Something on the screen to answer. */
   picture?: Picture;
+  /** The language they last asked for, for when the exercise does not show one. */
+  prefer?: CodeLanguage;
+  /** The code they were given last on this call, so "do it in Python" or "make it faster" can be answered. */
+  before?: { question: string } & CodeText;
   /** The made-up call, whose exercise is known without looking. */
   sample?: boolean;
 };
@@ -73,6 +79,8 @@ export interface Brain {
   cues(title: string, text: string): Promise<CueCard[]>;
   /** Help with what was just asked on a call, or null when it was not a question. */
   help(ask: HelpAsk, onPart?: (part: Partial<CallHelp>) => void): Promise<CallHelp | null>;
+  /** The same solution in another language. Null when it cannot be done. */
+  recode(code: { question: string } & CodeText, language: CodeLanguage): Promise<string | null>;
   /** What went well on a call and what to work on. */
   remarks(ask: RemarksAsk): Promise<Remarks>;
 }

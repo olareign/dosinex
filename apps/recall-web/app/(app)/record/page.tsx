@@ -1,6 +1,5 @@
-import type { Item, OnlineVideos, Page } from "@dosinex/recall";
+import type { Item, OnlineVideos, Page, Plan } from "@dosinex/recall";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Recorder } from "@/components/recorder";
 import { load, requirePerson } from "@/lib/session";
 
@@ -8,10 +7,11 @@ export const metadata: Metadata = { title: "Record a video" };
 
 export default async function RecordPage() {
   const me = await requirePerson();
-  const open = me.features.recorder && me.plan.access !== "free";
+  const open = me.features.recorder;
   // Online copies stay reachable after a pass ends or keeping new ones is paused.
-  const [online, stories] = await Promise.all([
-    me.isDemo ? { items: [], most: 0 } : load<OnlineVideos>("/v1/videos"),
+  const [online, plan, stories] = await Promise.all([
+    load<OnlineVideos>("/v1/videos"),
+    load<Plan>("/v1/plan"),
     open ? load<Page<Item>>("/v1/memory/items?state=kept&kind=story&pageSize=50").then((p) => p.items) : [],
   ]);
   return (
@@ -32,26 +32,21 @@ export default async function RecordPage() {
         demo={me.isDemo}
         open={open}
         online={online}
-        canKeep={me.online && me.plan.access !== "free"}
+        can={
+          // An API one release behind counts nothing.
+          online.can ?? {
+            minutes: 5,
+            downloads: null,
+            space: { usedBytes: online.items.reduce((n, v) => n + v.bytes, 0), ofBytes: 1e9 },
+          }
+        }
+        passes={plan.passes}
+        canKeep={me.online}
         backdrops={me.features.backdrops}
         stories={stories.map((s) => ({ id: s.id, title: s.title, body: s.body }))}
       >
-        {me.features.recorder ? (
-          <>
-            <h2>The recorder comes with a pass</h2>
-            <p className="mut">Videos you saved before are still here.</p>
-            <div className="btns">
-              <Link className="btn primary" href="/plan">
-                See passes
-              </Link>
-            </div>
-          </>
-        ) : (
-          <>
-            <h2>Recording is paused</h2>
-            <p className="mut">It will open again soon. Videos you saved before are still here.</p>
-          </>
-        )}
+        <h2>Recording is paused</h2>
+        <p className="mut">It will open again soon. Videos you saved before are still here.</p>
       </Recorder>
     </>
   );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type CodeAnswer, CodeLanguage, SAMPLE_CODE } from "./code.js";
 import type { Problem, Writer } from "./contracts.js";
 
 /* Help during a real call, and the remarks after it. */
@@ -56,12 +57,7 @@ export const SAMPLE_ANSWER = {
   say: "I count every letter first. Then I walk through the text again and stop at the first letter with a count of one. It reads the text twice, so the time grows in step with its length.",
   code: {
     language: "JavaScript",
-    text: `function firstUnique(text) {
-  const seen = new Map();
-  for (const c of text) seen.set(c, (seen.get(c) ?? 0) + 1);
-  for (const c of text) if (seen.get(c) === 1) return c;
-  return null;
-}`,
+    text: SAMPLE_CODE.JavaScript,
   },
 } as const;
 
@@ -123,12 +119,16 @@ const HelpBody = z.object({
   lines: z.array(CallLine).max(12).default([]),
   /** Something on the screen that needs an answer, such as an exercise. */
   picture: Picture.optional(),
+  /** The language they last switched an answer to, for when the exercise does not show one. */
+  prefer: CodeLanguage.optional().catch(undefined),
 });
 export const HelpInput = HelpBody.refine((i) => i.picture || i.lines.length, {
   path: ["lines"],
   message: "Nothing was said yet",
 });
 export type HelpInput = z.infer<typeof HelpInput>;
+/** Turns the code of an answer into another language, or back. */
+export const RecodeInput = z.object({ moment: z.uuid(), language: CodeLanguage });
 export const HELP_BASIS = {
   memory: "From your memory",
   none: "Not in your memory or CV",
@@ -145,7 +145,7 @@ export type CallHelp = {
   /** One way to say it. Empty when it could not be said from the person's own facts. */
   say: string;
   /** Only when a screenshot asked for code. */
-  code?: { language: string; text: string } | null;
+  code?: CodeAnswer | null;
 };
 export type CallMoment = CallHelp & { id: string; writtenBy: Writer; createdAt: string };
 /** One line of the reply while help is being written. `done: null` means it was not a question after all. */
@@ -206,11 +206,16 @@ export type Call = CallSummary & {
 
 const ASKS =
   /^(?:(?:so|and|okay|ok|right|well|now|great|good|thanks|thank you|alright|cool|perfect)[,.\s]+)*(?:what|why|how|when|where|who|which|tell (?:me|us)|walk (?:me|us)|talk (?:me|us)|describe|explain|give (?:me|us)|share|can you|could you|would you|will you|have you|do you|did you|are you|were you|is there|i(?:'d| would) (?:love|like) to (?:hear|know)|i(?:'m| am) curious)\b/i;
+/** "Can you do it in Python", "change it to JavaScript". */
+const IN_ANOTHER =
+  /\b(?:change|switch|convert|rewrite|translate|write|do|show|give|use|solve|try)\b.{0,40}\b(?:javascript|typescript|python|java|c\+\+|c#|c sharp|golang|php|ruby|swift|kotlin|rust)(?![\w+#])/i;
 const SMALL_TALK =
   /\b(?:how are you|can you hear me|are you there|hear me okay|see my screen|how(?:'s| is) it going|does that make sense|you know what i mean|shall we (?:start|begin)|are you ready)\b/i;
 /** A quick look at whether something said may be a question worth help. Cheap on purpose; the AI decides properly. */
 export function mayBeQuestion(said: string): boolean {
   const last = said.trim();
   if (last.split(/\s+/).length < 4 || SMALL_TALK.test(last)) return false;
-  return /\?["”']?$/.test(last) || last.split(/(?<=[.!?])\s+/).some((s) => ASKS.test(s.trim()));
+  return (
+    IN_ANOTHER.test(last) || /\?["”']?$/.test(last) || last.split(/(?<=[.!?])\s+/).some((s) => ASKS.test(s.trim()))
+  );
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { Cue, Me, Practice, SessionStart } from "@dosinex/recall";
+import type { Cue, Me, Practice, SessionStart, SharedHours, ShareLink } from "@dosinex/recall";
 import type { Brain } from "../brain/brain.js";
 import { STATE, startApp, StubDosinex, type Caller, type Harness } from "../testing/harness.js";
 
@@ -93,4 +93,32 @@ it("cannot be reached through a Dosinex sign-in, and can be switched off", async
   const off = await startApp({ env: { DEMO_ENABLED: "false" } });
   expect((await off.as(null).post("/v1/auth/demo")).status).toBe(404);
   await off.close();
+});
+
+it("shares its pass with made-up friends, and never reaches anyone real", async () => {
+  const { owner } = (await demo.get<SharedHours>("/v1/hours")).body;
+  expect(owner!.people.map((p) => [p.name, p.state, p.usedSeconds])).toEqual([
+    ["Amina", "on", 4320],
+    ["Daniel", "on", 19_800],
+    ["Grace", "waiting", 0],
+  ]);
+  const made = await demo.post<ShareLink>("/v1/hours", { key: "demo-share-1", name: "Ada", hours: 1 });
+  expect(made.status).toBe(201);
+  const { person, token } = made.body;
+  expect((await demo.post(`/v1/hours/${person.id}/email`, { email: "someone@example.com" })).body).toEqual({
+    sent: true,
+  });
+  expect(await h.db.system((q) => q.query("select 1 from letters where kind = 'shared'"))).toEqual([]);
+  expect((await h.as(null).post("/v1/hours/look", { token })).body).toMatchObject({ state: "open", demo: true });
+  // Its hours are made up, so a real person cannot take them. Nor can the demo take real ones.
+  const real = await h.signIn("friend@example.com");
+  expect((await real.post("/v1/hours/accept", { token })).body.code).toBe("DEMO");
+  expect((await h.admin().get("/v1/admin/shares")).body.total).toBe(0);
+  // Starting again clears the friends too.
+  const friends = async () =>
+    (await h.db.system((q) => q.query("select 1 from accounts where is_demo and name in ('Amina', 'Daniel')"))).length;
+  const before = await friends();
+  await demo.post("/v1/demo/reset");
+  expect(await friends()).toBe(before);
+  expect((await demo.get<SharedHours>("/v1/hours")).body.owner!.people).toHaveLength(3);
 });

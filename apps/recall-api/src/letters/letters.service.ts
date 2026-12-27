@@ -1,8 +1,10 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import type { Page } from "@dosinex/recall";
 import { type EmailKind, EmailsQuery, type EmailState, type EmailWhy, type RecallEmail } from "@dosinex/recall/admin";
+import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { DOSINEX, type DosinexPort } from "../dosinex/dosinex.port.js";
+import { shareToken } from "../hours/link.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { readSettings } from "../settings.js";
 
@@ -25,6 +27,7 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(DOSINEX) private readonly dosinex: DosinexPort,
+    @Inject(ENV) private readonly env: Env,
   ) {}
   onApplicationBootstrap() {
     this.timer = setInterval(() => this.sendSoon(), EVERY_MS);
@@ -102,7 +105,10 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
     for (const { id, kind, facts, email, name } of due) {
       let said;
       try {
-        said = await this.dosinex.letter(email, { ...facts, id, kind, name });
+        said =
+          kind === "shared"
+            ? await this.invite(id, facts)
+            : await this.dosinex.letter(email, { ...facts, id, kind, name });
       } catch (err) {
         // It may have gone out. It stays waiting, and the next round asks with the same id.
         console.error(`[emails] ${kind} is unconfirmed:`, err instanceof Error ? err.message.slice(0, 120) : "unknown");
@@ -121,6 +127,21 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
       );
     }
     return { sent };
+  }
+
+  /** The link is worked out at the last moment and never written down. It goes to the address the owner typed. */
+  private async invite(id: string, facts: Record<string, unknown>) {
+    const { to, share, guest, ...rest } = facts as { to: string; share: string; guest: string };
+    const [s] = await this.db.system((q) =>
+      q.query<{ version: number }>(
+        "select version from shared_hours where id = $1 and accepted_at is null and stopped_at is null and expires_at > now()",
+        [share],
+      ),
+    );
+    // Used, stopped or run out in the meantime: an email with a dead link helps nobody.
+    if (!s) return "refused" as const;
+    const token = shareToken(this.env.RECALL_WEB_SECRET, share, Number(s.version));
+    return this.dosinex.letter(to, { ...rest, name: guest, token, id, kind: "shared" });
   }
 
   // ── For the admin dashboard ───────────────────────────────────────────────
@@ -176,4 +197,5 @@ const toEmail = (r: Row): RecallEmail => ({
   createdAt: iso(r.created_at),
   doneAt: r.done_at ? iso(r.done_at) : null,
   person: { id: r.person_id as string, name: r.name as string, email: r.email as string },
+  ...(r.kind === "shared" && { to: (r.facts as { to: string }).to }),
 });

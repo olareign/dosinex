@@ -1,11 +1,23 @@
 import { passesOnSale } from "@dosinex/recall/admin";
-import { type Connections, type PaymentStatus, passName, type Plan, returnedPass, sayTime } from "@dosinex/recall";
+import {
+  type Connections,
+  type OnlineVideos,
+  type PaymentStatus,
+  passName,
+  type Plan,
+  returnedPass,
+  sayTime,
+  type SharedHours,
+} from "@dosinex/recall";
+import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GetHistory } from "@/components/ai-apps";
 import { BuyPass, Settle } from "@/components/pass";
+import { SharedPass, ShareOwner } from "@/components/share-hours";
 import { Day } from "@/components/ui";
+import { VideoUse } from "@/components/video-plan";
 import { say } from "@/lib/money";
 import { currentPerson, load } from "@/lib/session";
 
@@ -26,23 +38,31 @@ const WITHOUT = {
 export default async function PlanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reference?: string | string[]; days?: string | string[] }>;
+  searchParams: Promise<{ reference?: string | string[]; days?: string | string[]; joined?: string | string[] }>;
 }) {
-  const { reference, days } = await searchParams;
+  const { reference, days, joined } = await searchParams;
   // The buttons on the pricing page lead here, for people who have no account yet as well.
   const me = await currentPerson();
   if (!me) redirect("/sign-up");
-  const plan = await load<Plan>("/v1/plan");
+  const [plan, shared, videos] = await Promise.all([
+    load<Plan>("/v1/plan"),
+    load<SharedHours>("/v1/hours"),
+    load<OnlineVideos>("/v1/videos"),
+  ]);
   const { pass, access } = plan;
   const back = returnedPass(reference);
   const free = plan.freePracticesLeft;
+  // Hours from someone else have their own card. What is left over is a pass of one's own.
+  const others = shared.from.reduce((n, f) => n + f.seconds, 0);
+  const own = pass && (pass.practices > 0 || pass.liveSeconds > others) ? pass : null;
+  const newest = shared.from.at(-1);
   // A new pass is a good moment to bring the history up to date, for people who have an app that can.
   const apps = back && pass ? await load<Connections>("/v1/connections") : null;
   return (
     <>
       <div className="head">
         <h1>My pass</h1>
-        <p className="mut">A pass gives you live help on your calls and more practice. It ends by itself.</p>
+        <p className="mut">A pass gives you live help on your calls, more practice and longer videos. It ends by itself.</p>
       </div>
       <div className="stack wide">
         {back && <Settle key={back} reference={back} payment={plan.payments.find((p) => p.reference === back)} />}
@@ -53,29 +73,37 @@ export default async function PlanPage({
             <GetHistory connections={apps.connections} isDemo={me.isDemo} />
           </section>
         )}
-        {pass ? (
+        {joined && newest && (
+          <p className="note okn" role="status">
+            <CircleCheck size={18} aria-hidden />
+            <span>The hours {newest.by} shared are yours now.</span>
+          </p>
+        )}
+        {shared.owner && own ? (
+          <ShareOwner view={shared.owner} practices={{ left: own.practicesLeft, of: own.practices }} />
+        ) : own ? (
           <section className="passnow" aria-label="Your pass">
             <div>
               <p>Live help left</p>
-              <p className="big">{sayTime(pass.liveSecondsLeft)}</p>
+              <p className="big">{sayTime(own.liveSecondsLeft)}</p>
               <span className="meter" aria-hidden>
-                <i style={{ width: `${(pass.liveSecondsLeft / pass.liveSeconds) * 100}%` }} />
+                <i style={{ width: `${(own.liveSecondsLeft / Math.max(1, own.liveSeconds)) * 100}%` }} />
               </span>
               <p>
-                {sayTime(pass.liveSeconds - pass.liveSecondsLeft)} used of {sayTime(pass.liveSeconds)}
+                {sayTime(own.liveSeconds - own.liveSecondsLeft)} used of {sayTime(own.liveSeconds)}
               </p>
             </div>
             <dl>
               <div>
                 <dt>Practices left</dt>
                 <dd>
-                  {pass.practicesLeft} of {pass.practices}
+                  {own.practicesLeft} of {own.practices}
                 </dd>
               </div>
               <div>
                 <dt>Ends</dt>
                 <dd>
-                  <Day at={pass.endsAt} />
+                  <Day at={own.endsAt} />
                 </dd>
               </div>
             </dl>
@@ -83,7 +111,7 @@ export default async function PlanPage({
               Start a live call
             </Link>
           </section>
-        ) : (
+        ) : newest ? null : (
           <section className="card stack tight" aria-label="Your plan">
             <h2>{WITHOUT[access][0]}</h2>
             <p className="mut">
@@ -93,6 +121,10 @@ export default async function PlanPage({
             </p>
           </section>
         )}
+        {shared.from.map((f) => (
+          <SharedPass key={f.id} from={f} selling={plan.selling} />
+        ))}
+        {me.features.recorder && videos.can && <VideoUse can={videos.can} />}
         {plan.selling && (
           <section className="card stack" aria-labelledby="buy">
             <h2 id="buy">{pass ? "Add more time" : "Choose a pass"}</h2>

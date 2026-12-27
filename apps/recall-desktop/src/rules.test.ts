@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, sized, whereTo } from "./rules";
+import { CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
 
 const area = { x: 0, y: 25, width: 1440, height: 875 };
 const box = { x: 1000, y: 500, width: CARD_WIDTH, height: 200 };
@@ -29,6 +29,15 @@ describe("the card's place", () => {
     expect(sized({ ...box, y: 700 }, 300, area)).toMatchObject({ y: 576, height: 324 });
     expect(sized(box, 5000, area).height).toBe(564);
     expect(sized(box, 5000, { ...area, height: 300 })).toMatchObject({ y: 25, height: 300 });
+  });
+  it("takes the size it is dragged to, within reason and on the screen", () => {
+    expect(shaped(box, { w: 600, h: 420 }, area)).toMatchObject({ width: 600, height: 420 });
+    expect(shaped(box, { w: 10, h: 10 }, area)).toMatchObject({ width: 300, height: 300 });
+    const most = shaped(box, { w: 9000, h: 9000 }, area);
+    expect(most.x + most.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(most.y + most.height).toBeLessThanOrEqual(area.y + area.height);
+    // Growing with its answer keeps the width it was given.
+    expect(sized({ ...box, width: 600 }, 200, area).width).toBe(600);
   });
   it("goes to each corner", () => {
     expect(cornerOf(box, { x: 0, y: 0 }, area)).toMatchObject({ x: 0, y: 25 });
@@ -69,7 +78,7 @@ describe("the small window that starts a call", () => {
   });
 });
 describe("what is kept on this computer", () => {
-  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, quick: true, told: false };
+  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, size: null, quick: true, told: false };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {
     expect(readKept({ place: { x: 0, y: 1, solid: 20 }, at: { x: 5, y: 6 } })).toEqual({
@@ -77,6 +86,10 @@ describe("what is kept on this computer", () => {
       place: { x: 0, y: 1, solid: 20 },
       at: { x: 5, y: 6 },
     });
+  });
+  it("keeps the size they gave the card", () => {
+    expect(readKept({ size: { w: 600, h: 400 } }).size).toEqual({ w: 600, h: 400 });
+    expect(readKept({ size: { w: "wide" } }).size).toBeNull();
   });
   it("replaces only what is damaged", () => {
     expect(readKept({ place: "x", at: { x: "1", y: 2 }, quick: false, told: "yes" })).toEqual({

@@ -40,6 +40,8 @@ const CLOSED: Record<
     | "emails"
     | "install"
     | "passes"
+    | "sharing"
+    | "shareEmails"
   >,
   string
 > = {

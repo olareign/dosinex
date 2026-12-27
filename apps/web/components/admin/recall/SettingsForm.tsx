@@ -23,11 +23,13 @@ import {
   Link2,
   type LucideIcon,
   Mail,
+  MailPlus,
   Mic,
   MonitorDown,
   PlayCircle,
   Radio,
   Search,
+  Share2,
   Smartphone,
   Sparkles,
   StickyNote,
@@ -41,6 +43,11 @@ import { Button } from "@/components/sp/Button";
 /** Numbers stay as typed, so a half-typed one is never rewritten under the person's cursor. */
 type Draft = { text: Record<string, string>; features: RecallSettings["features"]; onSale: boolean[] };
 
+const VIDEO = ["videoMinutes", "videoDownloads", "videoSpaceMb"] as const;
+const videoText = (at: string, v: RecallSettings["freeVideo"]) => VIDEO.map((k) => [`${at}.${k}`, String(v[k])]);
+const videoFrom = (at: string, text: Draft["text"]) =>
+  Object.fromEntries(VIDEO.map((k) => [k, toNumber(text[`${at}.${k}`])]));
+
 const toDraft = (s: RecallSettings): Draft => ({
   features: { ...s.features },
   onSale: s.passes.map((p) => p.onSale),
@@ -51,11 +58,14 @@ const toDraft = (s: RecallSettings): Draft => ({
         [`passes.${i}.ngnKobo`, String(p.ngnKobo / 100)],
         [`passes.${i}.liveHours`, String(p.liveHours)],
         [`passes.${i}.practices`, String(p.practices)],
+        ...videoText(`passes.${i}`, p),
       ]),
     ),
     ...Object.fromEntries(LIMIT_KEYS.map((k) => [`limits.${k}`, String(s.limits[k])])),
     nairaPerDollar: String(s.nairaPerDollar),
     onlineVideos: String(s.onlineVideos),
+    freePractices: String(s.freePractices),
+    ...Object.fromEntries(videoText("freeVideo", s.freeVideo)),
     monthlyCapCents: String(s.monthlyCapCents / 100),
   },
 });
@@ -74,11 +84,14 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
       ngnKobo: small(d.text[`passes.${i}.ngnKobo`]),
       liveHours: toNumber(d.text[`passes.${i}.liveHours`]),
       practices: toNumber(d.text[`passes.${i}.practices`]),
+      ...videoFrom(`passes.${i}`, d.text),
       onSale: d.onSale[i],
     })),
     limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, toNumber(d.text[`limits.${k}`])])),
     nairaPerDollar: toNumber(d.text.nairaPerDollar),
     onlineVideos: toNumber(d.text.onlineVideos),
+    freePractices: toNumber(d.text.freePractices),
+    freeVideo: videoFrom("freeVideo", d.text),
     monthlyCapCents: small(d.text.monthlyCapCents),
   });
 
@@ -100,6 +113,8 @@ const ICON: Record<RecallFeature, LucideIcon> = {
   install: Smartphone,
   emails: Mail,
   passes: Banknote,
+  sharing: Share2,
+  shareEmails: MailPlus,
 };
 const LIMIT_ABOUT: Record<LimitKey, string> = {
   sort: "Times pasted history can be sorted into memory.",
@@ -114,6 +129,9 @@ const SHORT: Record<string, string> = {
   ngnKobo: "Naira",
   liveHours: "Live hours",
   practices: "Practices",
+  videoMinutes: "Minutes",
+  videoDownloads: "Downloads",
+  videoSpaceMb: "Space, MB",
 };
 const TABS = [
   { id: "features", label: "Features" },
@@ -122,7 +140,8 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 /** Where a mistake is, so the tab that holds it can say so. */
-const tabOf = (path: string): Tab => (/^(passes|nairaPerDollar)/.test(path) ? "passes" : "limits");
+const tabOf = (path: string): Tab =>
+  /^(passes|nairaPerDollar|freePractices|freeVideo)/.test(path) ? "passes" : "limits";
 const SHOW = ["all", "on", "off"] as const;
 
 export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; version: number }) {
@@ -163,7 +182,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
   };
 
   const field = (path: string, label: string, sign?: "$" | "₦", hidden?: boolean) => (
-    <div className="sp-field" key={path} data-short={SHORT[path.split(".")[2] ?? ""]}>
+    <div className="sp-field" key={path} data-short={SHORT[path.split(".").at(-1)!]}>
       <label htmlFor={path} className={hidden ? "sp-visually-hidden" : undefined}>
         {label}
       </label>
@@ -212,7 +231,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
   );
   const blocked = (name: RecallFeature) => {
     const { needs } = RECALL_FEATURE_LABEL[name];
-    return !!needs && !draft.features[needs];
+    return !!needs && !featureWorks(draft.features, needs);
   };
   const card = (name: RecallFeature) => {
     const { label, on, off, needs } = RECALL_FEATURE_LABEL[name];
@@ -405,7 +424,43 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
               })}
             </div>
           </div>
+          <div className="ad-card">
+            <div>
+              <h2>Video in each plan</h2>
+              <p className="ad-note">
+                Part of the price, never sold on its own. Recording is free; these are the longest one video can be, how
+                many can be downloaded, and the room for copies kept online. 1,000 MB is 1 GB.
+              </p>
+            </div>
+            <div className="adr-prices adr-video">
+              <div aria-hidden="true">
+                <span>Plan</span>
+                <span>Longest, minutes</span>
+                <span>Downloads</span>
+                <span>Online space, MB</span>
+              </div>
+              {[
+                { at: "freeVideo", name: "Free" },
+                ...saved.passes.map((p, i) => ({
+                  at: `passes.${i}`,
+                  name: p.days === 1 ? "1 day" : `${p.days} days`,
+                })),
+              ].map(({ at, name }) => (
+                <div key={at}>
+                  <b>{name}</b>
+                  {field(`${at}.videoMinutes`, `Longest video in minutes, ${name}`, undefined, true)}
+                  {field(`${at}.videoDownloads`, `Videos to download, ${name}`, undefined, true)}
+                  {field(`${at}.videoSpaceMb`, `Online space in MB, ${name}`, undefined, true)}
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="ad-card adr-limits">
+            {limit(
+              "freePractices",
+              "Free practices",
+              "How many each person gets without a pass. Each pass adds its own.",
+            )}
             {limit("nairaPerDollar", "Naira to one dollar", "Only for adding up totals in this dashboard.", "₦")}
           </div>
         </section>

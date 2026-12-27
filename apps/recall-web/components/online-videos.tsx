@@ -1,9 +1,10 @@
 "use client";
 
-import type { OnlineVideo, OnlineVideos, VideoType } from "@dosinex/recall";
-import { CloudUpload, Download, Play, Trash2, X } from "lucide-react";
+import { type OnlineVideo, type OnlineVideos, saySpace, type VideoAllowance, type VideoType } from "@dosinex/recall";
+import { CloudUpload, Download, Lock, Play, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { deleteOnlineVideo, finishKeeping, openOnlineVideo, startKeeping } from "@/lib/actions";
+import { countDownload, deleteOnlineVideo, finishKeeping, openOnlineVideo, startKeeping } from "@/lib/actions";
 import { sendVideo } from "@/lib/send-video";
 import { type Saved, saySize } from "@/lib/shelf";
 import { clock } from "@/lib/words";
@@ -65,26 +66,28 @@ export function KeepOnline({ video }: { video: Saved }) {
   );
 }
 
-export function OnlineShelf({ videos: { items, most } }: { videos: OnlineVideos }) {
+export function OnlineShelf({ videos: { items, downloaded }, can }: { videos: OnlineVideos; can: VideoAllowance }) {
   if (!items.length) return null;
+  const had = new Set(downloaded);
   return (
     <section className="stack" aria-labelledby="online">
       <div>
         <h2 id="online">Kept online</h2>
         <p className="mut small">
-          {items.length} of {most}. Only you can open them, on any device where you sign in.
+          {saySpace(can.space.usedBytes / 1e6)} of {saySpace(can.space.ofBytes / 1e6)} used. Only you can open them, on
+          any device where you sign in.
         </p>
       </div>
       <ul className="videos">
         {items.map((v) => (
-          <OnlineCard key={v.id} video={v} />
+          <OnlineCard key={v.id} video={v} free={had.has(v.key) || !can.downloads} left={can.downloads?.left ?? 0} />
         ))}
       </ul>
     </section>
   );
 }
 
-function OnlineCard({ video }: { video: OnlineVideo }) {
+function OnlineCard({ video, free, left }: { video: OnlineVideo; free: boolean; left: number }) {
   const { confirm, toast } = useFeedback();
   const { busy, run } = useJob();
   const [watch, setWatch] = useState("");
@@ -104,7 +107,7 @@ function OnlineCard({ video }: { video: OnlineVideo }) {
   return (
     <li className="card video">
       {/* The page is cut off from other sites, so storage has to agree to be shown here: that is what crossOrigin asks. */}
-      {watch && (
+      {watch ? (
         <video
           src={watch}
           crossOrigin="anonymous"
@@ -117,6 +120,22 @@ function OnlineCard({ video }: { video: OnlineVideo }) {
             toast("The video could not be played. Press Watch to try again.", true);
           }}
         />
+      ) : (
+        <button
+          type="button"
+          className="poster"
+          disabled={busy}
+          aria-label={`Watch ${video.title}`}
+          onClick={() =>
+            run(
+              () => openOnlineVideo(video.id),
+              (r) => setWatch(r.watch),
+            )
+          }
+        >
+          <span>{busy ? <Spinner /> : <Play size={24} aria-hidden />}</span>
+          <i aria-hidden>{clock(video.seconds)}</i>
+        </button>
       )}
       <div className="stack">
         <div>
@@ -126,34 +145,28 @@ function OnlineCard({ video }: { video: OnlineVideo }) {
           </p>
         </div>
         <div className="btns">
-          {!watch && (
+          {free || left > 0 ? (
             <button
               type="button"
               className="btn"
               disabled={busy}
               onClick={() =>
                 run(
-                  () => openOnlineVideo(video.id),
-                  (r) => setWatch(r.watch),
+                  async () => {
+                    const counted = free ? null : await countDownload(video.key);
+                    return counted && !counted.ok ? counted : openOnlineVideo(video.id);
+                  },
+                  (r) => (r.download ? location.assign(r.download) : toast("That did not start. Try again.", true)),
                 )
               }
             >
-              {busy ? <Spinner /> : <Play size={17} aria-hidden />} Watch
+              <Download size={17} aria-hidden /> Download
             </button>
+          ) : (
+            <Link className="btn" href="/plan">
+              <Lock size={17} aria-hidden /> Get more downloads
+            </Link>
           )}
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              run(
-                () => openOnlineVideo(video.id),
-                (r) => location.assign(r.download),
-              )
-            }
-          >
-            <Download size={17} aria-hidden /> Download
-          </button>
           <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>
             <Trash2 size={17} aria-hidden /> Delete
           </button>

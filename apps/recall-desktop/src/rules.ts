@@ -3,6 +3,7 @@ import type { CardPlace } from "../../recall-extension/src/store";
 /* What the app decides without Electron, so it can be tested on its own. */
 
 export type Box = { x: number; y: number; width: number; height: number };
+export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
 export const CARD_WIDTH = 404;
 /** The small window that starts a call. */
@@ -42,8 +43,14 @@ export const onScreen = (b: Box, area: Box): Box => ({
 export function sized(b: Box, cardHeight: number, area: Box): Box {
   const height = within(cardHeight + 24, LEAST, Math.min(MOST, area.height));
   const low = b.y + b.height / 2 > area.y + area.height / 2;
-  return onScreen({ ...b, width: CARD_WIDTH, height, y: low ? b.y + b.height - height : b.y }, area);
+  return onScreen({ ...b, height, y: low ? b.y + b.height - height : b.y }, area);
 }
+/** The size the person dragged it to, within reason and on the screen. */
+export const shaped = (b: Box, { w, h }: Size, area: Box): Box =>
+  onScreen(
+    { ...b, width: within(w, 300, Math.min(920, area.width)), height: within(h, 300, Math.min(900, area.height)) },
+    area,
+  );
 export const cornerOf = (b: Box, { x, y }: Pick<CardPlace, "x" | "y">, area: Box): Box =>
   onScreen({ ...b, x: area.x + (area.width - b.width) * x, y: area.y + (area.height - b.height) * y }, area);
 /** In the middle near the top, and it keeps the place it was moved to when it grows. */
@@ -53,8 +60,17 @@ export function quickAt(tall: number, area: Box, now?: Box): Box {
   return onScreen({ x: at.x, y: at.y, width: QUICK_WIDTH, height }, area);
 }
 
-/** `quick`: the shortcut works in every app. `told`: they know closing the window leaves Recall ready. */
-export type Kept = { place: CardPlace; at: { x: number; y: number } | null; quick: boolean; told: boolean };
+/**
+ * `size`: the size they gave the card; without one it fits its answer. `quick`: the shortcut works in every app.
+ * `told`: they know closing the window leaves Recall ready.
+ */
+export type Kept = {
+  place: CardPlace;
+  at: { x: number; y: number } | null;
+  size: Size | null;
+  quick: boolean;
+  told: boolean;
+};
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
   const k = (typeof found === "object" && found !== null ? found : {}) as {
@@ -64,6 +80,7 @@ export function readKept(found: unknown): Kept {
   return {
     place: all(k.place?.x, k.place?.y, k.place?.solid) ? (k.place as CardPlace) : { x: 1, y: 1, solid: 70 },
     at: all(k.at?.x, k.at?.y) ? (k.at as { x: number; y: number }) : null,
+    size: all(k.size?.w, k.size?.h) ? (k.size as Size) : null,
     quick: k.quick !== false,
     told: k.told === true,
   };

@@ -325,8 +325,16 @@ How it is built:
 | ID | Rule that must always hold |
 | --- | --- |
 | RCL-12 | A recording never leaves the device unless the person keeps it online or shares it, one video at a time |
+| RCL-20 | Each plan sets the longest video, how many videos can be downloaded, and the online space. The same video again is free, and reaching a limit deletes nothing (`recall-api/src/videos`) |
 | RCL-18 | An online video opens only for the person who recorded it. Admins see how many there are and how big, never the video or its name. Deleting it, or closing the account, deletes the file |
 | RCL-13 | The script never appears in the video, and losing voice following never stops a recording |
+
+### Sharing the hours of a pass
+
+`apps/recall-api/src/hours` (rules), `shared_hours` in migration 0016, `components/share-hours.tsx` and `/join/<token>` (screens),
+Dosinex admin: Recall, Shared passes. `active()` in `passes.service.ts` is the one place that decides what someone has: their own
+passes less what they gave, plus what they were given. The switches "Sharing a 30-day pass" and "Sharing by email" are in Plans &
+features. Sharing needs "Selling passes" to be on, because without it no hours are counted. The demo shares with three made-up people.
 
 ### The only changes to existing code
 

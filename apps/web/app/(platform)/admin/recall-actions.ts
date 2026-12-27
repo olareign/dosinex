@@ -118,6 +118,32 @@ export async function sendRecallEmailAction(id: unknown): Promise<AdminResult> {
   });
 }
 
+/** Ends one person's share of a pass. What they did not use goes back to the owner. */
+export async function stopRecallShareAction(id: unknown): Promise<AdminResult> {
+  const share = PersonId.safeParse(id);
+  if (!share.success) return INVALID;
+  return change("recall.help", async (api) => {
+    const { owner, guest } = await api.stopShare(share.data);
+    return { message: "Stopped.", detail: `Stopped a shared pass (${guest})`, target: owner };
+  });
+}
+
+/** One switch, from the page it belongs to. The rest of the settings stay as they are. */
+export async function shareEmailsAction(on: unknown, code: unknown): Promise<AdminResult> {
+  const to = z.boolean().safeParse(on);
+  if (!to.success) return INVALID;
+  return change("recall.manage", async (api, admin) => {
+    const { settings, version } = await api.settings();
+    const next = { ...settings, features: { ...settings.features, shareEmails: to.data } };
+    const changes = describeRecallChanges(settings, next);
+    if (!changes.length) return { message: "Saved." };
+    const problem = await codeProblem(admin, code);
+    if (problem) return problem;
+    await api.saveSettings(next, version);
+    return { message: "Saved.", detail: `Changed Recall: ${changes.join("; ")}` };
+  });
+}
+
 /** Asks Paystack again about a pass that is still open. */
 export async function checkPassAction(reference: unknown): Promise<AdminResult> {
   const input = SettleInput.safeParse({ reference });
