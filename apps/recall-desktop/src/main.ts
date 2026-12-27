@@ -117,7 +117,7 @@ function keepTagNear(): void {
 }
 function openTag(): void {
   const area = screen.getDisplayNearestPoint(kept.at ?? screen.getCursorScreenPoint()).workArea;
-  const size = { width: 160, height: 44 };
+  const size = { width: 104, height: 26 };
   const win = new BrowserWindow({
     ...{ ...size, x: Math.round(area.x + (area.width - size.width) / 2), y: area.y + 12 },
     ...FLOATS,

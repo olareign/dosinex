@@ -22,24 +22,30 @@
         margin: 0;
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        border: 1px solid #8f87c4;
-        border-radius: 20px;
-        background: #1b1640;
+        gap: 5px;
+        padding: 4px 6px;
         color: #fff;
+        /* No background. The dark edge keeps the words readable on a white page as well as on a dark one. */
+        text-shadow:
+          0 0 2px #000,
+          0 0 2px #000,
+          0 0 4px #000,
+          0 1px 6px rgb(0 0 0 / 80%);
         font:
-          500 14px/20px system-ui,
+          600 12px/16px system-ui,
           sans-serif;
         white-space: nowrap;
+      }
+      svg {
+        filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000);
       }
     </style>
   </head>
   <body>
     <p>
       <svg
-        width="16"
-        height="16"
+        width="12"
+        height="12"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
