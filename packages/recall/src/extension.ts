@@ -120,8 +120,6 @@ export type ToPage =
 export type DesktopBridge = {
   post: (m: FromPage) => void;
   on: (hear: (m: ToPage) => void) => () => void;
-  /** It has the "AI notes on" tag, and can ask the computer to keep the card out of a shared screen. Since 0.1.2. */
-  tags?: true;
   /** It stays ready in the background, and starts a call from any app. Since 0.1.3. */
   quick?: true;
 };
