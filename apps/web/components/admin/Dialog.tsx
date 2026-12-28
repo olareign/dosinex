@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/sp/Button";
-
-type Outcome = { ok: boolean; error?: string };
+import { attempt, type Outcome } from "@/lib/admin-outcome";
+import { useStatus } from "./Status";
 
 /**
  * The console's one dialog: says what is about to happen, starts on Cancel, and for risky changes asks for a fresh code
- * from the authenticator app as the last field. It stays open with the reason when something is refused, and closes
- * only once the change is made. Focus trap, Escape and the inert page behind come from the native <dialog>.
+ * from the authenticator app as the last field. The status pop-up then says how it ended. This one stays open behind it
+ * when something is refused, with what was typed, and closes only once the change is made. Focus trap, Escape and the inert page behind come from the native <dialog>.
  */
 export function AdminDialog({
   open,
@@ -42,6 +42,7 @@ export function AdminDialog({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const tell = useStatus();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -59,7 +60,8 @@ export function AdminDialog({
     if (askCode && !/^\d{6}$/.test(code)) return setError("Type all 6 digits from your app.");
     start(async () => {
       setError(null);
-      const result = await onConfirm(code);
+      const result = await attempt(() => onConfirm(code));
+      if (!result.here) tell(result);
       if (result.ok) {
         setCode("");
         onClose();

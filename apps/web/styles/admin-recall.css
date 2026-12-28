@@ -110,9 +110,6 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.adr-decide .ad-result:empty {
-  display: none;
-}
 
 .ad-counts li > div {
   align-content: start;

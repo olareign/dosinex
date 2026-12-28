@@ -11,7 +11,6 @@ export function GiveAccess() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState("");
-  const [said, setSaid] = useState("");
   const check = () => {
     const r = InviteInput.safeParse({ email });
     const words = r.success ? "" : (r.error.issues[0]?.message ?? "Check the email.");
@@ -20,16 +19,7 @@ export function GiveAccess() {
   };
   return (
     <>
-      <span className="ad-result" role="status" aria-live="polite">
-        {said}
-      </span>
-      <Button
-        variant="primary"
-        onClick={() => {
-          setSaid("");
-          setOpen(true);
-        }}
-      >
+      <Button variant="primary" onClick={() => setOpen(true)}>
         Give free access
       </Button>
       <AdminDialog
@@ -43,13 +33,11 @@ export function GiveAccess() {
           setProblem("");
         }}
         onConfirm={async () => {
-          if (!check()) return { ok: false, error: "Fix the email first." };
+          if (!check()) return { ok: false, here: true, error: "Fix the email first." };
           const r = await inviteToRecallAction(email);
-          if (r.ok) {
-            setSaid(`${email.trim()} has access.`);
-            setEmail("");
-          }
-          return r;
+          if (!r.ok) return r;
+          setEmail("");
+          return { ok: true, message: `${email.trim()} has access.` };
         }}
       >
         <div className="sp-field">

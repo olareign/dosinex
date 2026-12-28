@@ -79,7 +79,8 @@
   padding: 0 var(--space-3);
   font-size: 13px;
 }
-.sp-btn:disabled {
+.sp-btn:disabled,
+.sp-btn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }

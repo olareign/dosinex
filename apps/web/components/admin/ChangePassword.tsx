@@ -1,11 +1,12 @@
 "use client";
 
 import { ADMIN_PASSWORD_MIN } from "@dosinex/shared";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { changePasswordAction, type PasswordState } from "@/app/(platform)/admin/account-actions";
 import { PasswordInput } from "@/components/sp/PasswordInput";
 import { SubmitButton } from "@/components/sp/SubmitButton";
 import { CodeInput } from "./Dialog";
+import { useStatus } from "./Status";
 
 const FIELDS = [
   { name: "current", label: "Current password", complete: "current-password", hint: "The one you sign in with" },
@@ -22,13 +23,13 @@ export function ChangePassword({ email }: { email: string }) {
     setSeen(state);
     setCode("");
   }
+  const tell = useStatus();
+  useEffect(() => {
+    if (state.done) tell({ ok: true, message: "Password changed. Every other device has been signed out." });
+    else if (state.error) tell({ ok: false, error: Object.values(state.fields ?? {}).join(" ") || state.error });
+  }, [state, tell]);
   return (
     <form action={action} noValidate className="ad-form">
-      {state.done && (
-        <p className="ad-said ad-text--green" role="status">
-          Password changed. Every other device has been signed out.
-        </p>
-      )}
       {state.error && (
         <p className="ad-problem" role="alert">
           {state.error}

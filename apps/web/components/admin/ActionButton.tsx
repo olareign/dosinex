@@ -3,10 +3,12 @@
 import { useState, useTransition, type ReactNode } from "react";
 import type { AdminResult } from "@/app/(platform)/admin/guard";
 import { Button } from "@/components/sp/Button";
+import { attempt } from "@/lib/admin-outcome";
 import { AdminDialog } from "./Dialog";
+import { useStatus } from "./Status";
 
 /**
- * One admin action as a button: it can ask first, shows that it is working, and says in words what happened. The page
+ * One admin action as a button: it can ask first, shows that it is working, and the status pop-up says how it ended. The page
  * refreshes itself when the action succeeds (the Server Action revalidates the admin pages).
  */
 export function ActionButton<Args extends unknown[]>({
@@ -44,7 +46,7 @@ export function ActionButton<Args extends unknown[]>({
   const run = action as (...values: unknown[]) => Promise<AdminResult>;
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<AdminResult | null>(null);
+  const tell = useStatus();
 
   return (
     <>
@@ -53,19 +55,17 @@ export function ActionButton<Args extends unknown[]>({
         variant={primary ? "primary" : danger ? "ghost" : "default"}
         className={[danger ? "cms-danger" : "", className ?? ""].filter(Boolean).join(" ") || undefined}
         icon={icon}
-        disabled={pending}
+        // Not `disabled`: that would drop the keyboard focus, and the pop-up could not give it back when it closes.
+        aria-disabled={pending || undefined}
         aria-label={ariaLabel}
         onClick={() => {
-          setResult(null);
+          if (pending) return;
           if (confirm) setAsking(true);
-          else start(async () => setResult(await run(...args)));
+          else start(async () => tell(await attempt(() => run(...args))));
         }}
       >
         {pending ? (pendingLabel ?? "Working…") : label}
       </Button>
-      <span className="ad-result" role="status" aria-live="polite">
-        {result && !result.ok ? <span className="sp-field-error">{result.error}</span> : result?.message}
-      </span>
       {confirm && (
         <AdminDialog
           open={asking}
@@ -76,11 +76,7 @@ export function ActionButton<Args extends unknown[]>({
           danger={danger}
           askCode={askCode}
           onClose={() => setAsking(false)}
-          onConfirm={async (code) => {
-            const r = askCode ? await run(...args, code) : await run(...args);
-            if (r.ok) setResult(r);
-            return r;
-          }}
+          onConfirm={(code) => (askCode ? run(...args, code) : run(...args))}
         />
       )}
     </>

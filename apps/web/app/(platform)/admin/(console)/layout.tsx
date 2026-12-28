@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { StatusProvider } from "@/components/admin/Status";
 import { NavDrawerProvider } from "@/components/cms/NavDrawer";
 import { emailTrouble, getAttention, greeting, recallCounts } from "@/lib/admin-dashboard";
 import { requireAdmin } from "@/lib/admin-session";
@@ -52,7 +53,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               today={`${part(now, { weekday: "long" })}, ${part(now, { day: "2-digit", month: "short", year: "numeric" })}`}
               attention={attention}
             />
-            {children}
+            <StatusProvider>{children}</StatusProvider>
           </main>
         </div>
       </div>

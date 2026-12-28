@@ -27,7 +27,6 @@ export function GivePass({ id, name, like, has }: { id: string; name: string; li
   };
   const [draft, setDraft] = useState<Draft | null>(null);
   const [tried, setTried] = useState(false);
-  const [said, setSaid] = useState("");
   const number = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : Number.NaN);
   const parsed =
     draft &&
@@ -48,7 +47,6 @@ export function GivePass({ id, name, like, has }: { id: string; name: string; li
         size="sm"
         variant="primary"
         onClick={() => {
-          setSaid("");
           setTried(false);
           setLeft({});
           // One key for each time the box is opened, so a second press gives nothing twice.
@@ -57,9 +55,6 @@ export function GivePass({ id, name, like, has }: { id: string; name: string; li
       >
         {has ? "Give another pass" : "Give a pass"}
       </Button>
-      <span className="ad-result" role="status" aria-live="polite">
-        {said}
-      </span>
       <AdminDialog
         open={draft !== null}
         title={`Give ${name} a pass`}
@@ -69,10 +64,8 @@ export function GivePass({ id, name, like, has }: { id: string; name: string; li
         onClose={() => setDraft(null)}
         onConfirm={async () => {
           setTried(true);
-          if (!parsed?.success) return { ok: false, error: "Fix the numbers first." };
-          const r = await giveRecallPassAction(id, parsed.data);
-          if (r.ok) setSaid(r.message ?? "");
-          return r;
+          if (!parsed?.success) return { ok: false, here: true, error: "Fix the numbers first." };
+          return giveRecallPassAction(id, parsed.data);
         }}
       >
         {draft && (

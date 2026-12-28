@@ -634,3 +634,14 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | Opening the app | The shape of the page shows at once, while the server wakes | A tester found it slow |
 | A CV chosen early | Counts even when the page has not woken up yet | A tester's CV never arrived. The browser had thrown the choice away |
 | Layout | `e2e/layout.spec.ts` measures the call pages at 360, 390, 768, 1280 and 1920 px: nothing outside the page, cut off, overlapping or off centre | Owner: alignment |
+| Install steps on "Get the app" | Beside the film where the card is wide enough for both, under it on a phone. The website only | Owner |
+
+## Admin: every saved action ends in a pop-up (2026-12-28)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| How an action ends | One status pop-up, "Done" or "That didn't work", with the reason in words. It is in the console's layout, so it stays when a row disappears or another page opens | Owner: always, after every saved action |
+| New admin actions | Go through `ActionButton`, `AdminDialog` or `useStatus()`. `lib/admin-outcome.test.ts` fails for a console file that calls an action without one of them | So none is forgotten |
+| When it fails | The form behind keeps what was typed, and the reason stays on it | Nobody types it twice |
+| When the server does not answer | Counts as failed, and says it may or may not have been saved | We cannot know |
+| A field still to be filled in | Said beside the field, without the pop-up | Nothing was sent |

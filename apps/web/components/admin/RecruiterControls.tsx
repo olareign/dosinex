@@ -10,21 +10,12 @@ import { AdminDialog } from "./Dialog";
 export function GiveDays({ id, name }: { id: string; name: string }) {
   const [days, setDays] = useState(14);
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   return (
     <div className="ad-inline">
       <label className="sp-visually-hidden" htmlFor="free-days">
         Free days
       </label>
-      <select
-        id="free-days"
-        className="ad-select"
-        value={days}
-        onChange={(e) => {
-          setDays(Number(e.target.value));
-          setMessage(null);
-        }}
-      >
+      <select id="free-days" className="ad-select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
         {[7, 14, 30, 90].map((n) => (
           <option key={n} value={n}>
             {n} days
@@ -34,9 +25,6 @@ export function GiveDays({ id, name }: { id: string; name: string }) {
       <Button size="sm" variant="primary" onClick={() => setOpen(true)}>
         Give free days
       </Button>
-      <span className="ad-result" role="status" aria-live="polite">
-        {message}
-      </span>
       <AdminDialog
         open={open}
         title={`Give ${name} ${days} free days?`}
@@ -45,11 +33,7 @@ export function GiveDays({ id, name }: { id: string; name: string }) {
         pendingLabel="Saving…"
         askCode
         onClose={() => setOpen(false)}
-        onConfirm={async (code) => {
-          const result = await giveRecruiterDaysAction(id, days, code);
-          if (result.ok) setMessage(result.message ?? "Saved.");
-          return result;
-        }}
+        onConfirm={(code) => giveRecruiterDaysAction(id, days, code)}
       />
     </div>
   );
@@ -78,7 +62,7 @@ export function DeleteRecruiter({ id, name }: { id: string; name: string }) {
           setTyped("");
         }}
         onConfirm={async (code) => {
-          if (typed !== "DELETE") return { ok: false, error: "Type DELETE to confirm." };
+          if (typed !== "DELETE") return { ok: false, here: true, error: "Type DELETE to confirm." };
           const result = await deleteRecruiterAction(id, typed, code);
           if (result.ok) router.push("/admin/recruiters");
           return result;

@@ -729,6 +729,10 @@ a.ad-kpi:hover b {
   display: flex;
   gap: 8px;
 }
+.ad-said-link .sp-btn {
+  flex: none;
+  white-space: nowrap;
+}
 .ad-oops {
   justify-items: start;
   margin-top: 24px;
@@ -859,14 +863,6 @@ a.ad-kpi:hover b {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-.ad-result {
-  color: var(--ink-muted);
-  font-size: 13px;
-}
-/* Nothing said yet: no second gap before the next button. */
-.ad-inline > .ad-result:empty {
-  margin-left: -10px;
 }
 .ad-facts {
   display: grid;
@@ -1330,10 +1326,6 @@ a.ad-kpi:hover b {
 [data-theme="blueprint"] .ad-danger-solid.sp-btn--primary,
 [data-theme="blueprint"] .cms .ad-danger-solid.sp-btn--primary {
   color: #2a0b08;
-}
-.ad-row-action .ad-result {
-  max-width: 200px;
-  white-space: normal;
 }
 
 /* ── Enquiries ──────────────────────────────────────────────────────────── */
@@ -1861,8 +1853,7 @@ a.ad-kpi:hover b {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
-  .ad-member-actions .ad-said,
-  .ad-member-actions .ad-result {
+  .ad-member-actions .ad-said {
     grid-column: 1 / -1;
   }
   .ad-dialog .cms-dialog-actions {
@@ -2056,5 +2047,45 @@ a.ad-kpi:hover b {
   .ad-mail-list .ad-row-action > .sp-btn {
     margin: 2px 0;
     white-space: nowrap;
+  }
+}
+
+/* ── How an action ended ────────────────────────────────────────────────── */
+.ad-status {
+  max-width: 400px;
+  padding: 0;
+}
+.ad-status > div {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 24px 24px;
+  text-align: center;
+}
+.ad-status > div > svg {
+  color: var(--t-red);
+}
+.ad-status[data-ok="true"] > div > svg {
+  color: var(--t-green);
+}
+.ad-status p {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.ad-status .ad-said-link {
+  width: 100%;
+}
+.ad-status .ad-said-link .sp-input {
+  min-width: 0;
+}
+.ad-status > div > .sp-btn {
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ad-status[open] {
+    animation: soft-in var(--enter) var(--enter-ease) backwards;
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { ADMIN_ROLE_LABELS, ADMIN_ROLE_NOTES, ADMIN_ROLES, type AdminRole } from "@dosinex/shared";
-import { Check, Copy, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -16,35 +16,15 @@ import {
 import type { AdminResult } from "@/app/(platform)/admin/guard";
 import { Button } from "@/components/sp/Button";
 import { AdminDialog } from "./Dialog";
+import { CopyLink } from "./Status";
 
-/** What just happened, and the link to pass on when the email could not be sent. */
-function Said({ result }: { result: InviteResult | AdminResult | null }) {
-  const [copied, setCopied] = useState(false);
-  if (!result?.ok || !result.message) return <span className="ad-result" role="status" aria-live="polite" />;
-  const link = "link" in result ? result.link : undefined;
+/** The link to pass on when the email could not be sent. It stays here after the status pop-up is closed. */
+function PassOn({ link }: { link: string | undefined }) {
+  if (!link) return null;
   return (
-    <div className="ad-said" role="status">
-      <span>{result.message}</span>
-      {link && (
-        <span className="ad-said-link">
-          <input
-            className="sp-input"
-            readOnly
-            value={link}
-            aria-label="Invitation link"
-            onFocus={(e) => e.target.select()}
-          />
-          <Button
-            icon={copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-            onClick={async () => {
-              await navigator.clipboard.writeText(link);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Copied" : "Copy link"}
-          </Button>
-        </span>
-      )}
+    <div className="ad-said">
+      <span>Send them this link yourself. It works once, for 24 hours.</span>
+      <CopyLink link={link} />
     </div>
   );
 }
@@ -55,7 +35,7 @@ export function InviteAdmin({ startOpen }: { startOpen: boolean }) {
   const [was, setWas] = useState(startOpen);
   const [form, setForm] = useState({ name: "", email: "", role: "manager" as AdminRole });
   const [fields, setFields] = useState<Partial<Record<string, string>>>({});
-  const [result, setResult] = useState<InviteResult | null>(null);
+  const [link, setLink] = useState<string>();
   // The header's button brings people here with ?invite=1, also when they are already on this page.
   if (was !== startOpen) {
     setWas(startOpen);
@@ -94,7 +74,7 @@ export function InviteAdmin({ startOpen }: { startOpen: boolean }) {
       <Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setOpen(true)}>
         Invite sub-admin
       </Button>
-      <Said result={result} />
+      <PassOn link={link} />
       <AdminDialog
         open={open}
         wide
@@ -111,7 +91,7 @@ export function InviteAdmin({ startOpen }: { startOpen: boolean }) {
         onConfirm={async (code) => {
           const r = await inviteAdminAction(form, code);
           if (r.ok) {
-            setResult(r);
+            setLink(r.link);
             setForm({ name: "", email: "", role: "manager" });
           } else setFields(r.fields ?? {});
           return r;
@@ -158,7 +138,7 @@ type Ask = "role" | "two-step" | "off" | "on" | "again";
 export function MemberActions({ member }: { member: MemberView }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [role, setRole] = useState<AdminRole>(member.role);
-  const [result, setResult] = useState<InviteResult | AdminResult | null>(null);
+  const [link, setLink] = useState<string>();
   const { id, name } = member;
 
   const dialogs: Record<
@@ -209,7 +189,7 @@ export function MemberActions({ member }: { member: MemberView }) {
       variant={danger ? "ghost" : "default"}
       className={danger ? "cms-danger" : undefined}
       onClick={() => {
-        setResult(null);
+        setLink(undefined);
         setRole(member.role);
         setAsk(key);
       }}
@@ -231,7 +211,7 @@ export function MemberActions({ member }: { member: MemberView }) {
           {button("off", member.state === "waiting" ? "Cancel" : "Turn off", true)}
         </>
       )}
-      <Said result={result} />
+      <PassOn link={link} />
       <AdminDialog
         open={ask !== null}
         wide={ask === "role"}
@@ -244,9 +224,9 @@ export function MemberActions({ member }: { member: MemberView }) {
         onConfirm={async (code) => {
           if (!current) return { ok: false };
           if (ask === "role" && role === member.role)
-            return { ok: false, error: `Choose a role other than ${ADMIN_ROLE_LABELS[role]}.` };
+            return { ok: false, here: true, error: `Choose a role other than ${ADMIN_ROLE_LABELS[role]}.` };
           const r = await current.run(code);
-          if (r.ok) setResult(r);
+          if (r.ok && "link" in r) setLink(r.link);
           return r;
         }}
       >

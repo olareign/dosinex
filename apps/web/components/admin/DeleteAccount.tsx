@@ -30,7 +30,7 @@ export function DeleteAccount({ slug }: { slug: string }) {
           setTyped("");
         }}
         onConfirm={async (code) => {
-          if (typed !== slug) return { ok: false, error: `Type ${slug} to confirm.` };
+          if (typed !== slug) return { ok: false, here: true, error: `Type ${slug} to confirm.` };
           const result = await deleteAccountAction(slug, typed, code);
           if (result.ok) router.push("/admin/users");
           return result;
