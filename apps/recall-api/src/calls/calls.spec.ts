@@ -479,6 +479,16 @@ describe("Claude on a call", () => {
     expect(got?.code).toEqual({ language: "Python", text: "def f(): pass" });
     expect(turn(stream.mock.calls[0]![0])).toContain("int f();");
   });
+  it("gives a spoken answer its bullets, its breakdown and a piece of code", async () => {
+    const say =
+      "- I'd **lock the row** first.\n- Then I'd check the stock.\n**Steps:** First I would open a transaction.\n**Why:** Two buyers can come at once.\n**Trade-offs:** The second one waits.";
+    const { client, stream } = writes(
+      `Q: How would you stop a double sale?\nFROM: none\n${say}\n\`\`\`sql\nselect 1;\n\`\`\``,
+    );
+    const got = await new ClaudeBrain("a-model", client).help(ask);
+    expect(got).toMatchObject({ basis: "none", say, code: { text: "select 1;" } });
+    expect(turn(stream.mock.calls[0]![0])).toContain("Write any code in the first of these");
+  });
   it("answers null when nothing was asked", async () => {
     expect(await new ClaudeBrain("a-model", writes("NOTHING").client).help(ask)).toBeNull();
   });

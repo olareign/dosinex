@@ -156,15 +156,21 @@ const PLACES = /\b(?:at|for|joined|left)\s+([A-Z][A-Za-z0-9&]+)/g;
  * Whether a sentence may be said as the person's own. No figure they never gave, no place they never worked at, and
  * nothing they "did" with a tool they never named. What everybody knows about a tool may be said.
  */
+/** Words that make a figure one about the person or their results, and not about how a tool works. */
+const ABOUT_THEM =
+  /\b(?:I|my|me|we|our|us|team|clients?|customers?|users?|company|saved?|cut|grew|dropped|fell|rose|reduced|increased|improved)\b/i;
 const theirOwn = (sentence: string, facts: string) => {
-  if (newFigures(sentence, facts).length) return false;
+  if (newFigures(sentence, facts).length && ABOUT_THEM.test(sentence)) return false;
   const low = facts.toLowerCase();
   if ([...sentence.matchAll(PLACES)].some((m) => !low.includes(m[1]!.toLowerCase()))) return false;
   return !claims(sentence) || !newNames(sentence, facts).length;
 };
 /** Bold opens and closes inside one sentence, so a sentence that is dropped never leaves half of it behind. */
 const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/\*\*/g, "") : s);
-const SAY_MOST = 1500;
+/** The card takes 2,000 letters, with the marks. */
+const SAY_MOST = 1950;
+/** An answer that is all "I would" is a plan, and a plan is never "from your CV". */
+const planned = (say: string) => /\bI(?:['’]d| would)\b/i.test(say) && !claims(say);
 export type Written = { question: string; itemId: string; say: string; language?: string; code?: string };
 /** Help on a call. From memory or the CV: only facts of the person's own. Without: never something they "did". */
 export function checkHelp(
@@ -192,13 +198,14 @@ export function checkHelp(
       .join("\n");
   };
   const base = { question, points: [], ...(code && { code }) };
-  if (item) {
-    const say = said((s) => theirOwn(s, facts));
-    const own = whole ? cut(spoken(item.body).slice(0, 3).join(" "), 700) : "";
-    return { ...base, basis: "memory", item: { id: item.id, title: item.title }, say: say || own };
+  const own = said((s) => theirOwn(s, facts));
+  if (item && !planned(own)) {
+    const say = own;
+    const body = whole ? cut(spoken(item.body).slice(0, 3).join(" "), 700) : "";
+    return { ...base, basis: "memory", item: { id: item.id, title: item.title }, say: say || body };
   }
-  if (ask.cv && h.itemId === FROM_CV) {
-    const say = said((s) => theirOwn(s, facts));
+  if (ask.cv && h.itemId === FROM_CV && !planned(own)) {
+    const say = own;
     // With nothing left that the CV really says, it is not from the CV.
     if (say || !whole) return { ...base, basis: "cv", item: null, say };
   }

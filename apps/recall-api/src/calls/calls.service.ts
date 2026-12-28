@@ -528,12 +528,13 @@ export class CallsService {
         }
         const past = had
           ? []
-          : await q.query<{ question: string; say: string; code: CodeAnswer | null }>(
-              `select question, say, code from call_moments where account_id = $1 and call_id = $2
+          : await q.query<{ question: string; say: string; basis: string; code: CodeAnswer | null }>(
+              `select question, say, basis, code from call_moments where account_id = $1 and call_id = $2
                 order by created_at desc, id limit 200`,
               [me.id, id],
             );
-        const last = input.picture ? undefined : past.find((m) => m.code);
+        // The exercise on their screen stays open for changes. A snippet under a spoken answer only until the next one.
+        const last = input.picture ? undefined : past.find((m, n) => m.code && (n === 0 || m.basis === "screen"));
         return {
           had,
           call,

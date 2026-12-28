@@ -320,6 +320,19 @@ body:has(.cs) {
   /* The dot starts where the first sentence does, at every size of text. */
   padding-left: 1.2em;
 }
+/* The whole answer under the bullets: to read out, so a size smaller than what is glanced at. */
+.cs-say .bullets:first-child {
+  margin-top: 0;
+}
+.cs-say .bullets ~ p {
+  margin-top: 0.85em;
+  font-size: 0.72em;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+.said .bullets ~ p {
+  margin-top: 0.7em;
+}
 .cs-say b {
   color: var(--ink);
   font-weight: 650;

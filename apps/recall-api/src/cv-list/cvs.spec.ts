@@ -49,7 +49,9 @@ describe("CVs a person uploads", () => {
   it("keeps the same CV once, and shows nobody else's", async () => {
     const id = await saved(ada);
     expect(await saved(ada, file(CV, { name: "Newer name.txt" }))).toBe(id);
-    expect((await ada.get("/v1/cvs")).body).toEqual([{ id, name: "Newer name.txt", createdAt: expect.any(String), next: true }]);
+    expect((await ada.get("/v1/cvs")).body).toEqual([
+      { id, name: "Newer name.txt", createdAt: expect.any(String), next: true },
+    ]);
     expect((await ben.get("/v1/cvs")).body).toEqual([]);
     expect((await ben.del(`/v1/cvs/${id}`)).status).toBe(404);
     const refused = await ben.post("/v1/calls", call({ cvId: id }));
@@ -196,6 +198,17 @@ describe("what the AI may say from a CV", () => {
     expect(checkHelp(said("I moved forty services. I built it all on Kubernetes."), ask).say).toBe(
       "I moved forty services.",
     );
+  });
+  it("never calls a plan their CV, also when the AI says it is", () => {
+    const plan = "- I'd **move one service** first.\nI would start with the smallest one and watch it for a day.";
+    expect(checkHelp(said(plan), ask)).toMatchObject({ basis: "none", say: plan });
+    const both = "- I **moved forty services**.\nI moved forty services at Copper Lane.\nHere, I would start smaller.";
+    expect(checkHelp(said(both), ask)).toMatchObject({ basis: "cv", say: both });
+  });
+  it("keeps the figures that explain a tool, and drops the ones about the person", () => {
+    const why = "I moved forty services. A readiness check runs every 10 seconds by default.";
+    expect(checkHelp(said(why), ask).say).toBe(why);
+    expect(checkHelp(said("I moved forty services. That cut costs by 90%."), ask).say).toBe("I moved forty services.");
   });
   it("is not called from the CV when nothing true is left, or when there is no CV", () => {
     expect(checkHelp(said("I saved 90% at Contoso."), ask).basis).toBe("none");

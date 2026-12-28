@@ -240,8 +240,8 @@ const bold = (say: string, cards: CueCard[]) =>
     const at = s.toLowerCase().indexOf(words.toLowerCase());
     return at < 0 ? s : `${s.slice(0, at)}**${s.slice(at, at + words.length)}**${s.slice(at + words.length)}`;
   }, say);
-/** The first sentence, and the rest as bullets under it. */
-const listed = ([first = "", ...rest]: string[]) => [first, ...rest.map((s) => `- ${s}`)].join("\n");
+/** Bullets to glance at, and the whole answer under them. */
+const listed = (points: string[], whole = "") => [...points.map((p) => `- ${p}`), whole].filter(Boolean).join("\n");
 const APPROACH = ["What you would check first", "The steps you would take, in order", "How you would know it worked"];
 const about = (i: KnownItem, n: number): string => {
   const at = i.organisation ? ` at ${i.organisation}` : "";
@@ -518,7 +518,14 @@ export class RulesBrain implements Brain {
         basis: "none",
         item: null,
         points: [],
-        say: "I'd start by making sure I understand the problem.\n- First I'd find out **what a good result looks like** and who depends on it.\n- Then I'd take **the smallest useful step** and check it with someone who knows the subject.\n- Once that holds up, I'd go on **one step at a time** and keep everyone told.",
+        say: listed(
+          [
+            "I'd find out **what a good result looks like**.",
+            "Then I'd take **the smallest useful step**.",
+            "I'd **check it** before going on.",
+          ],
+          "I'd start by making sure I understand the problem: what a good result looks like, and who depends on it. Then I'd take the smallest useful step and check it with someone who knows the subject, because a mistake is cheap to put right that early. Once that holds up, I'd go on one step at a time and keep everyone told.",
+        ),
       };
     }
     const cards = await this.cues(best.i.title, best.i.body);
@@ -527,13 +534,15 @@ export class RulesBrain implements Brain {
       basis: "memory",
       item: { id: best.i.id, title: best.i.title },
       points: [],
-      say: bold(
-        listed(
+      say: listed(
+        cards.slice(0, 3).map((c) => `**${c.words}**`),
+        bold(
           sentences(best.i.body)
-            .slice(0, 4)
-            .map((s) => s.trim().slice(0, 230)),
+            .slice(0, 6)
+            .map((t) => t.trim().slice(0, 230))
+            .join(" "),
+          cards,
         ),
-        cards,
       ),
     };
   }

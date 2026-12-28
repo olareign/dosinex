@@ -77,7 +77,7 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByRole("button", { name: "Type a question" }).click();
   await page.getByLabel("The question you missed").fill("Have you ever flown a helicopter?");
   await page.getByRole("button", { name: "Get the answer" }).click();
-  await expect(help.getByText("General answer, not from your CV")).toBeVisible();
+  await expect(help.getByText("Not on your CV")).toBeVisible();
   // The answers before this one are a press away.
   await expect(help.getByText("2 of 2")).toBeVisible();
   await help.getByRole("button", { name: "Earlier answer" }).click();

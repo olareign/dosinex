@@ -54,7 +54,7 @@ export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
 export const SAMPLE_EXERCISE = SAMPLE_CALL.findIndex((l) => l.text.includes("on the screen"));
 export const SAMPLE_ANSWER = {
   question: "Find the first letter that appears only once",
-  say: "I'd go through the text twice.\n- First I **count every letter**, so I know how often each one appears.\n- Then I walk through it again and stop at **the first letter with a count of one**.\n- It only reads the text twice, so the time grows **in step with its length**.",
+  say: "- I go through the text **twice**.\n- First I **count every letter**.\n- Then I stop at **the first count of one**.\n**Steps:** First I walk through the text and count how often each letter appears. Then I walk through it again from the start, and the first letter with a count of one is the answer.\n**Why:** One pass is not enough, because a letter that looks alone at the start can still come back at the end.\n**Trade-offs:** The time grows in step with the length of the text, and the counts take a little memory. Checking every letter against all the others needs no counts, but it gets slow on a long text.",
   code: {
     language: "JavaScript",
     text: SAMPLE_CODE.JavaScript,
@@ -133,7 +133,7 @@ export type HelpInput = z.infer<typeof HelpInput>;
 export const RecodeInput = z.object({ moment: z.uuid(), language: CodeLanguage });
 export const HELP_BASIS = {
   memory: "From your memory",
-  none: "General answer, not from your CV",
+  none: "Not on your CV",
   screen: "From your screenshot",
   cv: "From your CV",
 } as const;
@@ -146,11 +146,12 @@ export type CallHelp = {
   /** A few words each, to glance at. Only answers from before December 2026 have any. */
   points: string[];
   /**
-   * The answer, ready to say: a first sentence, then bullets, each on its own line after "- ". The words that carry it
-   * stand between two pairs of stars. `plainSay` takes both kinds of mark out. Older answers are one paragraph.
+   * The answer, ready to say: bullets first, each on its own line after "- ", then the whole of it in paragraphs. The
+   * words that carry it stand between two pairs of stars. `plainSay` takes both kinds of mark out. Older answers start
+   * with a sentence, or are one paragraph.
    */
   say: string;
-  /** Only when a screenshot asked for code. */
+  /** With a screenshot that asks for code, and with technical answers that a piece of code makes clearer. */
   code?: CodeAnswer | null;
 };
 const BULLET = /^\s*[-•*]\s+/;

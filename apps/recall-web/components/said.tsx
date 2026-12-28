@@ -1,7 +1,7 @@
 import { sayLines, sayParts } from "@dosinex/recall";
 import type { ReactNode } from "react";
 
-/** What to say: the first sentence, then its bullets, with the key words standing out. */
+/** What to say: bullets to glance at, then the whole answer, with the key words standing out. */
 export function Said({ say, words = (text) => text }: { say: string; words?: (text: string) => ReactNode }) {
   const lines = sayLines(say);
   const line = (text: string) =>
