@@ -317,6 +317,8 @@ body:has(.cs) {
   display: grid;
   gap: 0.5em;
   margin-top: 0.55em;
+  /* The dot starts where the first sentence does, at every size of text. */
+  padding-left: 1.2em;
 }
 .cs-say b {
   color: var(--ink);
