@@ -291,7 +291,50 @@ test("a call whose connection drops comes back by itself, however long it takes"
   await expect(await conversation(page)).toContainText("Thanks for joining us today.");
 });
 
+test("when online listening has run out, the call goes on with this device and is never called a dropped connection", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "phone", "A phone cannot share a call");
+  let tries = 0;
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    tries++;
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+    setTimeout(() => ws.send(JSON.stringify({ message_type: "quota_exceeded", error: "no credit" })), 700);
+  });
+  const told = page.waitForRequest(
+    (q) => q.url().endsWith("/api/voice/listen") && String(q.postDataJSON()?.after).startsWith("quota_exceeded"),
+  );
+  // The real one is a large download. This stand-in hears one question.
+  await page.route("**/speech/index.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `export const ModelArch = {}; export class SttWorkerHost {
+        loadTranscriber() { return new Promise((r) => { this.onProgress?.(0, 1, 2); setTimeout(r, 1500); }); }
+        async createStream() {} setListener(_, l) { this.l = l; } async start() {} async stop() {} close() {}
+        addAudio(_, a) { if (this.done || !a.some((v) => Math.abs(v) > 0.05)) return; this.done = true;
+          this.l.onLineCompleted({ line: { text: "Tell me about a time something went wrong." } }); } }`,
+    }),
+  );
+  await sharing(page, ["sound"]);
+  await openCall(page, info.project.name, "spent@example.com");
+  await start(page);
+  await told;
+  await expect(page.getByText("Getting the listener ready, 50%").first()).toBeVisible();
+  await expect(page.getByText("downloads about 170 MB")).toBeVisible();
+  await listening(page);
+  await expect(page.getByText("downloads about 170 MB")).toBeHidden();
+  await expect(page.getByText("your computer listens to the other side")).toBeVisible();
+  await expect(page.getByText("The connection dropped.")).toBeHidden();
+  // The two sides, once each.
+  expect(tries).toBe(2);
+  const log = await conversation(page);
+  await expect(log).toContainText("Tell me about a time something went wrong.");
+});
+
 test("connections that end as soon as they start never use up the day's listening", async ({ page }, info) => {
+  let device = false;
+  await page.route("**/speech/index.js", (r) => ((device = true), r.abort()));
   let tries = 0;
   const reasons: string[] = [];
   page.on("request", (q) => {
@@ -308,11 +351,10 @@ test("connections that end as soon as they start never use up the day's listenin
   });
   await onSpeaker(page, info.project.name, `short.${info.project.name}@example.com`);
   await page.waitForTimeout(12_000);
-  // It was 240 of them in one call.
-  expect(tries).toBeGreaterThan(2);
-  expect(tries).toBeLessThan(9);
+  // It was 240 of them in one call. After four the device is asked instead.
+  expect(tries).toBe(4);
   expect(reasons.at(-1)).toMatch(/^transcriber_error after \d+s$/);
-  await expect(page.getByText("The connection dropped.")).toBeVisible();
+  expect(device).toBe(true);
 });
 
 test("a call the service will not hear any more offers one press to start again", async ({ page }, info) => {

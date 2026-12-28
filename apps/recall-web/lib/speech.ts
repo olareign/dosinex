@@ -40,10 +40,9 @@ export async function listenHere(
   hints: string[],
   onProgress: (f: number) => void,
   heard: Heard,
-  /** How the microphone is opened. The browser's own way takes out what the speakers play. */
-  audio: MediaTrackConstraints | true = true,
+  /** Where the sound comes from. The browser's own microphone takes out what the speakers play. */
+  open: () => Promise<MediaStream> = () => navigator.mediaDevices.getUserMedia({ audio: true }),
 ): Promise<Listener> {
-  const open = () => navigator.mediaDevices.getUserMedia({ audio });
   // Ask for the microphone first, so nobody waits for a download only to be refused.
   (await open()).getTracks().forEach((t) => t.stop());
   const { SttWorkerHost, ModelArch } = await loadEngine();
@@ -174,6 +173,23 @@ export function useSpeech(hints: string[], online: boolean) {
     const here = () => {
       setWhere("device");
       return listenHere(hints, (f) => now() && setProgress(f), hooks);
+    };
+    // In the middle of an answer: what was heard stays, and this device goes on from there.
+    hooks.onAway = () => {
+      if (!now()) return;
+      listener.current = null;
+      setState("loading");
+      here().then(
+        (l) => {
+          if (!now()) return l.close();
+          listener.current = l;
+          setState("listening");
+        },
+        (err: unknown) => {
+          console.error("[speech]", err instanceof Error ? err.name : "unknown");
+          if (now()) hooks.onLost();
+        },
+      );
     };
     try {
       let l: Listener;

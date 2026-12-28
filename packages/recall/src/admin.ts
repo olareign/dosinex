@@ -603,11 +603,19 @@ export type RecallSummary = {
   storage: { ready: boolean; videos: number; bytes: number };
   /** Emails that did not go out and wait for someone to look. */
   failedEmails: number;
+  /** Online listening turned people away in the last day. Missing from an API older than this. */
+  listening?: ListeningTrouble | null;
   /** Devices with the app. Missing from an API older than the count. */
   installs?: InstallCount;
 };
 /** The numbers in the dashboard's menu. */
-export type RecallCounts = { failedEmails: number };
+export type RecallCounts = {
+  failedEmails: number;
+  /** Online listening turned people away in the last day. Missing from an API older than this. */
+  listening?: ListeningTrouble | null;
+};
+/** `why` is the listening service's own word for it, such as "quota_exceeded". */
+export type ListeningTrouble = { why: string; people: number; lastAt: string };
 
 // ── Passes sold ─────────────────────────────────────────────────────────────
 /** Money is in kobo. Days are UTC, oldest first, and the last one is `today`. */

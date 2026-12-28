@@ -155,7 +155,7 @@ describe("when an email does not go out", () => {
     await h.post();
     expect(dosinex.letters).toEqual([]);
     expect(await states()).toEqual([{ kind: "welcome", state: "failed", why: "unsure" }]);
-    expect((await h.admin().get("/v1/admin/counts")).body).toEqual({ failedEmails: 1 });
+    expect((await h.admin().get("/v1/admin/counts")).body).toEqual({ failedEmails: 1, listening: null });
     expect((await h.admin().get("/v1/admin/summary")).body.failedEmails).toBe(1);
   });
   it("lets the admin find it and send it again, once, as a new email", async () => {

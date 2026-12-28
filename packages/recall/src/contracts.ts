@@ -276,6 +276,8 @@ export type Writer = "ai" | "rules";
 export type FeedbackLine = { part: Partial<Feedback> } | { done: Practice } | { problem: Problem };
 /** How the browser reaches the online listener. `null` means: listen on this device instead. */
 export type ListenPass = { address: string } | null;
+/** What the online listener says when it will not listen for us at all, however often it is asked. */
+export const NOT_OURS: readonly string[] = ["quota_exceeded", "auth_error", "unaccepted_terms", "invalid_request"];
 
 export type Answer = {
   id: string;

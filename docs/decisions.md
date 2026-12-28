@@ -652,6 +652,10 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | The card while a call starts | In the desktop app it is up from the first moment and says "Starting", with how far the listener is | Owner, on Windows: nothing showed after pressing Start |
 | First page on Windows | The same page as on a Mac. It checks the microphone switch and opens its place in Settings, and says that the sound of calls needs nothing | Owner expected to be asked before signing in |
 | A card size the person chose | The app no longer listens to the card's own height then, only while it is folded | A late report put the card back to its old size |
+| When the listening service turns us away | "quota_exceeded" and the like are never retried and never called a dropped connection. The call goes on with the listener on the person's own device, on the shared sound, and only the other side of it. Four connections in a row that hear nothing count the same | Owner's calls on the evening of 2026-12-28: the credit was used up, and the screen said "connecting again" over and over |
+| After that | The person's next calls start on their device for five minutes without asking, then the service is tried again, so new credit is picked up by itself | No failing start each time |
+| Telling admins | "Needs attention" and the Recall page say that online listening ran out of credit, for a day after the last time (`listening_trouble`, migration 0024). A browser reports it, so it only ever changes that person's own calls | Nobody knew until a call failed |
+| The listener on the device | About 170 MB the first time, then kept. The screen says so while it downloads. It is not fetched ahead of time, since that would use people's data without asking | Measured 2026-12-28: over five minutes at 0.5 MB a second |
 
 ## Admin: every saved action ends in a pop-up (2026-12-28)
 

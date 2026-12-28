@@ -2,7 +2,7 @@
  * Turning speech into words online. The microphone opens and starts keeping sound at once; the connection is made
  * meanwhile, and what was said before it was ready is sent first. So nobody waits, and no first word is lost.
  */
-import type { ListenPass } from "@dosinex/recall";
+import { type ListenPass, NOT_OURS } from "@dosinex/recall";
 import { type Run, runsOf, type Word } from "./voices";
 
 /** Online listening is not on offer now, before a word was heard. The device can take over. */
@@ -27,6 +27,8 @@ export type Heard = {
   onBreak?: (broken: boolean) => void;
   /** Listening ended by itself. */
   onLost: () => void;
+  /** The service will not listen now, however often it is asked. The device can. Without it, listening is lost. */
+  onAway?: () => void;
 };
 /** `apart`: voices are being told apart. */
 export type Listener = {
@@ -91,8 +93,8 @@ const REWIRES = 4;
 // Nothing is played, so no speaker is asked for: one that fails or is unplugged must not stop the listening.
 const NO_SPEAKER = { sinkId: { type: "none" } } as AudioContextOptions;
 
-/** Trying again would end the same way each time: the service is not ours to use right now. */
-const FINAL = new Set(["quota_exceeded", "auth_error", "unaccepted_terms", "invalid_request"]);
+/** This many connections in a row that end before they hear anything: the service is no use right now. */
+const NO_USE = 4;
 /** A connection that heard something, or stood this long, was a good one. */
 const STOOD = 60_000;
 /** The longest wait after connections that end as soon as they start. */
@@ -150,13 +152,12 @@ export async function listenOnline(
   let failed = 0;
   /** Connections in a row that ended before they heard anything. Without a pause they would use up a day's share in minutes. */
   let short = 0;
-  let final = 0;
   let why = "";
   let since = 0;
   let wasGood = false;
   const good = () => {
     wasGood = true;
-    short = final = 0;
+    short = 0;
   };
   const patient = heard.onBreak !== undefined;
   let trying = false;
@@ -181,6 +182,15 @@ export async function listenOnline(
     socket?.close();
     socket = null;
     if (sound.state !== "closed") void sound.close();
+  };
+  const away = () => {
+    if (over) return;
+    line(live);
+    const had = socket;
+    close();
+    // Turned away before it had begun: whoever is starting hears it as a failure to start.
+    if (!had && !since) return;
+    (heard.onAway ?? heard.onLost)();
   };
   const send = (piece: Int16Array | null) =>
     socket!.send(
@@ -252,7 +262,13 @@ export async function listenOnline(
         } else if (m.error !== undefined) {
           console.error("[speech]", m.message_type);
           why = m.message_type ?? "";
-          if (FINAL.has(why)) final++;
+          if (NOT_OURS.includes(why)) {
+            // Asking again would only end the same way. The server is told, so an admin can put it right.
+            void pass(`${why} after ${since ? Math.round((performance.now() - since) / 1000) : 0}s`).catch(
+              () => undefined,
+            );
+            return away();
+          }
           ws.close();
         }
       };
@@ -284,7 +300,7 @@ export async function listenOnline(
     trying = true;
     let refused = 0;
     let told = false;
-    while (!over && !socket && !muted && refused < REFUSALS && final < TRIES && (patient || failed < TRIES)) {
+    while (!over && !socket && !muted && refused < REFUSALS && short < NO_USE && (patient || failed < TRIES)) {
       // A side that only had nothing to say is not a call that broke.
       if (!told && !why.startsWith("insufficient_audio_activity")) heard.onBreak?.((told = true));
       if (short > 1) await rest(Math.min(500 * 2 ** (short - 1), MOST_AFTER_SHORT));
@@ -301,6 +317,7 @@ export async function listenOnline(
     trying = false;
     if (over || muted) return;
     if (socket) return heard.onBreak?.(false);
+    if (short >= NO_USE) return away();
     close();
     heard.onLost();
   };

@@ -240,6 +240,12 @@ export type Call = CallSummary & {
 
 const ASKS =
   /^(?:(?:so|and|okay|ok|right|well|now|great|good|thanks|thank you|alright|cool|perfect)[,.\s]+)*(?:what|why|how|when|where|who|which|tell (?:me|us)|walk (?:me|us)|talk (?:me|us)|describe|explain|give (?:me|us)|share|can you|could you|would you|will you|have you|do you|did you|are you|were you|is there|i(?:'d| would) (?:love|like) to (?:hear|know)|i(?:'m| am) curious)\b/i;
+/**
+ * What only someone asking says, wherever it comes in the sentence. The listener on a person's own device often leaves
+ * out full stops and question marks: "thanks for joining us today tell me about a time".
+ */
+const ASKS_ANYWHERE =
+  /\b(?:tell (?:me|us) (?:about|how|why|what|when|where|who|a little|a bit|more)|(?:walk|talk) (?:me|us) through|(?:what|how|why|when|where) (?:would|do|did|have|are|were|will|should|could) you|what(?:'s| is| are| was| were) your|have you (?:ever|worked|used|built|led|managed)|(?:can|could|would) you (?:please )?(?:tell|explain|describe|walk|talk|give|share|show)|(?:i'd|i would|we'd|we would) (?:love|like) to (?:hear|know))\b/i;
 /** "Can you do it in Python", "change it to JavaScript". */
 const IN_ANOTHER =
   /\b(?:change|switch|convert|rewrite|translate|write|do|show|give|use|solve|try)\b.{0,40}\b(?:javascript|typescript|python|java|c\+\+|c#|c sharp|golang|php|ruby|swift|kotlin|rust)(?![\w+#])/i;
@@ -250,7 +256,10 @@ export function mayBeQuestion(said: string): boolean {
   const last = said.trim();
   if (last.split(/\s+/).length < 4 || SMALL_TALK.test(last)) return false;
   return (
-    IN_ANOTHER.test(last) || /\?["”']?$/.test(last) || last.split(/(?<=[.!?])\s+/).some((s) => ASKS.test(s.trim()))
+    IN_ANOTHER.test(last) ||
+    ASKS_ANYWHERE.test(last) ||
+    /\?["”']?$/.test(last) ||
+    last.split(/(?<=[.!?])\s+/).some((s) => ASKS.test(s.trim()))
   );
 }
 

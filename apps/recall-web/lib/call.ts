@@ -103,8 +103,11 @@ export function useCallListener(
   const [raw, setRaw] = useState<Line[]>([]);
   const [sides, setSides] = useState<Sides>(NO_SIDES);
   const [via, setVia] = useState<Hear | null>(null);
-  /** The call was shared, but could not be heard that way. "silent": it came without sound. "away": the service is. */
-  const [without, setWithout] = useState<"" | "silent" | "away">("");
+  /**
+   * The call was shared, but could not be heard that way. "silent": it came without sound. "away": the service is.
+   * "here": this device hears the shared call by itself, and only the other side of it.
+   */
+  const [without, setWithout] = useState<"" | "silent" | "away" | "here">("");
   const picking = useRef(false);
   const lines = useMemo(() => sided(raw, sides), [raw, sides]);
   const [now, setNow] = useState<Partial<Record<Speaker, string>>>({});
@@ -284,6 +287,29 @@ export function useCallListener(
         // It was stopped while it was still starting.
         if (!current()) l.close();
       };
+      /** The person's own device, which costs nothing and needs nobody else. The first time it downloads a listener. */
+      const throughDevice = async (who: Speaker, open: () => Promise<MediaStream>) =>
+        hold(await listenHere(hints, (f) => current() && setProgress(f), hooks(who), open));
+      /** The device is taking over and hears nothing yet, so the page must not say that it listens. */
+      let moving = false;
+      /** Online listening stopped being on offer in the middle of the call. */
+      const carryOn = (who: Speaker, open: () => Promise<MediaStream>) => () => {
+        if (!current()) return;
+        setCut((all) => all.filter((w) => w !== who));
+        setProgress(0);
+        moving = true;
+        setState("starting");
+        throughDevice(who, open).then(
+          () => {
+            moving = false;
+            if (current()) setState("on");
+          },
+          (err: unknown) => {
+            console.error("[call] not on this device:", err instanceof Error ? err.name : "unknown");
+            hooks(who).onLost();
+          },
+        );
+      };
       /** False when the call cannot be heard this way. What was shared stays, for screenshots. */
       const throughShare = async (shared: MediaStream): Promise<boolean> => {
         const sound = shared.getAudioTracks();
@@ -294,19 +320,41 @@ export function useCallListener(
           setWithout("silent");
           return false;
         }
+        // Each listener gets its own copy, since it lets go of the sound when it ends and the next one still needs it.
+        const theirs = () => Promise.resolve(new MediaStream(sound.map((t) => t.clone())));
+        let here = false;
+        const device = carryOn("them", theirs);
+        const onAway = () => {
+          here = true;
+          if (current()) setWithout("here");
+          device();
+        };
         try {
-          hold(await listenOnline(hints, hooks("them"), () => Promise.resolve(new MediaStream(sound))));
+          hold(await listenOnline(hints, { ...hooks("them"), onAway }, theirs));
         } catch (err) {
           if (!(err instanceof NotOnline)) throw err;
-          if (current()) setWithout("away");
-          return false;
+          if (!current()) return true;
+          try {
+            await throughDevice("them", theirs);
+            here = true;
+            if (current()) setWithout("here");
+          } catch (err) {
+            console.error("[call] not on this device:", err instanceof Error ? err.name : "unknown");
+            if (current()) setWithout("away");
+            return false;
+          }
         }
         if (!current()) return true;
         sound[0]!.addEventListener("ended", hooks("them").onLost);
         rememberSpeaker(false);
         setVia("share");
+        // One device cannot follow two people at once, and the other side is what the answers need.
+        if (here) return true;
         // The other side matters most. Without a microphone the call still gets help, only no remarks on answers.
-        await listenOnline(hints, hooks("me")).then(hold, (err: unknown) => {
+        await listenOnline(hints, {
+          ...hooks("me"),
+          onAway: () => current() && setCut((all) => all.filter((w) => w !== "me")),
+        }).then(hold, (err: unknown) => {
           console.error("[call] without the microphone:", err instanceof Error ? err.name : "unknown");
           if (current()) setProblem("Your own voice is not heard, so the remarks cannot cover your answers.");
         });
@@ -314,13 +362,14 @@ export function useCallListener(
       };
       const throughMicrophone = async () => {
         if (!current()) return;
-        const l = await listenOnline(hints, hooks("room"), () => microphone(WHOLE_ROOM), true).catch(
-          (err: unknown): Promise<Listener> => {
+        const room = () => microphone(WHOLE_ROOM);
+        await listenOnline(hints, { ...hooks("room"), onAway: carryOn("room", room) }, room, true).then(
+          hold,
+          (err: unknown) => {
             if (!(err instanceof NotOnline)) throw err;
-            return listenHere(hints, (f) => current() && setProgress(f), hooks("room"), WHOLE_ROOM);
+            return throughDevice("room", room);
           },
         );
-        hold(l);
         if (!current()) return;
         setVia("mic");
       };
@@ -336,7 +385,7 @@ export function useCallListener(
         } else if (!(screen && (await throughShare(screen)))) await throughMicrophone();
         if (current()) {
           setLost(false);
-          setState("on");
+          if (!moving) setState("on");
         }
       } catch (err) {
         if (!current()) return;

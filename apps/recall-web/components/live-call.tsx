@@ -455,12 +455,16 @@ function OnCall({
     if (ears.app) takeKeys(on && keys);
   }, [ears.app, keys, on, takeKeys]);
   /** In the desktop app the card is there from the first moment, so the person knows that something is going on. */
+  const fetching = ear.state === "starting" && ear.progress > 0 && ear.progress < 1;
   const preparing = ears.app && ear.state === "starting" && !ear.lost;
   const note =
     failed ||
     (ear.broken || (ear.lost && ear.state === "starting") ? BROKEN : "") ||
     ear.problem ||
-    (preparing ? gettingReady(ear.progress) : "") ||
+    (preparing
+      ? `${gettingReady(ear.progress)}${fetching ? ". The first time takes a few minutes, then it is kept." : ""}`
+      : "") ||
+    (ear.without === "here" ? "Your computer is doing the listening. Answers can come a little slower." : "") ||
     (ear.without === "away" ? "Listening through your microphone. Put the call on speaker." : "") ||
     (used ? "Your live time is used up. Press End to see your remarks." : counting ? endsIn(left) : "");
   const listed = !!shown?.say && sayLines(shown.say).some((l) => l.bullet);
@@ -587,7 +591,20 @@ function OnCall({
           </span>
         </p>
       )}
-      {on && ear.without && (
+      {fetching && (
+        <p className="note warnn" role="status">
+          Your computer is getting its own listener, because online listening is not available just now. The first time
+          downloads about 170 MB, which can take a few minutes. After that it is kept. Your call is not heard until it
+          is ready.
+        </p>
+      )}
+      {on && ear.without === "here" && (
+        <p className="note warnn" role="status">
+          Online listening is not available just now, so your computer listens to the other side. Answers can come a
+          little slower, and your own words are not in the remarks.
+        </p>
+      )}
+      {on && ear.without && ear.without !== "here" && (
         <div className="note warnn split" role="status">
           <p>
             {ear.without === "silent"

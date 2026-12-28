@@ -26,6 +26,7 @@ import {
   PERSON_STATUS,
   type PersonStatus,
   RangeQuery,
+  type ListeningTrouble,
   type RecallCounts,
   type RecallIncome,
   type RecallPayment,
@@ -126,8 +127,16 @@ export class AdminService {
       const [c] = await q.query<{ failed: number }>(
         "select count(*)::int as failed from letters where state = 'failed'",
       );
-      return { failedEmails: c!.failed };
+      return { failedEmails: c!.failed, listening: await this.listening(q) };
     });
+  }
+  private async listening(q: Q): Promise<ListeningTrouble | null> {
+    const rows = await q.query<{ why: string; people: number; last_at: Date }>(
+      `select why, (count(*) over ())::int as people, last_at from listening_trouble
+        where last_at > now() - interval '1 day' order by last_at desc limit 1`,
+    );
+    const r = rows[0];
+    return r ? { why: r.why, people: r.people, lastAt: r.last_at.toISOString() } : null;
   }
 
   private async find(q: Q, id: string) {
@@ -418,6 +427,7 @@ export class AdminService {
           bytes: Number(one!.bytes),
         },
         failedEmails: one!.failed_emails,
+        listening: await this.listening(q),
         installs: countInstalls(installs),
       };
     });

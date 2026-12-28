@@ -169,6 +169,27 @@ describe("attentionFrom", () => {
   });
 });
 
+describe("Recall's online listening", () => {
+  const listening = (why: string, people: number) =>
+    attentionFrom(null, null, NOW, { failedEmails: 0, listening: { why, people, lastAt: NOW.toISOString() } });
+  it("says when it has run out of credit, and what to do", () => {
+    expect(listening("quota_exceeded", 2)).toMatchObject([
+      {
+        title: "Recall’s online listening has run out of credit",
+        note: expect.stringContaining("2 people’s calls"),
+        tone: "red",
+        href: "/admin/recall",
+      },
+    ]);
+  });
+  it("does not blame the credit for anything else, and is quiet when all is well", () => {
+    expect(listening("auth_error", 1)).toMatchObject([
+      { title: "Recall’s online listening is refused", note: expect.stringContaining("1 person’s call") },
+    ]);
+    expect(attentionFrom(null, null, NOW, { failedEmails: 0, listening: null })).toEqual([]);
+  });
+});
+
 describe("what each role's overview holds", () => {
   it("only reads what the role may see", async () => {
     await member("tolu", "tolu@example.com", 0);

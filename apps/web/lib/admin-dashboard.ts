@@ -10,6 +10,7 @@ import { currentSettings } from "./plans";
 import { admin as adminStoreOf, adminAccounts, installs, outgoing } from "./store";
 import type { PaymentSummary } from "./store/admin";
 import type { AdminRecord, HistoryEntry } from "./store/admins";
+import { listeningWords } from "./recall-listening";
 
 /*
  * The admin overview. Each part is only read when the person's role may see it, so nothing they cannot see is ever in
@@ -69,7 +70,7 @@ export function attentionFrom(
   recall: RecallCounts = NO_COUNTS,
   emails: EmailTrouble | null = null,
 ): Attention[] {
-  const { failedEmails } = recall;
+  const { failedEmails, listening } = recall;
   const items: Attention[] = [];
   for (const p of payments?.review ?? [])
     items.push({
@@ -93,6 +94,19 @@ export function attentionFrom(
       tone: "amber",
       href: "/admin/payments?status=pending",
     });
+  if (listening) {
+    const words = listeningWords(listening);
+    items.push({
+      id: "recall-listening",
+      kind: "Recall",
+      at: listening.lastAt,
+      title: words.title,
+      note: words.note,
+      label: "Act now",
+      tone: "red",
+      href: "/admin/recall",
+    });
+  }
   if (failedEmails)
     items.push({
       id: "recall-emails",

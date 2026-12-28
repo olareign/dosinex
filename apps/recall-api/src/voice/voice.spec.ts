@@ -71,12 +71,29 @@ describe("listening online", () => {
   });
   it("notes why it listens again, and nothing a browser could make up", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    await ada.post("/v1/voice/listen", { after: "quota_exceeded after 0s" });
+    await ada.post("/v1/voice/listen", { after: "closed_1006 after 0s" });
     await ada.post("/v1/voice/listen", { after: "Ada said: my number is 0803" });
     expect(log.mock.calls.flat().filter((l) => String(l).includes("[voice]"))).toEqual([
-      "[voice] listening again: quota_exceeded after 0s",
+      "[voice] listening again: closed_1006 after 0s",
     ]);
     log.mockRestore();
+  });
+  it("tells the admin when it is turned away, and starts that person on their device for five minutes", async () => {
+    const admin = async () => (await h.admin().get("/v1/admin/counts")).body.listening;
+    expect(await admin()).toBeNull();
+    expect((await ada.post("/v1/voice/listen", { after: "quota_exceeded after 1s" })).body).toEqual({ pass: null });
+    await ada.post("/v1/voice/listen", { after: "quota_exceeded after 0s" });
+    expect(await admin()).toMatchObject({ why: "quota_exceeded", people: 1 });
+    expect((await h.admin().get("/v1/admin/summary")).body.listening).toMatchObject({ people: 1 });
+    calls = [];
+    expect((await ada.post("/v1/voice/listen")).body).toEqual({ pass: null });
+    expect(calls).toEqual([]);
+    // What one browser says is never taken as true for anyone else.
+    expect((await ben.post("/v1/voice/listen")).body.pass).not.toBeNull();
+    await h.db.system((q) => q.query("update listening_trouble set last_at = now() - interval '6 minutes'"));
+    expect((await ada.post("/v1/voice/listen")).body.pass).not.toBeNull();
+    await h.db.system((q) => q.query("update listening_trouble set last_at = now() - interval '25 hours'"));
+    expect(await admin()).toBeNull();
   });
   it("falls back to the device when the service fails or the day's share is used", async () => {
     broken = true;

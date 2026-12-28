@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type ListenPass, SAMPLE_CALL } from "@dosinex/recall";
+import { type ListenPass, NOT_OURS, SAMPLE_CALL } from "@dosinex/recall";
 import type { Account } from "../auth/auth.js";
 import { Database } from "../database/database.js";
 import { notFound } from "../problem.js";
@@ -28,8 +28,27 @@ export class VoiceService {
     const { after } = Again.safeParse(body).data ?? {};
     // Why a connection ended is otherwise only known to the person's own browser.
     if (after) console.info(`[voice] listening again: ${after}`);
+    const why = after?.split(" ")[0] ?? "";
+    if (NOT_OURS.includes(why)) {
+      await this.db.as(me.id, (q) =>
+        q.query(
+          `insert into listening_trouble (account_id, why) values ($1, $2)
+           on conflict (account_id) do update set why = excluded.why, last_at = now(),
+             times = listening_trouble.times + 1`,
+          [me.id, why],
+        ),
+      );
+      return null;
+    }
     const voice = await this.providers.voice(me);
     if (!voice) return null;
+    // It was turned away a moment ago, so this device starts at once instead of failing first.
+    const [turned] = await this.db.as(me.id, (q) =>
+      q.query("select 1 from listening_trouble where account_id = $1 and last_at > now() - interval '5 minutes'", [
+        me.id,
+      ]),
+    );
+    if (turned) return null;
     if (!(await this.db.as(me.id, (q) => takeVoice(q, me, "listen")))) {
       console.warn("[voice] today's share of listening is used up");
       return null;

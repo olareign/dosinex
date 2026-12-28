@@ -17,6 +17,7 @@ import { LocalTime } from "@/components/cms/LocalTime";
 import { recallRange, type SearchParams } from "@/lib/admin-query";
 import { requireAdmin } from "@/lib/admin-session";
 import { fromRecall, recallAdmin } from "@/lib/recall-admin";
+import { listeningWords } from "@/lib/recall-listening";
 
 const HERE = "/admin/recall";
 const CLAUDE = {
@@ -91,6 +92,9 @@ export default async function RecallOverview({ searchParams }: { searchParams: P
             href: "/admin/recall/usage",
           },
         ]
+      : []),
+    ...(s.listening
+      ? [{ key: "listening", ...listeningWords(s.listening), tone: "red" as const, label: "Act now", href: undefined }]
       : []),
     ...(s.failedEmails
       ? [
