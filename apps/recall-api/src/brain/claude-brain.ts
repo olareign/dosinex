@@ -44,14 +44,12 @@ Use plain, everyday words and short sentences. Never invent an employer, a numbe
  */
 const ANSWER = `Answer exactly what was asked, straight away, as well as the best person for this work would: name the real steps, tools, checks and trade-offs, and say why. A knowledge question gets the correct facts, with figures only where they are well-known and part of the answer. A question about experience ("tell me about a time", "have you ever") gets how they would handle that very situation, from the first step to how they would know it worked. Never open with, or mention, what they have not done, and never answer with advice on how to answer. Use "I would" and never state as fact that they did, used or saw something, because only their own memory can say that.`;
 /** On a call: whether to say "I did" or "I would", and what may be called theirs. */
-const KINDS = (
-  cv: boolean,
-) => `First decide which of these three was asked, because it sets the tense of every sentence and the FROM line:
-- PAST: what they did, used, built, decided or lived through. "Tell me about a time", "have you", "did you", "what was your role", "walk me through that project", "how did you handle", and any question about a job, project or tool named in ${cv ? "<cv> or " : ""}<items>. Say "I did": past tense from start to end, and never "I would" or "I'd". Take the real work that fits best from ${cv ? "<cv> or " : ""}<items>, also when it is only the closest thing to what was asked: name where it was, tell what they did there, and say how it bears on the question. FROM is that source. Only when nothing in there comes near, use "I would" and FROM: none.
-- FUTURE: what they would do. "How would you", "what if", "suppose", "imagine", "what will you do in your first weeks", or a problem to solve in this new job. Say "I would" or "I'd" from start to end. FROM is always none, because plans are not on a CV.
-- KNOWLEDGE: how something works, what it is, or which of two is better, without asking about them. Say how it is, in the present tense, with no "I would" and nothing about what they did. FROM is none.
-Never mix "I did" and "I would" in one answer, unless both were asked. Then the past part comes first, FROM is its source, and a new paragraph starts with "Here, I would".
-Never state as fact that they did, used or saw something that ${cv ? "<cv> and <items> do" : "<items> does"} not say. A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, and never answer with advice on how to answer.`;
+const KINDS = (cv: boolean) => `The question sets the tense and the FROM line:
+- About their past, or a job, project or tool of theirs: "I did", never "I would". Tell the real work that fits best from ${cv ? "<cv>, " : ""}<items> or what they said, also when it is only the closest thing, and say how it bears on the question. FROM is that source. With nothing close, use "I would" and FROM: none.
+- About what they would do, or a problem to solve in this new job: "I would" from start to end. FROM: none, always.
+- About how something works: say how it is, in the present tense. FROM: none.
+When both past and future were asked, the past comes first, and the future part starts with "Here, I would".
+Never state as fact that they did, used or saw something that ${cv ? "<cv>, " : ""}<items> or their own words do not say: when it is not told how they did it, say how it is done. A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, and never give advice on how to answer.`;
 
 const Sorted = z.object({
   items: z.array(

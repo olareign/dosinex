@@ -1,4 +1,5 @@
 import { DEMO_CVS } from "../demo/seed.js";
+import type { AnswerModel } from "@dosinex/recall/admin";
 import { ClaudeBrain } from "./claude-brain.js";
 
 const QUESTIONS = [
@@ -12,19 +13,34 @@ const QUESTIONS = [
 const SAID =
   "At Copper Lane I also connected Stripe and PayPal to the shop, that was Copper Lane and not Larkfield Pay.";
 
+/** As long as on a real call, because the length of what is read counts too. */
+const ADVERT =
+  "Payments team. Node.js, PostgreSQL, Redis. You keep payouts correct and fast, review code and mentor. ".repeat(20);
+const TALK = Array.from({ length: 24 }, (_, i) => ({
+  who: i % 4 ? ("me" as const) : ("them" as const),
+  text: `${i % 4 ? "I looked after the payouts there and worked with the team on keeping them right" : "Good to know, thanks for sharing that with me"}. `.repeat(
+    3,
+  ),
+}));
+
 /**
  * Times the AIs that could answer on a call, with the demo's made-up person, and prints what each wrote. It runs once
  * at start-up when MEASURE_AI is on, because only the server holds the key. Off everywhere otherwise.
  */
 export async function measure(apiKey: string): Promise<void> {
-  for (const model of ["claude-sonnet-5-6", "claude-sonnet-5-5"]) {
-    const by = { model };
-    const brain = ClaudeBrain.withKey(apiKey, model);
+  const models: AnswerModel[] = [
+    { model: "claude-sonnet-5-6" },
+    { model: "claude-opus-5-6" },
+    { model: "claude-opus-5-5", fast: true },
+    { model: "claude-haiku-5-5" },
+  ];
+  for (const by of models) {
+    const brain = ClaudeBrain.withKey(apiKey, by.model);
     const call = {
       kind: "interview" as const,
       title: "Senior backend engineer",
       company: "Harbour Pay",
-      about: "Payments team. Node.js, PostgreSQL, Redis.",
+      about: ADVERT,
       items: [],
       cv: DEMO_CVS[0]!.text,
       by,
@@ -50,7 +66,7 @@ export async function measure(apiKey: string): Promise<void> {
         )
         .catch((err: unknown) => (err instanceof Error ? err.message : "failed"));
       console.info(
-        `[measure] ${model}, first ${first} ms, all ${Date.now() - began} ms ${JSON.stringify(typeof got === "string" ? got : got && { q: text, from: got.basis, say: got.say, code: got.code?.text })}`,
+        `[measure] ${by.model}, first ${first} ms, all ${Date.now() - began} ms ${JSON.stringify(typeof got === "string" ? got : got && { q: text, from: got.basis, say: got.say, code: got.code?.text })}`,
       );
     }
   }
