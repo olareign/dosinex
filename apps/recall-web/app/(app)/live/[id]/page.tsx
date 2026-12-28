@@ -1,5 +1,6 @@
 import type { Call } from "@dosinex/recall";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { LiveCall } from "@/components/live-call";
 import { load, requirePerson } from "@/lib/session";
 
@@ -11,10 +12,12 @@ export const unstable_dynamicStaleTime = 0;
 export default async function LiveCallPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { voice, features } = await requirePerson();
+  const call = await load<Call>(`/v1/calls/${encodeURIComponent(id)}`);
+  if (call.ended) redirect(`/past/${call.id}`);
   return (
     <LiveCall
       key={id}
-      first={await load<Call>(`/v1/calls/${encodeURIComponent(id)}`)}
+      first={call}
       voice={voice}
       shots={features.screenshots}
       desktop={features.desktop}

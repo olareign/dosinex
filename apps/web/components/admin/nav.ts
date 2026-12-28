@@ -16,6 +16,7 @@ import {
   Share2,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Users,
   type LucideIcon,
   Wallet,
@@ -59,6 +60,7 @@ export const RECALL_NAV: NavItem[] = [
   { href: "/admin/recall/shared", label: "Shared passes", icon: Share2, needs: "recall.open" },
   { href: "/admin/recall/emails", label: "Emails", icon: Mail, needs: "recall.open" },
   { href: "/admin/recall/usage", label: "Usage & cost", icon: ChartColumn, needs: "recall.usage" },
+  { href: "/admin/recall/answers", label: "AI for live answers", icon: Sparkles, needs: "recall.manage" },
   { href: "/admin/recall/settings", label: "Plans & features", icon: SlidersHorizontal, needs: "recall.manage" },
   ...ADMIN_NAV.filter((n) => n.shared),
 ];

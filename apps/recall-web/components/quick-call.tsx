@@ -6,6 +6,7 @@ import { Radio, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { openCall, startCall } from "@/lib/actions";
 import { desktopApp } from "@/lib/ears";
+import { BY_STARTING } from "@/lib/begin";
 import { fieldErrors } from "@/lib/fields";
 import { Refused } from "./pass";
 import { When } from "./stage";
@@ -14,11 +15,20 @@ import { Field, Segments, Spinner, useJob } from "./ui";
 const say = (quick: Extract<FromPage, { quick: unknown }>["quick"]) => desktopApp()?.post({ quick });
 
 /** Start a call without leaving the one on screen. The app then listens and shows the card by itself. */
-export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCall | null }) {
+export function QuickCall({
+  open,
+  planned,
+  cvId,
+}: {
+  open: boolean;
+  planned: PlannedCall | null;
+  /** The CV the last call used, or the newest. There is no time to choose here. */
+  cvId: string | null;
+}) {
   const box = useRef<HTMLElement>(null);
   const { busy, run } = useJob();
   const [started, setStarted] = useState(false);
-  const [v, setV] = useState({ kind: "interview" as CallKind, title: "", company: "", allowed: false as boolean });
+  const [v, setV] = useState({ kind: "interview" as CallKind, title: "", company: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pass, setPass] = useState(false);
   // One key for one set of answers: pressing twice, or retrying after a lost reply, makes one call.
@@ -51,13 +61,12 @@ export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCa
     e.preventDefault();
     key.current ||= crypto.randomUUID();
     // In a hurry, the kind of call is name enough.
-    const whole = { ...v, title: v.title.trim() || CALL_KIND[v.kind], key: key.current };
+    const whole = { ...v, allowed: true, cvId, title: v.title.trim() || CALL_KIND[v.kind], key: key.current };
     const bad = fieldErrors(CallInput, whole);
     if (bad) return setErrors(bad);
     run(() => startCall(whole as CallInput), go, refused);
   };
   const startPlanned = () => {
-    if (!v.allowed) return setErrors({ allowed: "Tick the box once you have checked." });
     run(() => openCall(planned!.id), go, refused);
   };
   const interview = v.kind === "interview";
@@ -79,24 +88,6 @@ export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCa
       ) : (
         <form aria-label="Start a call" onSubmit={start} noValidate>
           {errors.form && <Refused message={errors.form} pass={pass} />}
-          <div>
-            <label className="check">
-              <input
-                type="checkbox"
-                name="allowed"
-                checked={v.allowed}
-                onChange={(e) => put({ allowed: e.target.checked })}
-                aria-invalid={errors.allowed ? true : undefined}
-                aria-describedby={errors.allowed ? "allowed-e" : undefined}
-              />
-              <span>I have checked that notes and AI help are allowed on this call</span>
-            </label>
-            {errors.allowed && (
-              <p className="err" id="allowed-e">
-                {errors.allowed}
-              </p>
-            )}
-          </div>
           {planned && (
             <section className="next" aria-label="Your next call">
               <p className="wrap">
@@ -139,8 +130,9 @@ export function QuickCall({ open, planned }: { open: boolean; planned: PlannedCa
             error={errors.company}
           />
           <button className={`btn ${planned ? "" : "primary"}`} type="submit" disabled={waiting}>
-            {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start listening
+            {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start call
           </button>
+          <p className="mut small">{BY_STARTING}</p>
         </form>
       )}
     </main>

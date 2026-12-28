@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keyOf } from "./keys";
-import { type HeardLine, NO_SIDES, runsOf, sided, swapped } from "./voices";
+import { type HeardLine, NO_SIDES, runsOf, sided } from "./voices";
 
 const line = (id: number, voice: string | null, text: string): HeardLine => ({ id, at: id, who: "room", voice, text });
 const who = (l: HeardLine[], s = NO_SIDES) => sided(l, s).map((x) => x.who);
@@ -35,16 +35,6 @@ describe("whose voice it is", () => {
   it("leaves what nobody could place in the middle, and never touches what the person decided", () => {
     expect(who([...talk, line(3, null, "And after that?")]).at(-1)).toBe("room");
     expect(who([{ ...talk[0]!, who: "me" }, talk[1]!])[0]).toBe("me");
-  });
-  it("swaps, and swaps back", () => {
-    const once = swapped(talk, NO_SIDES);
-    expect(who(talk, once)).toEqual(["me", "them"]);
-    expect(who(talk, swapped(talk, once))).toEqual(["them", "me"]);
-    const alone = talk.slice(0, 1);
-    const mine = swapped(alone, NO_SIDES);
-    expect(who(alone, mine)).toEqual(["me"]);
-    expect(who(alone, swapped(alone, mine))).toEqual(["them"]);
-    expect(swapped([], NO_SIDES)).toBe(NO_SIDES);
   });
   it("follows voices that turn out to be one person, one after the other, without going round in circles", () => {
     const more = [...talk, line(3, "a:speaker_2", "I learned a lot from that night.")];

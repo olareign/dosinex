@@ -1,26 +1,31 @@
 "use client";
 
 import type { Call } from "@dosinex/recall";
-import { ArrowUpRight, Check, Mic, Radio, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { Mic, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { deleteCall, practiseCall } from "@/lib/actions";
+import { Conversation } from "./conversation";
 import { useFeedback } from "./feedback";
-import { Spinner, useJob } from "./ui";
+import { Day, Spinner, useJob } from "./ui";
+import "./call.css";
 
-/** After the call: what went well, what to work on, and each question that was asked. */
-export function Remarks({ call }: { call: Call }) {
+const TABS = [
+  ["how", "How it went"],
+  ["talk", "Conversation"],
+] as const;
+
+/** A call that has ended: how it went, and what was said. */
+export function PastCall({ call }: { call: Call }) {
   const router = useRouter();
   const { busy, run } = useJob();
   const { confirm, toast } = useFeedback();
-  const r = call.remarks;
-  const weak = r?.questions.filter((q) => q.again).length ?? 0;
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("how");
   const minutes = Math.round(call.seconds / 60);
-  const helpFor = (question: string) => call.moments.find((m) => m.question.toLowerCase() === question.toLowerCase());
   const remove = async () => {
     const yes = await confirm({
       title: "Delete this call?",
-      body: "Its remarks, questions and help go for good. Practices you made from it stay.",
+      body: "The conversation, the answers and the remarks go for good. Practices you made from it stay.",
       yes: "Delete call",
       danger: true,
     });
@@ -29,120 +34,128 @@ export function Remarks({ call }: { call: Call }) {
         () => deleteCall(call.id),
         () => {
           toast("Call deleted");
-          router.push("/live");
+          router.push("/past");
         },
       );
   };
   return (
-    <div className="stack wide">
-      <section className="hero">
-        <div className="stack tight" style={{ gap: 6 }}>
-          <h1>{r?.headline ?? "The call has ended"}</h1>
-          <p>
+    <div className="stack wide past">
+      <div className="row">
+        <div className="stack tight">
+          <h1 className="wrap">
             {call.title}
-            {call.company && `, ${call.company}`}. {minutes ? `${minutes} min` : "Under a minute"}
-            {r && `, ${r.questions.length} ${r.questions.length === 1 ? "question" : "questions"} asked`}.
+            {call.company && `, ${call.company}`}
+          </h1>
+          <p className="mut">
+            <Day at={call.createdAt} />.{" "}
+            {minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "Under a minute"}, {call.helped}{" "}
+            {call.helped === 1 ? "question" : "questions"} answered.
           </p>
         </div>
-        {r && r.questions.length > 0 ? (
-          <button
-            type="button"
-            className="btn primary"
-            style={{ flexShrink: 0 }}
-            disabled={busy}
-            onClick={() =>
-              run(
-                () => practiseCall(call.id),
-                (p) => router.push(`/practice/${p.id}`),
-              )
-            }
-          >
-            {busy ? <Spinner /> : <Mic size={18} aria-hidden />}{" "}
-            {weak ? `Practise ${weak === 1 ? "it" : Math.min(weak, 8)} again` : "Practise them"}
-          </button>
-        ) : (
-          <Link className="btn primary" href="/live">
-            <Radio size={18} aria-hidden /> Start another call
-          </Link>
-        )}
-      </section>
-      {r ? (
-        <>
-          <div className="halves">
-            <Side title="What went well" empty="Nothing stood out from what was heard." points={r.well} good />
-            <Side title="What to work on" empty="Nothing to change from what was heard." points={r.improve} />
-          </div>
-          {r.questions.length > 0 && (
-            <section className="card" aria-labelledby="asked">
-              <h2 id="asked" style={{ marginBottom: 14 }}>
-                What you were asked
-              </h2>
-              <ul className="rows">
-                {r.questions.map((q, i) => {
-                  const m = helpFor(q.question);
-                  return (
-                    <li key={i} className="row">
-                      <div>
-                        <h3 className="wrap">{q.question}</h3>
-                        <p className="mut small wrap">
-                          {q.note}
-                          {m?.item && ` Recall reminded you of “${m.item.title}”.`}
-                        </p>
-                      </div>
-                      <span className={`chip ${q.again ? "warnc" : "okc"}`}>{q.again ? "Practise again" : "Good"}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-          {call.remarksBy === "rules" && (
-            <p className="mut small">These remarks come from simple built-in checks, not from an AI.</p>
-          )}
-        </>
-      ) : (
-        <p className="note">
-          Too little was heard to write remarks. Next time, check that the words show up under “What was said”.
-        </p>
-      )}
-      <div className="btns">
-        <Link className="btn" href="/live">
-          All calls
-        </Link>
-        <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>
-          <Trash2 size={17} aria-hidden /> Delete this call
+        <button
+          type="button"
+          className="btn icon"
+          aria-label="Delete this call"
+          data-tip="Delete this call"
+          data-side="left"
+          disabled={busy}
+          onClick={() => void remove()}
+        >
+          {busy ? <Spinner /> : <Trash2 size={18} aria-hidden />}
         </button>
+      </div>
+      <div
+        className="underlined"
+        role="tablist"
+        aria-label="This call"
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          const to = tab === "how" ? "talk" : "how";
+          setTab(to);
+          document.getElementById(`tab-${to}`)?.focus();
+        }}
+      >
+        {TABS.map(([key, text]) => (
+          <button
+            key={key}
+            id={`tab-${key}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            aria-controls="tab-body"
+            tabIndex={tab === key ? 0 : -1}
+            onClick={() => setTab(key)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+      <div key={tab} id="tab-body" role="tabpanel" aria-labelledby={`tab-${tab}`} className="arrive">
+        {tab === "how" ? <HowItWent call={call} /> : <Conversation call={call} />}
       </div>
     </div>
   );
 }
 
-function Side({
-  title,
-  points,
-  empty,
-  good,
-}: {
-  title: string;
-  points: { title: string; detail: string }[];
-  empty: string;
-  good?: boolean;
-}) {
-  const Icon = good ? Check : ArrowUpRight;
+function HowItWent({ call }: { call: Call }) {
+  const router = useRouter();
+  const { busy, run } = useJob();
+  const r = call.remarks;
+  if (!r) return <p className="mut">Too little was heard to say how it went.</p>;
   return (
-    <section className="card stack" aria-label={title}>
+    <div className="stack wide">
+      <p className="lede wrap">{r.headline}</p>
+      <div className="halves">
+        <Side title="What went well" empty="Nothing stood out from what was heard." points={r.well} />
+        <Side title="Work on this" empty="Nothing to change from what was heard." points={r.improve} />
+      </div>
+      {r.questions.length > 0 && (
+        <section className="stack" aria-labelledby="asked">
+          <div className="row">
+            <h2 id="asked">What you were asked</h2>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () => practiseCall(call.id),
+                  (p) => router.push(`/practice/${p.id}`),
+                )
+              }
+            >
+              {busy ? <Spinner /> : <Mic size={17} aria-hidden />} Practise these questions
+            </button>
+          </div>
+          <ul className="rows">
+            {r.questions.map((q, i) => (
+              <li key={i}>
+                <h3 className="wrap">{q.question}</h3>
+                <p className="mut small wrap">
+                  {q.note} {q.again && "Worth practising again."}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {call.remarksBy === "rules" && (
+        <p className="mut small">These remarks come from simple built-in checks, not from an AI.</p>
+      )}
+    </div>
+  );
+}
+
+function Side({ title, points, empty }: { title: string; points: { title: string; detail: string }[]; empty: string }) {
+  return (
+    <section className="stack" aria-label={title}>
       <h2>{title}</h2>
       {points.length ? (
-        <ul className="stack">
+        <ul className="rows">
           {points.map((p) => (
-            <li key={p.title} className="remark">
-              <span className={`tile ${good ? "okt" : ""}`}>
-                <Icon size={19} aria-hidden />
-              </span>
-              <div>
-                <h3 className="wrap">{p.title}</h3>
-                {p.detail && <p className="mut wrap">{p.detail}</p>}
-              </div>
+            <li key={p.title}>
+              <h3 className="wrap">{p.title}</h3>
+              {p.detail && <p className="mut wrap">{p.detail}</p>}
             </li>
           ))}
         </ul>

@@ -1,0 +1,820 @@
+/* Calls: starting one, being on one, and reading it afterwards. One scale for every gap: 4, 8, 12, 16, 24, 32, 48. */
+
+/* A name for a button that is only a picture, shown when it is pointed at. It takes no room until then. */
+[data-tip] {
+  position: relative;
+}
+@media (hover: hover) {
+  [data-tip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    translate: -50% 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* At the right edge of the page the name stays inside it. */
+  [data-tip][data-side="left"]:is(:hover, :focus-visible)::after {
+    right: 0;
+    left: auto;
+    translate: none;
+  }
+}
+/* Pressed, it already shows what it did. */
+[data-tip][aria-pressed="true"]::after {
+  content: none !important;
+}
+.bare:not(.btn) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--softink);
+  cursor: pointer;
+}
+.bare:not(.btn):hover {
+  background: var(--sunk);
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 44px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border-radius: 99px;
+  background: var(--mut);
+  transition: background-color 0.2s;
+}
+.switch i {
+  position: absolute;
+  top: 11px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform 0.2s var(--ease-in);
+}
+.switch[aria-checked="true"]::before {
+  background: var(--ok);
+}
+.switch[aria-checked="true"] i {
+  transform: translateX(20px);
+}
+
+/* Starting a call */
+.shell .startcall {
+  gap: 24px;
+  padding: 32px;
+  border-radius: 14px;
+}
+.shell .two:has(> .startcall) {
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.sidebyside {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.startcall .input {
+  min-height: 48px;
+}
+.startcall textarea.input {
+  min-height: 100px;
+}
+.startcall .btns {
+  align-items: center;
+}
+.startcall .big {
+  flex: 1 1 260px;
+  min-height: 56px;
+  font-size: 18px;
+}
+.plain {
+  padding: 24px 0 24px 16px;
+}
+.plain:first-child {
+  padding-top: 8px;
+}
+.plain + .plain {
+  border-top: 1px solid var(--rule);
+}
+.keys dl {
+  display: grid;
+  gap: 0;
+  margin: 8px 0 16px;
+}
+.keys dl > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+}
+.keys dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.keys dl[data-off] {
+  opacity: 0.55;
+}
+.keys dt {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 30px;
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.shell .chip.plain {
+  padding: 3px 11px;
+  border-top-color: var(--rule);
+}
+
+/* On a call. The menu and the bar step aside: there is one thing to read. */
+.cs {
+  --gut: 48px;
+  position: fixed;
+  z-index: 20;
+  inset: var(--bar, 0px) 0 0;
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+}
+.demo + .shell .cs {
+  top: calc(52px + var(--bar, 0px));
+}
+.inner > .cs {
+  animation: none;
+}
+body:has(.cs) {
+  overflow: hidden;
+}
+.shell:has(.cs) .tabs {
+  display: none;
+}
+.cs-bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 24px var(--gut) 16px;
+  background: var(--bg);
+}
+.shell .cs-bar h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-bar > p {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cs-bar .ending {
+  order: 3;
+}
+.cs-bar .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--mut);
+}
+.cs-bar .dot.on {
+  background: var(--bad);
+  animation: beat 1.8s ease-in-out infinite;
+}
+@keyframes beat {
+  50% {
+    opacity: 0.35;
+  }
+}
+.cs-left {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+.cs-stage {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  min-width: 0;
+  padding: 16px var(--gut) 32px;
+}
+.spiral {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin: -6px 0 -6px -8px;
+}
+.cs-voice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cs-voice[data-big="true"] {
+  flex-direction: column;
+  gap: 16px;
+  padding-top: min(9vh, 80px);
+}
+.cs-voice[data-big="true"] .spiral {
+  width: 260px;
+  height: 260px;
+  margin: 0;
+}
+.cs-wait {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  color: var(--mut);
+  text-align: center;
+}
+.cs-wait > p:first-child {
+  font-size: clamp(23px, 2.5vw, 46px);
+  line-height: 1.42;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.cs-tip {
+  color: var(--mut);
+  text-align: center;
+}
+.cs-again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.cs-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.cs-q {
+  color: var(--mut);
+  font-size: clamp(16px, 1.35vw, 24px);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.cs-say {
+  color: var(--mut);
+  font-size: clamp(23px, 2.5vw, 46px);
+  line-height: 1.42;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+.cs-say[data-code="true"] {
+  font-size: clamp(18px, 1.7vw, 30px);
+}
+.cs-say b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.cs-say span span,
+.cs-say b span {
+  animation: word 0.26s ease-out backwards;
+}
+@keyframes word {
+  from {
+    opacity: 0;
+  }
+}
+/* As easy to read as the words above it on a large screen. */
+.cs-stage .code pre {
+  font-size: clamp(14px, 1.1vw, 20px);
+}
+.cs-dock .short {
+  display: none;
+}
+.cs-soon {
+  max-width: 900px;
+}
+.cs-soon .sk {
+  height: 24px;
+}
+.cs-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cs-from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 500;
+}
+.cs-from[data-own] {
+  color: var(--ok);
+}
+.cs-from svg {
+  flex: none;
+}
+.cs-from span {
+  overflow-wrap: anywhere;
+}
+.cs-pages {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The last picture, not its button, ends on the edge of the page. */
+.cs-pages > button:last-child {
+  margin-right: -13px;
+}
+.cs-pages button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--mut);
+  cursor: pointer;
+}
+.cs-pages button:hover:enabled {
+  background: var(--soft);
+  color: var(--softink);
+}
+.cs-pages button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The controls. 40px high with a mouse, 44px where a thumb has to hit them. */
+.cs-foot {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  padding: 16px 12px calc(24px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.cs-foot > * {
+  pointer-events: auto;
+}
+.cs-dock {
+  display: flex;
+  justify-content: center;
+}
+.cs-dock .calldock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--dock);
+}
+.cs-dock button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 8px;
+  width: 40px;
+  min-width: 0;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-dock button:hover {
+  background: var(--sunk);
+}
+.cs-dock button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--softink);
+}
+.cs-dock .primaryc {
+  width: auto;
+  padding: 0 12px;
+  background: var(--ac);
+  color: var(--on);
+}
+.cs-dock .primaryc:hover {
+  background: color-mix(in srgb, var(--ac) 88%, var(--ink));
+}
+.cs-dock .hang {
+  color: var(--bad);
+}
+.cs-dock .hang:hover {
+  background: var(--badsoft);
+}
+.cs-dock .fold {
+  width: 32px;
+  color: var(--mut);
+}
+.cs-dock .cs-unfold {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--softink);
+  box-shadow: var(--dock);
+}
+.cs-type {
+  display: flex;
+  gap: 8px;
+  width: min(560px, 100%);
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--dock);
+}
+.cs-type input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 16px;
+  outline-offset: -2px;
+}
+.cs-type input::placeholder {
+  color: var(--mut);
+  opacity: 1;
+}
+.cs-type .btn {
+  width: 44px;
+  padding: 0;
+}
+/* The same thing in a window of its own over other apps. */
+.floaty.cs {
+  position: static;
+  display: flex;
+  gap: 12px;
+  overflow: visible;
+}
+.floaty .cs-voice[data-big="true"] {
+  padding-top: 16px;
+}
+.floaty .cs-voice[data-big="true"] .spiral {
+  width: 160px;
+  height: 160px;
+}
+.floaty .cs-voice .spiral {
+  width: 48px;
+  height: 48px;
+}
+.floaty .cs-answer {
+  gap: 12px;
+}
+.floaty .cs-say {
+  font-size: 19px;
+}
+.floaty .cs-dock {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 8px 0 12px;
+}
+
+/* Afterwards */
+.underlined {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.underlined button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--mut);
+  font-weight: 550;
+  cursor: pointer;
+}
+.underlined button:focus-visible {
+  outline-offset: -3px;
+}
+.underlined [aria-selected="true"] {
+  border-color: var(--ac);
+  color: var(--ink);
+}
+.shell .past.stack,
+.past .stack.wide {
+  gap: 32px;
+}
+.past .lede {
+  max-width: none;
+  font-size: 20px;
+  line-height: 1.5;
+}
+.halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+}
+.wholetalk {
+  display: grid;
+  gap: 24px;
+}
+.saidby {
+  display: grid;
+  gap: 8px;
+  justify-self: start;
+  max-width: 62%;
+}
+.saidby small {
+  font-size: 14px;
+}
+.saidby p {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--themsoft);
+}
+.saidby.me {
+  justify-self: end;
+  justify-items: end;
+}
+.saidby.me p {
+  background: var(--soft);
+}
+.saidby.room p {
+  background: var(--sunk);
+}
+.gave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-left: 16px;
+  border-left: 3px solid var(--ac);
+}
+.gave .row {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.gave pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: #12132c;
+  color: #e9e7ff;
+  font:
+    500 14px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.calls a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-inline: -12px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.calls a:hover {
+  background: var(--sunk);
+}
+.calls a > span:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.shell .calls h2 {
+  font-size: 17px;
+}
+.calls .when {
+  flex: none;
+  text-align: right;
+}
+
+@media (max-width: 1099px) {
+  .cs {
+    --gut: 32px;
+  }
+  .shell .startcall {
+    padding: 24px;
+  }
+  .shell .two:has(> .startcall) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell .two:has(> .startcall) .plain {
+    padding-left: 0;
+  }
+}
+@media (max-width: 699px) {
+  .cs {
+    --gut: 16px;
+  }
+  /* The page is the form: a box around it would only take room. */
+  .shell .startcall {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .shell .two:has(> .startcall) {
+    gap: 24px;
+  }
+  .sidebyside {
+    gap: 12px;
+  }
+  .startcall .input {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .startcall textarea.input {
+    min-height: 84px;
+  }
+  .startcall .big {
+    flex-basis: 100%;
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .plain,
+  .plain:first-child {
+    padding: 16px 0;
+  }
+  /* A phone has no such keys. */
+  .plains > .keys {
+    display: none;
+  }
+  .keys + .plain {
+    border-top: 0;
+  }
+  .cs-bar {
+    padding: 12px var(--gut) 8px;
+  }
+  .shell .cs-bar h1 {
+    font-size: 15px;
+  }
+  .cs-left {
+    display: none;
+  }
+  .cs-stage {
+    gap: 16px;
+    padding: 8px var(--gut) 24px;
+  }
+  .spiral {
+    width: 48px;
+    height: 48px;
+  }
+  .cs-voice[data-big="true"] {
+    padding-top: 56px;
+  }
+  .cs-voice[data-big="true"] .spiral {
+    width: 200px;
+    height: 200px;
+  }
+  .cs-answer {
+    gap: 12px;
+  }
+  .cs-q {
+    font-size: 15px;
+  }
+  .cs-say,
+  .cs-wait > p:first-child {
+    font-size: 19px;
+    line-height: 1.48;
+  }
+  .cs-say[data-code="true"] {
+    font-size: 16px;
+  }
+  .cs-from {
+    font-size: 14px;
+  }
+  .cs-pages {
+    gap: 0;
+  }
+  .cs-pages button {
+    width: 40px;
+  }
+  .cs-foot {
+    padding: 16px 8px calc(16px + env(safe-area-inset-bottom));
+  }
+  .cs-dock .long,
+  .cs-dock .floater {
+    display: none;
+  }
+  .cs-dock .short {
+    display: inline;
+  }
+  .cs-stage .code pre {
+    font-size: 13px;
+  }
+  .past section > .row {
+    flex-wrap: wrap;
+  }
+  .cs-dock button {
+    width: 44px;
+    height: 44px;
+  }
+  .cs-dock .fold {
+    width: 36px;
+  }
+  .shell .past.stack,
+  .past .stack.wide {
+    gap: 20px;
+  }
+  .past .lede {
+    font-size: 17px;
+  }
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .underlined button {
+    padding: 0 12px;
+  }
+  .wholetalk {
+    gap: 12px;
+  }
+  .saidby {
+    gap: 4px;
+    max-width: 86%;
+  }
+  .saidby p {
+    padding: 8px 12px;
+    line-height: 1.45;
+  }
+  .gave {
+    gap: 4px;
+    padding-left: 12px;
+  }
+  .calls a {
+    gap: 12px;
+  }
+}
+@media (max-width: 379px) {
+  .startcall .sidebyside .input {
+    padding-inline: 9px;
+  }
+  .cs-dock .primaryc {
+    padding: 0 10px;
+  }
+  .cs-dock .calldock {
+    gap: 0;
+  }
+  .cs-dock .fold {
+    width: 32px;
+  }
+}

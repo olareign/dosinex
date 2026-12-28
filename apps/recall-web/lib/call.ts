@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Heard, type Listener, listenOnline, microphone, NotOnline, WHOLE_ROOM } from "./listen";
 import { playSample, type Sample } from "./sample";
 import { listenHere, speechProblem } from "./speech";
-import { type HeardLine, NO_SIDES, type Run, sided, type Sides, swapped } from "./voices";
+import { echoes, type HeardLine, NO_SIDES, type Run, sided, type Sides } from "./voices";
 
 /*
  * Listening to a call. With the call in a browser tab, the tab is the other side and the microphone is the person, so
@@ -19,7 +19,7 @@ export type Hear = "share" | "mic" | "sample";
  * The browser asks the person what to share, every time: no page can choose for them. Everything is on offer in one
  * question, and the sound is asked for wherever the browser has it.
  */
-const shareCall = (see: boolean): Promise<MediaStream> =>
+export const shareCall = (see: boolean): Promise<MediaStream> =>
   // Chrome only offers sound together with the picture. It is only looked at when the person takes a screenshot, and
   // asked for tiny when they cannot.
   navigator.mediaDevices.getDisplayMedia({
@@ -56,7 +56,7 @@ export const rememberSpeaker = (yes: boolean) => {
 
 const problemOf = (err: unknown, how: Hear): string =>
   how === "share"
-    ? "Nothing was shared, so the call cannot be heard yet. Press Start listening and pick your call, or put it on speaker."
+    ? "Nothing was shared, so the call cannot be heard yet. Press Carry on listening and pick your call, or put it on speaker."
     : speechProblem(err).replace("type your answer", "press Help me now after typing the question");
 
 type Line = HeardLine & { part?: string };
@@ -84,6 +84,8 @@ export const forget = (id: string) => {
   }
 };
 
+/** Seconds within which the microphone may repeat what the other side said. */
+const ECHO = 15;
 export type CallState = "off" | "starting" | "on" | "paused";
 export function useCallListener(
   id: string,
@@ -99,8 +101,6 @@ export function useCallListener(
   const [state, setState] = useState<CallState>("off");
   const [raw, setRaw] = useState<Line[]>([]);
   const [sides, setSides] = useState<Sides>(NO_SIDES);
-  /** One microphone hears everyone, and the voices are being told apart. */
-  const [apart, setApart] = useState(false);
   const [via, setVia] = useState<Hear | null>(null);
   /** The call was shared, but could not be heard that way. "silent": it came without sound. "away": the service is. */
   const [without, setWithout] = useState<"" | "silent" | "away">("");
@@ -162,7 +162,21 @@ export function useCallListener(
   const add = useCallback(
     (line: CallLine & { part?: string }) => {
       const made: Line = { ...line, id: Math.floor(all.current.at(-1)?.id ?? 0) + 1, at: at.current };
-      setAll([...all.current, made]);
+      // Without headphones the microphone hears the other side as well. Those words are theirs, and are already there.
+      const recent = all.current.filter((l) => made.at - l.at <= ECHO);
+      if (
+        made.who === "me" &&
+        echoes(
+          made.text,
+          recent.filter((l) => l.who === "them").map((l) => l.text),
+        )
+      )
+        return;
+      const kept =
+        made.who === "them"
+          ? all.current.filter((l) => !(l.who === "me" && recent.includes(l) && echoes(l.text, [made.text])))
+          : all.current;
+      setAll([...kept, made]);
       const now = sided(all.current, side.current);
       tell.current.onLine(now.at(-1)!, now);
     },
@@ -190,11 +204,11 @@ export function useCallListener(
   useEffect(() => close, [close]);
 
   const start = useCallback(
-    async (hear: Hear) => {
+    async (hear: Hear, ready?: MediaStream) => {
       // One question from the browser at a time.
       if (picking.current) return;
-      let screen: MediaStream | null = null;
-      if (hear === "share") {
+      let screen: MediaStream | null = ready ?? null;
+      if (hear === "share" && !ready) {
         // Someone who is already heard stays heard until there is something better.
         const heard = ends.current.length > 0;
         const before = turn.current;
@@ -223,7 +237,6 @@ export function useCallListener(
       const current = () => turn.current === mine;
       setProblem("");
       setWithout("");
-      setApart(false);
       setProgress(0);
       setState("starting");
       const hooks = (who: Speaker): Heard => ({
@@ -238,7 +251,7 @@ export function useCallListener(
         onSame: (from, to) => current() && setSide({ ...side.current, merged: { ...side.current.merged, [from]: to } }),
         onLost: () => {
           if (!current()) return;
-          setProblem("Listening stopped. What was heard so far is kept. Press Start listening to carry on.");
+          setProblem("Listening stopped. What was heard so far is kept. Press Carry on listening.");
           close();
           setState("off");
         },
@@ -287,7 +300,6 @@ export function useCallListener(
         );
         hold(l);
         if (!current()) return;
-        setApart(!!l.apart);
         setVia("mic");
       };
       try {
@@ -325,12 +337,6 @@ export function useCallListener(
     setQuiet(on);
     sample.current?.quiet(on);
   }, []);
-  const swap = useCallback(() => setSide(swapped(all.current, side.current)), [setSide]);
-  /** The person says who said one line. */
-  const say = useCallback(
-    (line: number, who: "me" | "them") => setAll(all.current.map((l) => (l.id === line ? { ...l, who } : l))),
-    [setAll],
-  );
   return {
     state,
     lines,
@@ -339,11 +345,8 @@ export function useCallListener(
     problem,
     progress,
     quiet,
-    apart,
     via,
     without,
-    swap,
-    say,
     hushed,
     add,
     start,

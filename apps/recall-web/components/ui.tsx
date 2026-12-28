@@ -115,18 +115,21 @@ export function Field(p: {
 
 export function Segments<T extends string>({
   label,
+  hidden,
   value,
   options,
   onChange,
 }: {
   label: string;
+  /** The label is only read out, where the choices say enough. */
+  hidden?: boolean;
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (v: T) => void;
 }) {
   return (
     <div className="field">
-      <span className="label">{label}</span>
+      {!hidden && <span className="label">{label}</span>}
       <div className="seg" role="radiogroup" aria-label={label}>
         {options.map(([v, text]) => (
           <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>

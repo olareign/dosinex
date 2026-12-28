@@ -76,6 +76,10 @@ export const CardView = z.object({
   /** The language it is being turned into right now. */
   turning: z.string().max(40).default(""),
   say: short,
+  /** The same words with their key parts between **. An older website sends only `say`, and an older card reads only that. */
+  marked: short.default(""),
+  /** Which answer this is, once it is whole, so the card can keep the earlier ones to go back to. */
+  id: z.string().max(80).default(""),
   note: short,
   shots: z.boolean(),
   /** The desktop app may keep the card out of a shared screen, with a tag in its place. An older website never asks. */
@@ -114,6 +118,8 @@ export type ToPage =
   | { press: CardPress; sure?: true }
   /** The code of the answer on the card, in this language. */
   | { language: string }
+  /** A question typed on the card. */
+  | { typed: string }
   | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */

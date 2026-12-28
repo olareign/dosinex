@@ -248,7 +248,7 @@ export default async function HomePage() {
                             ` You had a story for ${known} of ${c.marks.length} ${c.marks.length === 1 ? "question" : "questions"}.`}
                         </p>
                       </div>
-                      <Link className="btn" href={`/live/${c.id}`} aria-label={`Read the remarks: ${c.title}`}>
+                      <Link className="btn" href={`/past/${c.id}`} aria-label={`Read the remarks: ${c.title}`}>
                         Read the remarks
                       </Link>
                     </li>

@@ -5,10 +5,10 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
-export const CARD_WIDTH = 404;
+export const CARD_WIDTH = 432;
 /** The small window that starts a call. */
 export const QUICK_WIDTH = 400;
-const MOST = 564;
+const MOST = 644;
 const LEAST = 60;
 
 /** Recall stays in the app. Everything else, Dosinex too, opens in the person's own browser, or not at all. */

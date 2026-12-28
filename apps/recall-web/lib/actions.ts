@@ -215,7 +215,8 @@ export async function sendCv(form: FormData, learn: boolean): Promise<Result<CvS
   const file = await fileIn(form);
   if (typeof file === "string") return badFile(file);
   const replaces = form.get("replaces") ?? undefined;
-  return run(() => post("/v1/cvs", { ...file, learn, replaces }), learn);
+  // Every page is read afresh afterwards, or the list of CVs would be missing it for as long as an old copy is kept.
+  return run(() => post("/v1/cvs", { ...file, learn, replaces }));
 }
 export async function deleteCv(cvId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/cvs/${id(cvId)}`, { method: "DELETE" }));
@@ -330,9 +331,13 @@ export async function recode(callId: string, moment: string, language: CodeLangu
 export async function beatCall(callId: string, seconds: number): Promise<Result<BeatReply>> {
   return run(() => post(`/v1/calls/${id(callId)}/beat`, { seconds }), false);
 }
-/** Ends the call and writes the remarks. The words go along once and are not kept. */
+/** Ends the call, writes the remarks and keeps the conversation. */
 export async function endCall(callId: string, input: EndCallInput): Promise<Result<Call>> {
   return run(() => post(`/v1/calls/${id(callId)}/end`, input));
+}
+/** Puts each side of a kept conversation where it belongs. */
+export async function swapTalk(callId: string, swapped: boolean): Promise<Result<Call>> {
+  return run(() => api<Call>(`/v1/calls/${id(callId)}/talk`, { method: "PATCH", body: { swapped } }));
 }
 export async function practiseCall(callId: string): Promise<Result<Practice>> {
   return run(() => post(`/v1/calls/${id(callId)}/practice`));

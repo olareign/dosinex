@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Clock,
   Copy,
   Download,
   FileText,
@@ -47,6 +48,7 @@ const GROUPS: { title?: string; places: Place[] }[] = [
     title: "Your calls",
     places: [
       { href: "/live", text: "Live calls", Icon: Radio, tour: "live" },
+      { href: "/past", text: "Past calls", Icon: Clock },
       { href: "/practice", text: "Practice", Icon: Mic, tour: "practice" },
       { href: "/cues", text: "Cues", Icon: NotebookText },
       { href: "/record", text: "Record a video", Icon: Video },
@@ -72,9 +74,9 @@ const GROUPS: { title?: string; places: Place[] }[] = [
 /** On a phone. Live is raised in the middle, because it is what Recall is for. The rest is under More. */
 const TABS: Place[] = [
   { href: "/home", text: "Home", Icon: House },
-  { href: "/practice", text: "Practice", Icon: Mic, tour: "practice" },
+  { href: "/past", text: "Past calls", Icon: Clock },
   { href: "/live", text: "Live", Icon: Radio, tour: "live" },
-  { href: "/memory", text: "Memory", Icon: BookOpen, tour: "memory" },
+  { href: "/memory/cv", text: "CVs", Icon: FileText },
 ];
 
 /** Pages with a place of their own at the foot of the menu. */

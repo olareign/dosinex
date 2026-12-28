@@ -1,31 +1,49 @@
 "use client";
 
-import { CALL_KIND, CallInput, type CallKind, type SavedCv } from "@dosinex/recall";
-import { Radio } from "lucide-react";
+import { type Call, CallInput, type CallKind, type SavedCv } from "@dosinex/recall";
+import { Play, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { startCall } from "@/lib/actions";
+import { BY_STARTING, NOT_SHARED, useBegin } from "@/lib/begin";
+import type { Hear } from "@/lib/call";
 import { fieldErrors } from "@/lib/fields";
-import { justOpened } from "@/lib/opened";
 import { CvPick } from "./cv-pick";
+import { useFeedback } from "./feedback";
 import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
-/** Said before listening starts, since on a phone it starts by itself. */
-export const WHERE_SOUND_GOES =
-  "The sound goes to a speech service that turns it into words. Recall does not keep the sound.";
+const KINDS: [CallKind, string][] = [
+  ["interview", "Interview"],
+  ["other", "Meeting"],
+];
+export const SMALL_DOWNLOAD =
+  "On this account the sound is turned into words on this device. The first time downloads about 170 MB, so use Wi-Fi if you can.";
 
-/** `cvs` is null when choosing one is switched off. `cv`: the one they came here to use. */
-export function CallSetup({ voice, cvs, cv }: { voice: boolean; cvs: SavedCv[] | null; cv: string | null }) {
+/** One press starts the call and the listening. `cvs` is null when choosing one is switched off. */
+export function CallSetup({
+  voice,
+  see,
+  cvs,
+  cv,
+}: {
+  voice: boolean;
+  /** Screenshots are on offer. */
+  see: boolean;
+  cvs: SavedCv[] | null;
+  /** The one they came here to use. */
+  cv: string | null;
+}) {
   const router = useRouter();
   const { busy, run } = useJob();
+  const { asks, usual, begin } = useBegin({ voice, see });
+  const [asking, setAsking] = useState(false);
   const [v, setV] = useState({
     kind: "interview" as CallKind,
     title: "",
     company: "",
     about: "",
-    cvId: cv,
-    allowed: false as boolean,
+    cvId: cv ?? cvs?.find((c) => c.next)?.id ?? null,
   });
   const [pass, setPass] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -36,108 +54,156 @@ export function CallSetup({ voice, cvs, cv }: { voice: boolean; cvs: SavedCv[] |
     setV((x) => ({ ...x, ...part }));
     setErrors({});
   };
-  const open = (input: object) => {
+  const open = async (how: Hear) => {
+    if (asking || busy) return;
     key.current ||= crypto.randomUUID();
-    const whole = { ...input, key: key.current };
+    const whole = { ...v, allowed: true, key: key.current };
     const bad = fieldErrors(CallInput, whole);
     if (bad) return setErrors(bad);
-    run(
-      () => startCall(whole as CallInput),
-      (c) => {
-        justOpened(c.id);
-        router.push(`/live/${c.id}`);
-      },
-      (r) => {
-        setPass(r.code === "NEED_PASS");
-        setErrors(r.fields ?? { form: r.message });
-      },
+    setErrors({});
+    setAsking(true);
+    const opened = await begin(
+      how,
+      () =>
+        new Promise<Call | null>((done) =>
+          run(
+            () => startCall(whole as CallInput),
+            done,
+            (r) => {
+              setPass(r.code === "NEED_PASS");
+              setErrors(r.fields ?? { form: r.message });
+              done(null);
+            },
+          ),
+        ),
     );
+    setAsking(false);
+    if (opened === "not shared") setErrors({ form: NOT_SHARED });
+    else if (opened) router.push(`/live/${opened.id}`);
   };
   const interview = v.kind === "interview";
+  const waiting = busy || asking;
   return (
     <form
-      className="card stack wide"
-      aria-label="Start a live call"
+      className="card stack startcall"
+      aria-label="Start a call"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        open(v);
+        void open(usual);
       }}
     >
       {errors.form && <Refused message={errors.form} pass={pass} />}
-      <Segments
-        label="What kind of call"
-        value={v.kind}
-        options={Object.entries(CALL_KIND) as [CallKind, string][]}
-        onChange={(kind) => put({ kind })}
-      />
-      <Field
-        label={interview ? "Job title" : "What is it about"}
-        name="title"
-        placeholder={interview ? "Backend engineer" : "Project update with the client"}
-        value={v.title}
-        max={160}
-        onChange={(title) => put({ title })}
-        error={errors.title}
-      />
-      <Field
-        label={interview ? "Company (optional)" : "Who with (optional)"}
-        name="company"
-        placeholder="Harbour Pay"
-        value={v.company}
-        max={160}
-        onChange={(company) => put({ company })}
-        error={errors.company}
-      />
+      <Segments label="Kind of call" hidden value={v.kind} options={KINDS} onChange={(kind) => put({ kind })} />
+      <div className="sidebyside">
+        <Field
+          label={interview ? "Job title" : "What it is about"}
+          name="title"
+          placeholder={interview ? "Backend engineer" : "Project update"}
+          value={v.title}
+          max={160}
+          onChange={(title) => put({ title })}
+          error={errors.title}
+        />
+        <Field
+          label={interview ? "Company" : "Who with"}
+          name="company"
+          placeholder="Harbour Pay"
+          value={v.company}
+          max={160}
+          onChange={(company) => put({ company })}
+          error={errors.company}
+        />
+      </div>
       {cvs && <CvPick cvs={cvs} value={v.cvId} onChange={(cvId) => put({ cvId })} error={errors.cvId} />}
       <Field
-        label={interview ? "Job description (optional)" : "Notes for the call (optional)"}
+        label={interview ? "Job advert (optional)" : "Notes for the call (optional)"}
         name="about"
         area
-        rows={4}
+        rows={3}
         placeholder={
-          interview ? "Paste the advert, so the help fits the job" : "Anything worth knowing: the goal, names, numbers"
+          interview ? "Paste the advert so answers match the job" : "Anything worth knowing: the goal, names, numbers"
         }
         value={v.about}
         max={20_000}
         onChange={(about) => put({ about })}
         error={errors.about}
       />
-      <div>
-        <label className="check">
-          <input
-            type="checkbox"
-            name="allowed"
-            checked={v.allowed}
-            onChange={(e) => put({ allowed: e.target.checked })}
-            aria-invalid={errors.allowed ? true : undefined}
-            aria-describedby={errors.allowed ? "allowed-e" : undefined}
-          />
-          <span>I have checked that notes and AI help are allowed on this call</span>
-        </label>
-        {errors.allowed && (
-          <p className="err" id="allowed-e">
-            {errors.allowed}
-          </p>
-        )}
-      </div>
-      {voice && <p className="mut small">{WHERE_SOUND_GOES}</p>}
-      <div className="btns">
-        <button className="btn primary" type="submit" disabled={busy} style={{ minHeight: 50 }}>
-          {busy ? <Spinner /> : <Radio size={18} aria-hidden />} {busy ? "Getting ready" : "Go to the call screen"}
-        </button>
-        <button
-          className="btn"
-          type="button"
-          disabled={busy}
-          style={{ minHeight: 50 }}
-          onClick={() => {
-            key.current = "";
-            open({ kind: "interview", title: "Sample call", allowed: true, sample: true });
-          }}
-        >
-          Try a sample call
-        </button>
+      <div className="stack tight">
+        <div className="btns">
+          <button className="btn primary big" type="submit" disabled={waiting}>
+            {waiting ? <Spinner /> : <Radio size={19} aria-hidden />} {waiting ? "Starting" : "Start call"}
+          </button>
+          {asks && (
+            <button
+              type="button"
+              className="linkish"
+              disabled={waiting}
+              onClick={() => void open(usual === "mic" ? "share" : "mic")}
+            >
+              {usual === "mic" ? "Share my call instead" : "My call is on speaker"}
+            </button>
+          )}
+        </div>
+        <p className="mut small">
+          {BY_STARTING}
+          {asks &&
+            (usual === "mic"
+              ? " Keep the call on speaker, so both voices are heard."
+              : " Your browser asks what to share: pick the tab or screen with your call.")}
+          {!voice && ` ${SMALL_DOWNLOAD}`}
+        </p>
       </div>
     </form>
+  );
+}
+
+/** A made-up interviewer, to see what a call is like. It listens to nothing and uses no live time. */
+export function SampleCall() {
+  const router = useRouter();
+  const { busy, run } = useJob();
+  const { toast } = useFeedback();
+  const { begin } = useBegin({ voice: false, see: false });
+  const key = useRef("");
+  return (
+    <section className="plain row" aria-labelledby="sample">
+      <div>
+        <h2 id="sample">Sample call</h2>
+        <p className="mut small">Practise with a made-up interviewer.</p>
+      </div>
+      <button
+        type="button"
+        className="btn"
+        aria-label="Play the sample call"
+        disabled={busy}
+        onClick={async () => {
+          key.current ||= crypto.randomUUID();
+          const input = CallInput.parse({
+            key: key.current,
+            kind: "interview",
+            title: "Sample call",
+            allowed: true,
+            sample: true,
+          });
+          const c = await begin(
+            "sample",
+            () =>
+              new Promise<Call | null>((done) =>
+                run(
+                  () => startCall(input),
+                  done,
+                  (r) => {
+                    toast(r.message, true);
+                    done(null);
+                  },
+                ),
+              ),
+          );
+          if (c && c !== "not shared") router.push(`/live/${c.id}`);
+        }}
+      >
+        {busy ? <Spinner /> : <Play size={17} aria-hidden />} Play
+      </button>
+    </section>
   );
 }

@@ -74,13 +74,12 @@ export function sided<L extends HeardLine>(lines: L[], sides: Sides): L[] {
     return { ...l, who };
   });
 }
-/** Puts the person on the other side of the talk in the connection that is open now. */
-export function swapped(lines: HeardLine[], sides: Sides): Sides {
-  const latest = lines.findLast((l) => l.voice)?.voice;
-  if (!latest) return sides;
-  const session = sessionOf(latest);
-  const all = voicesIn(lines, session, sides.merged);
-  const was = nowCalled(sides.mine[session] ?? guess(all), sides.merged);
-  const others = all.filter((v) => v.voice !== was);
-  return { ...sides, mine: { ...sides.mine, [session]: others.length ? talksMost(others) : "" } };
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+/** Whether words from the microphone are only what the other side just said, heard again through the speakers. */
+export function echoes(mine: string, theirs: string[]): boolean {
+  const said = wordsOf(mine);
+  // "Yes, I did" says too little to tell.
+  if (said.length < 4) return false;
+  const heard = new Set(theirs.flatMap(wordsOf));
+  return said.filter((w) => heard.has(w)).length / said.length >= 0.8;
 }

@@ -13,8 +13,10 @@ import { CalendarPlus, Check, Mic, Radio, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { deleteCall, fillGap, moveCall, openCall, planCall, practiseCall } from "@/lib/actions";
+import { BY_STARTING, NOT_SHARED, useBegin } from "@/lib/begin";
+import type { Hear } from "@/lib/call";
 import { fieldErrors } from "@/lib/fields";
-import { WHERE_SOUND_GOES } from "./call-setup";
+import { SMALL_DOWNLOAD } from "./call-setup";
 import { CvPick } from "./cv-pick";
 import { useFeedback } from "./feedback";
 import { Modal } from "./modal";
@@ -51,7 +53,7 @@ function PlanForm({ cvs }: { cvs: SavedCv[] | null }) {
     company: "",
     about: "",
     at: "",
-    cvId: null as string | null,
+    cvId: cvs?.find((c) => c.next)?.id ?? null,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   // One key for one set of answers: pressing twice, or retrying after a lost reply, makes one call.
@@ -116,7 +118,7 @@ function PlanForm({ cvs }: { cvs: SavedCv[] | null }) {
       />
       {cvs && <CvPick cvs={cvs} value={v.cvId} onChange={(cvId) => put({ cvId })} error={errors.cvId} />}
       <Field
-        label={interview ? "Job description (optional)" : "Notes for the call (optional)"}
+        label={interview ? "Job advert (optional)" : "Notes for the call (optional)"}
         name="about"
         area
         rows={4}
@@ -226,13 +228,42 @@ export function PractiseCall({ id, children }: { id: string; children: ReactNode
 }
 
 /** A call that is still ahead: start it, or get ready for it. */
-export function PlannedView({ call, voice, started }: { call: Call; voice: boolean; started: (c: Call) => void }) {
+export function PlannedView({
+  call,
+  voice,
+  see,
+  started,
+}: {
+  call: Call;
+  voice: boolean;
+  see: boolean;
+  started: (c: Call) => void;
+}) {
   const router = useRouter();
   const { busy, run } = useJob();
   const { confirm, toast } = useFeedback();
-  const [allowed, setAllowed] = useState(false);
+  const { asks, usual, begin } = useBegin({ voice, see });
   const [refused, setRefused] = useState<{ message: string; pass: boolean } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  const start = async (how: Hear) => {
+    setRefused(null);
+    const c = await begin(
+      how,
+      () =>
+        new Promise<Call | null>((done) =>
+          run(
+            () => openCall(call.id),
+            done,
+            (r) => {
+              setRefused({ message: r.message, pass: r.code === "NEED_PASS" });
+              done(null);
+            },
+          ),
+        ),
+    );
+    if (c === "not shared") setRefused({ message: NOT_SHARED, pass: false });
+    else if (c) started(c);
+  };
   const ready = call.likely.filter((q) => q.item).length;
   const remove = async () => {
     const yes = await confirm({
@@ -264,30 +295,31 @@ export function PlannedView({ call, voice, started }: { call: Call; voice: boole
       <section className="card stack" aria-labelledby="begin">
         <h2 id="begin">When the call starts</h2>
         {refused && <Refused {...refused} />}
-        <label className="check">
-          <input type="checkbox" name="allowed" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} />
-          <span>I have checked that notes and AI help are allowed on this call</span>
-        </label>
-        {voice && <p className="mut small">{WHERE_SOUND_GOES}</p>}
         <div className="btns">
           <button
             type="button"
             className="btn primary"
             style={{ minHeight: 50 }}
             disabled={busy}
-            onClick={() => {
-              if (!allowed) return setRefused({ message: "Tick the box once you have checked.", pass: false });
-              setRefused(null);
-              run(
-                () => openCall(call.id),
-                started,
-                (r) => setRefused({ message: r.message, pass: r.code === "NEED_PASS" }),
-              );
-            }}
+            onClick={() => void start(usual)}
           >
-            {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Go to the call screen
+            {busy ? <Spinner /> : <Radio size={18} aria-hidden />} Start call
           </button>
+          {asks && (
+            <button
+              type="button"
+              className="linkish"
+              disabled={busy}
+              onClick={() => void start(usual === "mic" ? "share" : "mic")}
+            >
+              {usual === "mic" ? "Share my call instead" : "My call is on speaker"}
+            </button>
+          )}
         </div>
+        <p className="mut small">
+          {BY_STARTING}
+          {!voice && ` ${SMALL_DOWNLOAD}`}
+        </p>
       </section>
       {call.likely.length > 0 && (
         <section className="card stack" id="ready" aria-labelledby="likely">

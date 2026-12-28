@@ -1,7 +1,7 @@
 "use client";
 
 import { CV_MOST, type SavedCv } from "@dosinex/recall";
-import { FileText, Radio, Trash2, Upload } from "lucide-react";
+import { FileText, Pencil, Radio, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -26,84 +26,138 @@ export function CvPick({
   const id = useId();
   const { toast, confirm } = useFeedback();
   const [all, setAll] = useState(cvs);
-  const makeRoom = async (form: FormData) => {
-    const oldest = all.at(-1);
-    if (all.length < CV_MOST || !oldest) return true;
-    const yes = await confirm({
-      title: "Replace your oldest CV?",
-      body: `You keep up to ${CV_MOST} CVs. Adding this one deletes “${oldest.name}”, your oldest. To choose a different one to delete, cancel and open CVs in the menu.`,
-      yes: "Replace it",
-      danger: true,
-    });
-    if (yes) form.set("replaces", oldest.id);
-    return yes;
-  };
+  const [choosing, setChoosing] = useState(false);
+  const chosen = all.find((c) => c.id === value);
+  const open = choosing || !all.length;
+  const why = !chosen
+    ? ""
+    : chosen.id === all[0]?.id
+      ? "Your newest CV"
+      : chosen.next
+        ? "The one your last call used"
+        : "";
   return (
     <div className="field cvpick">
-      <label htmlFor={id}>Your CV for this call (optional)</label>
-      <div>
-        <select
-          id={id}
-          className="input"
-          value={value ?? ""}
-          onChange={(e) => onChange(e.target.value || null)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-e` : `${id}-h`}
-        >
-          <option value="">{all.length ? "No CV, only my memory" : "No CV yet"}</option>
-          {all.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <FileButton
-          as="cv"
-          ready={makeRoom}
-          send={(form) => sendCv(form, false)}
-          onSent={({ cv }) => {
-            // The list is newest first, and a sixth one took the place of the last.
-            setAll((a) => [cv, ...a.filter((x) => x.id !== cv.id)].slice(0, CV_MOST));
-            onChange(cv.id);
-            toast(`Answers will follow “${cv.name}”`);
-          }}
-        >
-          <Upload size={17} aria-hidden /> Upload a CV
-        </FileButton>
-      </div>
-      {error ? (
+      <label htmlFor={open && all.length ? id : undefined}>
+        {all.length ? "Answers follow this CV" : "Your CV, so answers follow it"}
+      </label>
+      {!open ? (
+        <div className="cvbox">
+          <FileText size={21} aria-hidden />
+          <p>
+            <b className="wrap">{chosen?.name ?? "No CV"}</b>
+            <small className="mut">{chosen ? why : "Answers come from your memory only"}</small>
+          </p>
+          <button
+            type="button"
+            className="bare"
+            aria-label="Use another CV"
+            data-tip="Use another CV"
+            data-side="left"
+            onClick={() => setChoosing(true)}
+          >
+            <Pencil size={18} aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className="cvs">
+          {all.length > 0 && (
+            <select
+              id={id}
+              className="input"
+              value={value ?? ""}
+              onChange={(e) => {
+                onChange(e.target.value || null);
+                setChoosing(false);
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-e` : undefined}
+            >
+              <option value="">No CV, only my memory</option>
+              {all.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <FileButton
+            as="cv"
+            ready={(form) => makeRoom(all, confirm, form)}
+            send={(form) => sendCv(form, false)}
+            onSent={({ cv }) => {
+              // The list is newest first, and a sixth one took the place of the last.
+              setAll((a) => [cv, ...a.filter((x) => x.id !== cv.id)].slice(0, CV_MOST));
+              onChange(cv.id);
+              setChoosing(false);
+              toast(`Answers will follow “${cv.name}”`);
+            }}
+          >
+            <Upload size={17} aria-hidden /> Upload a CV
+          </FileButton>
+        </div>
+      )}
+      {error && (
         <p className="err" id={`${id}-e`}>
           {error}
-        </p>
-      ) : (
-        <p className="mut small" id={`${id}-h`}>
-          Choose the one they have seen, so the answers match it. PDF or Word, up to 3 MB.
         </p>
       )}
     </div>
   );
 }
 
-/** Every CV they uploaded: use one again, or delete it. */
+/** A sixth CV takes the place of the oldest, after a yes. */
+async function makeRoom(all: SavedCv[], confirm: ReturnType<typeof useFeedback>["confirm"], form: FormData) {
+  const oldest = all.at(-1);
+  if (all.length < CV_MOST || !oldest) return true;
+  const yes = await confirm({
+    title: "Replace your oldest CV?",
+    body: `You keep up to ${CV_MOST} CVs. Adding this one deletes “${oldest.name}”, your oldest. To delete a different one, cancel and delete it under CVs in the menu.`,
+    yes: "Replace it",
+    danger: true,
+  });
+  if (yes) form.set("replaces", oldest.id);
+  return yes;
+}
+
+/** Every CV they uploaded: add one, use one on a call, or delete it. A new one is here the moment it is saved. */
 export function SavedCvs({ cvs, calls }: { cvs: SavedCv[]; calls: boolean }) {
+  const { toast, confirm } = useFeedback();
+  const router = useRouter();
   return (
-    <section className="card stack" aria-labelledby="uploaded">
-      <div className="row">
-        <h2 id="uploaded">CVs you uploaded</h2>
-        <span className="mut">
-          {cvs.length} of {CV_MOST}
-        </span>
+    <>
+      <div className="row cvhead">
+        <div className="stack tight">
+          <h1>CVs</h1>
+          <p className="mut">
+            {cvs.length} of {CV_MOST} saved
+          </p>
+        </div>
+        <FileButton
+          as="cv"
+          lead
+          ready={(form) => makeRoom(cvs, confirm, form)}
+          send={(form) => sendCv(form, true)}
+          onSent={({ cv }) => {
+            toast(`“${cv.name}” is saved. Recall is also sorting it into your memory`);
+            router.refresh();
+          }}
+        >
+          <Upload size={18} aria-hidden /> Upload a CV
+        </FileButton>
       </div>
-      {cvs.length ? (
-        <ul className="rows">
-          {cvs.map((c) => (
-            <OneCv key={c.id} cv={c} calls={calls} />
-          ))}
-        </ul>
-      ) : (
-        <p className="mut">None yet. Upload one for each kind of job, then choose it when a call starts.</p>
-      )}
-    </section>
+      <section aria-label="CVs you uploaded">
+        {cvs.length ? (
+          <ul className="rows cvlist">
+            {cvs.map((c) => (
+              <OneCv key={c.id} cv={c} calls={calls} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mut">None yet. Upload the one you sent for the job. PDF or Word, up to 3 MB.</p>
+        )}
+      </section>
+    </>
   );
 }
 function OneCv({ cv, calls }: { cv: SavedCv; calls: boolean }) {
@@ -111,7 +165,7 @@ function OneCv({ cv, calls }: { cv: SavedCv; calls: boolean }) {
   const { toast, confirm } = useFeedback();
   const router = useRouter();
   return (
-    <li className="row cvrow">
+    <li className="cvrow">
       <FileText size={22} aria-hidden />
       <div>
         <h3 className="wrap">{cv.name}</h3>
@@ -121,13 +175,15 @@ function OneCv({ cv, calls }: { cv: SavedCv; calls: boolean }) {
       </div>
       <div className="btns">
         {calls && (
-          <Link className="btn" href={`/live?cv=${cv.id}`}>
-            <Radio size={17} aria-hidden /> Use on a call
+          <Link className="btn use" href={`/live?cv=${cv.id}`} aria-label="Use on a call">
+            <Radio size={17} aria-hidden /> <span>Use on a call</span>
           </Link>
         )}
         <button
           type="button"
-          className="btn"
+          className="bare"
+          data-tip="Delete"
+          data-side="left"
           disabled={busy}
           aria-label={`Delete ${cv.name}`}
           onClick={async () => {
@@ -148,7 +204,7 @@ function OneCv({ cv, calls }: { cv: SavedCv; calls: boolean }) {
               );
           }}
         >
-          {busy ? <Spinner /> : <Trash2 size={17} aria-hidden />} Delete
+          {busy ? <Spinner /> : <Trash2 size={18} aria-hidden />}
         </button>
       </div>
     </li>

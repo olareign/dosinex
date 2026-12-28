@@ -133,7 +133,7 @@ export type HelpInput = z.infer<typeof HelpInput>;
 export const RecodeInput = z.object({ moment: z.uuid(), language: CodeLanguage });
 export const HELP_BASIS = {
   memory: "From your memory",
-  none: "Not in your memory or CV",
+  none: "General answer, not from your CV",
   screen: "From your screenshot",
   cv: "From your CV",
 } as const;

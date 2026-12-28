@@ -17,6 +17,8 @@ import { type CardPlace, getLocal, getSession, saveCard, setSession } from "./st
 export type FromCard =
   | { card: CardPress }
   | { language: string }
+  /** A question Recall did not catch, typed on the card. */
+  | { typed: string }
   | { asking: boolean }
   | { place: CardPlace }
   | { others: boolean }

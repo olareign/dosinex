@@ -51,7 +51,7 @@ const videoText = (at: string, v: RecallSettings["freeVideo"]) => VIDEO.map((k) 
 const videoFrom = (at: string, text: Draft["text"]) =>
   Object.fromEntries(VIDEO.map((k) => [k, toNumber(text[`${at}.${k}`])]));
 
-const toDraft = (s: RecallSettings): Draft => ({
+export const toDraft = (s: RecallSettings): Draft => ({
   features: { ...s.features },
   onSale: s.passes.map((p) => p.onSale),
   text: {
@@ -78,7 +78,7 @@ const toNumber = (t = "") => {
   return /^\d+(\.\d{1,2})?$/.test(plain) ? Number(plain) : Number.NaN;
 };
 const small = (t?: string) => Math.round(toNumber(t) * 100);
-const fromDraft = (saved: RecallSettings, d: Draft) =>
+export const fromDraft = (saved: RecallSettings, d: Draft) =>
   RecallSettings.safeParse({
     features: d.features,
     passes: saved.passes.map((p, i) => ({
@@ -96,6 +96,8 @@ const fromDraft = (saved: RecallSettings, d: Draft) =>
     freePractices: toNumber(d.text.freePractices),
     freeVideo: videoFrom("freeVideo", d.text),
     monthlyCapCents: small(d.text.monthlyCapCents),
+    // Chosen on a page of its own. Saving here must not put it back.
+    answers: saved.answers,
   });
 
 const ICON: Record<RecallFeature, LucideIcon> = {

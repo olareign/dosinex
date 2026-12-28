@@ -1,14 +1,12 @@
 "use client";
 
 import { type DosinexCv, PageInput, type ShareResult } from "@dosinex/recall";
-import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { readPage, sendCv, shareCvs } from "@/lib/actions";
+import { readPage, shareCvs } from "@/lib/actions";
 import { fieldErrors } from "@/lib/fields";
 import { useFeedback } from "./feedback";
-import { FileButton } from "./file-button";
 import { Day, Field, Spinner, useJob } from "./ui";
 
 function useAdded() {
@@ -31,7 +29,7 @@ export function ChooseCvs({ cvs }: { cvs: DosinexCv[] }) {
   const { busy, run } = useJob();
   const added = useAdded();
   return (
-    <section className="card stack" aria-labelledby="mine">
+    <section className="stack" aria-labelledby="mine">
       <h2 id="mine">Your CVs on Dosinex</h2>
       <div className="stack tight">
         {cvs.map((c) => {
@@ -145,32 +143,5 @@ export function PageAddress() {
       </div>
       <p className="mut small">An address gives Recall only what everyone can see.</p>
     </form>
-  );
-}
-
-export function UploadCv() {
-  const { toast } = useFeedback();
-  const router = useRouter();
-  return (
-    <section className="card stack">
-      <h2>Upload a CV</h2>
-      <p className="mut">
-        PDF or Word file, up to 3 MB. It joins your list until you delete it, and Recall sorts what is in it into your
-        memory.
-      </p>
-      <div className="btns">
-        <FileButton
-          as="cv"
-          send={(form) => sendCv(form, true)}
-          onSent={({ learned }) => {
-            if (!learned || learned.repeated) return toast("Saved in your CVs. Your memory already had it");
-            toast("Saved. Recall is sorting it into your memory now");
-            router.push("/memory?state=waiting");
-          }}
-        >
-          <FileText size={17} aria-hidden /> Choose a file
-        </FileButton>
-      </div>
-    </section>
   );
 }

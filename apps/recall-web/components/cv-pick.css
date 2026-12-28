@@ -1,29 +1,88 @@
-/* The list and the upload button sit side by side, and one under the other where there is no room. */
-.cvpick > div {
+/* The CV a call follows: one line with its name, and the choice behind the pencil. */
+.cvbox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.cvbox > svg {
+  flex: none;
+  color: var(--ac);
+}
+.cvbox > p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cvbox b {
+  font-weight: 550;
+}
+.cvs {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: 12px;
   align-items: start;
 }
-.cvpick .btn {
-  min-height: 47px;
+.cvs select {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+.cvs > :only-child {
+  grid-column: 1 / -1;
+}
+.cvs .btn {
+  min-height: 48px;
+}
+.cvhead {
+  margin-bottom: 8px;
+}
+.shell .stack.wide:has(> .cvhead) {
+  gap: 32px;
+}
+.shell .stack.wide:has(> .cvhead) > .cvhead {
+  margin-bottom: -8px;
+}
+.cvrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 .cvrow > svg {
   flex: none;
-  color: var(--softink);
+  color: var(--mut);
 }
 .cvrow > div:not(.btns) {
   flex: 1;
   min-width: 0;
 }
+.cvrow .btns {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
 @media (max-width: 560px) {
-  .cvpick > div {
+  .cvs {
     grid-template-columns: minmax(0, 1fr);
   }
+  .cvbox,
   .cvrow {
-    flex-wrap: wrap;
+    gap: 12px;
   }
   .cvrow .btns {
-    flex: 1 1 100%;
+    gap: 0;
+  }
+  /* One line for each CV: the two actions are pictures with a name for a screen reader. */
+  .cvrow .use {
+    width: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--softink);
+  }
+  .cvrow .use span {
+    display: none;
   }
 }

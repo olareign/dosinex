@@ -225,6 +225,7 @@ ipcMain.on("card", (e, m: unknown) => {
   const c = m as Partial<{
     card: CardPress;
     language: string;
+    typed: string;
     place: CardPlace;
     others: boolean;
     asking: boolean;
@@ -242,6 +243,7 @@ ipcMain.on("card", (e, m: unknown) => {
   }
   if (typeof c.others === "boolean") letOthers(c.others);
   if (typeof c.language === "string" && view?.langs.some((l) => l.name === c.language)) tell({ language: c.language });
+  if (typeof c.typed === "string" && c.typed.trim()) tell({ typed: c.typed.trim().slice(0, 500) });
   if (c.size === null) {
     keep({ size: null });
     card.setBounds(onScreen({ ...card.getBounds(), width: CARD_WIDTH }, areaOf(card.getBounds())));
@@ -766,6 +768,7 @@ else {
     const { behind } = kept;
     if (behind) keep({ behind: false });
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
-    if (!behind && !process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin) openHome("/home");
+    if (!behind && !process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin)
+      openHome("/home");
   });
 }

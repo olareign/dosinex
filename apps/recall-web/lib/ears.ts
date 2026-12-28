@@ -17,6 +17,8 @@ type Hears = {
   start: () => void;
   /** They chose another language for the code on the card. */
   language: (name: string) => void;
+  /** They typed a question on the card. */
+  typed: (question: string) => void;
 };
 export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
@@ -37,6 +39,7 @@ export function useEars(desktop: boolean, hears: Hears) {
     const stop = b.on((m) => {
       if ("press" in m) latest.current.press(m.press, m.sure === true);
       else if ("language" in m) latest.current.language(m.language);
+      else if ("typed" in m) latest.current.typed(m.typed);
       else if ("start" in m) latest.current.start();
     });
     const known = setTimeout(() => {

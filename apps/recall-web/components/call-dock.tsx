@@ -1,7 +1,20 @@
 "use client";
 
-import { AppWindow, Camera, CircleHelp, Images, Pause, Phone, Play, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  AppWindow,
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  CircleQuestionMark,
+  Images,
+  Keyboard,
+  Pause,
+  Phone,
+  Play,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { desktopApp } from "@/lib/ears";
 import { APP_KEYS, CALL_KEYS, isMac, useKeysWanted } from "@/lib/keys";
 import { Spinner } from "./ui";
@@ -15,43 +28,35 @@ const usePress = () => {
 };
 
 type Button = {
-  text: string;
-  /** For a phone, where each button gets an equal, narrow place. */
-  short?: string;
+  /** What it does. Shown when pointed at, and read out. */
+  name: string;
   Icon: typeof Pause;
   press: () => void;
   letter?: string;
-  kind?: "primaryc" | "hang" | "floater";
-  /** Said instead of the text when the text alone is not clear. */
-  label?: string;
+  kind?: "hang" | "floater";
   on?: boolean;
   busy?: boolean;
 };
-function One({ text, short, Icon, press, letter, kind, label, on, busy }: Button) {
+function One({ name, Icon, press, letter, kind, on, busy }: Button) {
   const say = usePress();
+  const tip = letter ? `${name} (${say(letter)})` : name;
   return (
     <button
       type="button"
       className={kind}
       disabled={busy}
       aria-pressed={on}
-      aria-label={label ?? (short && text)}
-      title={letter ? `${label ?? text} (${say(letter)})` : (label ?? text)}
+      aria-label={name}
+      data-tip={tip}
       onClick={press}
     >
-      <span>{busy ? <Spinner /> : <Icon size={21} aria-hidden />}</span>
-      {short ? (
-        <>
-          <b className="long">{text}</b>
-          <b className="short">{short}</b>
-        </>
-      ) : (
-        text
-      )}
+      {busy ? <Spinner /> : <Icon size={18} strokeWidth={1.75} aria-hidden />}
     </button>
   );
 }
 
+const FOLDED = "recall-controls";
+/** Slim controls that fold away to one small button. The shortcuts keep working either way. */
 export function Dock(p: {
   /** Listening or paused. Otherwise only ending is left. */
   on: boolean;
@@ -60,72 +65,99 @@ export function Dock(p: {
   shots: boolean;
   /** Only the made-up interviewer has a voice to turn off. */
   voice?: { off: boolean; toggle: () => void } | undefined;
+  type?: { open: boolean; toggle: () => void } | undefined;
   float?: { open: boolean; toggle: () => void } | undefined;
   help: () => void;
   shot: () => void;
   pause: () => void;
   end?: () => void;
 }) {
-  const all: Button[] = [
-    ...(p.on
-      ? [
-          {
-            text: "Help me now",
-            short: "Help me",
-            Icon: CircleHelp,
-            press: p.help,
-            letter: "A",
-            kind: "primaryc",
-          } satisfies Button,
-        ]
-      : []),
-    ...(p.on && p.shots ? [{ text: "Screenshot", Icon: Camera, press: p.shot, letter: "S" }] : []),
-    ...(p.on
-      ? [{ text: p.paused ? "Carry on" : "Pause", Icon: p.paused ? Play : Pause, press: p.pause, letter: "P" }]
-      : []),
-    ...(p.on && p.voice
-      ? [
-          {
-            text: "Voice",
-            label: "Turn the interviewer’s voice off",
-            Icon: p.voice.off ? VolumeX : Volume2,
-            press: p.voice.toggle,
-            on: p.voice.off,
-          },
-        ]
-      : []),
-    ...(p.on && p.float
-      ? [
-          {
-            text: "Float",
-            label: p.float.open ? "Close the floating window" : "Float over other apps",
-            Icon: AppWindow,
-            press: p.float.toggle,
-            on: p.float.open,
-            letter: "W",
-            kind: "floater",
-          } satisfies Button,
-        ]
-      : []),
-    ...(p.end
-      ? [
-          {
-            text: p.ending ? "Ending" : "End",
-            Icon: Phone,
-            press: p.end,
-            kind: "hang",
-            busy: p.ending,
-          } satisfies Button,
-        ]
-      : []),
-  ];
+  const say = usePress();
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setFolded(localStorage.getItem(FOLDED) === "folded");
+      } catch {
+        // Then they start open.
+      }
+    });
+    return () => clearTimeout(t);
+  }, []);
+  const fold = (to: boolean) => {
+    setFolded(to);
+    try {
+      localStorage.setItem(FOLDED, to ? "folded" : "open");
+    } catch {
+      // The choice lasts for this call.
+    }
+  };
+  if (folded)
+    return (
+      <div className="cs-dock">
+        <button
+          type="button"
+          className="cs-unfold"
+          aria-expanded={false}
+          aria-label="Show the controls"
+          data-tip="Show the controls"
+          onClick={() => fold(false)}
+        >
+          <ChevronUp size={18} aria-hidden />
+        </button>
+      </div>
+    );
   return (
-    <div className="dockbar">
-      <div className={`calldock ${p.on ? "on" : ""}`} role="toolbar" aria-label="Call controls">
-        {all.map((b) => (
-          // The place, not the words: Pause becomes Carry on in the same button.
-          <One key={b.letter ?? b.kind ?? "voice"} {...b} />
-        ))}
+    <div className="cs-dock">
+      <div className="calldock" role="toolbar" aria-label="Call controls">
+        {p.on && (
+          <>
+            <button
+              type="button"
+              className="primaryc"
+              aria-label="Help me now"
+              title={`Help me now (${say("A")})`}
+              onClick={p.help}
+            >
+              <CircleQuestionMark size={18} strokeWidth={1.75} aria-hidden /> <span className="long">Help me now</span>
+              <span className="short">Help</span>
+            </button>
+            {p.shots && <One name="Screenshot" Icon={Camera} press={p.shot} letter="S" />}
+            {p.type && <One name="Type a question" Icon={Keyboard} press={p.type.toggle} on={p.type.open} />}
+            <One name={p.paused ? "Carry on" : "Pause"} Icon={p.paused ? Play : Pause} press={p.pause} letter="P" />
+            {p.voice && (
+              <One
+                name="Turn the interviewer’s voice off"
+                Icon={p.voice.off ? VolumeX : Volume2}
+                press={p.voice.toggle}
+                on={p.voice.off}
+              />
+            )}
+            {p.float && (
+              <One
+                name={p.float.open ? "Close the floating window" : "Float over other apps"}
+                Icon={AppWindow}
+                press={p.float.toggle}
+                on={p.float.open}
+                letter="W"
+                kind="floater"
+              />
+            )}
+          </>
+        )}
+        {p.end && <One name="End" Icon={Phone} press={p.end} kind="hang" busy={p.ending} />}
+        {p.on && (
+          <button
+            type="button"
+            className="fold"
+            aria-expanded
+            aria-label="Fold the controls away"
+            data-tip="Fold the controls away"
+            onClick={() => fold(true)}
+          >
+            <ChevronDown size={18} aria-hidden />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -133,29 +165,34 @@ export function Dock(p: {
 
 /** Which keys there are, and a way to turn them off. */
 export function Keys() {
-  const say = usePress();
   const [on, set] = useKeysWanted();
   const everywhere = useSyncExternalStore(
     never,
     () => desktopApp()?.quick === true,
     () => false,
   );
+  const mac = useSyncExternalStore(never, isMac, () => false);
+  const all = everywhere ? APP_KEYS : CALL_KEYS.map(({ key, text }) => ({ key, text }));
   return (
-    <details className="card keys">
-      <summary>Keyboard shortcuts</summary>
-      <dl>
-        {everywhere && (
-          <div>
-            <dt>
-              <kbd>{say("X")}</kbd>
-            </dt>
-            <dd>Start a call, or end this one</dd>
-          </div>
-        )}
-        {(everywhere ? [...APP_KEYS.slice(1), ...CALL_KEYS.filter((k) => k.does === "copy")] : CALL_KEYS).map((k) => (
+    <section className="plain keys" aria-labelledby="keys">
+      <div className="row">
+        <h2 id="keys">Shortcuts</h2>
+        <button
+          type="button"
+          role="switch"
+          className="switch"
+          aria-checked={on}
+          aria-label="Use shortcuts"
+          onClick={() => set(!on)}
+        >
+          <i />
+        </button>
+      </div>
+      <dl data-off={!on || undefined}>
+        {all.map((k) => (
           <div key={k.key}>
             <dt>
-              <kbd>{say(k.key)}</kbd>
+              <kbd>{mac ? "Option" : "Alt"}</kbd> <kbd>{k.key}</kbd>
             </dt>
             <dd>{k.text}</dd>
           </div>
@@ -163,13 +200,10 @@ export function Keys() {
       </dl>
       <p className="mut small">
         {everywhere
-          ? "They work in every app, even while Recall is out of sight. Copying works on this page only."
-          : "They work while this page or the floating window is in front. After clicking in another app, click the floating window first."}
+          ? "These work in every app while Recall is open."
+          : "These work during a call, while Recall or its floating window is in front."}
       </p>
-      <label className="check">
-        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> <span>Use these shortcuts</span>
-      </label>
-    </details>
+    </section>
   );
 }
 
