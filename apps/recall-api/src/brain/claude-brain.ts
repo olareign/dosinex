@@ -26,6 +26,7 @@ import type {
 import type { Meter, Tokens } from "./cost.js";
 import {
   FROM_CV,
+  FROM_SAID,
   checkCues,
   checkFeedback,
   checkHelp,
@@ -49,7 +50,7 @@ const KINDS = (cv: boolean) => `The question sets the tense and the FROM line:
 - About what they would do, or a problem to solve in this new job: "I would" from start to end. FROM: none, always.
 - About how something works: say how it is, in the present tense. FROM: none.
 When both past and future were asked, the past comes first, and the future part starts with "Here, I would".
-Never state as fact that they did, used or saw something that ${cv ? "<cv>, " : ""}<items> or their own words do not say: when it is not told how they did it, say how it is done. A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, and never give advice on how to answer. When they ask for a start date, hours, notice or pay the person has not told, never make one up: say they would like to agree it, and ask what the team needs.`;
+Never state as fact that they did, used or saw something that ${cv ? "<cv>, " : ""}<items> or their own words do not say: when it is not told how they did it, say how it is done. A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, never talk about the CV or about what is not known, and never give advice on how to answer. When they ask for a start date, hours, notice or pay the person has not told, never make one up: say they would like to agree it, and ask what the team needs.`;
 
 const Sorted = z.object({
   items: z.array(
@@ -109,7 +110,7 @@ You get the last things said, newest last, from speech recognition: read past wr
 
 Write exactly this and nothing else:
 Q: the last thing the person was asked and has not answered yet, as one clear question of at most 20 words
-FROM: where the answer comes from: the id of the one item that truly answers it${ask.cv ? `, or ${FROM_CV} when their CV does` : ""}, or none
+FROM: where the answer comes from: the id of the one item that truly answers it${ask.cv ? `, or ${FROM_CV} when their CV does` : ""}, or ${FROM_SAID} when it is what they said on this call, or none
 then, on a new line, the answer.
 If nothing was asked of them, or it was small talk or about the call itself, write only the word NOTHING.
 

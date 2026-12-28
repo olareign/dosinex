@@ -149,6 +149,8 @@ export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partia
 
 /** What stands in for an item's id when the answer comes from the CV itself. */
 export const FROM_CV = "cv";
+/** And when it comes from what the person said about themselves on this very call. */
+export const FROM_SAID = "said";
 const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
 /** An employer or client nobody mentioned: "at Contoso", "for Initech". */
 const PLACES = /\b(?:at|for|joined|left)\s+([A-Z][A-Za-z0-9&]+)/g;
@@ -173,7 +175,7 @@ const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/
 const SAY_MOST = 1950;
 /** Said aloud, "the code below" makes no sense, and neither does a blank to fill in. */
 const NOT_ALOUD =
-  /\[[^\]]{1,30}\]|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
+  /\bmy (?:CV|résumé|resume) (?:does|did|is|has)|\[[^\]]{1,30}\]|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
 /** When they could start, for how many hours, and for how much: only the person knows, so it is never guessed. */
 const ASKS_TERMS =
   /\b(?:hours|notice period|how soon|start date|salary|day rate|hourly rate|pay expectations?|availab(?:le|ility))\b|\bwhen (?:can|could|would|will) you (?:be able to )?(?:start|join)\b/i;
@@ -231,7 +233,8 @@ export function checkHelp(
     // With nothing left that the CV really says, it is not from the CV.
     if (say || !whole) return { ...base, basis: "cv", item: null, say };
   }
-  const say = said((s) => !claims(s));
+  // Told by the person on this call: true, though it is not on the CV, so it may be said as theirs.
+  const say = h.itemId === FROM_SAID ? own : said((s) => !claims(s));
   return { ...base, basis: ask.picture ? "screen" : "none", item: null, say: say || (whole && terms ? TO_AGREE : "") };
 }
 

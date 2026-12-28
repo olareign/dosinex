@@ -29,9 +29,10 @@ const TALK = Array.from({ length: 24 }, (_, i) => ({
  */
 export async function measure(apiKey: string): Promise<void> {
   const models: AnswerModel[] = [
-    { model: "claude-sonnet-5-5" },
     { model: "claude-sonnet-5-6" },
-    { model: "claude-sonnet-5-5" },
+    { model: "claude-sonnet-5-6" },
+    { model: "claude-opus-5-6" },
+    { model: "claude-haiku-5-5" },
   ];
   for (const by of models) {
     const brain = ClaudeBrain.withKey(apiKey, by.model);

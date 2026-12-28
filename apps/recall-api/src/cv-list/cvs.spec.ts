@@ -242,6 +242,11 @@ describe("what the AI may say from a CV", () => {
     const lines = [{ who: "me" as const, text: "I connected Stripe at Copper Lane." }, ...ask.lines];
     const say = "I connected Stripe at Copper Lane.";
     expect(checkHelp(said(say), { ...ask, lines }).say).toBe(say);
+    const onlySaid = checkHelp({ ...said(say), itemId: "said" }, { ...ask, lines });
+    expect(onlySaid).toMatchObject({ basis: "none", say });
+    // The other side naming it is not the person saying it.
+    const them = [{ who: "them" as const, text: "Did you connect Stripe at Copper Lane?" }, ...ask.lines];
+    expect(checkHelp({ ...said(say), itemId: "said" }, { ...ask, lines: them }).say).toBe("");
   });
   it("takes out the marks around a command, because the answer is read out", () => {
     const got = checkHelp(said("I moved forty services. `kubectl drain` empties a server first."), ask);

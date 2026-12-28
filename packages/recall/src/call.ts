@@ -54,7 +54,7 @@ export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
 export const SAMPLE_EXERCISE = SAMPLE_CALL.findIndex((l) => l.text.includes("on the screen"));
 export const SAMPLE_ANSWER = {
   question: "Find the first letter that appears only once",
-  say: "- I go through the text **twice**.\n- First I **count every letter**.\n- Then I stop at **the first count of one**.\n**Steps:** First I walk through the text and count how often each letter appears. Then I walk through it again from the start, and the first letter with a count of one is the answer.\n**Why:** One pass is not enough, because a letter that looks alone at the start can still come back at the end.\n**Trade-offs:** The time grows in step with the length of the text, and the counts take a little memory. Checking every letter against all the others needs no counts, but it gets slow on a long text.",
+  say: "- I go through the text **twice**.\n- First I **count every letter**.\n- Then I stop at **the first count of one**.\nI'd walk through the text once and count how often each letter appears. Then I'd go through it again from the start, and the first letter with a count of one is the answer. It needs two passes, because a letter that looks alone early on can still come back at the end.\n**Steps:** Count every letter in a map, then return the first one with a count of one.\n**Why:** One pass can't know what is still to come.\n**Trade-offs:** It takes a little memory for the counts, and stays quick on a long text.",
   code: {
     language: "JavaScript",
     text: SAMPLE_CODE.JavaScript,
