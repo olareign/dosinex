@@ -223,6 +223,21 @@ describe("what the AI may say from a CV", () => {
     expect(checkHelp(said("I moved forty services. The page shows success."), ask).say).toContain("The page shows");
     expect(checkHelp(said(fine), ask).say).toContain("moved");
   });
+  it("never says they used a tool that only the advert or the other side named", () => {
+    const about = { ...ask, about: "We run Redis and Kafka." };
+    const got = checkHelp(said("I moved forty services. I cached the searches in Redis."), about);
+    expect(got.say).toBe("I moved forty services.");
+  });
+  it("never guesses a start date, hours or pay, and uses what the person told", () => {
+    const h = {
+      ...said("I'd give you full time. I'd plan on 40 hours a week."),
+      question: "How many hours a week could you give?",
+    };
+    expect(checkHelp({ ...h, itemId: "none" }, ask).say).toMatch(/^I'd like to agree that with you/);
+    const lines = [{ who: "me" as const, text: "I can do 20 to 30 hours a week." }, ...ask.lines];
+    const own = { ...h, itemId: "none", say: "I'd give you 20 to 30 hours a week." };
+    expect(checkHelp(own, { ...ask, lines }).say).toBe(own.say);
+  });
   it("lets the person's own words on the call add to the CV", () => {
     const lines = [{ who: "me" as const, text: "I connected Stripe at Copper Lane." }, ...ask.lines];
     const say = "I connected Stripe at Copper Lane.";

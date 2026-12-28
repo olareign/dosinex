@@ -159,11 +159,13 @@ const PLACES = /\b(?:at|for|joined|left)\s+([A-Z][A-Za-z0-9&]+)/g;
 /** Words that make a figure one about the person or their results, and not about how a tool works. */
 const ABOUT_THEM =
   /\b(?:I|my|me|we|our|us|team|clients?|customers?|users?|company|saved?|cut|grew|dropped|fell|rose|reduced|increased|improved)\b/i;
-const theirOwn = (sentence: string, facts: string) => {
+const theirOwn = (sentence: string, facts: string, own: string) => {
   if (newFigures(sentence, facts).length && ABOUT_THEM.test(sentence)) return false;
   const low = facts.toLowerCase();
   if ([...sentence.matchAll(PLACES)].some((m) => !low.includes(m[1]!.toLowerCase()))) return false;
-  return !claims(sentence) || !newNames(sentence, facts).length;
+  if (!claims(sentence)) return true;
+  // What the job advert or the other side names is not something the person has used. Short forms such as API are.
+  return !newNames(sentence, facts).length && !newNames(sentence, own).some((n) => /[a-z]/.test(n));
 };
 /** Bold opens and closes inside one sentence, so a sentence that is dropped never leaves half of it behind. */
 const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/\*\*/g, "") : s);
@@ -172,6 +174,12 @@ const SAY_MOST = 1950;
 /** Said aloud, "the code below" makes no sense, and neither does a blank to fill in. */
 const NOT_ALOUD =
   /\[[^\]]{1,30}\]|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
+/** When they could start, for how many hours, and for how much: only the person knows, so it is never guessed. */
+const ASKS_TERMS =
+  /\b(?:hours|notice period|how soon|start date|salary|day rate|hourly rate|pay expectations?|availab(?:le|ility))\b|\bwhen (?:can|could|would|will) you (?:be able to )?(?:start|join)\b/i;
+const TERMS =
+  /\d[\d,.]*|\b(?:one|two|three|four|five|six|eight|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety)\b|\bfull[- ]time\b|\bpart[- ]time\b|\bnotice period\b|\bimmediately\b|\bright away\b|\b(?:a|next|this) (?:couple of |few )?(?:weeks?|months?|monday)\b/gi;
+const TO_AGREE = "I'd like to agree that with you, so it works for both of us. What would suit the team best?";
 /** An answer that is all "I would" is a plan, and a plan is never "from your CV". */
 const planned = (say: string) => /\bI(?:['’]d| would)\b/i.test(say) && !claims(say);
 export type Written = { question: string; itemId: string; say: string; language?: string; code?: string };
@@ -188,6 +196,14 @@ export function checkHelp(
   const frame = `${question} ${ask.title} ${ask.company} ${ask.about} ${heard}`;
   const code = h.code?.trim() && { language: languageName(h.language ?? ""), text: h.code.trimEnd().slice(0, 8000) };
   const facts = `${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${frame}`;
+  // What the person themselves told: saved work, the CV, and their own words on this call.
+  const mine = `${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${ask.lines
+    .filter((l) => l.who !== "them")
+    .map((l) => l.text)
+    .join(" ")}`;
+  const terms = ASKS_TERMS.test(question);
+  const told = mine.toLowerCase();
+  const guessed = (s: string) => terms && (s.match(TERMS) ?? []).some((t) => !told.includes(t.toLowerCase()));
   const said = (ok: (s: string) => boolean) => {
     let room = SAY_MOST;
     // Line by line, so a sentence that may not be said takes only itself out, and never the shape of the answer.
@@ -195,7 +211,7 @@ export function checkHelp(
     return sayLines(h.say.replaceAll("`", ""))
       .flatMap(({ text, bullet }) => {
         const good = spoken(text).filter(
-          (s) => s && !NOT_ALOUD.test(s.replace(/\*\*/g, "")) && ok(s.replace(/\*\*/g, "")),
+          (s) => s && !NOT_ALOUD.test(s.replace(/\*\*/g, "")) && !guessed(s) && ok(s.replace(/\*\*/g, "")),
         );
         const line = cut(good.map(evenly).join(" "), room);
         room -= line.length;
@@ -204,7 +220,7 @@ export function checkHelp(
       .join("\n");
   };
   const base = { question, points: [], ...(code && { code }) };
-  const own = said((s) => theirOwn(s, facts));
+  const own = said((s) => theirOwn(s, facts, `${mine} ${ask.title} ${ask.company}`));
   if (item && !planned(own)) {
     const say = own;
     const body = whole ? cut(spoken(item.body).slice(0, 3).join(" "), 700) : "";
@@ -215,7 +231,8 @@ export function checkHelp(
     // With nothing left that the CV really says, it is not from the CV.
     if (say || !whole) return { ...base, basis: "cv", item: null, say };
   }
-  return { ...base, basis: ask.picture ? "screen" : "none", item: null, say: said((s) => !claims(s)) };
+  const say = said((s) => !claims(s));
+  return { ...base, basis: ask.picture ? "screen" : "none", item: null, say: say || (whole && terms ? TO_AGREE : "") };
 }
 
 export function checkRemarks(r: Remarks, ask: RemarksAsk): Remarks {
