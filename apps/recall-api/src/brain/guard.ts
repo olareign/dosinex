@@ -1,14 +1,4 @@
-import {
-  type CallHelp,
-  CueCard,
-  DID,
-  Feedback,
-  ITEM_KINDS,
-  languageName,
-  PARTS,
-  type Remarks,
-  sentences,
-} from "@dosinex/recall";
+import { type CallHelp, CueCard, DID, Feedback, ITEM_KINDS, languageName, PARTS, type Remarks } from "@dosinex/recall";
 import type {
   FeedbackInput,
   FeedbackResult,
@@ -52,7 +42,7 @@ const spoken = (text: string) =>
   text
     .replace(/\s+/g, " ")
     .trim()
-    .split(/(?<=[.!?])\s+/);
+    .split(/(?<=[.!?]\**)\s+/);
 /** The answer without the sentences that may not be said. One bad sentence never costs the person the whole answer. */
 const keep = (text: string, max: number, ok: (sentence: string) => boolean) =>
   cut(
@@ -150,9 +140,25 @@ export function checkPart(part: Partial<Feedback>, input: FeedbackInput): Partia
 /** What stands in for an item's id when the answer comes from the CV itself. */
 export const FROM_CV = "cv";
 const factsOf = (i: KnownItem) => `${i.title}. ${i.body} ${i.organisation} ${i.period}`;
-/** Help on a call. From memory: only facts of the person's own. Without memory: never something they "did". */
+/** An employer or client nobody mentioned: "at Contoso", "for Initech". */
+const PLACES = /\b(?:at|for|joined|left)\s+([A-Z][A-Za-z0-9&]+)/g;
+/**
+ * Whether a sentence may be said as the person's own. No figure they never gave, no place they never worked at, and
+ * nothing they "did" with a tool they never named. What everybody knows about a tool may be said.
+ */
+const theirOwn = (sentence: string, facts: string) => {
+  if (newFigures(sentence, facts).length) return false;
+  const low = facts.toLowerCase();
+  if ([...sentence.matchAll(PLACES)].some((m) => !low.includes(m[1]!.toLowerCase()))) return false;
+  return !claims(sentence) || !newNames(sentence, facts).length;
+};
+/** Bold opens and closes inside one sentence, so a sentence that is dropped never leaves half of it behind. */
+const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/\*\*/g, "") : s);
+const SAY_MOST = 1500;
+export type Written = { question: string; itemId: string; say: string; language?: string; code?: string };
+/** Help on a call. From memory or the CV: only facts of the person's own. Without: never something they "did". */
 export function checkHelp(
-  h: { question: string; itemId: string; points: string[]; say: string; language?: string; code?: string },
+  h: Written,
   ask: HelpAsk,
   /** False while it is still being written: nothing is put in place of what has not arrived yet. */
   whole = true,
@@ -160,47 +166,25 @@ export function checkHelp(
   const question = cut(h.question, 300);
   const item = ask.items.find((i) => i.id === h.itemId);
   const heard = ask.lines.map((l) => l.text).join(" ");
-  const frame = `${question} ${ask.title} ${ask.company} ${heard}`;
-  const list = (max: number, ok: (p: string) => boolean) =>
-    h.points
-      .map((p) => cut(p, max))
-      .filter((p) => p && ok(p))
-      .slice(0, 4);
+  const frame = `${question} ${ask.title} ${ask.company} ${ask.about} ${heard}`;
   const code = h.code?.trim() && { language: languageName(h.language ?? ""), text: h.code.trimEnd().slice(0, 8000) };
-  const extra = code ? { code } : {};
   const facts = `${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${frame}`;
-  if (!item && ask.cv && h.itemId === FROM_CV) {
-    const points = list(90, (p) => onlyFrom(p, facts));
-    const say = keep(h.say, 700, (s) => onlyFrom(s, facts));
-    // With nothing left that the CV really says, it is not from the CV.
-    if (points.length || !whole)
-      return { question, basis: "cv", item: null, points, say: say || (whole ? fromPoints(points) : "") };
-  }
-  if (!item) {
-    const points = list(160, (p) => !claims(p));
-    return {
-      question,
-      basis: ask.picture ? "screen" : "none",
-      item: null,
-      points,
-      say: keep(h.say, 1200, (s) => !claims(s)) || (whole ? fromPoints(points) : ""),
-      ...extra,
-    };
-  }
-  const points = list(90, (p) => onlyFrom(p, facts));
-  const say = keep(h.say, 700, (s) => onlyFrom(s, facts));
-  if (!whole) return { question, basis: "memory", item: { id: item.id, title: item.title }, points, say };
-  return {
-    question,
-    basis: "memory",
-    item: { id: item.id, title: item.title },
-    points: points.length
-      ? points
-      : sentences(item.body)
-          .slice(0, 3)
-          .map((s) => cut(s, 90)),
-    say: say || cut(spoken(item.body).slice(0, 3).join(" "), 700),
+  const said = (ok: (s: string) => boolean) => {
+    const good = spoken(h.say).filter((s) => s && ok(s.replace(/\*\*/g, "")));
+    return cut(good.map(evenly).join(" "), SAY_MOST);
   };
+  const base = { question, points: [], ...(code && { code }) };
+  if (item) {
+    const say = said((s) => theirOwn(s, facts));
+    const own = whole ? cut(spoken(item.body).slice(0, 3).join(" "), 700) : "";
+    return { ...base, basis: "memory", item: { id: item.id, title: item.title }, say: say || own };
+  }
+  if (ask.cv && h.itemId === FROM_CV) {
+    const say = said((s) => theirOwn(s, facts));
+    // With nothing left that the CV really says, it is not from the CV.
+    if (say || !whole) return { ...base, basis: "cv", item: null, say };
+  }
+  return { ...base, basis: ask.picture ? "screen" : "none", item: null, say: said((s) => !claims(s)) };
 }
 
 export function checkRemarks(r: Remarks, ask: RemarksAsk): Remarks {

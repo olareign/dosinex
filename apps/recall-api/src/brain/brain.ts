@@ -12,6 +12,7 @@ import type {
   Remarks,
   Writer,
 } from "@dosinex/recall";
+import type { AnswerModel } from "@dosinex/recall/admin";
 import type { Meter } from "./cost.js";
 
 /* The thinking behind Recall, behind one narrow port: Claude when there is a key, built-in rules when there is not. */
@@ -65,6 +66,10 @@ export type HelpAsk = OnCall & {
   prefer?: CodeLanguage;
   /** The code they were given last on this call, so "do it in Python" or "make it faster" can be answered. */
   before?: { question: string } & CodeText;
+  /** What was answered earlier on this call, oldest first, so a follow-up builds on it. */
+  earlier?: { question: string; say: string }[];
+  /** Who should write it. An admin chooses. */
+  by?: AnswerModel;
   /** The made-up call, whose exercise is known without looking. */
   sample?: boolean;
 };
@@ -82,8 +87,10 @@ export interface Brain {
   cues(title: string, text: string): Promise<CueCard[]>;
   /** Help with what was just asked on a call, or null when it was not a question. */
   help(ask: HelpAsk, onPart?: (part: Partial<CallHelp>) => void): Promise<CallHelp | null>;
+  /** Lets the AI read what stays the same through a call before the first question, so that one is quick too. */
+  warm?(ask: Pick<HelpAsk, keyof OnCall | "items" | "by">): Promise<void>;
   /** The same solution in another language. Null when it cannot be done. */
-  recode(code: { question: string } & CodeText, language: CodeLanguage): Promise<string | null>;
+  recode(code: { question: string } & CodeText, language: CodeLanguage, by?: AnswerModel): Promise<string | null>;
   /** What went well on a call and what to work on. */
   remarks(ask: RemarksAsk): Promise<Remarks>;
 }

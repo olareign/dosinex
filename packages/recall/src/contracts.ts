@@ -71,7 +71,8 @@ export const CvInput = FileInput.omit({ as: true }).extend({
   /** The one that makes room when the list is full. The person was shown which one it is, and agreed. */
   replaces: z.uuid().optional(),
 });
-export type SavedCv = { id: string; name: string; createdAt: string };
+/** `next`: the one a new call starts with, which is the CV of the last call, or else the newest. */
+export type SavedCv = { id: string; name: string; createdAt: string; next?: boolean };
 /** A script to read aloud. Its words come back; nothing is kept. */
 export const ScriptFileInput = FileInput.omit({ as: true });
 export type ScriptText = { text: string };

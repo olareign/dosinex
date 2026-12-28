@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Writer } from "@dosinex/recall";
 import type { Account } from "./auth/auth.js";
-import { costMicros } from "./brain/cost.js";
+import { costMicros, readTokens } from "./brain/cost.js";
 import { BRAIN, type Brain } from "./brain/brain.js";
 import { RulesBrain } from "./brain/rules-brain.js";
 import { Database } from "./database/database.js";
@@ -55,7 +55,7 @@ export class Providers {
     if (state === "no_key") return this.live;
     if (state !== "on") return this.rules;
     return (
-      this.live.metered?.(async (task, tokens) => {
+      this.live.metered?.(async (task, tokens, by) => {
         // A lost count must never cost the person their answer.
         await this.db
           .system((q) =>
@@ -66,7 +66,7 @@ export class Providers {
                  input_tokens = ai_days.input_tokens + excluded.input_tokens,
                  output_tokens = ai_days.output_tokens + excluded.output_tokens,
                  cost_micros = ai_days.cost_micros + excluded.cost_micros`,
-              [task, account.id, tokens.input, tokens.output, costMicros(this.live.model ?? "", tokens)],
+              [task, account.id, readTokens(tokens), tokens.output, costMicros(by, tokens)],
             ),
           )
           .catch((err) => console.error("[ai] could not count a call:", err instanceof Error ? err.name : "unknown"));
@@ -89,8 +89,10 @@ export class Providers {
   async think<T>(
     account: Pick<Account, "id" | "isDemo">,
     job: (brain: Brain) => Promise<T>,
+    /** The brain, when it was already asked for while something else was going on. */
+    ready = this.brain(account),
   ): Promise<{ result: T; by: Writer }> {
-    const brain = await this.brain(account);
+    const brain = await ready;
     try {
       return { result: await job(brain), by: brain.writer };
     } catch (err) {

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedbackInput, QuestionInput } from "./brain.js";
 import { costMicros } from "./cost.js";
-import { ClaudeBrain, type ClaudeClient, finishedFields, growingField } from "./claude-brain.js";
+import { ClaudeBrain, type ClaudeClient, finishedFields, readHelp } from "./claude-brain.js";
 import { checkCues, checkFeedback, checkSorted } from "./guard.js";
 
 const answer = (parsed_output: unknown, stop_reason = "end_turn") => ({ parsed_output, stop_reason });
@@ -67,10 +67,14 @@ describe("asking Claude", () => {
       ["cues", 100, 10],
       ["cues", 200, 10],
     ]);
-    expect(costMicros("claude-sonnet-5-6", { input: 100, output: 10 })).toBe(300);
-    expect(costMicros("claude-haiku-5-5", { input: 1, output: 0 })).toBe(1);
+    expect(costMicros({ model: "claude-sonnet-5-6" }, { input: 100, output: 10 })).toBe(300);
+    expect(costMicros({ model: "claude-haiku-5-5" }, { input: 1, output: 0 })).toBe(1);
+    // Remembered words: a quarter dearer to store, and a twentieth of the price to read again.
+    expect(costMicros({ model: "claude-opus-5-6" }, { input: 0, stored: 1000, output: 0 })).toBe(5000);
+    expect(costMicros({ model: "claude-opus-5-6" }, { input: 0, again: 1000, output: 0 })).toBe(200);
+    expect(costMicros({ model: "claude-opus-5-5", fast: true }, { input: 100, output: 10 })).toBe(1200);
     // A model nobody priced yet counts as an expensive one.
-    expect(costMicros("something-new", { input: 100, output: 10 })).toBeGreaterThan(300);
+    expect(costMicros({ model: "something-new" }, { input: 100, output: 10 })).toBeGreaterThan(300);
   });
   it("never repeats a refusal or an error from the service", async () => {
     for (const reply of [answer(null, "refusal"), new Anthropic.APIConnectionError({ message: "down" })]) {
@@ -134,19 +138,20 @@ describe("feedback while it is being written", () => {
       for (const [k, v] of Object.entries(seen)) expect(v).toEqual(JSON.parse(whole)[k]);
     }
   });
-  it("shows whole points and whole sentences of what is still being written", () => {
-    const start = '{"question":"Why?","itemId":"","points":[';
-    expect(growingField(`${start}"One","Say \\"no\\"","Thr`)).toEqual({ points: ["One", 'Say "no"'] });
-    const say = `${start}"One"],"say":"`;
-    expect(growingField(`${say}I would sta`)).toEqual({});
-    expect(growingField(`${say}I would use Node.js at 99.9%. Then I`)).toEqual({
-      say: "I would use Node.js at 99.9%.",
+  it("reads an answer on a call as far as it can be shown", () => {
+    expect(readHelp("Q: Wh", false)).toBeNull();
+    expect(readHelp("Q: Why?\nFROM: i", false)).toEqual({ question: "Why?", itemId: "", say: "" });
+    const start = "Q: Why?\nFROM: i2\n";
+    expect(readHelp(`${start}I would sta`, false)).toEqual({ question: "Why?", itemId: "i2", say: "" });
+    expect(readHelp(`${start}I use Node.js at **99.9%.** Then I`, false)).toMatchObject({
+      say: "I use Node.js at **99.9%.**",
     });
-    expect(growingField(`${say}First one. Say \\"points\\": then. And`)).toEqual({
-      say: 'First one. Say "points": then.',
-    });
-    const all = `${say}First one. Second one."}`;
-    for (let i = 0; i <= all.length; i++) expect(() => growingField(all.slice(0, i))).not.toThrow();
+    const code = `${start}Count first. Done.\n\`\`\`python\ndef f():\n    pass\n`;
+    expect(readHelp(code, false)).toEqual({ question: "Why?", itemId: "i2", say: "Count first. Done." });
+    expect(readHelp(`${code}\`\`\``, false)).toMatchObject({ language: "python", code: "def f():\n    pass\n" });
+    expect(readHelp("NOTHING", true)).toBe("nothing");
+    expect(readHelp("Sorry, I cannot see a question.", true)).toBeNull();
+    for (let i = 0; i <= code.length; i++) expect(() => readHelp(code.slice(0, i), false)).not.toThrow();
   });
   it("hands over each finished piece once, already checked", async () => {
     const bad = { ...good, change: { title: "Say the result", detail: "Say it saved 40% at Stripe." } };

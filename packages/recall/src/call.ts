@@ -9,7 +9,12 @@ export type CallKind = keyof typeof CALL_KIND;
 /** Who said a line. `room`: one microphone heard everyone, so nobody can tell. */
 export const SPEAKERS = ["them", "me", "room"] as const;
 export type Speaker = (typeof SPEAKERS)[number];
-export const CallLine = z.object({ who: z.enum(SPEAKERS), text: z.string().trim().min(1).max(2000) });
+export const CallLine = z.object({
+  who: z.enum(SPEAKERS),
+  text: z.string().trim().min(1).max(2000),
+  /** Seconds into the call. Missing from older pages. */
+  at: z.number().int().min(0).max(86_400).optional().catch(undefined),
+});
 export type CallLine = z.infer<typeof CallLine>;
 
 /**
@@ -49,12 +54,7 @@ export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
 export const SAMPLE_EXERCISE = SAMPLE_CALL.findIndex((l) => l.text.includes("on the screen"));
 export const SAMPLE_ANSWER = {
   question: "Find the first letter that appears only once",
-  points: [
-    "Count how often each letter appears",
-    "Go through the text again, in order",
-    "Return the first letter counted once",
-  ],
-  say: "I count every letter first. Then I walk through the text again and stop at the first letter with a count of one. It reads the text twice, so the time grows in step with its length.",
+  say: "I **count every letter** first. Then I walk through the text again and stop at **the first letter with a count of one**. It reads the text twice, so the time grows in step with its length.",
   code: {
     language: "JavaScript",
     text: SAMPLE_CODE.JavaScript,
@@ -117,8 +117,8 @@ const HelpBody = z.object({
   key: Key,
   /** The person pressed the button, so there is always an answer. Otherwise only a real question gets one. */
   asked: z.boolean().default(false),
-  /** The last few lines, oldest first. */
-  lines: z.array(CallLine).max(12).default([]),
+  /** The last lines, oldest first. */
+  lines: z.array(CallLine).max(40).default([]),
   /** Something on the screen that needs an answer, such as an exercise. */
   picture: Picture.optional(),
   /** The language they last switched an answer to, for when the exercise does not show one. */
@@ -143,13 +143,21 @@ export type CallHelp = {
   basis: HelpBasis;
   /** The kept item it comes from. */
   item: { id: string; title: string } | null;
-  /** A few words each, to glance at. */
+  /** A few words each, to glance at. Only answers from before December 2026 have any. */
   points: string[];
-  /** One way to say it. Empty when it could not be said from the person's own facts. */
+  /** The answer, ready to say. The words that carry it stand between two pairs of stars; `plainSay` takes them out. */
   say: string;
   /** Only when a screenshot asked for code. */
   code?: CodeAnswer | null;
 };
+/** The answer without the marks around its key words. */
+export const plainSay = (say: string): string => say.replace(/\*\*/g, "");
+/** The answer in pieces, so a page can make the key words bold without ever reading it as HTML. */
+export const sayParts = (say: string): { text: string; key: boolean }[] =>
+  say
+    .split("**")
+    .map((text, i) => ({ text, key: i % 2 === 1 }))
+    .filter((p) => p.text);
 export type CallMoment = CallHelp & { id: string; writtenBy: Writer; createdAt: string };
 /** One line of the reply while help is being written. `done: null` means it was not a question after all. */
 export type HelpLine = { part: Partial<CallHelp> } | { done: CallMoment | null } | { problem: Problem };
@@ -161,6 +169,10 @@ export const EndCallInput = z.object({
   lines: z.array(CallLine).max(CALL_MOST_LINES),
 });
 export type EndCallInput = z.infer<typeof EndCallInput>;
+/** What was said on a call, kept for the person alone until they delete the call. */
+export type Talk = { lines: CallLine[]; swapped: boolean };
+/** "Swap who said what": says which way round it should be, so pressing twice by accident changes nothing. */
+export const SwapInput = z.object({ swapped: z.boolean() });
 /** Sent every half minute while listening, so the time is counted even if the page is closed. */
 export const BeatInput = EndCallInput.pick({ seconds: true });
 /** null: nothing is being counted. */
@@ -207,6 +219,8 @@ export type Call = CallSummary & {
   remarksBy: Writer | null;
   /** Names the listener should expect. */
   hints: string[];
+  /** Null while the call is on, and for calls from before the conversation was kept. */
+  talk?: Talk | null;
 };
 
 const ASKS =
@@ -224,3 +238,14 @@ export function mayBeQuestion(said: string): boolean {
     IN_ANOTHER.test(last) || /\?["”']?$/.test(last) || last.split(/(?<=[.!?])\s+/).some((s) => ASKS.test(s.trim()))
   );
 }
+
+/** Whether the last thing said may be about the code on the screen. */
+export const mayBeAboutCode = (lines: readonly CallLine[]): boolean => {
+  const last = lines.filter((l) => l.who !== "me").at(-1)?.text ?? "";
+  return (
+    IN_ANOTHER.test(last) ||
+    /\b(?:code|function|loop|solution|complexity|big o|faster|optimi[sz]e|edge case|bug|line \d+|algorithm|memory|recursi\w+)\b/i.test(
+      last,
+    )
+  );
+};

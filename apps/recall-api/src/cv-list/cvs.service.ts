@@ -20,11 +20,20 @@ export class CvsService {
   ) {}
 
   list(me: Account): Promise<SavedCv[]> {
-    return this.db.as(me.id, async (q) =>
-      (await q.query(`select ${COLUMNS} from cvs where account_id = $1 order by created_at desc, id`, [me.id])).map(
-        toCv,
-      ),
-    );
+    return this.db.as(me.id, async (q) => {
+      const rows = await q.query(`select ${COLUMNS} from cvs where account_id = $1 order by created_at desc, id`, [
+        me.id,
+      ]);
+      const [last] = await q.query<{ cv_id: string; created_at: string }>(
+        `select cv_id, created_at from calls where account_id = $1 and cv_id is not null and not sample
+          order by created_at desc limit 1`,
+        [me.id],
+      );
+      // A CV uploaded after the last call is the one they mean now.
+      const newer = rows[0] && (!last || new Date(iso(rows[0].created_at)) > new Date(iso(last.created_at)));
+      const next = newer ? rows[0]!.id : last?.cv_id;
+      return rows.map((r) => ({ ...toCv(r), next: r.id === next }));
+    });
   }
 
   /** The same CV twice is one entry. `learn` also sorts it into memory, for the person to check. */

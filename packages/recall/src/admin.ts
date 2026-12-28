@@ -237,6 +237,76 @@ export function passesOnSale(passes: readonly unknown[]): Pass[] {
   return passes.flatMap((p) => ONE_PASS.safeParse(p).data ?? []).filter((p) => p.onSale);
 }
 
+/** What each AI costs, in dollars for a million tokens: read, read again from its memory, and written. */
+export const AI_PRICE = {
+  "claude-sonnet-5": { input: 2, again: 0.1, output: 10 },
+  "claude-opus-5-5": { input: 4, again: 0.2, output: 20 },
+  "claude-opus-5-6": { input: 4, again: 0.2, output: 20 },
+  // Its price for prompts up to 100,000 tokens. Nothing Recall sends is longer.
+  "claude-haiku-5-5": { input: 0.1, again: 0.01, output: 0.5 },
+} as const;
+/** `fast`: the same AI writing faster, at twice the price. */
+export type AnswerModel = { model: string; fast?: boolean };
+export const ANSWER_CHOICES = ["balanced", "mixed", "expert", "fast", "light"] as const;
+export type AnswerChoice = (typeof ANSWER_CHOICES)[number];
+/** Who writes the answers on a live call. Only admins ever see this list. */
+export const ANSWER_CHOICE: Record<
+  AnswerChoice,
+  { label: string; about: string; start: string; questions: AnswerModel; screens: AnswerModel }
+> = {
+  mixed: {
+    label: "Balanced + expert",
+    about: "Sonnet 5.6 answers questions. Opus 5.6 takes screenshots and code, where mistakes cost most.",
+    start: "Fast",
+    questions: { model: "claude-sonnet-5-6" },
+    screens: { model: "claude-opus-5-6" },
+  },
+  balanced: {
+    label: "Balanced",
+    about: "Sonnet 5.6 for everything. Good answers at a low cost.",
+    start: "Fast",
+    questions: { model: "claude-sonnet-5-6" },
+    screens: { model: "claude-sonnet-5-6" },
+  },
+  expert: {
+    label: "Expert",
+    about: "Opus 5.6 for everything. The strongest answers, for hard technical interviews.",
+    start: "Slower to start",
+    questions: { model: "claude-opus-5-6" },
+    screens: { model: "claude-opus-5-6" },
+  },
+  fast: {
+    label: "Expert, fast writing",
+    about: "Opus 5.5 in its fast mode. Strong answers that finish sooner. The dearest choice.",
+    start: "Slower to start, then fast",
+    questions: { model: "claude-opus-5-5", fast: true },
+    screens: { model: "claude-opus-5-5", fast: true },
+  },
+  light: {
+    label: "Light",
+    about: "Haiku 5.5 for everything. The quickest and cheapest, with simpler answers.",
+    start: "Fastest",
+    questions: { model: "claude-haiku-5-5" },
+    screens: { model: "claude-haiku-5-5" },
+  },
+};
+/** What one AI costs. Null for one that is not listed. */
+export const priceOf = (model: string) =>
+  Object.entries(AI_PRICE).find(([name]) => model.startsWith(name))?.[1] ?? null;
+/** About fifty answers in an hour of talking, one in eleven of them a screenshot. */
+const ANSWERS_AN_HOUR = 50;
+const SCREENS = 0.09;
+/** About what an hour of live answers costs, in cents. Listening is paid for apart from this. */
+export function answerCentsAnHour(choice: AnswerChoice): number {
+  const one = ({ model, fast }: AnswerModel) => {
+    const p = priceOf(model)!;
+    // A usual answer: 3,000 tokens it already knows, 900 new ones, and 450 written.
+    return ((3000 * p.again + 900 * p.input + 450 * p.output) * (fast ? 2 : 1)) / 10_000;
+  };
+  const { questions, screens } = ANSWER_CHOICE[choice];
+  return ANSWERS_AN_HOUR * (one(questions) * (1 - SCREENS) + one(screens) * SCREENS);
+}
+
 export const RecallSettings = z.object({
   passes: Passes,
   /** Only for adding up totals in the dashboard. */
@@ -286,6 +356,8 @@ export const RecallSettings = z.object({
   freeVideo: z.object(video(FREE_VIDEO)).default(FREE_VIDEO),
   /** How many videos one person may keep online at a time, however small they are. */
   onlineVideos: whole(1, 200).default(20),
+  /** Who writes the answers on live calls. With a default, so an older dashboard can still save. */
+  answers: z.enum(ANSWER_CHOICES).default("mixed"),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
     .number({ error: "Use an amount from $1 to $10,000" })
@@ -329,6 +401,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   freePractices: FREE_PRACTICES,
   freeVideo: FREE_VIDEO,
   onlineVideos: 20,
+  answers: "mixed",
   monthlyCapCents: 2000,
 };
 
@@ -359,6 +432,7 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
   add("Online videos for each person", String(a.onlineVideos), String(b.onlineVideos));
   for (const f of RECALL_FEATURES)
     add(RECALL_FEATURE_LABEL[f].label, a.features[f] ? "on" : "off", b.features[f] ? "on" : "off");
+  add("AI for live answers", ANSWER_CHOICE[a.answers].label, ANSWER_CHOICE[b.answers].label);
   add("Monthly Claude limit", `$${money(a.monthlyCapCents)}`, `$${money(b.monthlyCapCents)}`);
   return out;
 }

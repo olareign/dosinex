@@ -55,6 +55,9 @@ export class CallsController {
   @Post(":id/practice") practise(@Me() me: Account, @Param("id") id: string) {
     return this.calls.practise(me, readId(id));
   }
+  @Patch(":id/talk") swap(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
+    return this.calls.swap(me, readId(id), body);
+  }
   @Delete(":id") @HttpCode(204) remove(@Me() me: Account, @Param("id") id: string) {
     return this.calls.remove(me, readId(id));
   }

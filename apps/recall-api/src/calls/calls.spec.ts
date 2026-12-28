@@ -9,7 +9,9 @@ import {
 } from "@dosinex/recall";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Brain, HelpAsk } from "../brain/brain.js";
-import { ClaudeBrain, type ClaudeClient } from "../brain/claude-brain.js";
+import { ClaudeBrain } from "../brain/claude-brain.js";
+import { ANSWER_CHOICE } from "@dosinex/recall/admin";
+import { turn, writes } from "../testing/claude.js";
 import { checkHelp, checkRemarks } from "../brain/guard.js";
 import { type Harness, HISTORY, SECRETS, startApp } from "../testing/harness.js";
 
@@ -63,7 +65,7 @@ const help = async (who: Person, id: string, body: object) => {
 };
 
 describe("a live call", () => {
-  it("reminds the person of their own work, once for each press, and keeps none of the talk", async () => {
+  it("reminds the person of their own work, once for each press, and keeps the talk for them alone", async () => {
     const id = await open();
     const body = { key: key(), lines: [them("Hello."), them(ASKED)] };
     const first = await help(ada, id, body);
@@ -75,9 +77,31 @@ describe("a live call", () => {
     const lines = [them(secret), them(ASKED), me("The job failed and I stopped the queue.")];
     const ended = (await ada.post(`/v1/calls/${id}/end`, { seconds: 90, lines })).body;
     expect(ended).toMatchObject({ ended: true, seconds: 90, remarks: { questions: [{ question: ASKED }] } });
-    const stored = await h.db.system((q) => q.query("select to_jsonb(c) as c from calls c"));
-    expect(JSON.stringify(stored)).not.toContain("budget is very tight");
+    // They can read it again. No list, no home page and no admin page ever carries it.
+    expect(ended.talk).toEqual({ lines, swapped: false });
+    const elsewhere = [
+      await ada.get("/v1/calls"),
+      await ada.get("/v1/home"),
+      await bola.get("/v1/calls"),
+      ...(await Promise.all(["people", "overview", "settings"].map((p) => h.admin().get(`/v1/admin/${p}`)))),
+    ];
+    expect(JSON.stringify(elsewhere)).not.toContain("budget is very tight");
     expect((await ada.get("/v1/home")).body).toMatchObject({ calls: 1, lastCall: { id } });
+  });
+
+  it("lets them swap who said what, and deletes the talk with the call", async () => {
+    const id = await open();
+    expect((await ada.patch(`/v1/calls/${id}/talk`, { swapped: true })).status).toBe(404);
+    const lines = [{ ...them("Hello there."), at: 3 }, me("Hello.")];
+    await ada.post(`/v1/calls/${id}/end`, { seconds: 10, lines });
+    expect((await bola.patch(`/v1/calls/${id}/talk`, { swapped: true })).status).toBe(404);
+    expect((await h.as(null).patch(`/v1/calls/${id}/talk`, { swapped: true })).status).toBe(401);
+    expect((await ada.patch(`/v1/calls/${id}/talk`, {})).status).toBe(400);
+    for (const swapped of [true, true, false])
+      expect((await ada.patch(`/v1/calls/${id}/talk`, { swapped })).body.talk).toEqual({ lines, swapped });
+    await ada.del(`/v1/calls/${id}`);
+    const left = await h.db.system((q) => q.query("select 1 from call_talks where call_id = $1", [id]));
+    expect(left).toEqual([]);
   });
 
   it("answers small talk with nothing, unless the person asks for help", async () => {
@@ -356,26 +380,21 @@ const call = { kind: "interview" as CallKind, title: "Engineer", company: "", ab
 const ask: HelpAsk = { ...call, items: [item], lines: [them(ASKED)], asked: false };
 
 describe("help is held to the person's own facts", () => {
-  it("drops an invented number or name, and falls back on their own words", () => {
-    const points = ["40 sellers paid twice", "Moved it to Kafka"];
-    const r = checkHelp({ question: ASKED, itemId: item.id, points, say: "I saved 90%." }, ask);
-    expect(r.say).toBe("The payout job restarted. I stopped the queue. 12 sellers were paid twice.");
-    expect(r.points[0]).toBe("The payout job restarted.");
-    const half = checkHelp({ question: ASKED, itemId: item.id, points, say: "I stopped the queue. I saved 90%." }, ask);
-    expect(half.say).toBe("I stopped the queue.");
+  const said = (say: string, itemId = item.id, question = ASKED) => checkHelp({ question, itemId, say }, ask);
+  it("drops an invented number, place or tool, and falls back on their own words", () => {
+    expect(said("I saved 90%. I moved it to Kafka. I did it at Contoso.").say).toBe(item.body);
+    expect(said("I stopped the **queue.** I saved 90%.").say).toBe("I stopped the **queue.**");
+    // Half a pair of stars never stays behind.
+    expect(said("I **stopped the queue. I saved 90%** more.").say).toBe("I stopped the queue.");
   });
   it("never says the person did something their memory does not have", () => {
-    const points = ["I built three of them", "Say it is new to you"];
-    const r = checkHelp({ question: "Have you used Kafka?", itemId: "made-up", points, say: "I led it." }, ask);
-    expect(r).toMatchObject({
+    const full = "Kafka keeps messages in order inside one partition. I would check the lag first.";
+    expect(said(`I led it. ${full}`, "", "How does Kafka work?")).toMatchObject({
       basis: "none",
       item: null,
-      points: ["Say it is new to you"],
-      say: "Say it is new to you.",
+      say: full,
     });
-    const full = "Kafka keeps messages in order inside one partition. I would check the lag first.";
-    const say = `I led it. ${full}`;
-    expect(checkHelp({ question: "How does Kafka work?", itemId: "", points: [], say }, ask).say).toBe(full);
+    expect(said("I led it.", "made-up", "Have you used Kafka?").say).toBe("");
   });
   it("holds the remarks to what was said", () => {
     const r: Remarks = {
@@ -391,94 +410,120 @@ describe("help is held to the person's own facts", () => {
 });
 
 describe("Claude on a call", () => {
-  const reply = { question: ASKED, itemId: item.id, points: ["Stopped the queue"], say: "I stopped the queue." };
-  it("shows nothing before it knows where the help comes from, and lets the service remember the items", async () => {
-    const whole = JSON.stringify(reply);
-    const usage = { input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 5 };
-    const stream = vi.fn((_: { system: { cache_control?: object }[] }) => {
-      let told: (t: string, soFar: string) => void = () => undefined;
-      const s = {
-        on(_e: string, f: typeof told) {
-          told = f;
-          return s;
-        },
-        finalMessage: async () => {
-          for (let i = 1; i <= whole.length; i++) told("", whole.slice(0, i));
-          return { stop_reason: "end_turn", parsed_output: reply, usage };
-        },
-      };
-      return s;
-    });
+  const good = "Q: What went wrong?\nFROM: i1\nI **stopped the queue** first. 12 sellers were paid twice.";
+  const { mixed, balanced } = ANSWER_CHOICE;
+  it("shows the question first, then each sentence once, and lets the service remember the rest", async () => {
+    const { client, stream } = writes(good);
     const meter = vi.fn(async () => undefined);
-    const b: Brain = new ClaudeBrain("a-model", { messages: { stream } } as unknown as ClaudeClient, meter);
     const parts: object[] = [];
-    await b.help(ask, (p) => parts.push(p));
-    expect(parts[0]).toEqual({ question: ASKED, basis: "memory", item: { id: item.id, title: STORY } });
-    expect(parts.at(-1)).toMatchObject({ points: ["Stopped the queue"] });
-    // Each reminder and sentence arrives by itself, once, and nothing stands in for what is still being written.
+    const whole = await new ClaudeBrain("a-model", client, meter).help(ask, (p) => parts.push(p));
+    expect(parts[0]).toEqual({ question: "What went wrong?" });
+    expect(parts[1]).toMatchObject({ basis: "memory", item: { id: item.id }, say: "I **stopped the queue** first." });
+    expect(whole).toMatchObject({ points: [], say: "I **stopped the queue** first. 12 sellers were paid twice." });
     expect(new Set(parts.map((p) => JSON.stringify(p))).size).toBe(parts.length);
     expect(stream.mock.calls[0]![0].system[0]!.cache_control).toEqual({ type: "ephemeral" });
-    expect(meter).toHaveBeenCalledWith("help", { input: 110, output: 5 });
+    expect(meter).toHaveBeenCalledWith("help", { input: 10, stored: 0, again: 1000, output: 5 }, { model: "a-model" });
+  });
+  it("reads the same words before the call as during it, or getting ready would be for nothing", async () => {
+    const { client, stream, create } = writes(good);
+    const b = new ClaudeBrain("a-model", client);
+    const { lines: _, asked: __, ...known } = { ...ask, cv: "A CV", by: mixed.questions };
+    await b.warm(known);
+    await b.help({ ...known, lines: [them(ASKED)], asked: false });
+    await b.help({
+      ...known,
+      lines: [them("And then?")],
+      asked: true,
+      earlier: [{ question: "Why?", say: "Because." }],
+    });
+    expect(create.mock.calls[0]![0].max_tokens).toBe(0);
+    for (const [sent] of stream.mock.calls) {
+      expect(sent.system).toEqual(create.mock.calls[0]![0].system);
+      expect(sent.model).toBe(create.mock.calls[0]![0].model);
+    }
+    expect(turn(stream.mock.calls[1]![0])).toContain("Q: Why?\nA: Because.");
   });
   it("shows a screenshot to Claude, keeps code whole, and marks the answer as from the screen", async () => {
     const code = "def first(t):\n    return next((c for c in t if t.count(c) == 1), None)";
-    const parsed_output = {
-      question: "Find the first letter that appears once",
-      itemId: "",
-      points: ["Count each letter", "When I worked at Acme I did this"],
-      say: "I would count each letter first.",
-      language: "Python",
-      code: `${code}\n`,
-    };
-    const parse = vi.fn(async (_: { messages: { content: { type: string }[] }[] }) => ({
-      stop_reason: "end_turn",
-      parsed_output,
-    }));
-    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const { client, stream } = writes(
+      `Q: Find the first letter that appears once\nFROM: none\nI would count each letter first. When I worked at Acme I did this.\n\`\`\`python\n${code}\n\`\`\``,
+    );
     const picture = { type: "image/png" as const, data: "iVBORw0KGgo" };
-    expect(await b.help({ ...ask, picture })).toEqual({
-      question: parsed_output.question,
+    expect(await new ClaudeBrain("a-model", client).help({ ...ask, picture })).toEqual({
+      question: "Find the first letter that appears once",
       basis: "screen",
       item: null,
-      points: ["Count each letter"],
-      say: parsed_output.say,
+      points: [],
+      say: "I would count each letter first.",
       code: { language: "Python", text: code },
     });
-    expect(parse.mock.calls[0]![0].messages[0]!.content[0]).toEqual({
+    expect(stream.mock.calls[0]![0].messages[0]!.content[0]).toEqual({
       type: "image",
       source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo" },
     });
-  });
-  it("follows the language asked for or shown, and never guesses one", async () => {
-    const parsed_output = { question: "Two sum", itemId: "", points: [], say: "", language: "javascript", code: "x" };
-    const parse = vi.fn(async (_: { system: { text: string }[] }) => ({ stop_reason: "end_turn", parsed_output }));
-    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
-    const picture = { type: "image/png" as const, data: "iVBORw0KGgo" };
-    expect((await b.help({ ...ask, picture }))?.code).toEqual({ language: "JavaScript", text: "x" });
-    expect(parse.mock.calls[0]![0].system[0]!.text).toContain("without one JavaScript");
-    await b.help({ ...ask, picture, prefer: "Python" });
-    expect(parse.mock.calls[1]![0].system[0]!.text).toContain("3: Python.");
+    expect(turn(stream.mock.calls[0]![0])).toContain("without one JavaScript");
+    await new ClaudeBrain("a-model", client).help({ ...ask, picture, prefer: "Python" });
+    expect(turn(stream.mock.calls[1]![0])).toContain("3: Python.");
   });
   it("sees the code they already have when they ask to change it", async () => {
-    const parsed_output = {
-      question: "Write it in Python",
-      itemId: "",
-      points: ["Count"],
-      say: "I would count.",
-      language: "python3",
-      code: "def f(): pass",
-    };
-    const parse = vi.fn(async (_: { messages: { content: string }[] }) => ({ stop_reason: "end_turn", parsed_output }));
-    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const { client, stream } = writes("Q: Write it in Python\nFROM: none\nIt counts.\n```python3\ndef f(): pass\n```");
     const before = { question: "Two sum", language: "C++", text: "int f();" };
-    const got = await b.help({ ...ask, lines: [them("change it to python")], asked: true, before });
+    const lines = [them("change it to python")];
+    const got = await new ClaudeBrain("a-model", client).help({ ...ask, lines, asked: true, before });
     expect(got?.code).toEqual({ language: "Python", text: "def f(): pass" });
-    expect(parse.mock.calls[0]![0].messages[0]!.content).toContain("int f();");
+    expect(turn(stream.mock.calls[0]![0])).toContain("int f();");
   });
   it("answers null when nothing was asked", async () => {
-    const parsed_output = { question: "", itemId: "", points: [], say: "" };
-    const parse = vi.fn(async () => ({ stop_reason: "end_turn", parsed_output }));
-    const b = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
-    expect(await b.help(ask)).toBeNull();
+    expect(await new ClaudeBrain("a-model", writes("NOTHING").client).help(ask)).toBeNull();
+  });
+  it("asks once more when the answer is off the form or cut short, then gives up", async () => {
+    const again = writes("I see no question.", good);
+    expect((await new ClaudeBrain("a-model", again.client).help(ask))?.basis).toBe("memory");
+    const never = writes({ stop: "max_tokens" });
+    await expect(new ClaudeBrain("a-model", never.client).help(ask)).rejects.toThrow("max_tokens");
+    expect(never.stream).toHaveBeenCalledTimes(2);
+  });
+  it("lets the usual AI take over when the chosen one is busy or will not answer", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const broken of [new Error("busy"), { stop: "refusal" }]) {
+      const { client, stream } = writes(broken, good);
+      const got = await new ClaudeBrain("a-model", client).help({ ...ask, by: ANSWER_CHOICE.fast.screens });
+      expect(got?.basis).toBe("memory");
+      expect(stream.mock.calls.map(([s]) => [s.model, s.speed])).toEqual([
+        ["claude-opus-5-5", "fast"],
+        [balanced.questions.model, undefined],
+      ]);
+    }
+    quiet.mockRestore();
+  });
+});
+
+describe("the admin's choice of AI", () => {
+  it("counts from the next question, and gives screenshots and code a writer of their own", async () => {
+    const asked = vi.fn(async (_: HelpAsk) => null);
+    const own = await startApp({ brain: { writer: "ai", help: asked } as unknown as Brain });
+    try {
+      const amy = await own.signIn("ada@example.com");
+      const { id } = (await amy.post("/v1/calls", start())).body;
+      const said = async (text: string) => {
+        await amy.post(`/v1/calls/${id}/help`, { key: key(), lines: [them(text)] });
+        return asked.mock.lastCall![0].by?.model;
+      };
+      expect(await said(ASKED)).toBe("claude-sonnet-5-6");
+      await amy
+        .post(`/v1/calls/${id}/help`, { key: key(), picture: { type: "image/jpeg", data: `/9j/${"A".repeat(400)}` } })
+        .catch(() => undefined);
+      expect(asked.mock.lastCall![0].by?.model).toBe("claude-opus-5-6");
+      const now = (await own.admin().get("/v1/admin/settings")).body;
+      now.settings.answers = "light";
+      expect((await own.admin().put("/v1/admin/settings", now)).status).toBe(200);
+      expect(await said(ASKED)).toBe("claude-haiku-5-5");
+      now.settings.answers = "gpt";
+      expect((await own.admin().put("/v1/admin/settings", { ...now, version: 1 })).status).toBe(400);
+      // Nobody but an admin is told who writes the answers.
+      expect(JSON.stringify((await amy.get("/v1/me")).body)).not.toMatch(/claude|haiku/i);
+    } finally {
+      await own.close();
+    }
   });
 });

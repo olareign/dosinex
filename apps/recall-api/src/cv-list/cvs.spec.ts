@@ -2,7 +2,8 @@ import { CV_MOST } from "@dosinex/recall";
 import { DEFAULT_RECALL_SETTINGS as SHIPPED } from "@dosinex/recall/admin";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Brain, HelpAsk } from "../brain/brain.js";
-import { ClaudeBrain, type ClaudeClient } from "../brain/claude-brain.js";
+import { ClaudeBrain } from "../brain/claude-brain.js";
+import { writes } from "../testing/claude.js";
 import { checkHelp } from "../brain/guard.js";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { type Harness, SECRETS, startApp } from "../testing/harness.js";
@@ -48,7 +49,7 @@ describe("CVs a person uploads", () => {
   it("keeps the same CV once, and shows nobody else's", async () => {
     const id = await saved(ada);
     expect(await saved(ada, file(CV, { name: "Newer name.txt" }))).toBe(id);
-    expect((await ada.get("/v1/cvs")).body).toEqual([{ id, name: "Newer name.txt", createdAt: expect.any(String) }]);
+    expect((await ada.get("/v1/cvs")).body).toEqual([{ id, name: "Newer name.txt", createdAt: expect.any(String), next: true }]);
     expect((await ben.get("/v1/cvs")).body).toEqual([]);
     expect((await ben.del(`/v1/cvs/${id}`)).status).toBe(404);
     const refused = await ben.post("/v1/calls", call({ cvId: id }));
@@ -131,6 +132,18 @@ describe("a call with a CV", () => {
     expect((await help(made.id)).basis).toBe("none");
     await ada.del(`/v1/cvs/${other}`);
   });
+  it("offers the CV of the last call for the next one, until a newer one is uploaded", async () => {
+    const next = async () => (await ada.get("/v1/cvs")).body.find((c: { next: boolean }) => c.next)?.id;
+    const first = await saved(ada, file(`${CV} first`));
+    const second = await saved(ada, file(`${CV} second`));
+    expect(await next()).toBe(second);
+    await ada.post("/v1/calls", call({ cvId: first }));
+    expect(await next()).toBe(first);
+    const third = await saved(ada, file(`${CV} third`));
+    expect(await next()).toBe(third);
+    for (const id of [first, second, third]) await ada.del(`/v1/cvs/${id}`);
+    expect(await next()).toBeUndefined();
+  });
   it("keeps the CV of a call that is still ahead", async () => {
     const id = await saved(ada);
     const at = new Date(Date.now() + 86_400_000).toISOString();
@@ -172,34 +185,28 @@ describe("what the AI may say from a CV", () => {
     lines: [{ who: "them", text: "What did you do at Copper Lane?" }],
     asked: true,
   };
-  const said = (over: object) => ({ question: "What did you do there?", itemId: "cv", points: [], say: "", ...over });
+  const said = (say: string) => ({ question: "What did you do there?", itemId: "cv", say });
   it("holds it to what the CV says", () => {
-    const r = checkHelp(
-      said({
-        points: ["Moved forty services", "Saved 90% at Contoso"],
-        say: "I moved forty services at Copper Lane. I saved 90%.",
-      }),
-      ask,
+    const r = checkHelp(said("I moved **forty services** at Copper Lane. I saved 90%. I ran it all at Contoso."), ask);
+    expect(r).toMatchObject({ basis: "cv", item: null, say: "I moved **forty services** at Copper Lane." });
+  });
+  it("may say what is known about a tool, and never that they used one the CV does not name", () => {
+    const known = "I moved forty services. A canary release sends a little traffic to Kubernetes first.";
+    expect(checkHelp(said(known), ask).say).toBe(known);
+    expect(checkHelp(said("I moved forty services. I built it all on Kubernetes."), ask).say).toBe(
+      "I moved forty services.",
     );
-    expect(r).toMatchObject({ basis: "cv", item: null, points: ["Moved forty services"] });
-    expect(r.say).toBe("I moved forty services at Copper Lane.");
   });
   it("is not called from the CV when nothing true is left, or when there is no CV", () => {
-    expect(checkHelp(said({ points: ["Saved 90% at Contoso"] }), ask).basis).toBe("none");
-    expect(checkHelp(said({ points: ["Check the plan first"] }), { ...ask, cv: "" }).basis).toBe("none");
+    expect(checkHelp(said("I saved 90% at Contoso."), ask).basis).toBe("none");
+    expect(checkHelp(said("I would check the plan first."), { ...ask, cv: "" }).basis).toBe("none");
   });
   it("sends the CV only when there is one", async () => {
-    const parse = vi.fn((_: unknown) =>
-      Promise.resolve({
-        stop_reason: "end_turn",
-        parsed_output: said({ points: ["Moved forty services"], say: "I moved forty services." }),
-        usage: { input_tokens: 1, output_tokens: 1 },
-      }),
-    );
-    const brain = new ClaudeBrain("a-model", { messages: { parse } } as unknown as ClaudeClient);
+    const { client, stream } = writes("Q: What did you do there?\nFROM: cv\nI moved forty services.");
+    const brain = new ClaudeBrain("a-model", client);
     expect((await brain.help(ask))?.basis).toBe("cv");
-    expect(JSON.stringify(parse.mock.lastCall)).toContain("<cv>");
-    await brain.help({ ...ask, cv: "" });
-    expect(JSON.stringify(parse.mock.lastCall)).not.toContain("<cv>");
+    expect(JSON.stringify(stream.mock.lastCall)).toContain("Copper Lane");
+    await brain.help({ ...ask, cv: "" }).catch(() => undefined);
+    expect(JSON.stringify(stream.mock.lastCall)).not.toContain("<cv>");
   });
 });

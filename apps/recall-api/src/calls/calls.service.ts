@@ -15,6 +15,7 @@ import {
   type Home,
   type Item,
   type LikelyQuestion,
+  mayBeAboutCode,
   MoveCallInput,
   OpenCallInput,
   type Page,
@@ -24,9 +25,13 @@ import {
   type Practice,
   RecodeInput,
   type Remarks,
+  plainSay,
   showIn,
+  SwapInput,
+  type Talk,
   TryInput,
 } from "@dosinex/recall";
+import { ANSWER_CHOICE } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
 import { checkCv } from "../cv-list/cvs.service.js";
@@ -36,7 +41,7 @@ import { hintWords, PracticeService } from "../practice/practice.service.js";
 import { countTime, spend } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
-import { need } from "../settings.js";
+import { need, readSettings } from "../settings.js";
 import { take, takeHelp, takeTry } from "../usage.js";
 
 const SUMMARY = `c.*, (select count(*)::int from call_moments m where m.call_id = c.id) as helped,
@@ -76,6 +81,16 @@ const toMoment = (r: Row): CallMoment => ({
 });
 /** The sample asks three questions; a few more can be typed. */
 const SAMPLE_HELP = 8;
+/** What an answer needs to know about the call. */
+const about = (r: Row) => ({
+  kind: r.kind as CallSummary["kind"],
+  title: r.title as string,
+  company: r.company as string,
+  about: r.about as string,
+  cv: (r.cv as string | null) ?? "",
+});
+/** How many earlier answers a follow-up may build on. */
+const EARLIER = 6;
 const ahead = (r: Row) => r.planned_for !== null && r.started_at === null;
 /** The first bytes say what a file really is, whatever it was called. */
 const SIGNS = { "image/jpeg": /^\/9j\//, "image/png": /^iVBORw0KGgo/, "image/webp": /^UklGR.{8}XRUJQ/ } as const;
@@ -93,8 +108,8 @@ const OWN = new Set(["memory", "cv"]);
 const ENOUGH = 60;
 
 /**
- * Help during a real call, and the remarks after it. The sound never comes here, and what was said is used and let go:
- * only the questions, the help and the remarks are stored.
+ * Help during a real call, and the remarks after it. The sound never comes here. What was said is kept with the call
+ * when it ends, for the person alone: no list and no admin page ever reads it, and it goes when the call is deleted.
  */
 @Injectable()
 export class CallsService {
@@ -130,6 +145,7 @@ export class CallsService {
       if (made && !input.sample) await spend(q, me, "call", made.id);
       return made?.id ?? (await had())!;
     });
+    this.warm(me, id);
     return this.get(me, id);
   }
 
@@ -216,7 +232,25 @@ export class CallsService {
       await spend(q, me, "call", id);
       await q.query("update calls set started_at = now() where id = $1 and account_id = $2", [id, me.id]);
     });
+    this.warm(me, id);
     return this.get(me, id);
+  }
+  /** Gets the AI ready for the first question while the person is still saying hello. Nobody waits for it. */
+  private warm(me: Account, id: string): void {
+    void (async () => {
+      const brain = await this.providers.brain(me);
+      if (!brain.warm) return;
+      const { call, items, by } = await this.db.as(me.id, async (q) => ({
+        call: await this.one(q, me, id),
+        items: await this.items(q, me),
+        by: await this.writers(q),
+      }));
+      if (!call.ended_at && !call.sample) await brain.warm({ ...about(call), items, by: by.questions });
+    })().catch((err) => console.error("[help] could not get ready:", err instanceof Error ? err.name : "unknown"));
+  }
+  /** Who writes the answers now. Read each time, so an admin's choice counts from the next question. */
+  private async writers(q: Q) {
+    return ANSWER_CHOICE[(await readSettings(q)).settings.answers];
   }
   planned(me: Account): Promise<PlannedCall[]> {
     return this.db.as(me.id, (q) => this.plannedWith(q, me));
@@ -279,7 +313,7 @@ export class CallsService {
       basis,
       item,
       points,
-      say,
+      say: plainSay(say),
     }));
     if (!shows.length) {
       const cues = await q.query(
@@ -338,7 +372,7 @@ export class CallsService {
   /** The help they would get for a question, without a call. Nothing about it is stored. */
   async tryOut(me: Account, body: unknown): Promise<CallHelp> {
     const { question } = read(TryInput, body);
-    const { items, next } = await this.db.as(me.id, async (q) => {
+    const { items, next, by } = await this.db.as(me.id, async (q) => {
       await need(q, me, "live");
       await takeTry(q, me);
       const [next] = await q.query(
@@ -346,7 +380,7 @@ export class CallsService {
           and planned_for > now() - interval '3 hours' order by planned_for limit 1`,
         [me.id],
       );
-      return { items: await this.items(q, me), next };
+      return { items: await this.items(q, me), next, by: (await this.writers(q)).questions };
     });
     const { result } = await this.providers.think(me, (b) =>
       b.help({
@@ -358,6 +392,7 @@ export class CallsService {
         items,
         lines: [{ who: "them", text: question }],
         asked: true,
+        by,
       }),
     );
     if (!result) throw new ApiProblem(400, "NO_QUESTION", "Type it as a question, the way they would ask it.");
@@ -393,6 +428,10 @@ export class CallsService {
           where m.call_id = $1 and m.account_id = $2 order by m.created_at, m.id`,
         [id, me.id],
       );
+      const [talk] = await q.query<Talk>(
+        "select lines, swapped from call_talks where call_id = $1 and account_id = $2",
+        [id, me.id],
+      );
       return {
         ...toSummary(c),
         about: c.about as string,
@@ -407,8 +446,22 @@ export class CallsService {
           `${c.about as string}\n${(c.cv as string | null) ?? ""}`,
           await this.items(q, me),
         ),
+        talk: talk ?? null,
       };
     });
+  }
+  /** One microphone sometimes hears the two sides the wrong way round. */
+  async swap(me: Account, id: string, body: unknown): Promise<Call> {
+    const { swapped } = read(SwapInput, body);
+    const rows = await this.db.as(me.id, (q) =>
+      q.query("update call_talks set swapped = $3 where call_id = $1 and account_id = $2 returning call_id", [
+        id,
+        me.id,
+        swapped,
+      ]),
+    );
+    if (!rows.length) throw notFound("That conversation");
+    return this.get(me, id);
   }
 
   private async one(q: Q, me: Account, id: string, lock = false): Promise<Row> {
@@ -445,7 +498,18 @@ export class CallsService {
             where m.account_id = $1 and m.request_key = $2`,
           [me.id, input.key],
         );
-      const { had, call, items, before } = await this.db.as(me.id, async (q) => {
+      const asked = Date.now();
+      // Asked for now, so its own look at the settings costs the person no time.
+      const ready = this.providers.brain(me);
+      ready.catch(() => undefined);
+      const {
+        had,
+        call,
+        items,
+        before,
+        earlier,
+        by: writers,
+      } = await this.db.as(me.id, async (q) => {
         const call = await this.one(q, me, id);
         const [had] = await moment(q);
         if (!had && ahead(call)) throw notYet();
@@ -462,46 +526,54 @@ export class CallsService {
                 : "Your live time is used up. End the call to see your remarks, or get another pass.",
             );
         }
-        const [last] =
-          had || input.picture
-            ? []
-            : await q.query<{ question: string; code: CodeAnswer }>(
-                `select question, code from call_moments where account_id = $1 and call_id = $2 and code is not null
-                  order by created_at desc limit 1`,
-                [me.id, id],
-              );
+        const past = had
+          ? []
+          : await q.query<{ question: string; say: string; code: CodeAnswer | null }>(
+              `select question, say, code from call_moments where account_id = $1 and call_id = $2
+                order by created_at desc, id limit 200`,
+              [me.id, id],
+            );
+        const last = input.picture ? undefined : past.find((m) => m.code);
         return {
           had,
           call,
           items: had ? [] : await this.items(q, me),
-          before: last && { question: last.question, language: last.code.language, text: last.code.text },
+          before: last && { question: last.question, language: last.code!.language, text: last.code!.text },
+          earlier: past
+            .slice(0, EARLIER)
+            .reverse()
+            .map((m) => ({ question: m.question, say: plainSay(m.say) })),
+          by: await this.writers(q),
         };
       });
       if (had) return toMoment(had);
       const began = Date.now();
+      let heard = 0;
       let first = 0;
-      const { result, by } = await this.providers.think(me, (b) =>
-        b.help(
-          {
-            kind: call.kind as CallSummary["kind"],
-            title: call.title as string,
-            company: call.company as string,
-            about: call.about as string,
-            cv: (call.cv as string | null) ?? "",
-            items,
-            lines: input.lines,
-            asked: input.asked,
-            picture: input.picture,
-            sample: call.sample as boolean,
-            prefer: input.prefer,
-            before,
-          },
-          onPart &&
-            ((part) => {
-              first ||= Date.now() - began;
-              onPart(part);
-            }),
-        ),
+      const { result, by } = await this.providers.think(
+        me,
+        (b) =>
+          b.help(
+            {
+              ...about(call),
+              items,
+              lines: input.lines,
+              asked: input.asked,
+              picture: input.picture,
+              sample: call.sample as boolean,
+              prefer: input.prefer,
+              before,
+              earlier,
+              // Code and screenshots are where a mistake costs most, so they may have a writer of their own.
+              by: input.picture || (before && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions,
+            },
+            (part) => {
+              heard ||= Date.now() - began;
+              if (part.say) first ||= Date.now() - began;
+              onPart?.(part);
+            },
+          ),
+        ready,
       );
       if (!result && input.picture)
         throw by === "ai"
@@ -519,7 +591,7 @@ export class CallsService {
       // How long someone waited, and nothing about what was said.
       if (by === "ai")
         console.info(
-          `[help]${input.picture ? " screenshot," : ""} first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
+          `[help]${input.picture ? " screenshot," : ""} ready ${began - asked} ms, question ${heard} ms, first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
         );
       const [saved] = await this.db.as(me.id, async (q) => {
         await q.query(
@@ -576,10 +648,13 @@ export class CallsService {
         if (call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
         await need(q, me, "live");
         await takeHelp(q, me);
-        return { from: { question: row.question as string, language: code.language, text: code.text } };
+        return {
+          from: { question: row.question as string, language: code.language, text: code.text },
+          by: (await this.writers(q)).screens,
+        };
       });
       if (had.done) return had.done;
-      const { result } = await this.providers.think(me, (b) => b.recode(had.from, language));
+      const { result } = await this.providers.think(me, (b) => b.recode(had.from, language, had.by));
       if (!result)
         throw new ApiProblem(503, "NOT_WRITTEN", `The ${language} version could not be written just now. Try again.`);
       return this.db.as(me.id, async (q) => {
@@ -607,7 +682,7 @@ export class CallsService {
     });
   }
 
-  /** Ends the call and writes the remarks. The words are read here once and not stored. */
+  /** Ends the call, writes the remarks and keeps what was said, for the person alone. */
   async end(me: Account, id: string, body: unknown): Promise<Call> {
     const input = read(EndCallInput, body);
     return this.once.run(`${me.id}:end:${id}`, async () => {
@@ -621,11 +696,7 @@ export class CallsService {
       const made = enough
         ? await this.providers.think(me, (b) =>
             b.remarks({
-              kind: call.kind as CallSummary["kind"],
-              title: call.title as string,
-              company: call.company as string,
-              about: call.about as string,
-              cv: (call.cv as string | null) ?? "",
+              ...about(call),
               items,
               lines: input.lines,
             }),
@@ -637,6 +708,11 @@ export class CallsService {
             where id = $1 and account_id = $2 and ended_at is null`,
           [id, me.id, input.seconds, made ? JSON.stringify(made.result) : null, made?.by ?? null],
         );
+        if (input.lines.length)
+          await q.query(
+            `insert into call_talks (call_id, account_id, lines) values ($1, $2, $3::jsonb) on conflict (call_id) do nothing`,
+            [id, me.id, JSON.stringify(input.lines)],
+          );
         if (!call.sample) await countTime(q, me, id, input.seconds);
       });
       return this.get(me, id);
@@ -681,7 +757,7 @@ export class CallsService {
             question: m.question as string,
             itemId: m.item_id as string | null,
             approach: !OWN.has(m.basis as string) ? (m.points as string[]).slice(0, 3) : [],
-            say: !OWN.has(m.basis as string) ? (m.say as string) : "",
+            say: !OWN.has(m.basis as string) ? plainSay(m.say as string) : "",
           }));
       for (const [n, one] of chosen.entries()) {
         const helped = helpedWith.find((m) => m.question.toLowerCase() === one.question.toLowerCase());

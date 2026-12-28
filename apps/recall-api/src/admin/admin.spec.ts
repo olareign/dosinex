@@ -13,11 +13,12 @@ class PaidBrain extends RulesBrain {
   readonly model = "claude-sonnet-5-6";
   metered(meter: Meter): Brain {
     const used = { input: 100_000, output: 10_000 }; // $0.30 a call
+    const by = { model: this.model };
     const paid = new PaidBrain();
-    paid.questions = async (i) => (await meter("questions", used), new RulesBrain().questions(i));
-    paid.feedback = async (i) => (await meter("feedback", used), new RulesBrain().feedback(i));
-    paid.cues = async (t, x) => (await meter("cues", used), new RulesBrain().cues(t, x));
-    paid.sort = async (t, a) => (await meter("sort", used), new RulesBrain().sort(t, a));
+    paid.questions = async (i) => (await meter("questions", used, by), new RulesBrain().questions(i));
+    paid.feedback = async (i) => (await meter("feedback", used, by), new RulesBrain().feedback(i));
+    paid.cues = async (t, x) => (await meter("cues", used, by), new RulesBrain().cues(t, x));
+    paid.sort = async (t, a) => (await meter("sort", used, by), new RulesBrain().sort(t, a));
     return paid;
   }
 }

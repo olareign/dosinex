@@ -1,22 +1,18 @@
-import type { AiTask } from "@dosinex/recall/admin";
+import { type AiTask, type AnswerModel, priceOf } from "@dosinex/recall/admin";
 
-export type Tokens = { input: number; output: number };
-export type Meter = (task: AiTask, tokens: Tokens) => Promise<void>;
+/** `input`: read for the first time. `stored`: read and remembered. `again`: read from what was remembered. */
+export type Tokens = { input: number; stored?: number; again?: number; output: number };
+export type Meter = (task: AiTask, tokens: Tokens, by: AnswerModel) => Promise<void>;
 
-/** Dollars for a million tokens, which is the same number as millionths of a dollar for one. */
-const PRICE: [model: string, input: number, output: number][] = [
-  ["claude-sonnet-5", 2, 10],
-  ["claude-opus-5-5", 4, 20],
-  ["claude-opus-5-6", 4, 20],
-  // Its price for long prompts; short ones cost a fifth of this.
-  ["claude-haiku-5-5", 0.5, 2.5],
-];
-/** For a model not listed here: high on purpose, so the monthly limit is reached early and never late. */
-const UNKNOWN = [10, 50] as const;
+/** For a model not listed: high on purpose, so the monthly limit is reached early and never late. */
+const UNKNOWN = { input: 10, again: 1, output: 50 };
 
-/** What one call cost, in millionths of a dollar. */
-export function costMicros(model: string, t: Tokens): number {
-  const found = PRICE.find(([name]) => model.startsWith(name));
-  const [input, output] = found ? [found[1], found[2]] : UNKNOWN;
-  return Math.ceil(t.input * input + t.output * output);
+/** Everything that was read, whatever it cost. */
+export const readTokens = (t: Tokens) => t.input + (t.stored ?? 0) + (t.again ?? 0);
+/** What one call cost, in millionths of a dollar. Dollars for a million tokens is the same number for one. */
+export function costMicros({ model, fast }: AnswerModel, t: Tokens): number {
+  const p = priceOf(model) ?? UNKNOWN;
+  // Remembering a text costs a quarter more than reading it.
+  const cost = t.input * p.input + (t.stored ?? 0) * p.input * 1.25 + (t.again ?? 0) * p.again + t.output * p.output;
+  return Math.ceil(cost * (fast ? 2 : 1));
 }
