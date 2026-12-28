@@ -178,11 +178,12 @@ test("nobody is told to talk before the microphone is open", async ({ page }, in
 });
 
 /** Everything filled in, one press before a real call. */
-async function openCall(page: Page, project: string) {
+/** `who`: someone else than the person most tests share, who may only start twenty calls a day. */
+async function openCall(page: Page, project: string, who = PERSON[project]!) {
   // The browser of a real phone cannot share a screen, though the pretend one can.
   if (project === "phone")
     await page.addInitScript(() => (MediaDevices.prototype.getDisplayMedia = undefined as never));
-  await enter(page, PERSON[project]!);
+  await enter(page, who);
   await expect(page).toHaveURL(/\/home/);
   await nextCall(page);
 }
@@ -201,8 +202,8 @@ async function conversation(page: Page) {
   return page.getByRole("region", { name: "What was said" });
 }
 /** A call on speaker, with a stand-in that tells voices apart. */
-async function onSpeaker(page: Page, project: string) {
-  await openCall(page, project);
+async function onSpeaker(page: Page, project: string, who?: string) {
+  await openCall(page, project, who);
   // A phone has nothing to choose.
   if (project === "phone") await start(page);
   else await page.getByRole("button", { name: "My call is on speaker" }).click();
@@ -305,7 +306,7 @@ test("connections that end as soon as they start never use up the day's listenin
       50,
     );
   });
-  await onSpeaker(page, info.project.name);
+  await onSpeaker(page, info.project.name, `short.${info.project.name}@example.com`);
   await page.waitForTimeout(12_000);
   // It was 240 of them in one call.
   expect(tries).toBeGreaterThan(2);
@@ -498,7 +499,7 @@ test("after a call on speaker the next one uses it too, but never a call that is
   page,
 }, info) => {
   await lines(page);
-  await onSpeaker(page, info.project.name);
+  await onSpeaker(page, info.project.name, `again.${info.project.name}@example.com`);
   await listening(page);
   page.on("dialog", (d) => void d.accept());
   await page.reload();
