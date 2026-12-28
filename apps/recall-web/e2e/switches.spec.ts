@@ -93,8 +93,7 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
     await page.goto("/live");
     await page.getByLabel("Job title").fill("Product designer");
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Go to the call screen" }).click();
+    await page.getByRole("button", { name: "My call is on speaker" }).click();
     await expect(page.getByText("Live calls need a pass.")).toBeVisible();
     await page.getByRole("link", { name: "See passes" }).click();
     await expect(page.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
@@ -134,11 +133,9 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     );
     await page.goto("/live");
     await page.getByLabel("Job title").fill("Product designer");
-    await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Go to the call screen" }).click();
-    await page.getByRole("button", { name: "My call is on speaker" }).click();
+    await page.getByRole("button", { name: "Start call" }).click();
     const ending = page.getByRole("timer");
-    await expect(page.getByText(/Listening, 0:\d\d\. 30 min left/)).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator(".cs-left")).toBeVisible({ timeout: 25_000 });
     await expect(ending).toContainText(/Your live time ends in 29:5\d/, { timeout: 15_000 });
     await expect(ending.getByRole("link", { name: "Add more time" })).toHaveAttribute("href", "/plan");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -382,7 +379,6 @@ test("with screenshots off, the call has no button for them", async ({ page, req
   await set(false);
   try {
     await page.goto("/live");
-    await page.getByRole("button", { name: "Try a sample call" }).click();
     await page.getByRole("button", { name: "Play the sample call" }).click();
     await expect(page.getByRole("button", { name: "Help me now" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Screenshot" })).toBeHidden();
@@ -425,7 +421,10 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop.locator("dl")).not.toContainText("Option");
   await expect(page.getByText("extension")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add Recall to this phone" })).toBeHidden();
-  await page.locator("#menu").getByRole("button", { name: /^Get the app/ }).click();
+  await page
+    .locator("#menu")
+    .getByRole("button", { name: /^Get the app/ })
+    .click();
   await expect(page).toHaveURL(/\/apps$/);
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });

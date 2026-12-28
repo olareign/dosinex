@@ -18,6 +18,7 @@ export default async function CvPage() {
   return (
     <div className="stack wide">
       <SavedCvs cvs={saved} calls={features.live && !!features.callCvs} />
+      {!list && <p className="mut">Bringing CVs from Dosinex is paused for now. You can still upload a file.</p>}
       {list && list.cvs.length > 0 && <ChooseCvs cvs={list.cvs} />}
       {list && !list.cvs.length && (
         <section className="stack" aria-labelledby="page">

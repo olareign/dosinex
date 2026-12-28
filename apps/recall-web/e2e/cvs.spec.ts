@@ -18,20 +18,23 @@ test("a CV is uploaded for a call, chosen again later, and the sixth replaces th
   test.setTimeout(90_000);
   await enter(page, `cvs-${info.project.name}-${info.repeatEachIndex}-${info.retry}@example.com`);
   await page.goto("/live");
-  const form = page.getByRole("form", { name: "Start a live call" });
-  const pick = form.getByLabel("Your CV for this call (optional)");
+  const form = page.getByRole("form", { name: "Start a call" });
+  const pick = form.getByRole("combobox", { name: "Answers follow this CV" });
+  const follows = form.locator(".cvbox");
+  const another = () => form.getByRole("button", { name: "Use another CV" }).click();
   const send = (name: string) => form.getByLabel("CV file").setInputFiles(cv(name));
-  await expect(pick).toHaveValue("");
   for (const n of [1, 2, 3, 4, 5]) {
+    if (n > 1) await another();
     await send(`Version ${n}.txt`);
-    await expect(pick.locator("option:checked")).toHaveText(`Version ${n}.txt`);
+    await expect(follows).toContainText(`Version ${n}.txt`);
   }
   await fits(page);
   // A meeting can have one too.
-  await form.getByText("Meeting or other call").click();
-  await expect(pick).toBeVisible();
+  await form.getByText("Meeting", { exact: true }).click();
+  await expect(follows).toBeVisible();
   await form.getByText("Interview", { exact: true }).click();
 
+  await another();
   await send("Version 6.txt");
   const ask = page.getByRole("dialog", { name: "Replace your oldest CV?" });
   await expect(ask).toContainText("Version 1.txt");
@@ -40,26 +43,39 @@ test("a CV is uploaded for a call, chosen again later, and the sixth replaces th
   await expect(pick.locator("option:checked")).toHaveText("Version 5.txt");
   await send("Version 6.txt");
   await ask.getByRole("button", { name: "Replace it" }).click();
-  await expect(pick.locator("option:checked")).toHaveText("Version 6.txt");
+  await expect(follows).toContainText("Version 6.txt");
+  await another();
   await expect(pick.locator("option")).toHaveCount(6);
   await expect(pick).not.toContainText("Version 1.txt");
 
   await page.goto("/memory/cv");
   const list = page.getByRole("region", { name: "CVs you uploaded" });
-  await expect(list).toContainText("5 of 5");
+  await expect(page.getByText("5 of 5 saved")).toBeVisible();
   await fits(page);
   await list.getByRole("button", { name: "Delete Version 2.txt" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(list).toContainText("4 of 5");
+  await expect(page.getByText("4 of 5 saved")).toBeVisible();
   await expect(list).not.toContainText("Version 2.txt");
   await list
     .getByRole("listitem")
     .filter({ hasText: "Version 4.txt" })
     .getByRole("link", { name: "Use on a call" })
     .click();
-  await expect(pick.locator("option:checked")).toHaveText("Version 4.txt");
+  await expect(follows).toContainText("Version 4.txt");
   await form.getByLabel("Job title").fill("Platform engineer");
-  await form.getByLabel("I have checked that notes and AI help are allowed on this call").check();
-  await form.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByText("Answers follow your CV Version 4.txt.")).toBeVisible();
+});
+
+test("a CV chosen before the page has woken up is still saved, and shows in the list", async ({ page }, info) => {
+  await enter(page, `early-${info.project.name}-${info.repeatEachIndex}-${info.retry}@example.com`);
+  let wake = () => {};
+  const asleep = new Promise<void>((done) => (wake = done));
+  await page.route("**/_next/static/**/*.js*", async (r) => {
+    await asleep;
+    await r.continue();
+  });
+  await page.goto("/memory/cv", { waitUntil: "commit" });
+  await page.getByLabel("CV file").setInputFiles(cv("Early bird.txt"));
+  wake();
+  await expect(page.getByRole("region", { name: "CVs you uploaded" })).toContainText("Early bird.txt");
+  await expect(page.getByText("1 of 5 saved")).toBeVisible();
 });

@@ -5,7 +5,7 @@ import { Play, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { startCall } from "@/lib/actions";
-import { BY_STARTING, NOT_SHARED, useBegin } from "@/lib/begin";
+import { BY_STARTING, notShared, useBegin } from "@/lib/begin";
 import type { Hear } from "@/lib/call";
 import { fieldErrors } from "@/lib/fields";
 import { CvPick } from "./cv-pick";
@@ -78,7 +78,7 @@ export function CallSetup({
         ),
     );
     setAsking(false);
-    if (opened === "not shared") setErrors({ form: NOT_SHARED });
+    if (opened === "not shared") setErrors({ form: notShared() });
     else if (opened) router.push(`/live/${opened.id}`);
   };
   const interview = v.kind === "interview";

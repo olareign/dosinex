@@ -521,6 +521,10 @@ body:has(.cs) {
 .floaty .cs-answer {
   gap: 12px;
 }
+/* Its edge is closer than a page's, so the last picture stays inside it. */
+.floaty .cs-pages > button:last-child {
+  margin-right: -8px;
+}
 .floaty .cs-say {
   font-size: 19px;
 }

@@ -233,8 +233,9 @@ of interviews would slow every page, and each release of the app would cut live 
 
 ### Turning speech into text
 
-**Live calls (built 24 Dec 2026).** `/live` starts a call, `/live/[id]` listens and shows help, and the same page shows the
-remarks once the call ends. Code: `apps/recall-api/src/calls`, `apps/recall-web/lib/call.ts`, `components/live-call.tsx`,
+**Live calls (built 24 Dec 2026, simplified 28 Dec 2026).** One press on `/live` starts a call, `/live/[id]` listens and shows one
+answer at a time, and `/past/[id]` has the remarks and the conversation once it ends (words only, kept until the person deletes the
+call; migration 0022). The AI for the answers is an admin choice (`recall/answers` in Dosinex admin). Code: `apps/recall-api/src/calls`, `apps/recall-web/lib/call.ts`, `components/live-call.tsx`,
 `components/remarks.tsx`, contract in `packages/recall/src/call.ts`, tables in migration `0007_calls.sql`. Hearing a tab needs Chrome
 or Edge on a computer and online listening switched on; the microphone works everywhere. Not verified yet: a real call, the real
 listening service on a tab, and help written by Claude. `apps/recall-live` was not needed, because the sound goes from the

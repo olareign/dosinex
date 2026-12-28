@@ -18,30 +18,19 @@ const shot = (page: Page, name: string, project: string) =>
 /** Like a video call: in the middle, at the bottom of the screen, on every size of screen. */
 const controlsAtTheBottom = async (page: Page) => {
   const at = (await page.getByRole("toolbar", { name: "Call controls" }).boundingBox())!;
-  const main = (await page.locator("main").first().boundingBox())!;
+  const main = (await page.locator(".cs").boundingBox())!;
   const { height } = page.viewportSize()!;
   expect(Math.abs(at.x + at.width / 2 - (main.x + main.width / 2))).toBeLessThan(12);
   expect(at.y + at.height).toBeLessThanOrEqual(height);
   expect(at.y + at.height).toBeGreaterThan(height - 60);
 };
 
-/** The names under the buttons, measured as text, since a name can be wider than its button. */
-const namesApart = (page: Page) =>
-  page.getByRole("toolbar", { name: "Call controls" }).evaluate((bar) => {
-    const at = [...bar.querySelectorAll("button")]
-      .filter((b) => b.offsetParent)
-      .map((b) => {
-        const words = document.createRange();
-        words.selectNodeContents(b);
-        return words.getBoundingClientRect();
-      });
-    return Math.min(...at.slice(1).map((r, i) => r.left - at[i]!.right));
-  });
-
 test("a call gives help from memory, then remarks, then a practice", async ({ page }, info) => {
   // It plays a whole sample call, which alone takes most of the usual limit.
   test.setTimeout(90_000);
   const outside: string[] = [];
+  const broken: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
   page.on("request", (r) => new URL(r.url()).hostname !== "localhost" && outside.push(r.url()));
   // What the browser is asked to read out. The demo has no natural voice, so it is always the browser's own.
   await page.addInitScript(() => {
@@ -58,15 +47,14 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "home", info.project.name);
   await page.goto("/live");
-  await expect(page.getByRole("heading", { name: "Live calls", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a call", level: 1 })).toBeVisible();
   await shot(page, "setup", info.project.name);
 
-  // The person says they checked that help is allowed before anything can start.
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
+  // One press starts a call, so the page says what starting means. Without a title it says what is missing.
+  await expect(page.getByText("By starting, you confirm that notes and AI help are allowed")).toBeVisible();
+  await page.getByRole("button", { name: "Start call" }).click();
   await expect(page.getByText("Say what the call is about")).toBeVisible();
-  await expect(page.getByText("Tick this once you have checked")).toBeVisible();
 
-  await page.getByRole("button", { name: "Try a sample call" }).click();
   await page.getByRole("button", { name: "Play the sample call" }).click();
   const help = page.getByRole("region", { name: "Help" });
   await expect(help.getByText("Tell me about a time something went wrong at work.")).toBeVisible({ timeout: 15_000 });
@@ -75,7 +63,6 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
     "Thanks for joining. I have read your CV, so let's go straight in.",
     "Tell me about a time something went wrong at work.",
   ]);
-  await expect(page.getByRole("log").getByText("Interviewer")).toBeVisible();
   await expect(help.getByText("From your memory")).toBeVisible();
   await expect(help.getByText("The night payouts ran twice")).toBeVisible();
   // Help is on screen without scrolling, on a phone too.
@@ -87,11 +74,18 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Paused" })).toBeVisible();
   // Something it did not hear can be typed, and what is not in memory says so.
-  await page.getByLabel("Missed something? Type the question").fill("Have you ever flown a helicopter?");
-  await page.getByRole("button", { name: "Get help with it" }).click();
-  await expect(help.getByText("Not in your memory or CV")).toBeVisible();
+  await page.getByRole("button", { name: "Type a question" }).click();
+  await page.getByLabel("The question you missed").fill("Have you ever flown a helicopter?");
+  await page.getByRole("button", { name: "Get the answer" }).click();
+  await expect(help.getByText("General answer, not from your CV")).toBeVisible();
+  // The answers before this one are a press away.
+  await expect(help.getByText("2 of 2")).toBeVisible();
+  await help.getByRole("button", { name: "Earlier answer" }).click();
+  await expect(help.getByText("Tell me about a time something went wrong at work.")).toBeVisible();
+  await help.getByRole("button", { name: "Later answer" }).click();
+  await expect(help.getByText("Have you ever flown a helicopter?")).toBeVisible();
   // One press sends the screen straight to Recall: nothing to paste, and the answer comes with its code.
-  await page.getByRole("button", { name: "Screenshot" }).click();
+  await page.getByRole("button", { name: "Screenshot", exact: true }).click();
   await expect(help.getByText("From your screenshot")).toBeVisible();
   await expect(help.getByText("function firstUnique(text) {")).toBeVisible();
   // The same answer in another language, and back again.
@@ -109,25 +103,18 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await expect(languages.getByRole("button", { name: "Kotlin" })).toBeVisible();
   await languages.getByRole("button", { name: "JavaScript" }).click();
   await expect(help.getByText("function firstUnique(text) {")).toBeVisible();
-  await expect(page.getByRole("log").getByAltText("Your screenshot")).toBeVisible();
-  await expect(page.getByRole("log").getByText("Answer is ready")).toBeVisible();
   await fits(page);
   await shot(page, "screenshot", info.project.name);
   await controlsAtTheBottom(page);
-  const size = page.viewportSize()!;
-  if (info.project.name === "phone") await page.setViewportSize({ width: 360, height: 740 });
-  expect(await namesApart(page)).toBeGreaterThan(2);
-  await fits(page);
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-dock.png` });
-  await page.setViewportSize(size);
+  // The controls fold away to one small button, and stay so until they are wanted.
+  await page.getByRole("button", { name: "Fold the controls away" }).click();
+  await expect(page.getByRole("toolbar", { name: "Call controls" })).toBeHidden();
+  await page.getByRole("button", { name: "Show the controls" }).click();
   await page.getByRole("button", { name: "Carry on" }).click();
-  await expect(page.getByText("I stopped it first").first()).toBeVisible({ timeout: 20_000 });
   // With the voice off, the words still come.
   await page.getByRole("button", { name: "Turn the interviewer’s voice off" }).click();
   const before = (await spoken()).length;
-  await expect(page.getByText("And how do you help someone new on your team?").first()).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(help.getByText("And how do you help someone new on your team?")).toBeVisible({ timeout: 30_000 });
   expect(await spoken()).toHaveLength(before);
 
   await page.getByRole("button", { name: "End", exact: true }).click();
@@ -137,8 +124,20 @@ test("a call gives help from memory, then remarks, then a practice", async ({ pa
   await fits(page);
   await page.waitForTimeout(process.env.SHOTS ? 1500 : 0);
   await shot(page, "remarks", info.project.name);
-  await page.getByRole("button", { name: /^Practise/ }).click();
+  // What was said is here and nowhere else, with what Recall suggested in between.
+  await page.getByRole("tab", { name: "Conversation" }).click();
+  const talk = page.getByRole("region", { name: "What was said" });
+  await expect(talk.locator(".saidby.them").first()).toContainText("Interviewer");
+  await expect(talk.locator(".saidby.me").first()).toContainText("You");
+  await expect(talk.getByText("What Recall suggested").first()).toBeVisible();
+  const first = await talk.locator(".saidby.them").first().locator("p").innerText();
+  await talk.getByRole("button", { name: "Swap who said what" }).click();
+  await expect(talk.locator(".saidby.me").first()).toContainText(first);
+  await fits(page);
+  await page.getByRole("tab", { name: "How it went" }).click();
+  await page.getByRole("button", { name: "Practise these questions" }).click();
   await expect(page.getByText("Question 1 of")).toBeVisible();
+  expect(broken).toEqual([]);
 
   await page.goto("/home");
   await expect(page.getByRole("region", { name: "Your calls" })).toContainText("After Sample call");
@@ -183,11 +182,11 @@ test("the home page leads with the next call, and a gap can be closed from it", 
   await expect(page.getByText("Your story “Why payments”")).toBeVisible();
   await fits(page);
   await shot(page, "planned", info.project.name);
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByText("Tick the box once you have checked.")).toBeVisible();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByRole("heading", { name: "Ready for your call" })).toBeVisible();
+  // The demo listens on the device, which is a large download.
+  await page.route("**/speech/index.js", (r) => r.abort());
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Start call" }).click();
+  await expect(page.getByRole("toolbar", { name: "Call controls" })).toBeVisible();
   await page.goto("/home");
   await expect(next).toContainText("You are on a call");
 });
@@ -221,26 +220,22 @@ test("a call can be added ahead of time, moved and deleted", async ({ page }) =>
 });
 
 test("on speaker, the voice from the speakers is not taken out", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = (c) => {
+      Object.assign(window, { asked: c });
+      return Promise.reject(new DOMException("no", "NotAllowedError"));
+    };
+  });
   await demo(page);
   await page.goto("/live");
-  await page.getByRole("radio", { name: "Meeting or other call" }).click();
-  await page.getByLabel("What is it about").fill("Catch-up with the team");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await expect(page.getByRole("heading", { name: "Ready for your call" })).toBeVisible();
-  // The demo listens on the device, which is a large download, so it never starts unasked.
+  await page.getByRole("radio", { name: "Meeting" }).click();
+  await page.getByLabel("What it is about").fill("Catch-up with the team");
+  // The demo listens on the device, which is a large download, so the page says so first.
   await expect(page.getByText("downloads about 170 MB")).toBeVisible();
-  const asked = await page.evaluate(
-    () =>
-      new Promise<MediaStreamConstraints | undefined>((done) => {
-        navigator.mediaDevices.getUserMedia = (c) => {
-          done(c);
-          return Promise.reject(new DOMException("no", "NotAllowedError"));
-        };
-        [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Start listening"))!.click();
-      }),
-  );
-  expect(asked?.audio).toMatchObject({ echoCancellation: false, noiseSuppression: false });
+  await page.getByRole("button", { name: "Start call" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { asked?: MediaStreamConstraints }).asked?.audio))
+    .toMatchObject({ echoCancellation: false, noiseSuppression: false });
 });
 
 test("a refused microphone says what to do, and a call can be deleted", async ({ page }) => {
@@ -249,15 +244,13 @@ test("a refused microphone says what to do, and a call can be deleted", async ({
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));
   });
   await page.goto("/live");
-  await page.getByRole("radio", { name: "Meeting or other call" }).click();
-  await page.getByLabel("What is it about").fill("Catch-up with the team");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
-  await page.getByRole("button", { name: "Start listening" }).click();
+  await page.getByRole("radio", { name: "Meeting" }).click();
+  await page.getByLabel("What it is about").fill("Catch-up with the team");
+  await page.getByRole("button", { name: "Start call" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "blocking the microphone" })).toBeVisible();
 
-  await page.goto("/live");
-  await page.getByRole("link", { name: "Remarks" }).first().click();
+  await page.goto("/past");
+  await page.locator('.calls a[href^="/past/"]').first().click();
   await page.getByRole("button", { name: "Delete this call" }).click();
   await page.getByRole("button", { name: "Delete call", exact: true }).click();
   await expect(page.getByText("Call deleted")).toBeVisible();
@@ -267,7 +260,6 @@ test("the shortcuts do what the buttons do, and can be turned off", async ({ pag
   test.skip(info.project.name === "phone", "A phone has no keyboard");
   await demo(page);
   await page.goto("/live");
-  await page.getByRole("button", { name: "Try a sample call" }).click();
   await page.getByRole("button", { name: "Play the sample call" }).click();
   const help = page.getByRole("region", { name: "Help" });
   await expect(page.getByRole("status").filter({ hasText: "Listening" }).first()).toBeVisible();
@@ -280,17 +272,23 @@ test("the shortcuts do what the buttons do, and can be turned off", async ({ pag
   await expect(page.getByText("Copied")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("function firstUnique(text) {");
 
-  await page.getByText("Keyboard shortcuts").click();
-  await page.getByRole("checkbox", { name: "Use these shortcuts" }).uncheck();
+  // The list, and the switch, are on the page that starts a call.
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/live");
+  const keys = page.getByRole("region", { name: "Shortcuts" });
+  await expect(keys.getByText("Help me now")).toBeVisible();
+  await keys.getByRole("switch", { name: "Use shortcuts" }).click();
+  await page.getByRole("button", { name: "Play the sample call" }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await page.keyboard.press("Alt+KeyP");
-  await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
 
 test("the floating window has the help and the controls", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "Phones have no floating window");
   await demo(page);
   await page.goto("/live");
-  await page.getByRole("button", { name: "Try a sample call" }).click();
   await page.getByRole("button", { name: "Play the sample call" }).click();
   await page.getByRole("button", { name: "Float over other apps" }).first().click();
   const inside = (js: string) =>
@@ -302,10 +300,14 @@ test("the floating window has the help and the controls", async ({ page }, info)
         ) as string,
       js,
     );
-  await expect.poll(() => inside("d.querySelector('.calldock')?.innerText ?? ''")).toContain("Screenshot");
-  await inside(
-    "[...d.querySelectorAll('.calldock button')].find((b) => b.innerText.includes('Screenshot')).click() ?? ''",
-  );
+  await expect.poll(() => inside("String(!!d.querySelector('.calldock [aria-label=Screenshot]'))")).toBe("true");
+  await inside("d.querySelector('.calldock [aria-label=Screenshot]').click() ?? ''");
   await expect.poll(() => inside("d.body.innerText")).toContain("From your screenshot");
+  // Named, so a failure says what is too wide.
+  expect(
+    await inside(
+      "[...d.querySelectorAll('body *')].filter((e) => !e.closest('svg, pre *') && e.getBoundingClientRect().right > d.documentElement.clientWidth + 1).map((e) => e.className + ' ' + Math.round(e.getBoundingClientRect().right) + '/' + d.documentElement.clientWidth).join()",
+    ),
+  ).toBe("");
   expect(await inside("String(d.documentElement.scrollWidth <= d.documentElement.clientWidth)")).toBe("true");
 });

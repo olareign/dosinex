@@ -1483,6 +1483,7 @@ dialog::backdrop {
 }
 /* Said only when it takes unusually long. */
 .waking {
+  margin-bottom: 16px;
   color: var(--mut);
   animation: rise var(--t) var(--ease-in) 4s backwards;
 }

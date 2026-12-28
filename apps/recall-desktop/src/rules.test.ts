@@ -27,7 +27,7 @@ describe("the card's place", () => {
   it("grows away from the nearest edge, and never off the screen", () => {
     expect(sized({ ...box, y: 30 }, 300, area)).toMatchObject({ y: 30, height: 324 });
     expect(sized({ ...box, y: 700 }, 300, area)).toMatchObject({ y: 576, height: 324 });
-    expect(sized(box, 5000, area).height).toBe(564);
+    expect(sized(box, 5000, area).height).toBe(644);
     expect(sized(box, 5000, { ...area, height: 300 })).toMatchObject({ y: 25, height: 300 });
   });
   it("takes the size it is dragged to, within reason and on the screen", () => {
@@ -41,7 +41,7 @@ describe("the card's place", () => {
   });
   it("goes to each corner", () => {
     expect(cornerOf(box, { x: 0, y: 0 }, area)).toMatchObject({ x: 0, y: 25 });
-    expect(cornerOf(box, { x: 1, y: 1 }, area)).toMatchObject({ x: 1036, y: 700 });
+    expect(cornerOf(box, { x: 1, y: 1 }, area)).toMatchObject({ x: 1440 - CARD_WIDTH, y: 700 });
   });
 });
 describe("whether the card stays out of a shared screen", () => {
@@ -78,7 +78,15 @@ describe("the small window that starts a call", () => {
   });
 });
 describe("what is kept on this computer", () => {
-  const usual = { place: { x: 1, y: 1, solid: 70 }, at: null, size: null, quick: true, told: false, behind: false };
+  const usual = {
+    place: { x: 1, y: 1, solid: 70 },
+    at: null,
+    size: null,
+    quick: true,
+    told: false,
+    behind: false,
+    ready: false,
+  };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {
     expect(readKept({ place: { x: 0, y: 1, solid: 20 }, at: { x: 5, y: 6 } })).toEqual({

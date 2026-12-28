@@ -33,7 +33,9 @@ const STEPS = [
     text: "Real calls need a pass. Buy one here, and see how many hours you have left.",
   },
 ] as const;
-type Step = (typeof STEPS)[number];
+type Step = { at: string; title: string; text: string };
+/** Pages every person has, which a phone keeps under More. */
+const UNDER_MORE = ["memory", "practice"];
 
 export const TOUR_KEY = "recall-shown-around";
 let open = false;
@@ -120,7 +122,11 @@ export function Tour({ name }: { name: string }) {
 
   const begin = () => {
     // A step whose button is not on this page, such as passes while none are sold, is left out.
-    const here = STEPS.filter((s) => target(s.at));
+    const here = STEPS.flatMap((s): Step[] => {
+      if (target(s.at)) return [s];
+      if (!UNDER_MORE.includes(s.at) || !target("more")) return [];
+      return [{ ...s, at: "more", text: `${s.text} You find it under More.` }];
+    });
     if (!here.length) return close();
     setSteps(here);
     setAt(0);
@@ -195,7 +201,7 @@ export function Tour({ name }: { name: string }) {
               height: spot.height + edge * 2,
             }}
           />
-          <div className="tour-card" style={place(spot, edge)} key={step.at}>
+          <div className="tour-card" style={place(spot, edge)} key={step.title}>
             <h2 id="tour-title" ref={focused} tabIndex={-1}>
               {step.title}
             </h2>
@@ -203,7 +209,7 @@ export function Tour({ name }: { name: string }) {
             <div className="tour-foot">
               <span className="dots" role="img" aria-label={`Step ${at! + 1} of ${steps.length}`}>
                 {steps.map((s, i) => (
-                  <u key={s.at} data-on={i === at || undefined} />
+                  <u key={s.title} data-on={i === at || undefined} />
                 ))}
               </span>
               <button type="button" className="btn bare" onClick={at ? () => setAt(at - 1) : close}>

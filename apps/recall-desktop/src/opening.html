@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'"
+    />
+    <title>Dosinex Recall</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        font:
+          400 16px/1.5 system-ui,
+          sans-serif;
+        background: light-dark(#f7f6fb, #0f1024);
+        color: light-dark(#595b75, #b2b2d2);
+      }
+      nav {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        padding: 16px;
+        border-right: 1px solid light-dark(#e7e4f1, #2a2b52);
+        background: light-dark(#fff, #1b1c3a);
+      }
+      nav img {
+        height: 33px;
+        margin: 4px 4px 12px;
+      }
+      nav i {
+        height: 36px;
+      }
+      main {
+        display: grid;
+        align-content: start;
+        gap: 24px;
+        padding: 32px;
+      }
+      /* One soft light across every shape together, as on the pages that follow. */
+      i {
+        display: block;
+        border-radius: 12px;
+        background: linear-gradient(
+            100deg,
+            light-dark(#ebe8f4, #25264d) 40%,
+            light-dark(#fff, #34356a) 50%,
+            light-dark(#ebe8f4, #25264d) 60%
+          )
+          fixed;
+        background-size: 300% 100%;
+        animation: light 1.5s linear infinite;
+      }
+      .title {
+        width: 260px;
+        height: 36px;
+      }
+      .wide {
+        height: 220px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 24px;
+      }
+      .two i {
+        height: 260px;
+      }
+      /* Said only once it takes longer than usual. */
+      p {
+        margin: 0;
+        animation: come 0.34s 6s backwards;
+      }
+      @keyframes light {
+        from {
+          background-position: 120% 0;
+        }
+        to {
+          background-position: -60% 0;
+        }
+      }
+      @keyframes come {
+        from {
+          opacity: 0;
+        }
+      }
+      @media (max-width: 699px) {
+        body {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        nav {
+          display: none;
+        }
+        main {
+          padding: 24px 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        i {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-hidden="true">
+      <picture>
+        <source srcset="logo-dark.svg" media="(prefers-color-scheme: dark)" />
+        <img src="logo.svg" alt="" />
+      </picture>
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </nav>
+    <main>
+      <i class="title"></i>
+      <p role="status">Opening Recall. The first time today can take up to a minute.</p>
+      <i class="wide"></i>
+      <div class="two"><i></i><i></i></div>
+    </main>
+  </body>
+</html>

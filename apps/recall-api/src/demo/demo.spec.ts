@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { Cue, Me, Practice, SessionStart, SharedHours, ShareLink } from "@dosinex/recall";
+import type { Call, CallSummary, Cue, Me, Practice, SessionStart, SharedHours, ShareLink } from "@dosinex/recall";
 import type { Brain } from "../brain/brain.js";
 import { STATE, startApp, StubDosinex, type Caller, type Harness } from "../testing/harness.js";
 
@@ -27,6 +27,21 @@ beforeAll(async () => {
   demo = h.as((await h.as(null).post<SessionStart>("/v1/auth/demo")).body.token);
 });
 afterAll(() => h.close());
+
+it("has past calls whose conversation carries times, with each suggestion after its question", async () => {
+  const calls = (await demo.get<{ items: CallSummary[] }>("/v1/calls")).body.items.filter((c) => c.ended);
+  expect(calls.length).toBeGreaterThan(1);
+  for (const { id } of calls) {
+    const c = (await demo.get<Call>(`/v1/calls/${id}`)).body;
+    const at = c.talk!.lines.map((l) => l.at ?? -1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at.at(-1)).toBeLessThan(c.seconds);
+    expect(c.moments.length).toBeGreaterThan(0);
+    const asked = c.talk!.lines.filter((l) => l.who === "them").map((l) => l.at! + 3);
+    for (const m of c.moments)
+      expect(asked).toContain(Math.round((Date.parse(m.createdAt) - Date.parse(c.createdAt)) / 1000));
+  }
+});
 
 it("opens in one tap, filled in, with every state to look at", async () => {
   expect((await demo.get<Me>("/v1/me")).body).toMatchObject({ isDemo: true, ai: false });

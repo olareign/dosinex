@@ -390,6 +390,7 @@ export function Shell({
           <Links places={TABS} toCheck={toCheck} />
           <button
             type="button"
+            data-tour="more"
             aria-expanded={over}
             aria-controls="menu"
             onClick={() => {

@@ -13,7 +13,7 @@ import { CalendarPlus, Check, Mic, Radio, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { deleteCall, fillGap, moveCall, openCall, planCall, practiseCall } from "@/lib/actions";
-import { BY_STARTING, NOT_SHARED, useBegin } from "@/lib/begin";
+import { BY_STARTING, notShared, useBegin } from "@/lib/begin";
 import type { Hear } from "@/lib/call";
 import { fieldErrors } from "@/lib/fields";
 import { SMALL_DOWNLOAD } from "./call-setup";
@@ -261,7 +261,7 @@ export function PlannedView({
           ),
         ),
     );
-    if (c === "not shared") setRefused({ message: NOT_SHARED, pass: false });
+    if (c === "not shared") setRefused({ message: notShared(), pass: false });
     else if (c) started(c);
   };
   const ready = call.likely.filter((q) => q.item).length;

@@ -28,7 +28,8 @@ export function useBegin({ voice, see }: { voice: boolean; see: boolean }) {
     open: () => Promise<T | null>,
   ): Promise<T | null | "not shared"> => {
     let screen: MediaStream | undefined;
-    if (how === "share" && asks) {
+    // The desktop app asks nothing, but it too gives the sound only straight after a press, and the next page may be slow.
+    if (how === "share" && voice && canShare()) {
       try {
         screen = await shareCall(see);
       } catch (err) {
@@ -45,5 +46,8 @@ export function useBegin({ voice, see }: { voice: boolean; see: boolean }) {
   const usual: Hear = !voice || (asks && speaker) || (!asks && !desktopApp()) ? "mic" : "share";
   return { asks, usual, begin };
 }
-export const NOT_SHARED =
-  "Nothing was shared, so the call has not started. Press Start call and pick the tab or screen with your call.";
+/** What to do when nothing was shared. The desktop app has already said which switch it needs. */
+export const notShared = () =>
+  desktopApp()
+    ? "Recall could not hear your computer, so the call has not started. Allow it in your computer’s settings, then press Start call again."
+    : "Nothing was shared, so the call has not started. Press Start call and pick the tab or screen with your call.";

@@ -23,6 +23,7 @@ import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
 import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import type { Allowed, SetupAsk } from "./setup";
 import { inTheMiddle, readRelease, saveChecked } from "./update";
 
 /*
@@ -32,6 +33,8 @@ import { inTheMiddle, readRelease, saveChecked } from "./update";
 
 const MAC = process.platform === "darwin";
 const file = (name: string) => join(import.meta.dirname, name);
+/** Under a page until it has drawn itself. */
+const ground = () => (nativeTheme.shouldUseDarkColors ? "#0f1024" : "#f7f6fb");
 const safe = { contextIsolation: true, sandbox: true, nodeIntegration: false } as const;
 
 let home: BrowserWindow | null = null;
@@ -181,6 +184,12 @@ function openCard(place?: Box): void {
   });
   void win.loadFile(file("card.html"));
 }
+/** At once: a window that is asked to close while its page still loads can stay. */
+function closeCard(): void {
+  const was = card;
+  card = null;
+  was?.destroy();
+}
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
@@ -192,7 +201,7 @@ function show(next: CardView | null): void {
   if (!next?.hide) closeTag();
   else if (!tag) openTag();
   guard();
-  if (!next) card?.close();
+  if (!next) closeCard();
   else if (first || !card) openCard();
   else toCard({ view: next, place: undefined, app: true, others: others() });
 }
@@ -367,6 +376,8 @@ function stands(call: "ready" | "stuck" | "ended"): void {
 /** Works in every app, for as long as Recall is open or waiting in the background. */
 const QUICK_KEY = "Alt+X";
 function quickPress(): void {
+  // The first time, the two permissions come before a call.
+  if (setup) return toFront();
   if (!view) return openQuick();
   askOnCard("end");
 }
@@ -558,6 +569,7 @@ function hideHome(): void {
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
+  if (setup) return setup.focus();
   if (!home) return openHome("/home");
   if (home.isMinimized()) home.restore();
   home.show();
@@ -674,6 +686,65 @@ function permissions(): void {
   });
 }
 
+/** What this Mac lets Recall hear. Elsewhere there is nothing to allow beforehand. */
+let sentToSettings = false;
+const allowed = (): Allowed => ({
+  mic: !MAC || systemPreferences.getMediaAccessStatus("microphone") === "granted",
+  sound: !MAC || systemPreferences.getMediaAccessStatus("screen") === "granted",
+  asked: sentToSettings,
+});
+let setup: BrowserWindow | null = null;
+/** The first time on a Mac: both permissions on one page, so nothing is in the way when a call starts. */
+function openSetup(): void {
+  const win = new BrowserWindow({
+    width: 1080,
+    height: 680,
+    minWidth: 380,
+    minHeight: 560,
+    title: "Set up Dosinex Recall",
+    icon: file("icon.png"),
+    backgroundColor: ground(),
+    webPreferences: { ...safe, preload: file("setup.cjs") },
+  });
+  setup = win;
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // The computer does not say when a switch in its settings was pressed, so it is looked at while this is open.
+  const look = () => win.webContents.send("setup", allowed());
+  const looking = setInterval(look, 1000);
+  win.webContents.on("did-finish-load", look);
+  win.on("closed", () => {
+    clearInterval(looking);
+    setup = null;
+  });
+  void win.loadFile(file("setup.html"));
+}
+const settingsFor = (what: string) =>
+  shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${what}`);
+ipcMain.on("setup", (e, what: SetupAsk) => {
+  if (!setup || e.sender !== setup.webContents) return;
+  if (what === "mic") {
+    // The computer asks once. After a no, only its settings can change it.
+    if (systemPreferences.getMediaAccessStatus("microphone") === "denied") void settingsFor("Microphone");
+    else void systemPreferences.askForMediaAccess("microphone");
+  } else if (what === "sound") {
+    sentToSettings = true;
+    // Asking for the screen puts Recall on the list there.
+    void desktopCapturer
+      .getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } })
+      .catch(() => [])
+      .then(() => settingsFor("ScreenCapture"));
+  } else if (what === "again") {
+    app.relaunch();
+    app.quit();
+  } else if (what === "go") {
+    keep({ ready: true });
+    const was = setup;
+    openHome("/home");
+    was.destroy();
+  }
+});
+
 /** `shown`: false while a call starts from another app, so that app stays in front. */
 function openHome(path: string, shown = true): void {
   const win = new BrowserWindow({
@@ -683,7 +754,7 @@ function openHome(path: string, shown = true): void {
     minHeight: 560,
     title: "Dosinex Recall",
     icon: file("icon.png"),
-    backgroundColor: "#141032",
+    backgroundColor: ground(),
     show: shown,
     // It goes on listening while it is minimised.
     webPreferences: { ...safe, preload: file("page.cjs"), backgroundThrottling: false },
@@ -711,6 +782,8 @@ function openHome(path: string, shown = true): void {
   web.on("did-start-navigation", (e) => {
     if (e.isMainFrame && !e.isSameDocument) show(null);
   });
+  // Until the next page takes over, the old one can still send its card once more.
+  web.on("did-navigate", () => show(null));
   // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
   web.on("will-prevent-unload", (e) => {
     if (leaving) return e.preventDefault();
@@ -741,8 +814,17 @@ function openHome(path: string, shown = true): void {
     show(null);
     void sayWaiting();
   });
-  // Someone who is not signed in yet gets the sign-in page from there.
-  win.loadURL(__RECALL_URL__ + path).catch(() => undefined);
+  // The shape of the page at once, and the page itself as soon as it arrives. Going back never leads to the shape.
+  web.on("did-navigate", (_, url) => {
+    if (url.startsWith(`${__RECALL_URL__}/`) && web.navigationHistory.getEntryAtIndex(0)?.url.startsWith("file:"))
+      web.navigationHistory.clear();
+  });
+  void win
+    .loadFile(file("opening.html"))
+    .catch(() => undefined)
+    // Someone who is not signed in yet gets the sign-in page from there.
+    .then(() => (home === win ? win.loadURL(__RECALL_URL__ + path) : undefined))
+    .catch(() => undefined);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -768,7 +850,9 @@ else {
     const { behind } = kept;
     if (behind) keep({ behind: false });
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
-    if (!behind && !process.argv.includes("--waiting") && !app.getLoginItemSettings().wasOpenedAtLogin)
-      openHome("/home");
+    if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) return;
+    const { mic, sound } = allowed();
+    if (kept.ready || (mic && sound)) openHome("/home");
+    else openSetup();
   });
 }

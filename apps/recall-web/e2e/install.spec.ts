@@ -138,8 +138,19 @@ test("a phone page fits its screen, and Live sits in the middle of the bar", asy
   const bar = page.getByRole("navigation", { name: "Main, phone" });
   const live = (await bar.getByRole("link", { name: "Live" }).boundingBox())!;
   expect(Math.abs(live.x + live.width / 2 - 180)).toBeLessThan(1);
-  await expect(bar.getByRole("link")).toHaveText(["Home", "Practice", "Live", /^Memory/]);
-  for (const path of ["/home", "/live", "/practice", "/cues", "/memory", "/record", "/plan", "/account", "/apps"]) {
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Past calls", "Live", "CVs"]);
+  for (const path of [
+    "/home",
+    "/live",
+    "/past",
+    "/practice",
+    "/cues",
+    "/memory",
+    "/record",
+    "/plan",
+    "/account",
+    "/apps",
+  ]) {
     await page.goto(path);
     const over = await page.getByRole("main").evaluate(
       (main) =>

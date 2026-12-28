@@ -169,26 +169,29 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
         );
       });
     }
-    for (const { daysAgo, seconds, lines, ...about } of DEMO_CALLS) {
+    for (const { daysAgo, seconds, lines: said, ...about } of DEMO_CALLS) {
+      const lines = said.map((l, n) => ({ ...l, at: Math.round((seconds * n) / said.length) }));
+      const gave: { id: string; at: number }[] = [];
       const c = await this.calls.start(me, { key: `seed-${randomUUID()}`, allowed: true, ...about });
       for (const [n, l] of lines.entries())
-        if (l.who === "them")
-          await this.calls.help(me, c.id, {
+        if (l.who === "them") {
+          const made = await this.calls.help(me, c.id, {
             key: `seed-${randomUUID()}`,
-            lines: lines.slice(Math.max(0, n - 5), n + 1),
+            lines: lines.slice(Math.max(0, n - 5), n + 1).map(({ who, text }) => ({ who, text })),
           });
+          if (made) gave.push({ id: made.id, at: l.at + 3 });
+        }
       await this.calls.end(me, c.id, { seconds, lines });
       await this.db.as(me.id, async (q) => {
         await q.query(
           "update calls set created_at = now() - make_interval(days => $3) where id = $1 and account_id = $2",
           [c.id, me.id, daysAgo],
         );
-        // The questions came one after another, not all in the second they were seeded.
+        // Each suggestion came right after its question, not all in the second they were seeded.
         await q.query(
-          `update call_moments m set created_at = now() - make_interval(days => $3, secs => -($4::float * t.n / (t.of + 1)))
-             from (select id, row_number() over (order by created_at, id) as n, count(*) over () as of
-                     from call_moments where call_id = $1 and account_id = $2) t where t.id = m.id`,
-          [c.id, me.id, daysAgo, seconds],
+          `update call_moments m set created_at = now() - make_interval(days => $3) + make_interval(secs => t.at)
+             from unnest($4::uuid[], $5::int[]) as t(id, at) where t.id = m.id and m.call_id = $1 and m.account_id = $2`,
+          [c.id, me.id, daysAgo, gave.map((g) => g.id), gave.map((g) => g.at)],
         );
         await q.query("update pass_uses set seconds = $3 where account_id = $1 and what = 'call' and ref = $2", [
           me.id,

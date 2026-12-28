@@ -55,6 +55,15 @@ export const PRIVACY: readonly PrivacySection[] = [
           "Anonymous counts: how many times a page and each project were opened per day, and how many times the Download CV button was pressed. These counts are not linked to you, and we do not store your IP address with them.",
         ],
       },
+      { p: "If you use live calls on Dosinex Recall, we keep:" },
+      {
+        ul: [
+          "The words that were said on the call, by you and by the other side, with the answers Recall gave and its remarks. They are kept under Past calls, for you alone, until you delete the call. Dosinex administrators cannot see them.",
+          "Never the sound. It goes from your device to a speech service that turns it into words. A screenshot you take is read by an AI service, and we do not keep it.",
+          "Before each question is answered, the last things said, your CV for that call and what you kept in your memory are sent to an AI service, only to write the answer. These services may hold what they received for a short time under their own rules.",
+          "By starting a call you confirm that notes and AI help are allowed on it.",
+        ],
+      },
       { p: "If you say yes to Google Analytics, on Dosinex and on Dosinex Recall:" },
       {
         ul: [

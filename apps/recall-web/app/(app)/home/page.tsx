@@ -97,7 +97,7 @@ export default async function HomePage() {
                   </Link>
                 )}
                 <Link className={`btn ${next.likely.length ? "" : "lead"}`} href={`/live/${next.id}`}>
-                  Start listening
+                  Start call
                 </Link>
               </div>
             </>

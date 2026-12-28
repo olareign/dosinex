@@ -27,6 +27,8 @@ export default defineConfig({
         page: "src/page.ts",
         overlay: "src/overlay.ts",
         frame: "src/frame.ts",
+        setup: "src/setup.ts",
+        ready: "src/ready.ts",
         // Written for the browser extension, which is no longer part of the product.
         card: "../recall-extension/src/card.ts",
       },
@@ -44,6 +46,10 @@ export default defineConfig({
         emit("tag.html", "src/tag.html");
         emit("quick.html", "src/quick.html");
         emit("offline.html", "src/offline.html");
+        emit("opening.html", "src/opening.html");
+        emit("setup.html", "src/setup.html");
+        emit("logo.svg", "../recall-web/public/brand/recall.svg");
+        emit("logo-dark.svg", "../recall-web/public/brand/recall-dark.svg");
         emit("icon.png", "../recall-extension/public/icons/128.png");
       },
     },

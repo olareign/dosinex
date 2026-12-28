@@ -63,6 +63,7 @@ export function quickAt(tall: number, area: Box, now?: Box): Box {
 /**
  * `size`: the size they gave the card; without one it fits its answer. `quick`: the shortcut works in every app.
  * `told`: they know closing the window leaves Recall ready. `behind`: it restarts for a new version with no window open.
+ * `ready`: they have been asked for the microphone and the sound of calls.
  */
 export type Kept = {
   place: CardPlace;
@@ -71,6 +72,7 @@ export type Kept = {
   quick: boolean;
   told: boolean;
   behind: boolean;
+  ready: boolean;
 };
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
@@ -85,5 +87,6 @@ export function readKept(found: unknown): Kept {
     quick: k.quick !== false,
     told: k.told === true,
     behind: k.behind === true,
+    ready: k.ready === true,
   };
 }

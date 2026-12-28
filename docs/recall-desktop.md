@@ -24,6 +24,9 @@ offered for download, and an app someone already has still opens Recall but show
 **Closing the window during a call** asks "Keep the card on?": keep the card on (the window goes, the call and the card carry on),
 end the call, or cancel. Quitting asks the same. The icon's menu hides and shows the card.
 
+**The card** shows one answer at a time. `<` and `>`, the arrow keys or a swipe go to earlier ones. Its controls fold away, and a missed
+question can be typed. While the website is on its way the window shows the shape of the page (`opening.html`).
+
 **The card takes any size.** Drag its corner, or use the arrow keys on it; double-click fits it to the answer again. The size is kept
 for the next call.
 
@@ -81,7 +84,9 @@ and its main version to `TRIED` only if the card was missing in all three and th
 
 ## What the computer asks for
 
-On a Mac: the microphone, and "Screen & System Audio Recording", once each. After the second, Recall must be opened again. Sound
+On a Mac: the microphone, and "Screen & System Audio Recording". Both are asked for on one page the first time the app opens
+(`setup.html`, `ready.ts`), with a way to do it later. Someone who already allowed both never sees it. After the second, the Mac may need
+Recall to be opened again, and the page has a button for that. Sound
 needs macOS 14.2 or later. Windows only has its microphone switch.
 
 ## Not done yet

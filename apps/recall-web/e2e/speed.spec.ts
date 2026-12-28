@@ -12,21 +12,21 @@ const menu = (page: Page, name: string) =>
 
 test("a page seen a moment ago comes back without asking the server", async ({ page }) => {
   await demo(page);
-  await menu(page, "Practice").click();
+  await menu(page, "Past calls").click();
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Welcome/);
   await menu(page, "Home").click();
   await expect(page.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible();
   // From here on the server is as good as asleep.
   await page.route(/_rsc=/, () => undefined);
-  await menu(page, "Practice").click();
-  await expect(page).toHaveURL(/\/practice$/);
+  await menu(page, "Past calls").click();
+  await expect(page).toHaveURL(/\/past$/);
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Welcome/, { timeout: 1500 });
 });
 
 test("a change shows everywhere at once, also on pages kept ready", async ({ page }) => {
   await demo(page);
-  await menu(page, "Memory").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My memory");
+  await menu(page, "Past calls").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Past calls");
   await menu(page, "Live").click();
   const ahead = page.getByRole("region", { name: "Calls coming up" });
   await ahead.getByRole("button", { name: "Add a call" }).click();

@@ -26,7 +26,7 @@
   align-items: start;
 }
 .cvs select {
-  padding-right: 32px;
+  padding-right: 44px;
   text-overflow: ellipsis;
 }
 .cvs > :only-child {

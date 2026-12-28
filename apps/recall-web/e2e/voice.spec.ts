@@ -177,7 +177,7 @@ test("nobody is told to talk before the microphone is open", async ({ page }, in
   await expect(page.getByText("Start talking. Your first words are kept.")).toBeVisible({ timeout: 25_000 });
 });
 
-/** Opens the call screen of a real call. */
+/** Everything filled in, one press before a real call. */
 async function openCall(page: Page, project: string) {
   // The browser of a real phone cannot share a screen, though the pretend one can.
   if (project === "phone")
@@ -189,16 +189,23 @@ async function openCall(page: Page, project: string) {
 async function nextCall(page: Page) {
   await page.goto("/live");
   await page.getByLabel("Job title").fill("Ward nurse");
-  await page.getByRole("checkbox").check();
-  await expect(page.getByText("The sound goes to a speech service")).toBeVisible();
-  await page.getByRole("button", { name: "Go to the call screen" }).click();
 }
-const listening = (page: Page) => expect(page.getByText(/Listening, 0:/)).toBeVisible({ timeout: 25_000 });
+const start = (page: Page) => page.getByRole("button", { name: "Start call" }).click();
+const listening = (page: Page) =>
+  expect(page.getByRole("status").filter({ hasText: /^Listening$/ })).toBeVisible({ timeout: 25_000 });
+/** Ends the call and shows what was kept of it. */
+async function conversation(page: Page) {
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End and see remarks" }).click();
+  await page.getByRole("tab", { name: "Conversation" }).click({ timeout: 20_000 });
+  return page.getByRole("region", { name: "What was said" });
+}
 /** A call on speaker, with a stand-in that tells voices apart. */
 async function onSpeaker(page: Page, project: string) {
   await openCall(page, project);
-  // A phone has nothing to choose, so it starts by itself.
-  if (project !== "phone") await page.getByRole("button", { name: "My call is on speaker" }).click();
+  // A phone has nothing to choose.
+  if (project === "phone") await start(page);
+  else await page.getByRole("button", { name: "My call is on speaker" }).click();
 }
 
 test("on speaker, the two voices land on their own sides, and the person can put it right", async ({ page }, info) => {
@@ -223,63 +230,29 @@ test("on speaker, the two voices land on their own sides, and the person can put
   await listening(page);
   expect(new URL(address).searchParams.get("diarize")).toBe("true");
   await expect(page.getByText("Keep the call on speaker")).toBeVisible();
-  const log = page.getByRole("log");
 
   say(["speaker_0", "How do you hand over a busy ward?"]);
   say(["speaker_1", "I go bed by bed."], ["speaker_0", "Good."]);
   say([null, "And after that?"]);
-  const left = log.locator(".turn.them");
-  const right = log.locator(".turn.me");
-  await expect(left).toContainText(["How do you hand over a busy ward?", "Good."]);
-  await expect(right).toContainText(["I go bed by bed."]);
-  const x = async (at: typeof left) => (await at.first().locator(".bubble").boundingBox())!;
-  const [l, r] = [await x(left), await x(right)];
-  expect(l.x).toBeLessThan(r.x);
-  expect(l.x + l.width).toBeLessThan(r.x + r.width);
-  // Faces, names, messages and the field for typing share one edge on each side.
-  const edges = await page.locator(".chat").evaluate((chat) => {
-    const text = (q: string) => {
-      const words = document.createRange();
-      words.selectNodeContents(chat.querySelector(q)!);
-      return words.getBoundingClientRect();
-    };
-    const box = (q: string) => chat.querySelector(q)!.getBoundingClientRect();
-    return {
-      left: [
-        box(".sides .face.them").left,
-        text(".turn.them .name").left,
-        box(".turn.them .bubble").left,
-        text(".compose label").left,
-        box(".compose > span").left,
-        text(".kept").left,
-      ],
-      right: [
-        box(".sides .face.me").right,
-        text(".turn.me .name").right,
-        box(".turn.me .bubble").right,
-        box(".compose > span").right,
-      ],
-    };
-  });
-  for (const side of [edges.left, edges.right]) expect(Math.max(...side) - Math.min(...side)).toBeLessThan(1);
-  // The round buttons stand at equal distances.
-  const middles = await page
-    .locator(".calldock button:visible > span")
-    .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((b) => b.x + b.width / 2));
-  const steps = middles.slice(1).map((m, i) => m - middles[i]!);
-  expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(1);
-
-  await log.getByRole("group", { name: "Who said this?" }).getByRole("button", { name: "Interviewer" }).click();
-  await expect(left).toContainText(["How do you hand over a busy ward?", "Good.", "And after that?"]);
-  await page.getByRole("button", { name: "Swap sides" }).click();
-  await expect(right).toContainText(["How do you hand over a busy ward?", "Good."]);
-  await page.getByRole("button", { name: "Swap sides" }).click();
   // Two voices that were one person all along.
   line!.send(
     JSON.stringify({ message_type: "speakers_merged", from_speaker_id: "speaker_1", to_speaker_id: "speaker_2" }),
   );
   say(["speaker_2", "Then I ask what worries them."]);
+  // During the call there are only answers. What was said is under Past calls.
+  await expect(page.getByText("I go bed by bed.")).toBeHidden();
+  const log = await conversation(page);
+  const left = log.locator(".saidby.them");
+  const right = log.locator(".saidby.me");
+  await expect(left).toContainText(["How do you hand over a busy ward?", "Good."]);
   await expect(right).toContainText(["I go bed by bed.", "Then I ask what worries them."]);
+  await expect(log.locator(".saidby.room")).toContainText("And after that?");
+  await log.getByRole("button", { name: "Swap who said what" }).click();
+  await expect(right).toContainText(["How do you hand over a busy ward?", "Good."]);
+  // It stays that way.
+  await page.reload();
+  await page.getByRole("tab", { name: "Conversation" }).click();
+  await expect(right).toContainText(["How do you hand over a busy ward?", "Good."]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -294,8 +267,10 @@ test("a call on speaker carries on when voices cannot be told apart", async ({ p
     });
   });
   await onSpeaker(page, info.project.name);
-  await expect(page.getByRole("log")).toContainText("Thanks for joining us today.", { timeout: 25_000 });
-  await expect(page.getByRole("group", { name: "Who said this?" })).toBeHidden();
+  await listening(page);
+  await page.waitForTimeout(500);
+  const log = await conversation(page);
+  await expect(log.locator(".saidby.room")).toContainText("Thanks for joining us today.");
 });
 
 test("a screenshot is asked for once, then sent with one press, or taken as a photo", async ({ page }, info) => {
@@ -338,16 +313,15 @@ test("a screenshot is asked for once, then sent with one press, or taken as a ph
     await chooser();
   }
   // This test has no AI, so nothing can look at it. The picture is still there to send again.
-  const log = page.getByRole("log");
-  await expect(log.getByText("Not read")).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: "could not be read just now" })).toBeVisible();
-  await log.getByRole("button", { name: "Try again" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "could not be read just now" });
+  await expect(alert).toBeVisible();
+  await alert.getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]!.picture).toEqual(sent[0]!.picture);
   expect(sent[0]!.picture!.type).toBe("image/jpeg");
   expect(sent[0]!.picture!.data).toMatch(/^\/9j\//);
   if (phone) return;
-  await expect(page.getByText(/^Screenshots show the/)).toBeVisible();
+  await expect(alert).toBeVisible();
   await press.click();
   await expect.poll(() => sent.length).toBe(3);
   expect(await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked.length)).toBe(1);
@@ -404,21 +378,23 @@ test("one press shares the call, hears both sides, and screenshots use the same 
   const open = await lines(page);
   await sharing(page, ["no", "sound", "sound"]);
   await openCall(page, info.project.name);
-  const start = page.getByRole("button", { name: "Start listening" });
-  await start.click();
+  await start(page);
   await expect(page.getByRole("alert").filter({ hasText: "Nothing was shared" })).toBeVisible();
+  // No call was made, and nothing typed is lost.
   expect(open).toEqual([]);
+  await expect(page.getByLabel("Job title")).toHaveValue("Ward nurse");
 
-  await start.click();
+  await start(page);
   await listening(page);
   await expect.poll(() => open).toEqual([{ apart: false }, { apart: false }]);
-  await expect(page.getByText("Not hearing the call?")).toBeHidden();
+  await expect(page.getByText("Keep the call on speaker")).toBeHidden();
   const [, asked] = await page.evaluate(() => (window as unknown as { asked: object[] }).asked);
   expect(asked).toMatchObject({ audio: true, systemAudio: "include", monitorTypeSurfaces: "include" });
 
   const shot = page.getByRole("button", { name: "Screenshot", exact: true });
+  const sent = page.waitForRequest((q) => q.url().endsWith("/help"));
   await shot.click();
-  await expect(page.getByRole("log").getByAltText("Your screenshot")).toHaveCount(1);
+  expect((await sent).postDataJSON()).toHaveProperty("picture");
   expect(await timesAsked(page)).toBe(2);
 
   // Once sharing has stopped, its last picture is old. The next press asks again.
@@ -434,7 +410,7 @@ test("a call shared without its sound is heard through the microphone, without s
   const open = await lines(page);
   await sharing(page, ["silent", "no", "sound"]);
   await openCall(page, info.project.name);
-  await page.getByRole("button", { name: "Start listening" }).click();
+  await start(page);
   await listening(page);
   await expect(page.getByText("shared without its sound")).toBeVisible();
   expect(open).toEqual([{ apart: true }]);
@@ -450,7 +426,7 @@ test("a call shared without its sound is heard through the microphone, without s
   await expect.poll(() => open.slice(1)).toEqual([{ apart: false }, { apart: false }]);
 });
 
-test("after a call on speaker the next one starts by itself, but never a call that is only looked at again", async ({
+test("after a call on speaker the next one uses it too, but never a call that is only looked at again", async ({
   page,
 }, info) => {
   await lines(page);
@@ -460,11 +436,11 @@ test("after a call on speaker the next one starts by itself, but never a call th
   await page.reload();
   await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(page.getByText("Not listening")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Not listening" })).toBeVisible();
 
   await nextCall(page);
+  await start(page);
   await listening(page);
-  await page.getByText("Not hearing the call?").click();
   await expect(page.getByRole("button", { name: "Share my call instead" })).toBeVisible({
     visible: info.project.name !== "phone",
   });
