@@ -550,6 +550,8 @@ export class CallsService {
       const began = Date.now();
       let heard = 0;
       let first = 0;
+      // Code and screenshots are where a mistake costs most, so they may have a writer of their own.
+      const writer = input.picture || (before && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions;
       const { result, by } = await this.providers.think(
         me,
         (b) =>
@@ -564,8 +566,7 @@ export class CallsService {
               prefer: input.prefer,
               before,
               earlier,
-              // Code and screenshots are where a mistake costs most, so they may have a writer of their own.
-              by: input.picture || (before && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions,
+              by: writer,
             },
             (part) => {
               heard ||= Date.now() - began;
@@ -591,7 +592,7 @@ export class CallsService {
       // How long someone waited, and nothing about what was said.
       if (by === "ai")
         console.info(
-          `[help]${input.picture ? " screenshot," : ""} ready ${began - asked} ms, question ${heard} ms, first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
+          `[help]${input.picture ? " screenshot," : ""} ${writer.model}, ready ${began - asked} ms, question ${heard} ms, first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
         );
       const [saved] = await this.db.as(me.id, async (q) => {
         await q.query(

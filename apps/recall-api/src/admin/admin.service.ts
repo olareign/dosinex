@@ -12,11 +12,15 @@ import {
 import {
   AccessInput,
   AI_TASKS,
+  ANSWER_CHOICE,
+  type TriedAnswer,
+  TryAnswerInput,
   GivePassInput,
   type AiTask,
   InviteInput,
   LIMIT_KEYS,
   type LimitKey,
+  modelName,
   PaymentsQuery,
   PeopleQuery,
   PERSON_STATUS,
@@ -39,6 +43,25 @@ import { Providers } from "../providers.js";
 import { readSettings, SettingsService } from "../settings.js";
 import { VideosService } from "../videos/videos.service.js";
 
+/** Counted for the business, not for a person. */
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+/** Who a trial answers for: made up, with one story, so an answer can draw on something. */
+const TRIAL = {
+  kind: "interview" as const,
+  title: "Senior software engineer",
+  company: "",
+  about: "",
+  items: [
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      kind: "story" as const,
+      title: "Payouts that ran twice",
+      body: "The payout job restarted halfway and sent 312 payouts again. I stopped the queue, gave every payout its own key so it can only go out once, and wrote a check that runs each night. It has not happened again.",
+      organisation: "A payments company",
+      period: "2024",
+    },
+  ],
+};
 const TODAY = "(now() at time zone 'utc')::date";
 const when = (v: unknown) => (v ? iso(v) : null);
 const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
@@ -266,6 +289,38 @@ export class AdminService {
   saveSettings(body: unknown): Promise<SavedSettings> {
     const { settings, version } = read(SaveSettingsInput, body);
     return this.settings.save(settings, version);
+  }
+
+  /** One question to the AI of a choice, answered by the same rules as on a call. Counts towards the monthly limit. */
+  async tryAnswer(body: unknown): Promise<TriedAnswer> {
+    const { choice, question } = read(TryAnswerInput, body);
+    const by = ANSWER_CHOICE[choice].questions;
+    const { state } = await this.providers.claude();
+    if (state !== "on")
+      throw new ApiProblem(
+        409,
+        "AI_OFF",
+        {
+          off: "Claude is switched off for Recall. Switch it on under Prices and features first.",
+          limit: "This month's money for Claude is used up, so nothing can be tried until it is raised.",
+          no_key: "This server has no key for Claude, so there is nothing to try here.",
+        }[state],
+      );
+    let costMicros = 0;
+    const brain = await this.providers.brain({ id: NOBODY, isDemo: false }, (micros) => (costMicros += micros));
+    const began = Date.now();
+    let firstMs = 0;
+    const help = await brain
+      .help({ ...TRIAL, lines: [{ who: "them", text: question }], asked: true, by, only: true }, (part) => {
+        if (part.say) firstMs ||= Date.now() - began;
+      })
+      .catch((err: unknown) => {
+        console.error("[admin] the AI did not answer a trial:", err instanceof Error ? err.name : "unknown");
+        throw new ApiProblem(422, "NO_ANSWER", "That AI did not answer just now. Try again in a minute.");
+      });
+    if (!help?.say) throw new ApiProblem(422, "NO_ANSWER", "It found nothing to answer there. Ask it another way.");
+    const allMs = Date.now() - began;
+    return { say: help.say, model: modelName(by), firstMs: firstMs || allMs, allMs, costMicros };
   }
 
   async summary(query: unknown): Promise<RecallSummary> {

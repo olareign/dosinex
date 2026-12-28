@@ -49,13 +49,14 @@ export class Providers {
     });
   }
   /** Never call this while holding a transaction: it opens its own. */
-  async brain(account: Pick<Account, "id" | "isDemo">): Promise<Brain> {
+  async brain(account: Pick<Account, "id" | "isDemo">, onCost?: (micros: number) => void): Promise<Brain> {
     if (account.isDemo) return this.rules;
     const { state } = await this.claude();
     if (state === "no_key") return this.live;
     if (state !== "on") return this.rules;
     return (
       this.live.metered?.(async (task, tokens, by) => {
+        onCost?.(costMicros(by, tokens));
         // A lost count must never cost the person their answer.
         await this.db
           .system((q) =>

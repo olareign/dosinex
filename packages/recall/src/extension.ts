@@ -78,6 +78,8 @@ export const CardView = z.object({
   say: short,
   /** The same words with their key parts between **. An older website sends only `say`, and an older card reads only that. */
   marked: short.default(""),
+  /** The call is not heard right now. The card offers to connect again. */
+  broken: z.boolean().default(false),
   /** Which answer this is, once it is whole, so the card can keep the earlier ones to go back to. */
   id: z.string().max(80).default(""),
   note: short,
@@ -86,7 +88,7 @@ export const CardView = z.object({
   hide: z.boolean().default(false),
 });
 export type CardView = z.infer<typeof CardView>;
-export const CARD_PRESSES = ["help", "shot", "pause", "end"] as const;
+export const CARD_PRESSES = ["help", "shot", "pause", "end", "again"] as const;
 export type CardPress = (typeof CARD_PRESSES)[number];
 
 /** From Recall's page. `clear` takes the card out of the way while a screenshot is taken. */
@@ -130,4 +132,6 @@ export type DesktopBridge = {
   tags?: true;
   /** It stays ready in the background, and starts a call from any app. Since 0.1.3. */
   quick?: true;
+  /** It can start listening again by itself, and its card has a Reconnect button. Since 0.1.8. */
+  again?: true;
 };

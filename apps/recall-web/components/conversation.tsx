@@ -1,11 +1,12 @@
 "use client";
 
-import { type Call, type CallMoment, HELP_BASIS, plainSay, type Speaker } from "@dosinex/recall";
+import { type Call, type CallMoment, HELP_BASIS, type Speaker } from "@dosinex/recall";
 import { ArrowLeftRight, FileText } from "lucide-react";
 import { swapTalk } from "@/lib/actions";
 import { woven } from "@/lib/talk";
 import { clock } from "@/lib/words";
 import { useFeedback } from "./feedback";
+import { Said } from "./said";
 import { Spinner, useJob } from "./ui";
 
 /** What was said on a call that has ended, as a chat, with what Recall suggested in between. */
@@ -77,7 +78,11 @@ function Suggested({ m }: { m: CallMoment }) {
       </div>
       {m.basis === "screen" && <p className="mut wrap">{m.question}</p>}
       {m.points.length > 0 && !m.say && <p className="mut wrap">{m.points.join(". ")}</p>}
-      {m.say && <p className="mut wrap">{plainSay(m.say)}</p>}
+      {m.say && (
+        <div className="said mut wrap">
+          <Said say={m.say} />
+        </div>
+      )}
       {m.code && (
         <pre tabIndex={0} aria-label={`Code in ${m.code.language}`}>
           <code>{m.code.text}</code>

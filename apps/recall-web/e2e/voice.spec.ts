@@ -256,6 +256,50 @@ test("on speaker, the two voices land on their own sides, and the person can put
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+/** Every line of a call on speaker, once it is listening. */
+async function calling(page: Page, project: string) {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    sockets.push(ws);
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+  });
+  await onSpeaker(page, project);
+  await listening(page);
+  return sockets;
+}
+
+test("a call whose connection drops comes back by itself, however long it takes", async ({ page }, info) => {
+  const sockets = await calling(page, info.project.name);
+  let asked = 0;
+  await page.route("**/api/voice/listen", (r) => (asked++, r.fulfill({ status: 503, body: "" })));
+  await sockets.at(-1)!.close();
+  const note = page.getByText("The connection dropped.");
+  await expect(note).toBeVisible();
+  // Three tries used to be the end of it.
+  await expect.poll(() => asked, { timeout: 15_000 }).toBeGreaterThan(4);
+  await expect(note).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath("dropped.png") });
+  await page.unroute("**/api/voice/listen");
+  await page.getByRole("button", { name: "Reconnect" }).click();
+  await expect(note).toBeHidden({ timeout: 10_000 });
+  await listening(page);
+  tell(sockets.at(-1)!, "committed_transcript", "Thanks for joining us today.");
+  await page.waitForTimeout(500);
+  await expect(await conversation(page)).toContainText("Thanks for joining us today.");
+});
+
+test("a call the service will not hear any more offers one press to start again", async ({ page }, info) => {
+  const sockets = await calling(page, info.project.name);
+  await page.route("**/api/voice/listen", (r) => r.fulfill({ json: { pass: null } }));
+  await sockets.at(-1)!.close();
+  await expect(page.getByText("Listening stopped. What was heard so far is kept.")).toBeVisible({ timeout: 25_000 });
+  await page.unroute("**/api/voice/listen");
+  await page.getByRole("button", { name: "Reconnect" }).click();
+  await listening(page);
+});
+
 test("a call on speaker carries on when voices cannot be told apart", async ({ page }, info) => {
   await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
     if (ws.url().includes("diarize")) return void ws.close();

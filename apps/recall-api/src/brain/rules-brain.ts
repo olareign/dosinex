@@ -240,6 +240,8 @@ const bold = (say: string, cards: CueCard[]) =>
     const at = s.toLowerCase().indexOf(words.toLowerCase());
     return at < 0 ? s : `${s.slice(0, at)}**${s.slice(at, at + words.length)}**${s.slice(at + words.length)}`;
   }, say);
+/** The first sentence, and the rest as bullets under it. */
+const listed = ([first = "", ...rest]: string[]) => [first, ...rest.map((s) => `- ${s}`)].join("\n");
 const APPROACH = ["What you would check first", "The steps you would take, in order", "How you would know it worked"];
 const about = (i: KnownItem, n: number): string => {
   const at = i.organisation ? ` at ${i.organisation}` : "";
@@ -509,14 +511,14 @@ export class RulesBrain implements Brain {
           basis: "cv",
           item: null,
           points: [],
-          say: lines.join(" ").slice(0, 700),
+          say: listed(lines.map((l) => l.slice(0, 230))),
         };
       return {
         question,
         basis: "none",
         item: null,
         points: [],
-        say: "First I would find out **what a good result looks like** and who depends on it. Then I would take **the smallest useful step**, check it with someone who knows the subject, and go on from there.",
+        say: "I'd start by making sure I understand the problem.\n- First I'd find out **what a good result looks like** and who depends on it.\n- Then I'd take **the smallest useful step** and check it with someone who knows the subject.\n- Once that holds up, I'd go on **one step at a time** and keep everyone told.",
       };
     }
     const cards = await this.cues(best.i.title, best.i.body);
@@ -525,7 +527,14 @@ export class RulesBrain implements Brain {
       basis: "memory",
       item: { id: best.i.id, title: best.i.title },
       points: [],
-      say: bold(sentences(best.i.body).slice(0, 4).join(" ").slice(0, 900), cards),
+      say: bold(
+        listed(
+          sentences(best.i.body)
+            .slice(0, 4)
+            .map((s) => s.trim().slice(0, 230)),
+        ),
+        cards,
+      ),
     };
   }
 

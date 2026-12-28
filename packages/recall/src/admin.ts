@@ -247,17 +247,30 @@ export const AI_PRICE = {
 } as const;
 /** `fast`: the same AI writing faster, at twice the price. */
 export type AnswerModel = { model: string; fast?: boolean };
-export const ANSWER_CHOICES = ["balanced", "mixed", "expert", "fast", "light"] as const;
+export const ANSWER_CHOICES = ["mixed", "balanced", "expert", "fast", "light"] as const;
 export type AnswerChoice = (typeof ANSWER_CHOICES)[number];
-/** Who writes the answers on a live call. Only admins ever see this list. */
+/** Who writes the answers on a live call, and what an admin should know before choosing. Only admins ever see this. */
 export const ANSWER_CHOICE: Record<
   AnswerChoice,
-  { label: string; about: string; start: string; questions: AnswerModel; screens: AnswerModel }
+  {
+    label: string;
+    about: string;
+    start: string;
+    /** What the person on the call will notice. */
+    reply: string;
+    good: string;
+    watch: string;
+    questions: AnswerModel;
+    screens: AnswerModel;
+  }
 > = {
   mixed: {
-    label: "Balanced + expert",
-    about: "Sonnet 5.6 answers questions. Opus 5.6 takes screenshots and code, where mistakes cost most.",
+    label: "Automatic (recommended)",
+    about: "Sonnet 5.6 answers what is said, quickly. Opus 5.6 takes over by itself for screenshots and code.",
     start: "Fast",
+    reply: "Spoken questions get a quick answer. Screenshots and code take longer and are thought through more.",
+    good: "Interviews that mix talking with technical exercises. This suits most people.",
+    watch: "A hard technical question that is only spoken is still answered by Sonnet 5.6.",
     questions: { model: "claude-sonnet-5-6" },
     screens: { model: "claude-opus-5-6" },
   },
@@ -265,13 +278,19 @@ export const ANSWER_CHOICE: Record<
     label: "Balanced",
     about: "Sonnet 5.6 for everything. Good answers at a low cost.",
     start: "Fast",
+    reply: "The same quick answers as Automatic when someone speaks. Screenshots are answered by Sonnet 5.6 too.",
+    good: "Meetings, and interviews with little or no code.",
+    watch: "More likely than Opus 5.6 to slip on a hard coding exercise.",
     questions: { model: "claude-sonnet-5-6" },
     screens: { model: "claude-sonnet-5-6" },
   },
   expert: {
     label: "Expert",
-    about: "Opus 5.6 for everything. The strongest answers, for hard technical interviews.",
-    start: "Slower to start",
+    about: "Opus 5.6 for everything, also for what is said. Answers take longer to finish.",
+    start: "Slower",
+    reply: "The most careful answers to spoken questions, but the last line arrives later.",
+    good: "Senior technical interviews, where being right matters more than being quick.",
+    watch: "The person may have to start talking before the whole answer is there.",
     questions: { model: "claude-opus-5-6" },
     screens: { model: "claude-opus-5-6" },
   },
@@ -279,6 +298,9 @@ export const ANSWER_CHOICE: Record<
     label: "Expert, fast writing",
     about: "Opus 5.5 in its fast mode. Strong answers that finish sooner. The dearest choice.",
     start: "Slower to start, then fast",
+    reply: "A short wait, and then the whole answer comes quickly.",
+    good: "Technical interviews, when the cost matters less.",
+    watch: "Twice the price of Expert for the same amount of writing.",
     questions: { model: "claude-opus-5-5", fast: true },
     screens: { model: "claude-opus-5-5", fast: true },
   },
@@ -286,25 +308,46 @@ export const ANSWER_CHOICE: Record<
     label: "Light",
     about: "Haiku 5.5 for everything. The quickest and cheapest, with simpler answers.",
     start: "Fastest",
+    reply: "Answers come soonest, and are plainer and less exact.",
+    good: "Everyday meetings, and keeping costs down.",
+    watch: "Can miss the point of a hard question. Not for technical interviews.",
     questions: { model: "claude-haiku-5-5" },
     screens: { model: "claude-haiku-5-5" },
   },
 };
+const MODEL_NAME: Record<string, string> = {
+  "claude-sonnet-5-6": "Sonnet 5.6",
+  "claude-opus-5-6": "Opus 5.6",
+  "claude-opus-5-5": "Opus 5.5",
+  "claude-haiku-5-5": "Haiku 5.5",
+};
+export const modelName = ({ model, fast }: AnswerModel) => `${MODEL_NAME[model] ?? model}${fast ? ", fast" : ""}`;
+
+/** An admin asks a choice one question, to see what people on calls would get. */
+export const TryAnswerInput = z.object({
+  choice: z.enum(ANSWER_CHOICES),
+  question: z.string().trim().min(8, "Type a whole question.").max(300, "Keep it under 300 letters."),
+});
+export type TryAnswerInput = z.infer<typeof TryAnswerInput>;
+/** `firstMs`: until the first sentence could be read. `costMicros`: millionths of a dollar. */
+export type TriedAnswer = { say: string; model: string; firstMs: number; allMs: number; costMicros: number };
+
 /** What one AI costs. Null for one that is not listed. */
 export const priceOf = (model: string) =>
   Object.entries(AI_PRICE).find(([name]) => model.startsWith(name))?.[1] ?? null;
 /** About fifty answers in an hour of talking, one in eleven of them a screenshot. */
 const ANSWERS_AN_HOUR = 50;
 const SCREENS = 0.09;
+/** About what one answer costs, in cents. */
+export function answerCents({ model, fast }: AnswerModel): number {
+  const p = priceOf(model)!;
+  // A usual answer: 3,000 tokens it already knows, 900 new ones, and 450 written.
+  return ((3000 * p.again + 900 * p.input + 450 * p.output) * (fast ? 2 : 1)) / 10_000;
+}
 /** About what an hour of live answers costs, in cents. Listening is paid for apart from this. */
 export function answerCentsAnHour(choice: AnswerChoice): number {
-  const one = ({ model, fast }: AnswerModel) => {
-    const p = priceOf(model)!;
-    // A usual answer: 3,000 tokens it already knows, 900 new ones, and 450 written.
-    return ((3000 * p.again + 900 * p.input + 450 * p.output) * (fast ? 2 : 1)) / 10_000;
-  };
   const { questions, screens } = ANSWER_CHOICE[choice];
-  return ANSWERS_AN_HOUR * (one(questions) * (1 - SCREENS) + one(screens) * SCREENS);
+  return ANSWERS_AN_HOUR * (answerCents(questions) * (1 - SCREENS) + answerCents(screens) * SCREENS);
 }
 
 export const RecallSettings = z.object({

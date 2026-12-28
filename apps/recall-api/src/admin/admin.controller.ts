@@ -81,6 +81,9 @@ export class AdminController {
   @Post("shares/:id/stop") @HttpCode(200) stopShare(@Param("id") id: string) {
     return this.hours.stopFor(readId(id));
   }
+  @Post("answers/try") @HttpCode(200) tryAnswer(@Body() body: unknown) {
+    return this.admin.tryAnswer(body);
+  }
   @Get("settings") settings() {
     return this.admin.readSettings();
   }

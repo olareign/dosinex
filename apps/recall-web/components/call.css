@@ -307,6 +307,17 @@ body:has(.cs) {
 .cs-say[data-code="true"] {
   font-size: clamp(18px, 1.7vw, 30px);
 }
+/* The first sentence, then its bullets. Each has room around it, so an eye that looks up finds its line again. */
+.cs-say > *,
+.said > * {
+  margin: 0;
+}
+.cs-say .bullets,
+.said .bullets {
+  display: grid;
+  gap: 0.5em;
+  margin-top: 0.55em;
+}
 .cs-say b {
   color: var(--ink);
   font-weight: 650;

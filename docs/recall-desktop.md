@@ -27,6 +27,9 @@ end the call, or cancel. Quitting asks the same. The icon's menu hides and shows
 **The card** shows one answer at a time. `<` and `>`, the arrow keys or a swipe go to earlier ones. Its controls fold away, and a missed
 question can be typed. While the website is on its way the window shows the shape of the page (`opening.html`).
 
+**When the call is not heard any more** the card stays, says so and has a Reconnect button. The page connects again by itself, and since
+0.1.8 the app also asks the computer for its sound again, three times, without a press (`reconnect` in `main.ts`).
+
 **The card takes any size.** Drag its corner, or use the arrow keys on it; double-click fits it to the answer again. The size is kept
 for the next call.
 

@@ -8,6 +8,9 @@ import {
   PersonId,
   RecallSettings,
   type RecallPersonDetail,
+  ANSWER_CHOICE,
+  type TriedAnswer,
+  TryAnswerInput,
 } from "@dosinex/recall/admin";
 import { passDays, passTier, SettleInput } from "@dosinex/recall";
 import type { AdminCapability } from "@dosinex/shared";
@@ -208,4 +211,18 @@ export async function saveRecallSettingsAction(value: unknown, version: unknown,
     await api.saveSettings(settings.data, seen.data);
     return { message: "Saved. It applies now.", detail: `Changed Recall: ${changes.join("; ")}` };
   });
+}
+
+/** Asks the AI of one choice a question. Changes nothing for people on calls, but costs a little, so it is recorded. */
+export async function tryRecallAnswerAction(
+  value: unknown,
+): Promise<{ ok: true; tried: TriedAnswer } | { ok: false; error: string }> {
+  const input = TryAnswerInput.safeParse(value);
+  if (!input.success) return { ok: false, error: input.error.issues[0]?.message ?? INVALID.error };
+  let tried: TriedAnswer | undefined;
+  const done = await change("recall.manage", async (api) => {
+    tried = await api.tryAnswer(input.data);
+    return { message: "", detail: `Tried an AI for live answers: ${ANSWER_CHOICE[input.data.choice].label}` };
+  });
+  return done.ok && tried ? { ok: true, tried } : { ok: false, error: done.ok ? INVALID.error : done.error };
 }

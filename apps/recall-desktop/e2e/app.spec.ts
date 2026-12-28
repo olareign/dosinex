@@ -90,6 +90,7 @@ const fakeSound = (home: Page) =>
       tone.start();
       const canvas = document.createElement("canvas");
       canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      Object.assign(window, { tone: out.stream });
       return Promise.resolve(new MediaStream([...out.stream.getTracks(), ...canvas.captureStream(3).getTracks()]));
     };
   });
@@ -215,6 +216,48 @@ test("hears a call in any app with no question, and answers on a card above ever
   );
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
+});
+
+test("a call that loses its connection or its sound is heard again, with nothing to restart", async ({ desk }) => {
+  await person("ivy@example.com", [STORY]);
+  const { app, home } = desk;
+  const sockets: WebSocketRoute[] = [];
+  const heard: number[] = [];
+  let away = false;
+  await app.context().route("**/api/voice/listen", (r) => (away ? r.abort() : r.continue()));
+  await app.context().routeWebSocket(/speech-to-text/, (ws) => {
+    const i = sockets.push(ws) - 1;
+    heard[i] = 0;
+    ws.onMessage(() => void heard[i]!++);
+    ws.send(JSON.stringify({ message_type: "session_started" }));
+  });
+  await openCall(home);
+  await fakeSound(home);
+  await startCall(home);
+  const card = await cardOf(desk);
+  await expect.poll(() => heard.filter((n) => n > 5).length).toBe(2);
+
+  // The network goes. The card says so, and one press or the network coming back is enough.
+  away = true;
+  await sockets[0]!.close();
+  await expect(card.getByText("The connection dropped.")).toBeVisible();
+  const again = card.getByRole("button", { name: "Reconnect", exact: true });
+  await expect(again).toBeVisible();
+  await card.screenshot({ path: "test-results/shots/card-broken.png", omitBackground: true });
+  away = false;
+  await again.click();
+  await expect(again).toBeHidden({ timeout: 10_000 });
+  await expect.poll(() => heard.at(-1)!).toBeGreaterThan(5);
+  sockets.at(-1)!.send(JSON.stringify({ message_type: "committed_transcript", text: QUESTION, segment_index: 0 }));
+  await expect(card.locator(".say b").first()).toBeVisible({ timeout: 20_000 });
+
+  // The computer's sound itself ends, as after a sleep. The app asks for it again, and the card never leaves.
+  const before = sockets.length;
+  await home.evaluate(() => (window as unknown as { tone: MediaStream }).tone.getTracks().forEach((t) => t.stop()));
+  await expect.poll(() => sockets.length, { timeout: 25_000 }).toBeGreaterThan(before + 1);
+  await expect.poll(() => heard.at(-1)!).toBeGreaterThan(5);
+  await expect(again).toBeHidden();
+  expect(await cardWindow(desk)).toMatchObject({ shown: true });
 });
 
 test("asks the computer for its screen and sound, and explains a refusal", async ({ desk }) => {

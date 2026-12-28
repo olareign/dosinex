@@ -86,6 +86,7 @@ export const forget = (id: string) => {
 
 /** Seconds within which the microphone may repeat what the other side said. */
 const ECHO = 15;
+const BLINK = 1500;
 export type CallState = "off" | "starting" | "on" | "paused";
 export function useCallListener(
   id: string,
@@ -114,10 +115,21 @@ export function useCallListener(
   }, [seconds]);
   const [problem, setProblem] = useState("");
   const [progress, setProgress] = useState(0);
+  /** Which sides are cut off right now. They are on their way back by themselves. */
+  const [cut, setCut] = useState<Speaker[]>([]);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    // Every ten minutes a new connection takes over within a second. Nobody has to read about that.
+    const t = setTimeout(() => setBroken(cut.length > 0), cut.length ? BLINK : 0);
+    return () => clearTimeout(t);
+  }, [cut]);
+  /** It was heard, and then it was not. */
+  const [lost, setLost] = useState(false);
   const all = useRef<Line[]>([]);
   const side = useRef<Sides>(NO_SIDES);
   const ends = useRef<(() => void)[]>([]);
   const mutes = useRef<((on: boolean) => void)[]>([]);
+  const renews = useRef<(() => void)[]>([]);
   const sample = useRef<Sample | null>(null);
   const silent = useRef(false);
   const [quiet, setQuiet] = useState(false);
@@ -199,6 +211,8 @@ export function useCallListener(
     ends.current.forEach((end) => end());
     ends.current = [];
     mutes.current = [];
+    renews.current = [];
+    setCut([]);
     setNow({});
   }, []);
   useEffect(() => close, [close]);
@@ -249,9 +263,16 @@ export function useCallListener(
         },
         onVoices: (part, runs) => current() && placed(part, runs),
         onSame: (from, to) => current() && setSide({ ...side.current, merged: { ...side.current.merged, [from]: to } }),
+        onBreak: (is) => current() && setCut((all) => [...all.filter((w) => w !== who), ...(is ? [who] : [])]),
         onLost: () => {
           if (!current()) return;
-          setProblem("Listening stopped. What was heard so far is kept. Press Carry on listening.");
+          // The other side is still heard, and that is what the answers need.
+          if (who === "me") {
+            setCut((all) => all.filter((w) => w !== who));
+            return setProblem("Your own voice is not heard any more, so the remarks may miss some of your answers.");
+          }
+          setProblem("Listening stopped. What was heard so far is kept. Press Reconnect.");
+          setLost(true);
           close();
           setState("off");
         },
@@ -259,6 +280,7 @@ export function useCallListener(
       const hold = (l: Listener) => {
         ends.current.push(l.close);
         mutes.current.push(l.mute);
+        if (l.again) renews.current.push(l.again);
         // It was stopped while it was still starting.
         if (!current()) l.close();
       };
@@ -312,7 +334,10 @@ export function useCallListener(
           mutes.current.push(sample.current.hold);
           setVia("sample");
         } else if (!(screen && (await throughShare(screen)))) await throughMicrophone();
-        if (current()) setState("on");
+        if (current()) {
+          setLost(false);
+          setState("on");
+        }
       } catch (err) {
         if (!current()) return;
         console.error("[call]", err instanceof Error ? err.name : "unknown");
@@ -327,8 +352,11 @@ export function useCallListener(
     mutes.current.forEach((mute) => mute(on));
     setState(on ? "paused" : "on");
   }, []);
+  /** Connects afresh, at once. */
+  const renew = useCallback(() => renews.current.forEach((r) => r()), []);
   const stop = useCallback(() => {
     close();
+    setLost(false);
     setState("off");
   }, [close]);
   /** Turns the made-up interviewer's voice off and on. */
@@ -343,6 +371,9 @@ export function useCallListener(
     now,
     seconds,
     problem,
+    broken,
+    lost,
+    renew,
     progress,
     quiet,
     via,

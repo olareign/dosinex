@@ -24,6 +24,8 @@ export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
   const [app, setApp] = useState(false);
   const [tags, setTags] = useState(false);
+  /** It can listen again by itself, and its card has a button for it. */
+  const [again, setAgain] = useState(false);
   const bridge = useRef<DesktopBridge | undefined>(undefined);
   const shown = useRef<CardView | null>(null);
   const latest = useRef(hears);
@@ -45,6 +47,7 @@ export function useEars(desktop: boolean, hears: Hears) {
     const known = setTimeout(() => {
       setApp(true);
       setTags(b.tags === true);
+      setAgain(b.again === true);
     });
     return () => {
       clearTimeout(known);
@@ -67,5 +70,7 @@ export function useEars(desktop: boolean, hears: Hears) {
   const keys = useCallback((on: boolean) => say({ keys: on }), [say]);
   /** How the call stands, for the app: whether to come to the front, or to stay out of the way. */
   const tell = useCallback((call: "ready" | "stuck" | "ended") => say({ call }), [say]);
-  return { app, tags, show, clear, front, keys, tell };
+  /** Asks the app for the computer's sound again, without a press. */
+  const listen = useCallback(() => say({ listen: true }), [say]);
+  return { app, tags, again, show, clear, front, keys, tell, listen };
 }

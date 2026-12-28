@@ -146,6 +146,10 @@ describe("feedback while it is being written", () => {
     expect(readHelp(`${start}I use Node.js at **99.9%.** Then I`, false)).toMatchObject({
       say: "I use Node.js at **99.9%.**",
     });
+    // A bullet shows once its line has ended, also when its full stop was forgotten.
+    expect(readHelp(`${start}I'd lock it.\n- First I **lock the row**\n- Then I ch`, false)).toMatchObject({
+      say: "I'd lock it.\n- First I **lock the row**",
+    });
     const code = `${start}Count first. Done.\n\`\`\`python\ndef f():\n    pass\n`;
     expect(readHelp(code, false)).toEqual({ question: "Why?", itemId: "i2", say: "Count first. Done." });
     expect(readHelp(`${code}\`\`\``, false)).toMatchObject({ language: "python", code: "def f():\n    pass\n" });

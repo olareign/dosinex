@@ -10,9 +10,9 @@ import {
   mayBeQuestion,
   type Picture,
   plainSay,
+  sayLines,
   SAMPLE_CALL,
   SAMPLE_EXERCISE,
-  sayParts,
   sayTime,
   showIn,
 } from "@dosinex/recall";
@@ -35,13 +35,17 @@ import { Dock, PictureSheet } from "./call-dock";
 import { useFeedback } from "./feedback";
 import { COUNTDOWN, Ending, endsIn } from "./hours";
 import { PlannedView } from "./planned";
+import { Said } from "./said";
 import { Spiral } from "./spiral";
 import { useJob } from "./ui";
 import "./call.css";
 
 /** Listening already waits until they have finished. This only joins lines that arrive together. */
-const SETTLE = 300;
+const SETTLE = 100;
 const BEAT = 30_000;
+/** How often the desktop app asks for the sound again by itself, before the person has to press. */
+const RETRIES = 3;
+const BROKEN = "The connection dropped. Recall is connecting again, and keeps what is said meanwhile.";
 /** The last lines that go along with a question, so a follow-up is understood. */
 const HEARD = 30;
 
@@ -406,52 +410,76 @@ function OnCall({
     else if (seen?.say || seen?.code) void copy(copyOf(seen));
   };
   useCallKeys(on && keys, float.at, press);
+  const listenAgain = () => (sample ? void start("sample") : share ? void start("share") : onSpeaker());
+  const reconnect = () => (on ? ear.renew() : listenAgain());
   useEffect(() => {
     pressed.current = {
       press: (p, sure) => {
         if (p === "shot") void shoot();
         else if (p === "help") void help(true);
-        else if (p === "pause") ear.pause(ear.state === "on");
+        else if (p === "again" || (p === "pause" && ear.lost)) reconnect();
+        else if (p === "pause" && !ear.lost) ear.pause(ear.state === "on");
         else void end(sure);
       },
       typed: (text) => {
         ear.add({ who: "them", text });
         void help(true);
       },
-      start: () => (sample ? void start("sample") : share ? void start("share") : onSpeaker()),
+      start: listenAgain,
       language: (name) => {
         const m = moments.at(-1);
         if (m) void turn(m, name);
       },
     };
   });
-  const { show, front, keys: takeKeys, tell } = ears;
+  const { show, front, keys: takeKeys, tell, listen } = ears;
   const lostIt = ear.state === "off" && ear.problem !== "";
   useEffect(() => {
-    if (ears.app && !sample) tell(lostIt ? "stuck" : "ready");
-  }, [ears.app, lostIt, sample, tell]);
+    // With a button on the card for it, the page can stay out of the way.
+    if (ears.app && !sample) tell(lostIt && !(ear.lost && ears.again) ? "stuck" : "ready");
+  }, [ear.lost, ears.again, ears.app, lostIt, sample, tell]);
+  const retries = useRef(0);
+  useEffect(() => {
+    if (!ears.again || sample) return;
+    if (on) {
+      const calm = setTimeout(() => (retries.current = 0), 30_000);
+      return () => clearTimeout(calm);
+    }
+    if (!ear.lost || ear.state !== "off" || retries.current >= RETRIES) return;
+    const t = setTimeout(() => (retries.current++, listen()), 1000);
+    return () => clearTimeout(t);
+  }, [ear.lost, ear.state, ears.again, listen, on, sample]);
   useEffect(() => {
     if (ears.app) takeKeys(on && keys);
   }, [ears.app, keys, on, takeKeys]);
   const note =
     failed ||
+    (ear.broken || (ear.lost && ear.state === "starting") ? BROKEN : "") ||
     ear.problem ||
     (used ? "Your live time is used up. Press End to see your remarks." : counting ? endsIn(left) : "");
+  const listed = !!shown?.say && sayLines(shown.say).some((l) => l.bullet);
   useEffect(() => {
     show(
-      on
+      // The card stays when the sound is lost, or there would be nothing to press.
+      on || ear.lost
         ? {
-            state: ear.state === "paused" ? "paused" : "on",
+            state: ear.state === "on" ? "on" : "paused",
+            broken: ear.broken || ear.lost,
             clock: clock(seconds),
             writing: writing !== null,
             asked: cut(shown?.question),
             basis: shown?.basis ? HELP_BASIS[shown.basis] : "",
-            points: [],
+            // An answer with bullets goes as a list too. An app from before it could draw them shows that one.
+            points: listed
+              ? plainSay(shown?.say ?? "")
+                  .split("\n")
+                  .map(cut)
+              : [],
             code: (shown?.code?.text ?? "").slice(0, 8000),
             langs: shown?.code && !writing ? offered(shown.code) : [],
             turning: turning && turning.id === moments.at(-1)?.id ? turning.to : "",
             // The app from before the ring shows this one as it is, so it carries no marks.
-            say: cut(plainSay(shown?.say ?? "")),
+            say: listed ? "" : cut(plainSay(shown?.say ?? "")),
             marked: cut(shown?.say),
             id: writing ? "" : (moments.at(-1)?.id ?? ""),
             note: cut(note),
@@ -460,7 +488,7 @@ function OnCall({
           }
         : null,
     );
-  }, [ear.state, hide, note, on, see, seconds, show, shown, writing, turning, moments]);
+  }, [ear.broken, ear.lost, ear.state, hide, listed, note, on, see, seconds, show, shown, writing, turning, moments]);
   // Once everything is allowed and heard, back to the call. The answers are on the card there.
   useEffect(() => {
     if (on && !sample) front();
@@ -489,13 +517,15 @@ function OnCall({
         ? "Paused"
         : !on
           ? "Not listening"
-          : writing
-            ? writing.say
-              ? "Writing"
-              : shots.some((s) => s.state === "reading")
-                ? "Reading your screenshot"
-                : "Working it out"
-            : "Listening";
+          : ear.broken
+            ? "Reconnecting"
+            : writing
+              ? writing.say
+                ? "Writing"
+                : shots.some((s) => s.state === "reading")
+                  ? "Reading your screenshot"
+                  : "Working it out"
+              : "Listening";
   const lost = shots.findLast((s) => s.state === "failed");
   const voicing = (
     <div className="cs-voice" data-big={!seen}>
@@ -507,6 +537,14 @@ function OnCall({
   );
   const words = (
     <>
+      {ear.broken && (
+        <div className="note warnn split" role="status">
+          <p>{BROKEN}</p>
+          <button type="button" className="btn" onClick={reconnect}>
+            <RotateCw size={16} aria-hidden /> Reconnect
+          </button>
+        </div>
+      )}
       {(failed || ear.problem) && (
         <div className="note warnn split" role="alert">
           <p>{failed || ear.problem}</p>
@@ -592,12 +630,9 @@ function OnCall({
         {exercise && <p className="cs-tip">Press Screenshot, and Recall reads the exercise for you.</p>}
         {!on && !starting && !ending && (
           <div className="cs-again">
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => (sample ? void start("sample") : share ? void start("share") : onSpeaker())}
-            >
-              <Radio size={18} aria-hidden /> {count || seconds ? "Carry on listening" : "Start listening"}
+            <button type="button" className="btn primary" onClick={listenAgain}>
+              <Radio size={18} aria-hidden />{" "}
+              {ear.lost ? "Reconnect" : count || seconds ? "Carry on listening" : "Start listening"}
             </button>
             {share && !ears.app && (
               <button type="button" className="linkish" onClick={onSpeaker}>
@@ -738,12 +773,9 @@ function Answer({
     <section className="cs-answer" aria-label="Help" aria-busy={writing} aria-live="polite">
       <p className="cs-q wrap">{help.question || "Working out what was asked"}</p>
       {say ? (
-        <p className="cs-say wrap" data-code={!!code}>
-          {sayParts(say).map(({ text, key }, i) => {
-            const words = text.split(/(?<=\s)/).map((w, n) => <span key={n}>{w}</span>);
-            return key ? <b key={i}>{words}</b> : <span key={i}>{words}</span>;
-          })}
-        </p>
+        <div className="cs-say wrap" data-code={!!code}>
+          <Said say={say} words={(text) => text.split(/(?<=\s)/).map((w, n) => <span key={n}>{w}</span>)} />
+        </div>
       ) : help.points?.length ? (
         <ul className="bullets cs-q">
           {help.points.map((p) => (

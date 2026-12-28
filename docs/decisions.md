@@ -627,7 +627,7 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | During a call | Only the answer, a ring that shows it is listening, and slim controls that fold away. Earlier answers are a press, a key or a swipe away | Owner: the chat was bulky |
 | What was said | Kept as words with times, under Past calls beside the remarks, until the person deletes the call. Never the sound. No admin can read it | Owner: the conversation belongs to the history. This replaces the rule that it was not kept |
 | Who said what | One button swaps the two sides afterwards | Deciding it during the call was work at the wrong moment |
-| Which AI answers | Chosen by an admin, under Recall: AI for live answers. Five choices with speed and cost. Starts on Balanced + expert. People never see it | Owner |
+| Which AI answers | Chosen by an admin, under Recall: AI for live answers. Five choices with speed and cost. Starts on Automatic. People never see it | Owner |
 | More for the AI to go on | The last 30 lines, the CV, the advert and the person's own items go along, and the parts that do not change are kept warm between questions | Better answers without a longer wait |
 | Shortcuts | Listed, with their switch, on the page that starts a call | A tester could not find them |
 | Permissions on a Mac | Asked for on one page the first time the app opens, never at the first call | Owner |
@@ -635,6 +635,18 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | A CV chosen early | Counts even when the page has not woken up yet | A tester's CV never arrived. The browser had thrown the choice away |
 | Layout | `e2e/layout.spec.ts` measures the call pages at 360, 390, 768, 1280 and 1920 px: nothing outside the page, cut off, overlapping or off centre | Owner: alignment |
 | Install steps on "Get the app" | Beside the film where the card is wide enough for both, under it on a phone. The website only | Owner |
+
+### After the owner's first real calls (2026-12-28)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Shape of an answer | One short sentence that already answers, then two to four spoken bullets that lead on from each other. 45 to 80 words. It stays in `say`, as lines, so older calls still show. This replaces the one paragraph | Owner: the paragraph was bulky and the bullets were missed |
+| Who answers | "Automatic": Sonnet 5.6 for what is said, Opus 5.6 for screenshots and code. Migration 0023 moved Expert to it once | Owner: quick in talk, careful with code |
+| When a question counts as finished | After half a second of silence when it sounds complete (`end_of_turn_silence_ms`), otherwise 1.2 s as before | The wait before asking was longer than the AI's own |
+| A connection that drops | The call keeps trying until it is back and never ends the listening by itself. A connection that stopped answering without closing, and a microphone that was unplugged, count as dropped too. Only six refusals from the service end it | Owner: the app had to be closed and opened again |
+| Reconnect | A button on the card and on the page. In the desktop app the sound of the computer is asked for again by itself, three times | Owner |
+| Allowance for listening | Each side of a call takes a new connection every ten minutes, so the daily number follows the number of calls allowed | A long day of calls could have used up the allowance made for practice |
+| Choosing the AI | Each choice says who answers, what people notice, what it is good for, what to watch out for and what it costs. "Try it" asks that AI for real and shows the answer, its speed and its cost. It counts towards the monthly limit and goes in the history | Owner: know what the answers will be like before choosing |
 
 ## Admin: every saved action ends in a pop-up (2026-12-28)
 

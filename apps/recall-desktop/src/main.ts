@@ -575,7 +575,10 @@ function toFront(): void {
   home.show();
   home.focus();
 }
+/** The computer's sound may only be asked for right after a press, so this stands for one. */
+const reconnect = () => void home?.webContents.executeJavaScript("0", true).then(() => tell({ press: "again" }));
 function press(what: CardPress): void {
+  if (what === "again") return reconnect();
   // Ending was asked about on the card. The page stays where it is: the remarks are not for a shared screen.
   tell(what === "end" ? { press: what, sure: true } : { press: what });
 }
@@ -610,6 +613,8 @@ ipcMain.on("page", (e, message: unknown) => {
   if (e.sender !== home?.webContents) return;
   if ("show" in m) show(m.show);
   else if ("clear" in m) toCard({ clear: m.clear });
+  // The sound stopped, such as after a sleep or with other headphones. The page asks for it again by itself.
+  else if ("listen" in m) reconnect();
   // Out of the way, so the call is what the person sees.
   else if ("front" in m) {
     if (home.isVisible()) home.minimize();

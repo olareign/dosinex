@@ -34,10 +34,11 @@ canvas{display:block;flex:none}.grip canvas{width:52px;height:52px;margin-left:-
 p{margin:0 0 12px}.q{color:#d6d2f2;font-size:15px}.n{color:#fcd34d}
 .say{font-size:20px;line-height:1.5;color:#e6e3fa}.say b{color:#fff;font-weight:650}
 .m{display:flex;align-items:center;gap:8px;font-size:15px;color:#d6d2f2}.m.own{color:#8ff0b8}.m svg{width:16px;height:16px;margin:0}
-ul{margin:0 0 12px;padding:0 0 0 18px}li{font-size:18px;line-height:1.4;margin-bottom:8px}
+ul{margin:0 0 12px;padding:0 0 0 20px}li,li.say{font-size:18px;line-height:1.4;margin-bottom:8px}
 pre{margin:0 0 12px;padding:12px;border-radius:10px;background:rgb(0 0 0 / 45%);font:13px/1.5 ui-monospace,monospace;overflow:auto;white-space:pre}
 .l{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}.l button{min-height:32px;padding:4px 12px}
 .l button[aria-pressed=true]{background:#5a31f4;font-weight:600}.l button:disabled{opacity:.55;cursor:default}
+.re{display:block;margin:0 0 14px;padding:0 20px;min-height:40px;line-height:40px;background:#5a31f4;font-weight:600}.re:hover{background:#6d49f6}
 .wait{display:block;height:18px;margin:0 0 10px;border-radius:6px;background:linear-gradient(100deg,rgb(255 255 255 / 12%) 40%,rgb(255 255 255 / 34%) 50%,rgb(255 255 255 / 12%) 60%) 0 0/300% 100%;animation:s 1.5s linear infinite}
 .wait:nth-of-type(2){width:92%}.wait:nth-of-type(3){width:60%}@keyframes s{from{background-position:120% 0}to{background-position:-30% 0}}
 .pg{display:flex;align-items:center;justify-content:center;gap:16px;padding:0 24px 8px;color:#d6d2f2;font-size:14px;font-variant-numeric:tabular-nums}
@@ -575,10 +576,23 @@ label{display:flex;align-items:center;gap:16px;min-height:36px;padding:0 24px;fo
     return row;
   };
   /** What to say, with its key words standing out. */
-  const words = (v: CardView) => {
-    const p = make("p", "say");
-    (v.marked || v.say).split("**").forEach((t, i) => t && p.append(i % 2 ? make("b", "", t) : t));
+  const words = (text: string, tag: "p" | "li" = "p") => {
+    const p = make(tag, "say");
+    text.split("**").forEach((t, i) => t && p.append(i % 2 ? make("b", "", t) : t));
     return p;
+  };
+  /** The first sentence, then its bullets. */
+  const lines = (marked: string) => {
+    const out: HTMLElement[] = [];
+    for (const l of marked.split("\n").filter((x) => x.trim())) {
+      if (!l.startsWith("- ")) {
+        out.push(words(l));
+        continue;
+      }
+      if (out.at(-1)?.tagName !== "UL") out.push(make("ul"));
+      out.at(-1)!.append(words(l.slice(2), "li"));
+    }
+    return out;
   };
   const fill = () => {
     const v = newest;
@@ -589,10 +603,18 @@ label{display:flex;align-items:center;gap:16px;min-height:36px;padding:0 24px;fo
     const one = all[at] ?? v;
     const parts: HTMLElement[] = [];
     if (v.note) parts.push(make("p", "n", v.note));
+    if (v.broken) {
+      const back = make("button", "re", "Reconnect");
+      back.type = "button";
+      press(back, () => send({ card: "again" }));
+      parts.push(back);
+    }
     const blank = !one.asked && !one.say && !one.points.length && !one.code;
     if (one.asked) parts.push(make("p", "q", one.asked));
-    if (one.say) parts.push(words(one));
-    if (one.points.length) {
+    const listed = one.marked.includes("\n");
+    if (listed) parts.push(...lines(one.marked));
+    else if (one.say) parts.push(words(one.marked || one.say));
+    if (one.points.length && !listed) {
       const list = make("ul");
       list.append(...one.points.map((p) => make("li", "", p)));
       parts.push(list);
@@ -624,7 +646,7 @@ label{display:flex;align-items:center;gap:16px;min-height:36px;padding:0 24px;fo
   };
   const draw = (v: CardView) => {
     mood = v.state === "paused" ? "paused" : v.writing ? "writing" : "listening";
-    status.textContent = `${mood === "paused" ? "Paused" : mood === "writing" ? "Writing" : "Listening"}, ${v.clock}`;
+    status.textContent = `${v.broken ? "Reconnecting" : mood === "paused" ? "Paused" : mood === "writing" ? "Writing" : "Listening"}, ${v.clock}`;
     named(pause, v.state === "paused" ? "Carry on" : "Pause", v.state === "paused" ? "play" : "pause");
     shot.hidden = !v.shots;
     // Drawn again only when it changed, so reading and scrolling are not disturbed every second.

@@ -54,7 +54,7 @@ export const SAMPLE_CALL: readonly (CallLine & { after: number })[] = [
 export const SAMPLE_EXERCISE = SAMPLE_CALL.findIndex((l) => l.text.includes("on the screen"));
 export const SAMPLE_ANSWER = {
   question: "Find the first letter that appears only once",
-  say: "I **count every letter** first. Then I walk through the text again and stop at **the first letter with a count of one**. It reads the text twice, so the time grows in step with its length.",
+  say: "I'd go through the text twice.\n- First I **count every letter**, so I know how often each one appears.\n- Then I walk through it again and stop at **the first letter with a count of one**.\n- It only reads the text twice, so the time grows **in step with its length**.",
   code: {
     language: "JavaScript",
     text: SAMPLE_CODE.JavaScript,
@@ -145,13 +145,28 @@ export type CallHelp = {
   item: { id: string; title: string } | null;
   /** A few words each, to glance at. Only answers from before December 2026 have any. */
   points: string[];
-  /** The answer, ready to say. The words that carry it stand between two pairs of stars; `plainSay` takes them out. */
+  /**
+   * The answer, ready to say: a first sentence, then bullets, each on its own line after "- ". The words that carry it
+   * stand between two pairs of stars. `plainSay` takes both kinds of mark out. Older answers are one paragraph.
+   */
   say: string;
   /** Only when a screenshot asked for code. */
   code?: CodeAnswer | null;
 };
-/** The answer without the marks around its key words. */
-export const plainSay = (say: string): string => say.replace(/\*\*/g, "");
+const BULLET = /^\s*[-•*]\s+/;
+/** The answer without its marks, as it is said. Every bullet keeps its own line. */
+export const plainSay = (say: string): string =>
+  say
+    .split("\n")
+    .map((l) => l.replace(BULLET, ""))
+    .join("\n")
+    .replace(/\*\*/g, "");
+/** The answer line by line. `bullet`: it belongs to the list. The stars around key words are still there. */
+export const sayLines = (say: string): { text: string; bullet: boolean }[] =>
+  say
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => ({ text: l.replace(BULLET, "").trim(), bullet: BULLET.test(l) }));
 /** The answer in pieces, so a page can make the key words bold without ever reading it as HTML. */
 export const sayParts = (say: string): { text: string; key: boolean }[] =>
   say

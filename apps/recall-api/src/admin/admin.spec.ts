@@ -3,7 +3,9 @@ import { signToken } from "@dosinex/recall/tokens";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AuthService } from "../auth/auth.js";
 import type { Brain } from "../brain/brain.js";
+import { ClaudeBrain } from "../brain/claude-brain.js";
 import { RulesBrain } from "../brain/rules-brain.js";
+import { writes } from "../testing/claude.js";
 import type { Meter } from "../brain/cost.js";
 import { type Caller, type Harness, HISTORY, SECRETS, STATE, startApp, StubDosinex } from "../testing/harness.js";
 
@@ -62,6 +64,7 @@ describe("who may ask", () => {
     ["post", `/v1/admin/people/${ID}/access`],
     ["post", `/v1/admin/people/${ID}/sign-out`],
     ["post", `/v1/admin/people/${ID}/refill`],
+    ["post", "/v1/admin/answers/try"],
     ["get", "/v1/admin/settings"],
     ["put", "/v1/admin/settings"],
   ];
@@ -357,5 +360,43 @@ describe("people with the app", () => {
     expect((await ada.get("/v1/me")).body.features.install).toBe(true);
     await save({ features: { ...SHIPPED.features, install: false, welcome: false } });
     expect((await ada.get("/v1/me")).body.features).toMatchObject({ install: false, welcome: false });
+  });
+});
+
+describe("trying an AI for live answers", () => {
+  const GOOD = "Q: Why?\nFROM: none\nI'd lock the seat first.\n- Then I **write the booking** in the same step.";
+  const trial = { choice: "expert", question: "How would you stop a double booking?" };
+  const start = async (...texts: Parameters<typeof writes>) => {
+    const { client, stream } = writes(...texts);
+    const app = await startApp({ brain: new ClaudeBrain("claude-sonnet-5-6", client), dosinex: new StubDosinex() });
+    return { app, stream, ask: (body: unknown) => app.admin().post("/v1/admin/answers/try", body) };
+  };
+  it("asks the AI of that choice, and counts what it cost", async () => {
+    const { app, stream, ask } = await start(GOOD);
+    const { status, body } = await ask(trial);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ model: "Opus 5.6", costMicros: 340 });
+    expect(body.say).toContain("\n- Then I **write the booking**");
+    expect(stream.mock.calls[0]![0].model).toBe("claude-opus-5-6");
+    const [spent] = await app.db.system((q) =>
+      q.query<{ n: number }>("select sum(cost_micros)::int as n from ai_days"),
+    );
+    expect(spent!.n).toBe(340);
+    expect((await ask({ ...trial, question: "Why?" })).status).toBe(400);
+    expect((await ask({ ...trial, choice: "other" })).status).toBe(400);
+    expect((await app.as(null).post("/v1/admin/answers/try", trial)).status).toBe(401);
+    await app.close();
+  });
+  it("never lets another AI answer in its place", async () => {
+    const { app, stream, ask } = await start(new Error("busy"));
+    expect((await ask(trial)).status).toBe(422);
+    expect(stream.mock.calls.every(([sent]) => sent.model === "claude-opus-5-6")).toBe(true);
+    await app.close();
+  });
+  it("says so when Claude is switched off", async () => {
+    const { body: now } = await admin.get("/v1/admin/settings");
+    await save({ features: { ...now.settings.features, claude: false } });
+    const { status, body } = await admin.post("/v1/admin/answers/try", trial);
+    expect([status, body.code]).toEqual([409, "AI_OFF"]);
   });
 });

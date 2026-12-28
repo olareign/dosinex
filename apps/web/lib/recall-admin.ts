@@ -15,6 +15,8 @@ import type {
   RecallSettings,
   RecallSummary,
   SavedSettings,
+  TriedAnswer,
+  TryAnswerInput,
 } from "@dosinex/recall/admin";
 import { signToken } from "@dosinex/recall/tokens";
 import { env } from "./env";
@@ -105,6 +107,7 @@ export const recallAdmin = (admin: { email: string }) => ({
   sendAgain: (id: string) => ask<{ state: EmailState }>(admin, "POST", `emails/${encodeURIComponent(id)}/again`, {}),
   sendDue: () => ask<{ sent: number }>(admin, "POST", "emails/send-due", {}),
   untold: () => ask<PassSold[]>(admin, "POST", "payments/untold", {}),
+  tryAnswer: (input: TryAnswerInput) => ask<TriedAnswer>(admin, "POST", "answers/try", input),
   settings: () => ask<SavedSettings>(admin, "GET", "settings"),
   saveSettings: (settings: RecallSettings, version: number) =>
     ask<SavedSettings>(admin, "PUT", "settings", { settings, version }),

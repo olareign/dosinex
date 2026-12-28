@@ -6,6 +6,7 @@ if (location.origin === __RECALL_URL__) {
   const bridge: DesktopBridge = {
     tags: true,
     quick: true,
+    again: true,
     post: (m: FromPage) => ipcRenderer.send("page", m),
     on: (hear: (m: ToPage) => void) => {
       const f = (_: unknown, m: ToPage) => hear(m);

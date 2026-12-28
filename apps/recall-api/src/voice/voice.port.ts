@@ -43,6 +43,8 @@ export class ElevenLabsVoice implements Voice {
       // The service works out when someone has finished speaking, so help starts at once and not after a fixed silence.
       commit_strategy: "turn_prediction",
       vad_silence_threshold_secs: "1.2",
+      // Half a second is enough when it already sounds finished. Only an unfinished sentence gets the full wait.
+      end_of_turn_silence_ms: "500",
     }).toString();
     return at.toString();
   }

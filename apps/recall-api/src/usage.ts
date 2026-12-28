@@ -10,7 +10,8 @@ import { readSettings } from "./settings.js";
  */
 export async function takeVoice(q: Q, me: Pick<Account, "id">, what: "listen" | "speak"): Promise<boolean> {
   const { limits } = (await readSettings(q)).settings;
-  return count(q, me, what, limits.answer * 2);
+  // A call listens to two sides, and each needs a new connection every ten minutes, and one more after every break.
+  return count(q, me, what, limits.answer * 2 + (what === "listen" ? limits.call * 40 : 0));
 }
 /** Trying a question on the home page. Enough to see what it does, and a stop to anything that runs away. */
 export async function takeTry(q: Q, me: Pick<Account, "id">): Promise<void> {

@@ -20,11 +20,23 @@ export type Heard = {
   onVoices?: (part: string, runs: Run[]) => void;
   /** Two voices turned out to be one person. */
   onSame?: (from: string, to: string) => void;
+  /**
+   * The connection broke, or is back. Whoever hears this waits for as long as it takes: sound is kept meanwhile, and
+   * nobody is told that listening ended. Without it, a few tries are made and the device takes over.
+   */
+  onBreak?: (broken: boolean) => void;
   /** Listening ended by itself. */
   onLost: () => void;
 };
 /** `apart`: voices are being told apart. */
-export type Listener = { apart?: boolean; mute: (on: boolean) => void; stop: () => Promise<void>; close: () => void };
+export type Listener = {
+  apart?: boolean;
+  mute: (on: boolean) => void;
+  /** Makes a fresh connection now. What is said meanwhile is kept. */
+  again?: () => void;
+  stop: () => Promise<void>;
+  close: () => void;
+};
 
 const MOST_TERMS = 100;
 const MOST_LETTERS = 1000;
@@ -59,6 +71,18 @@ type Told = {
 /** About a minute of sound waiting for a connection. Older sound is let go. */
 const MOST_WAITING = 600;
 const TRIES = 3;
+/** While a call goes on, trying never stops. Between two tries nobody waits longer than this. */
+const MOST_BETWEEN = 4000;
+/** The service itself said no, so asking for ever is no use. */
+const REFUSALS = 6;
+/**
+ * A network that changed or froze does not close a connection: it only stops answering. So it counts as dead when this
+ * much is stuck on its way out (about ten seconds of sound) ...
+ */
+const STUCK = 430_000;
+/** ... or when nothing came back for this many loud pieces, a tenth of a second each. */
+const DEAF = 150;
+const LOUD = 1200;
 /** From an open microphone to being heard. After this the device takes over, so nobody is left waiting. */
 const MOST_START = 8000;
 /** Sound arrives many times a second, even in a silent room. After this long without any, something broke. */
@@ -70,7 +94,7 @@ const NO_SPEAKER = { sinkId: { type: "none" } } as AudioContextOptions;
 async function pass(): Promise<string> {
   const res = await fetch("/api/voice/listen", { method: "POST", signal: AbortSignal.timeout(8000) }).catch(() => null);
   const body = res?.ok ? ((await res.json().catch(() => null)) as { pass: ListenPass } | null) : null;
-  if (!body?.pass) throw new NotOnline("no pass");
+  if (!body?.pass) throw new NotOnline(res && (res.ok || res.status === 401) ? "refused" : "no pass");
   return body.pass.address;
 }
 
@@ -101,7 +125,7 @@ export async function listenOnline(
   apart = false,
 ): Promise<Listener> {
   // Refused or missing: the person is told, and no other listener would do better.
-  const media = await open();
+  let media = await open();
   let sound = new AudioContext(NO_SPEAKER);
   let lastSound = 0;
   let rewired = 0;
@@ -111,6 +135,14 @@ export async function listenOnline(
   let muted = false;
   let over = false;
   let failed = 0;
+  const patient = heard.onBreak !== undefined;
+  let trying = false;
+  /** Ends the wait before the next try. */
+  let hurry: (() => void) | null = null;
+  let loud = 0;
+  let deaf = DEAF;
+  const online = () => hurry?.();
+  if (patient) globalThis.addEventListener?.("online", online);
   let live = "";
   let ending: (() => void) | null = null;
   let settle: ReturnType<typeof setTimeout> | undefined;
@@ -119,6 +151,8 @@ export async function listenOnline(
 
   const close = () => {
     over = true;
+    hurry?.();
+    globalThis.removeEventListener?.("online", online);
     clearInterval(guard);
     media.getTracks().forEach((t) => t.stop());
     socket?.close();
@@ -138,7 +172,10 @@ export async function listenOnline(
     lastSound = performance.now();
     rewired = 0;
     if (muted || over) return;
-    if (socket) return send(piece);
+    if (socket) {
+      if (piece.some((v) => v > LOUD)) loud++;
+      return send(piece);
+    }
     waiting.push(piece);
     if (waiting.length > MOST_WAITING) waiting.shift();
   };
@@ -158,6 +195,7 @@ export async function listenOnline(
       const slow = setTimeout(() => (ws.close(), fail(new NotOnline("slow"))), 8000);
       ws.onmessage = (e) => {
         const m = JSON.parse(String(e.data)) as Told;
+        loud = 0;
         if (m.message_type === "session_started") {
           clearTimeout(slow);
           if (over) return ws.close();
@@ -168,6 +206,7 @@ export async function listenOnline(
           kept.forEach(send);
           ready();
         } else if (m.message_type === "partial_transcript") {
+          deaf = DEAF;
           live = m.text ?? "";
           heard.onText(live);
         } else if (m.message_type === "committed_transcript") {
@@ -202,17 +241,40 @@ export async function listenOnline(
   };
   const again = async () => {
     // While paused nothing is lost; the line is picked up again when the person carries on.
-    if (muted) return;
-    while (!over && !socket && failed++ < TRIES)
+    if (muted || trying) return;
+    trying = true;
+    let refused = 0;
+    let told = false;
+    while (!over && !socket && !muted && refused < REFUSALS && (patient || failed < TRIES)) {
+      if (!told) heard.onBreak?.((told = true));
+      failed++;
       try {
-        return await connect();
-      } catch {
-        await new Promise((r) => setTimeout(r, 400 * failed));
+        await connect();
+      } catch (err) {
+        if (err instanceof NotOnline && err.message === "refused") refused++;
+        await new Promise<void>((r) => {
+          const t = setTimeout(r, Math.min(400 * failed, MOST_BETWEEN));
+          hurry = () => (clearTimeout(t), r());
+        });
+        hurry = null;
       }
-    if (!over && !socket) {
-      close();
-      heard.onLost();
     }
+    trying = false;
+    if (over || muted) return;
+    if (socket) return heard.onBreak?.(false);
+    close();
+    heard.onLost();
+  };
+  /** Leaves a connection behind without waiting for its goodbye, which a dead one never says. */
+  const renew = () => {
+    const old = socket;
+    if (!old) return hurry?.();
+    socket = null;
+    old.onmessage = old.onclose = null;
+    old.close();
+    loud = 0;
+    line(live);
+    void again();
   };
 
   /** From the microphone to `take`. */
@@ -230,8 +292,23 @@ export async function listenOnline(
   };
   /** The page must never say "Listening" while nothing is heard. */
   const check = async () => {
-    if (over || performance.now() - lastSound < MOST_QUIET) return;
-    if (++rewired > REWIRES || media.getTracks().every((t) => t.readyState === "ended")) {
+    if (over) return;
+    if (patient && socket && !muted) {
+      if (loud > deaf) {
+        // Loud, but perhaps only music. Each time it was no use, the next try waits twice as long.
+        deaf *= 2;
+        console.warn("[speech] no answer, connecting again");
+        return renew();
+      }
+      if (socket.bufferedAmount > STUCK) return renew();
+    }
+    // A source that ended, such as a headset that was unplugged, can go on giving silence.
+    const gone = () => media.getTracks().every((t) => t.readyState === "ended");
+    if (!gone() && performance.now() - lastSound < MOST_QUIET) return;
+    // A microphone that was unplugged, or a headset that took over: the one in use now is opened instead.
+    if (patient && gone()) media = await open().catch(() => media);
+    if (over) return media.getTracks().forEach((t) => t.stop());
+    if (++rewired > REWIRES || gone()) {
       line(live);
       close();
       return heard.onLost();
@@ -274,8 +351,12 @@ export async function listenOnline(
     apart,
     mute(on) {
       muted = on;
-      if (!on && !socket) void again();
+      if (on) return;
+      // A connection that sat still through a pause may be long dead, so carrying on starts with a fresh one.
+      if (socket && patient) renew();
+      else if (!socket) void again();
     },
+    again: renew,
     async stop() {
       // The last syllables are still in the microphone's hands.
       await new Promise<void>((done) => {

@@ -1,4 +1,14 @@
-import { type CallHelp, CueCard, DID, Feedback, ITEM_KINDS, languageName, PARTS, type Remarks } from "@dosinex/recall";
+import {
+  type CallHelp,
+  CueCard,
+  DID,
+  Feedback,
+  ITEM_KINDS,
+  languageName,
+  PARTS,
+  type Remarks,
+  sayLines,
+} from "@dosinex/recall";
 import type {
   FeedbackInput,
   FeedbackResult,
@@ -170,8 +180,16 @@ export function checkHelp(
   const code = h.code?.trim() && { language: languageName(h.language ?? ""), text: h.code.trimEnd().slice(0, 8000) };
   const facts = `${ask.items.map(factsOf).join(" ")} ${ask.cv ?? ""} ${frame}`;
   const said = (ok: (s: string) => boolean) => {
-    const good = spoken(h.say).filter((s) => s && ok(s.replace(/\*\*/g, "")));
-    return cut(good.map(evenly).join(" "), SAY_MOST);
+    let room = SAY_MOST;
+    // Line by line, so a sentence that may not be said takes only itself out, and never the shape of the answer.
+    return sayLines(h.say)
+      .flatMap(({ text, bullet }) => {
+        const good = spoken(text).filter((s) => s && ok(s.replace(/\*\*/g, "")));
+        const line = cut(good.map(evenly).join(" "), room);
+        room -= line.length;
+        return line ? [bullet ? `- ${line}` : line] : [];
+      })
+      .join("\n");
   };
   const base = { question, points: [], ...(code && { code }) };
   if (item) {

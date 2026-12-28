@@ -70,6 +70,8 @@ export type HelpAsk = OnCall & {
   earlier?: { question: string; say: string }[];
   /** Who should write it. An admin chooses. */
   by?: AnswerModel;
+  /** Nobody may take over from `by`. For an admin trying it out. */
+  only?: boolean;
   /** The made-up call, whose exercise is known without looking. */
   sample?: boolean;
 };

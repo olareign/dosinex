@@ -380,6 +380,12 @@ const call = { kind: "interview" as CallKind, title: "Engineer", company: "", ab
 const ask: HelpAsk = { ...call, items: [item], lines: [them(ASKED)], asked: false };
 
 describe("help is held to the person's own facts", () => {
+  it("keeps the answer in its lines, and takes a made-up bullet out whole", () => {
+    const say =
+      "I'd start small.\n- First I would **agree what good means**.\n- I saved 90% at Contoso.\n- Then I would check it.";
+    const { say: kept } = checkHelp({ question: ASKED, itemId: item.id, say }, ask);
+    expect(kept).toBe("I'd start small.\n- First I would **agree what good means**.\n- Then I would check it.");
+  });
   const said = (say: string, itemId = item.id, question = ASKED) => checkHelp({ question, itemId, say }, ask);
   it("drops an invented number, place or tool, and falls back on their own words", () => {
     expect(said("I saved 90%. I moved it to Kafka. I did it at Contoso.").say).toBe(item.body);
