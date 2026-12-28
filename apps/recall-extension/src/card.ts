@@ -620,7 +620,7 @@ label{display:flex;align-items:center;gap:16px;min-height:36px;padding:0 24px;fo
       parts.push(list);
     }
     if (one.code) {
-      if (one.langs.length) parts.push(languages(one));
+      if (one.langs.length > 1) parts.push(languages(one));
       parts.push(make("pre", "", one.code));
     }
     if (one.basis) {

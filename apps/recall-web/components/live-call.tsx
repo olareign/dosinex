@@ -754,6 +754,7 @@ type Languages = {
 function LanguageSwitch({ code, turning, busy, turn }: Languages & { code: Shown }) {
   const [wide, setWide] = useState(false);
   const all = offered(code);
+  if (all.length < 2) return null;
   return (
     <div className="langs" role="group" aria-label="Language of the code">
       {all

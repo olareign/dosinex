@@ -32,7 +32,8 @@ describe("code in another language", () => {
     expect(languagesFor(js).near).toEqual(["JavaScript", "Python", "Java"]);
     const rust = { language: "Rust", text: "c", others: [js] };
     expect(languagesFor(rust).near).toEqual(["JavaScript", "Python", "Java", "Rust"]);
-    expect(languagesFor({ language: "SQL", text: "d" }).near[0]).toBe("SQL");
+    expect(languageName("sql")).toBe("SQL");
+    expect(languagesFor({ language: "SQL", text: "d" })).toEqual({ near: ["SQL"], more: [] });
     expect(languagesFor(rust).more).not.toContain("Rust");
     const { near, more } = languagesFor(js);
     expect([...near, ...more]).toEqual([...CODE_LANGUAGES]);

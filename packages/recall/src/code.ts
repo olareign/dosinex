@@ -33,6 +33,22 @@ const ALSO: Record<string, CodeLanguage> = {
   csharp: "C#",
   golang: "Go",
 };
+/** What a query, a command or a settings file is written in. There is nothing to turn those into. */
+const NOT_TURNED: Record<string, string> = {
+  sql: "SQL",
+  postgresql: "SQL",
+  bash: "Shell",
+  sh: "Shell",
+  shell: "Shell",
+  yaml: "YAML",
+  yml: "YAML",
+  json: "JSON",
+  dockerfile: "Dockerfile",
+  nginx: "Nginx",
+  redis: "Redis",
+  html: "HTML",
+  css: "CSS",
+};
 /** One name for each language, whatever it was called: "python3" and "Py" are both Python. */
 export function languageName(said: string): string {
   const plain = said
@@ -41,7 +57,7 @@ export function languageName(said: string): string {
     .replace(/\s*\(.*\)$/, "")
     .replace(/[\s.]*(?:es)?\d[\d.]*$/, "");
   const known = CODE_LANGUAGES.find((l) => l.toLowerCase() === plain) ?? ALSO[plain.replace(/[\s.]/g, "")];
-  return known ?? said.trim().slice(0, 40);
+  return known ?? NOT_TURNED[plain] ?? said.trim().slice(0, 40);
 }
 
 /** Every version of an answer, the one on show first. */
@@ -57,6 +73,7 @@ const USUAL: readonly string[] = CODE_LANGUAGES.slice(0, 3);
 /** What to offer beside an answer, always in the same order. The rest sit behind "More". */
 export function languagesFor(code: CodeAnswer): { near: string[]; more: string[] } {
   const written = versions(code).map((v) => v.language);
+  if (Object.values(NOT_TURNED).includes(code.language)) return { near: written, more: [] };
   const all = [...written.filter((l) => !CODE_LANGUAGES.some((k) => k === l)), ...CODE_LANGUAGES];
   const near = all.filter((l) => written.includes(l) || USUAL.includes(l));
   return { near, more: all.filter((l) => !near.includes(l)) };

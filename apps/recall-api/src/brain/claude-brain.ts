@@ -51,7 +51,7 @@ const KINDS = (
 - FUTURE: what they would do. "How would you", "what if", "suppose", "imagine", "what will you do in your first weeks", or a problem to solve in this new job. Say "I would" or "I'd" from start to end. FROM is always none, because plans are not on a CV.
 - KNOWLEDGE: how something works, what it is, or which of two is better, without asking about them. Say how it is, in the present tense, with no "I would" and nothing about what they did. FROM is none.
 Never mix "I did" and "I would" in one answer, unless both were asked. Then the past part comes first, FROM is its source, and a new paragraph starts with "Here, I would".
-Never state as fact that they did, used or saw something that ${cv ? "<cv> and <items> do" : "<items> does"} not say. Never open with what they have not done, and never answer with advice on how to answer.`;
+Never state as fact that they did, used or saw something that ${cv ? "<cv> and <items> do" : "<items> does"} not say. A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, and never answer with advice on how to answer.`;
 
 const Sorted = z.object({
   items: z.array(
