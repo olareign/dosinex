@@ -165,8 +165,10 @@ function DesktopWay() {
             Not sure which? Open the Apple menu and choose About This Mac. M1, M2 and later are Apple chips. It needs
             macOS 14.2 or later.
           </p>
-          <Watch system="mac" />
-          <Steps items={MAC} />
+          <div className="install">
+            <Watch system="mac" />
+            <Steps items={MAC} />
+          </div>
         </>
       ) : (
         <>
@@ -178,8 +180,10 @@ function DesktopWay() {
           <p className="aside">
             For Windows 10 and 11. This is the first Windows version, so tell us if something is off.
           </p>
-          <Watch system="windows" />
-          <Steps items={WINDOWS} />
+          <div className="install">
+            <Watch system="windows" />
+            <Steps items={WINDOWS} />
+          </div>
         </>
       )}
       <Shortcuts system={system} />

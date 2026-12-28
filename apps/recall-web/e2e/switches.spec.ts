@@ -121,7 +121,7 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     }
 
     // The last half hour counts down on the call itself, in red, with a way to add time.
-    let left = 1805;
+    let left = 1812;
     await page.route(/\/live\/[\w-]+$/, async (r) => {
       if (r.request().method() !== "POST") return r.fallback();
       const answer = await r.fetch();
@@ -136,6 +136,10 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     await page.getByRole("button", { name: "Start call" }).click();
     const ending = page.getByRole("timer");
     await expect(page.locator(".cs-left")).toBeVisible({ timeout: 25_000 });
+    // Seen in full beside the clock, on the narrowest phone too. It was hidden on phones once.
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(page.locator(".cs-left")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await expect(ending).toContainText(/Your live time ends in 29:5\d/, { timeout: 15_000 });
     await expect(ending.getByRole("link", { name: "Add more time" })).toHaveAttribute("href", "/plan");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -431,6 +435,20 @@ test("a computer is invited to the desktop app, and finds every download with it
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBe(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g-${width}.png`, fullPage: true });
   }
+  // The steps stand beside the film where there is room for both, level with its top, and under it on a phone.
+  const film = desktop.locator("video");
+  const steps = desktop.locator(".waysteps");
+  const both = async () => [(await film.boundingBox())!, (await steps.boundingBox())!] as const;
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [f, s] = await both();
+    expect(s.x, `${width}`).toBeGreaterThan(f.x + f.width);
+    expect(Math.abs(s.y - f.y), `${width}`).toBeLessThan(2);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [f, s] = await both();
+  expect(s.y).toBeGreaterThan(f.y + f.height);
+  await page.setViewportSize({ width: 1280, height: 900 });
   // Each computer has its own film of the install. It loads only when asked, and plays.
   for (const [name, file] of [
     ["Mac", "mac"],
@@ -445,7 +463,12 @@ test("a computer is invited to the desktop app, and finds every download with it
       await page.setViewportSize({ width, height: 900 });
       const box = (await film.boundingBox())!;
       expect(Math.abs(box.width / box.height - 16 / 9), `${file} ${width}`).toBeLessThan(0.03);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      // The menu slides for a quarter of a second after a new width, so this is what the page settles on.
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), {
+          message: `${file} ${width}`,
+        })
+        .toBe(0);
       if (process.env.SHOTS)
         await page.screenshot({ path: `${process.env.SHOTS}/v-${file}-${width}.png`, fullPage: true });
     }
