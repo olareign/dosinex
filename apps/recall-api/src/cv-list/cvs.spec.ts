@@ -210,6 +210,24 @@ describe("what the AI may say from a CV", () => {
     expect(checkHelp(said(why), ask).say).toBe(why);
     expect(checkHelp(said("I moved forty services. That cut costs by 90%."), ask).say).toBe("I moved forty services.");
   });
+  it("never points at code or leaves a blank, because the answer is spoken", () => {
+    for (const bad of [
+      "The code below shows the create call.",
+      "This handler shows how a repeat changes nothing.",
+      "This shows the lock in front of the check.",
+      "Here's a short snippet of it.",
+      "I'd give [number] hours a week.",
+    ])
+      expect(checkHelp(said(`I moved forty services. ${bad}`), ask).say, bad).toBe("I moved forty services.");
+    const fine = "I moved forty services. The test shows up in every review.";
+    expect(checkHelp(said("I moved forty services. The page shows success."), ask).say).toContain("The page shows");
+    expect(checkHelp(said(fine), ask).say).toContain("moved");
+  });
+  it("lets the person's own words on the call add to the CV", () => {
+    const lines = [{ who: "me" as const, text: "I connected Stripe at Copper Lane." }, ...ask.lines];
+    const say = "I connected Stripe at Copper Lane.";
+    expect(checkHelp(said(say), { ...ask, lines }).say).toBe(say);
+  });
   it("takes out the marks around a command, because the answer is read out", () => {
     const got = checkHelp(said("I moved forty services. `kubectl drain` empties a server first."), ask);
     expect(got.say).toBe("I moved forty services. kubectl drain empties a server first.");

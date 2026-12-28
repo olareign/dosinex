@@ -169,6 +169,9 @@ const theirOwn = (sentence: string, facts: string) => {
 const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/\*\*/g, "") : s);
 /** The card takes 2,000 letters, with the marks. */
 const SAY_MOST = 1950;
+/** Said aloud, "the code below" makes no sense, and neither does a blank to fill in. */
+const NOT_ALOUD =
+  /\[[^\]]{1,30}\]|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
 /** An answer that is all "I would" is a plan, and a plan is never "from your CV". */
 const planned = (say: string) => /\bI(?:['’]d| would)\b/i.test(say) && !claims(say);
 export type Written = { question: string; itemId: string; say: string; language?: string; code?: string };
@@ -191,7 +194,9 @@ export function checkHelp(
     // The marks around a command are for a page, and this is read out.
     return sayLines(h.say.replaceAll("`", ""))
       .flatMap(({ text, bullet }) => {
-        const good = spoken(text).filter((s) => s && ok(s.replace(/\*\*/g, "")));
+        const good = spoken(text).filter(
+          (s) => s && !NOT_ALOUD.test(s.replace(/\*\*/g, "")) && ok(s.replace(/\*\*/g, "")),
+        );
         const line = cut(good.map(evenly).join(" "), room);
         room -= line.length;
         return line ? [bullet ? `- ${line}` : line] : [];

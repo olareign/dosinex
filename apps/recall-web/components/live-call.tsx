@@ -49,7 +49,17 @@ const gettingReady = (progress: number) =>
 const RETRIES = 3;
 const BROKEN = "The connection dropped. Recall is connecting again, and keeps what is said meanwhile.";
 /** The last lines that go along with a question, so a follow-up is understood. */
-const HEARD = 30;
+const HEARD = 24;
+/** And what the person said about themselves before that, so a fact they put right early on still counts later. */
+const OWN = 50;
+const toSend = (all: HeardLine[]) =>
+  [
+    ...all
+      .slice(0, -HEARD)
+      .filter((l) => l.who === "me" && l.text.length > 40)
+      .slice(-OWN),
+    ...all.slice(-HEARD),
+  ].map(({ who, text }) => ({ who, text }));
 
 /** A screenshot waiting to be sent, being read, or not read. */
 type Shot = { id: string; state: "reading" | "ready" | "failed" };
@@ -131,7 +141,7 @@ function OnCall({
       }
       const shot = queue.current.shift();
       const picture = shot && pictures.current.get(shot);
-      const lines = said.current.slice(-HEARD).map(({ who, text }) => ({ who, text }));
+      const lines = toSend(said.current);
       if (!lines.length && !picture) return;
       const mark = (state: Shot["state"]) => setShots((all) => all.map((s) => (s.id === shot ? { ...s, state } : s)));
       going.current = true;

@@ -317,6 +317,7 @@ export const ANSWER_CHOICE: Record<
 };
 const MODEL_NAME: Record<string, string> = {
   "claude-sonnet-5-6": "Sonnet 5.6",
+  "claude-sonnet-5-5": "Sonnet 5.5",
   "claude-opus-5-6": "Opus 5.6",
   "claude-opus-5-5": "Opus 5.5",
   "claude-haiku-5-5": "Haiku 5.5",

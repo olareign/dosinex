@@ -118,7 +118,7 @@ const HelpBody = z.object({
   /** The person pressed the button, so there is always an answer. Otherwise only a real question gets one. */
   asked: z.boolean().default(false),
   /** The last lines, oldest first. */
-  lines: z.array(CallLine).max(40).default([]),
+  lines: z.array(CallLine).max(100).default([]),
   /** Something on the screen that needs an answer, such as an exercise. */
   picture: Picture.optional(),
   /** The language they last switched an answer to, for when the exercise does not show one. */

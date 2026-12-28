@@ -51,6 +51,8 @@ export const envSchema = z
           .filter(Boolean),
       ),
     DEMO_ENABLED: flag,
+    /** Times the AIs once at start-up and prints the result. For staging. */
+    MEASURE_AI: flag,
     /** Where AI apps reach this API and where they send people to say yes. Without both, nothing can connect. */
     RECALL_API_PUBLIC_URL: origin("RECALL_API_PUBLIC_URL"),
     RECALL_WEB_URL: origin("RECALL_WEB_URL"),
