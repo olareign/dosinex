@@ -411,7 +411,7 @@ test("the card goes on without the window, can be put away, switches language an
   expect(await app.evaluate(() => (globalThis as unknown as { told: string[] }).told)).toEqual(["Keep the card on?"]);
   expect((await seen(desk)).card?.shown).toBe(true);
 
-  await expect(card.getByText("The payout job restarted")).toBeVisible({ timeout: 20_000 });
+  await expect(card.getByText("The payout job restarted").first()).toBeVisible({ timeout: 20_000 });
   // The call goes on: a screenshot is still answered, and its code turns into Python from the card.
   await card.getByRole("button", { name: "Screenshot" }).click();
   await expect(card.getByText("function firstUnique(text) {")).toBeVisible({ timeout: 20_000 });
@@ -425,7 +425,7 @@ test("the card goes on without the window, can be put away, switches language an
   // The answers before this one are a press, a key or a swipe away.
   await expect(card.getByText(/^(\d) of \1$/)).toBeVisible();
   await card.getByRole("button", { name: "Earlier answer" }).click();
-  await expect(card.getByText("The payout job restarted")).toBeVisible();
+  await expect(card.getByText("The payout job restarted").first()).toBeVisible();
   await expect(card.getByText("def first_unique(text):")).toBeHidden();
   await card.locator(".b").press("ArrowRight");
   await expect(card.getByText("def first_unique(text):")).toBeVisible();

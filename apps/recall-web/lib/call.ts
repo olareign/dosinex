@@ -320,8 +320,11 @@ export function useCallListener(
           setWithout("silent");
           return false;
         }
-        // Each listener gets its own copy, since it lets go of the sound when it ends and the next one still needs it.
-        const theirs = () => Promise.resolve(new MediaStream(sound.map((t) => t.clone())));
+        // Online listening has the shared sound itself, so it notices when that stops. It also lets go of it when it ends,
+        // so a copy is kept for this device to take over with.
+        const spare = sound.map((t) => t.clone());
+        ends.current.push(() => spare.forEach((t) => t.stop()));
+        const theirs = () => Promise.resolve(new MediaStream(spare.map((t) => t.clone())));
         let here = false;
         const device = carryOn("them", theirs);
         const onAway = () => {
@@ -330,7 +333,7 @@ export function useCallListener(
           device();
         };
         try {
-          hold(await listenOnline(hints, { ...hooks("them"), onAway }, theirs));
+          hold(await listenOnline(hints, { ...hooks("them"), onAway }, () => Promise.resolve(new MediaStream(sound))));
         } catch (err) {
           if (!(err instanceof NotOnline)) throw err;
           if (!current()) return true;
@@ -345,7 +348,7 @@ export function useCallListener(
           }
         }
         if (!current()) return true;
-        sound[0]!.addEventListener("ended", hooks("them").onLost);
+        spare[0]!.addEventListener("ended", hooks("them").onLost);
         rememberSpeaker(false);
         setVia("share");
         // One device cannot follow two people at once, and the other side is what the answers need.

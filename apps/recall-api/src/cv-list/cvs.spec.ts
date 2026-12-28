@@ -210,6 +210,10 @@ describe("what the AI may say from a CV", () => {
     expect(checkHelp(said(why), ask).say).toBe(why);
     expect(checkHelp(said("I moved forty services. That cut costs by 90%."), ask).say).toBe("I moved forty services.");
   });
+  it("takes out the marks around a command, because the answer is read out", () => {
+    const got = checkHelp(said("I moved forty services. `kubectl drain` empties a server first."), ask);
+    expect(got.say).toBe("I moved forty services. kubectl drain empties a server first.");
+  });
   it("is not called from the CV when nothing true is left, or when there is no CV", () => {
     expect(checkHelp(said("I saved 90% at Contoso."), ask).basis).toBe("none");
     expect(checkHelp(said("I would check the plan first."), { ...ask, cv: "" }).basis).toBe("none");

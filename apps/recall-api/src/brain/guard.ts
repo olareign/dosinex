@@ -188,7 +188,8 @@ export function checkHelp(
   const said = (ok: (s: string) => boolean) => {
     let room = SAY_MOST;
     // Line by line, so a sentence that may not be said takes only itself out, and never the shape of the answer.
-    return sayLines(h.say)
+    // The marks around a command are for a page, and this is read out.
+    return sayLines(h.say.replaceAll("`", ""))
       .flatMap(({ text, bullet }) => {
         const good = spoken(text).filter((s) => s && ok(s.replace(/\*\*/g, "")));
         const line = cut(good.map(evenly).join(" "), room);

@@ -464,9 +464,7 @@ function OnCall({
     (preparing
       ? `${gettingReady(ear.progress)}${fetching ? ". The first time takes a few minutes, then it is kept." : ""}`
       : "") ||
-    (ear.without === "here"
-      ? "Your computer is doing the listening. Answers can take about ten seconds longer."
-      : "") ||
+    (ear.without === "here" ? "Your computer is doing the listening. Answers can take a few seconds longer." : "") ||
     (ear.without === "away" ? "Listening through your microphone. Put the call on speaker." : "") ||
     (used ? "Your live time is used up. Press End to see your remarks." : counting ? endsIn(left) : "");
   const listed = !!shown?.say && sayLines(shown.say).some((l) => l.bullet);
@@ -602,8 +600,8 @@ function OnCall({
       )}
       {on && ear.without === "here" && (
         <p className="note warnn" role="status">
-          Online listening is not available just now, so your computer listens to the other side. Answers can take about
-          ten seconds longer, and your own words are not in the remarks.
+          Online listening is not available just now, so your computer listens to the other side. Answers can take a few
+          seconds longer, and your own words are not in the remarks.
         </p>
       )}
       {on && ear.without && ear.without !== "here" && (

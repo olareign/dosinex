@@ -34,7 +34,7 @@ canvas{display:block;flex:none}.grip canvas{width:52px;height:52px;margin-left:-
 p{margin:0 0 12px}.q{color:#d6d2f2;font-size:15px}.n{color:#fcd34d}
 .say{font-size:20px;line-height:1.5;color:#e6e3fa}.say b{color:#fff;font-weight:650}
 .m{display:flex;align-items:center;gap:8px;font-size:15px;color:#d6d2f2}.m.own{color:#8ff0b8}.m svg{width:16px;height:16px;margin:0}
-ul{margin:0 0 12px;padding:0 0 0 20px}li,li.say{font-size:18px;line-height:1.4;margin-bottom:8px}
+ul{margin:0 0 12px;padding:0 0 0 20px}li,li.say{font-size:18px;line-height:1.4;margin-bottom:8px}ul~p.say{font-size:16px}
 pre{margin:0 0 12px;padding:12px;border-radius:10px;background:rgb(0 0 0 / 45%);font:13px/1.5 ui-monospace,monospace;overflow:auto;white-space:pre}
 .l{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}.l button{min-height:32px;padding:4px 12px}
 .l button[aria-pressed=true]{background:#5a31f4;font-weight:600}.l button:disabled{opacity:.55;cursor:default}

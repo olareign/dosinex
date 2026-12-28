@@ -326,7 +326,7 @@ body:has(.cs) {
 }
 .cs-say .bullets ~ p {
   margin-top: 0.85em;
-  font-size: 0.72em;
+  font-size: max(17px, 0.72em);
   line-height: 1.55;
   letter-spacing: 0;
 }
@@ -768,6 +768,9 @@ body:has(.cs) {
     line-height: 1.48;
   }
   .cs-say[data-code="true"] {
+    font-size: 18px;
+  }
+  .cs-say .bullets ~ p {
     font-size: 16px;
   }
   .cs-from {
