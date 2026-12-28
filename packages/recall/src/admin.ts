@@ -255,6 +255,7 @@ export const ANSWER_CHOICE: Record<
   {
     label: string;
     about: string;
+    /** How long until the first words, measured with `MEASURE_AI` on 28 December 2026. */
     start: string;
     /** What the person on the call will notice. */
     reply: string;
@@ -266,9 +267,10 @@ export const ANSWER_CHOICE: Record<
 > = {
   mixed: {
     label: "Automatic (recommended)",
-    about: "Sonnet 5.6 answers what is said, quickly. Opus 5.6 takes over by itself for screenshots and code.",
-    start: "Fast",
-    reply: "Spoken questions get a quick answer. Screenshots and code take longer and are thought through more.",
+    about: "Sonnet 5.6 answers what is said. Opus 5.6 takes over by itself for screenshots and code.",
+    start: "Starts in about 1.5 seconds",
+    reply:
+      "Most spoken questions start within 1 to 3 seconds. Screenshots and code take longer and are thought through more.",
     good: "Interviews that mix talking with technical exercises. This suits most people.",
     watch: "A hard technical question that is only spoken is still answered by Sonnet 5.6.",
     questions: { model: "claude-sonnet-5-6" },
@@ -277,7 +279,7 @@ export const ANSWER_CHOICE: Record<
   balanced: {
     label: "Balanced",
     about: "Sonnet 5.6 for everything. Good answers at a low cost.",
-    start: "Fast",
+    start: "Starts in about 1.5 seconds",
     reply: "The same quick answers as Automatic when someone speaks. Screenshots are answered by Sonnet 5.6 too.",
     good: "Meetings, and interviews with little or no code.",
     watch: "More likely than Opus 5.6 to slip on a hard coding exercise.",
@@ -286,31 +288,33 @@ export const ANSWER_CHOICE: Record<
   },
   expert: {
     label: "Expert",
-    about: "Opus 5.6 for everything, also for what is said. Answers take longer to finish.",
-    start: "Slower",
-    reply: "The most careful answers to spoken questions, but the last line arrives later.",
-    good: "Senior technical interviews, where being right matters more than being quick.",
-    watch: "The person may have to start talking before the whole answer is there.",
+    about: "Opus 5.6 for everything, also for what is said.",
+    start: "Starts in about 1.4 seconds",
+    reply:
+      "The most careful answers. They start about as soon as Automatic, and the last line can arrive a little later.",
+    good: "Senior technical interviews, where the best answer is worth the price.",
+    watch: "Costs almost twice as much an hour as Automatic.",
     questions: { model: "claude-opus-5-6" },
     screens: { model: "claude-opus-5-6" },
   },
   fast: {
     label: "Expert, fast writing",
     about: "Opus 5.5 in its fast mode. Strong answers that finish sooner. The dearest choice.",
-    start: "Slower to start, then fast",
-    reply: "A short wait, and then the whole answer comes quickly.",
+    start: "Not open on this account yet",
+    reply: "Until fast mode is open on your AI account, Sonnet 5.6 answers instead, a moment later.",
     good: "Technical interviews, when the cost matters less.",
-    watch: "Twice the price of Expert for the same amount of writing.",
+    watch:
+      "The AI service refuses it for now. Ask Anthropic to open fast mode first. It costs twice as much as Expert.",
     questions: { model: "claude-opus-5-5", fast: true },
     screens: { model: "claude-opus-5-5", fast: true },
   },
   light: {
     label: "Light",
     about: "Haiku 5.5 for everything. The quickest and cheapest, with simpler answers.",
-    start: "Fastest",
+    start: "Starts in about 0.8 seconds",
     reply: "Answers come soonest, and are plainer and less exact.",
     good: "Everyday meetings, and keeping costs down.",
-    watch: "Can miss the point of a hard question. Not for technical interviews.",
+    watch: "In our test it made up details of past work. Not for interviews.",
     questions: { model: "claude-haiku-5-5" },
     screens: { model: "claude-haiku-5-5" },
   },

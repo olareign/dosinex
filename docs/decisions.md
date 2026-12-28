@@ -670,3 +670,14 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | When it fails | The form behind keeps what was typed, and the reason stays on it | Nobody types it twice |
 | When the server does not answer | Counts as failed, and says it may or may not have been saved | We cannot know |
 | A field still to be filled in | Said beside the field, without the pop-up | Nothing was sent |
+
+### Shorter live answers (2026-12-28)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Shape of a live answer | Three bullets, then one paragraph of 40 to 70 words. Steps, Why and Trade-offs are one sentence each, and only when someone asks how a technical thing is done | Owner: too wordy, and the summary comes straight after the bullets. Replaces the longer shape above |
+| Code | Stands alone. A sentence that points at it is taken out | Owner: the other side hears the answer |
+| What the person says on the call | Counts as true and newer than the CV. It is a source of its own (`FROM: said`), and up to 50 of their earlier lines go along with a question, next to the last 24 | A correction made early in a call was forgotten, and the CV version was repeated |
+| What is not on the CV and was not said | A tool only the advert names is never claimed. A start date, hours or pay is never guessed | Seen in the timing test, with every AI |
+| Which AI for what is said | Still Sonnet 5.6. Sonnet 5.5 without thinking starts in 1.1 seconds but made up work and talked about the CV aloud | An untrue answer costs the person more than half a second |
+| Speed words in the admin | Measured seconds instead of "Fast". `MEASURE_AI=true` on staging prints the times and answers of each AI once at start-up, with the demo's person | Owner: it said fast and felt slow |
