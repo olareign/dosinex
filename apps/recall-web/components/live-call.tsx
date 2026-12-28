@@ -43,6 +43,8 @@ import "./call.css";
 /** Listening already waits until they have finished. This only joins lines that arrive together. */
 const SETTLE = 100;
 const BEAT = 30_000;
+const gettingReady = (progress: number) =>
+  progress > 0 && progress < 1 ? `Getting the listener ready, ${Math.round(progress * 100)}%` : "Starting";
 /** How often the desktop app asks for the sound again by itself, before the person has to press. */
 const RETRIES = 3;
 const BROKEN = "The connection dropped. Recall is connecting again, and keeps what is said meanwhile.";
@@ -452,18 +454,23 @@ function OnCall({
   useEffect(() => {
     if (ears.app) takeKeys(on && keys);
   }, [ears.app, keys, on, takeKeys]);
+  /** In the desktop app the card is there from the first moment, so the person knows that something is going on. */
+  const preparing = ears.app && ear.state === "starting" && !ear.lost;
   const note =
     failed ||
     (ear.broken || (ear.lost && ear.state === "starting") ? BROKEN : "") ||
     ear.problem ||
+    (preparing ? gettingReady(ear.progress) : "") ||
+    (ear.without === "away" ? "Listening through your microphone. Put the call on speaker." : "") ||
     (used ? "Your live time is used up. Press End to see your remarks." : counting ? endsIn(left) : "");
   const listed = !!shown?.say && sayLines(shown.say).some((l) => l.bullet);
   useEffect(() => {
     show(
       // The card stays when the sound is lost, or there would be nothing to press.
-      on || ear.lost
+      on || ear.lost || preparing
         ? {
             state: ear.state === "on" ? "on" : "paused",
+            starting: preparing,
             broken: ear.broken || ear.lost,
             clock: clock(seconds),
             writing: writing !== null,
@@ -488,7 +495,23 @@ function OnCall({
           }
         : null,
     );
-  }, [ear.broken, ear.lost, ear.state, hide, listed, note, on, see, seconds, show, shown, writing, turning, moments]);
+  }, [
+    ear.broken,
+    ear.lost,
+    ear.state,
+    hide,
+    listed,
+    note,
+    on,
+    preparing,
+    see,
+    seconds,
+    show,
+    shown,
+    writing,
+    turning,
+    moments,
+  ]);
   // Once everything is allowed and heard, back to the call. The answers are on the card there.
   useEffect(() => {
     if (on && !sample) front();
@@ -510,9 +533,7 @@ function OnCall({
   const state = ending
     ? "Writing how it went"
     : starting
-      ? ear.progress > 0 && ear.progress < 1
-        ? `Getting the listener ready, ${Math.round(ear.progress * 100)}%`
-        : "Starting"
+      ? gettingReady(ear.progress)
       : ear.state === "paused"
         ? "Paused"
         : !on

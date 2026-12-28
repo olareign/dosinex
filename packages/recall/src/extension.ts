@@ -78,6 +78,8 @@ export const CardView = z.object({
   say: short,
   /** The same words with their key parts between **. An older website sends only `say`, and an older card reads only that. */
   marked: short.default(""),
+  /** The call is being started, so nothing is heard yet. */
+  starting: z.boolean().default(false),
   /** The call is not heard right now. The card offers to connect again. */
   broken: z.boolean().default(false),
   /** Which answer this is, once it is whole, so the card can keep the earlier ones to go back to. */

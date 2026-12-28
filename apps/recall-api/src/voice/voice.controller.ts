@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param, Post, Res } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Res } from "@nestjs/common";
 import type { ListenPass } from "@dosinex/recall";
 import type { Response } from "express";
 import { Readable } from "node:stream";
@@ -10,8 +10,8 @@ import { VoiceService } from "./voice.service.js";
 @Controller("v1")
 export class VoiceController {
   constructor(@Inject(VoiceService) private readonly voice: VoiceService) {}
-  @Post("voice/listen") async listen(@Me() me: Account): Promise<{ pass: ListenPass }> {
-    return { pass: await this.voice.listen(me) };
+  @Post("voice/listen") async listen(@Me() me: Account, @Body() body: unknown): Promise<{ pass: ListenPass }> {
+    return { pass: await this.voice.listen(me, body) };
   }
   /** The question as sound. 204 means: let the browser read it out. */
   @Get("questions/:id/voice") async speak(@Me() me: Account, @Param("id") id: string, @Res() res: Response) {

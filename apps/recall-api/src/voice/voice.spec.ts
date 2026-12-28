@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedbackLine, Practice } from "@dosinex/recall";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { type Caller, type Harness, SECRETS, startApp } from "../testing/harness.js";
@@ -68,6 +68,15 @@ describe("listening online", () => {
     expect(at.searchParams.get("token")).toBe("sutkn_once");
     expect(JSON.stringify(body)).not.toContain(KEY);
     expect(calls).toMatchObject([{ key: KEY, path: expect.stringContaining("max_session_duration_seconds=600") }]);
+  });
+  it("notes why it listens again, and nothing a browser could make up", async () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    await ada.post("/v1/voice/listen", { after: "quota_exceeded after 0s" });
+    await ada.post("/v1/voice/listen", { after: "Ada said: my number is 0803" });
+    expect(log.mock.calls.flat().filter((l) => String(l).includes("[voice]"))).toEqual([
+      "[voice] listening again: quota_exceeded after 0s",
+    ]);
+    log.mockRestore();
   });
   it("falls back to the device when the service fails or the day's share is used", async () => {
     broken = true;

@@ -90,13 +90,16 @@ and its main version to `TRIED` only if the card was missing in all three and th
 On a Mac: the microphone, and "Screen & System Audio Recording". Both are asked for on one page the first time the app opens
 (`setup.html`, `ready.ts`), with a way to do it later. Someone who already allowed both never sees it. After the second, the Mac may need
 Recall to be opened again, and the page has a button for that. Sound
-needs macOS 14.2 or later. Windows only has its microphone switch.
+needs macOS 14.2 or later.
+
+On Windows the same page opens the first time. Windows only has its microphone switch, so the page checks that, opens its place in
+Settings when it is off, and says that the sound of calls needs nothing.
 
 ## Not done yet
 
 - **Never tried with a real call.** Tests use a stand-in for the computer's sound. Try one call in Zoom or Teams on a Mac, and one on
   Windows, before anyone is given the app.
-- Windows: the code is written for it, but it has only run on a Mac.
+- Windows: 0.1.6 was opened on a real Windows computer (2026-12-28), but no call has been heard there yet.
 - Updating on Windows was not tried on a real Windows computer. Try it once: install one version, release the next.
 - Signing. Without signing, a computer that downloaded it warns before opening it. The download page
   shows how to get past that.

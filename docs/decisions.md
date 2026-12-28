@@ -647,6 +647,11 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | Reconnect | A button on the card and on the page. In the desktop app the sound of the computer is asked for again by itself, three times | Owner |
 | Allowance for listening | Each side of a call takes a new connection every ten minutes, so the daily number follows the number of calls allowed | A long day of calls could have used up the allowance made for practice |
 | Choosing the AI | Each choice says who answers, what people notice, what it is good for, what to watch out for and what it costs. "Try it" asks that AI for real and shows the answer, its speed and its cost. It counts towards the monthly limit and goes in the history | Owner: know what the answers will be like before choosing |
+| Connections that end at once | The first new try is immediate, then the wait doubles up to 15 seconds until one of them hears something. A side that only had nothing to say is not shown as a call that broke. When the service says it cannot be used at all, a few tries end it | One day of calls used 240 connections, and then no call could be heard |
+| Why a connection ended | The browser sends the service's own word for it and how long it lasted with the next request, and the server logs that. Any other text is refused | The reason was only in the person's own browser |
+| The card while a call starts | In the desktop app it is up from the first moment and says "Starting", with how far the listener is | Owner, on Windows: nothing showed after pressing Start |
+| First page on Windows | The same page as on a Mac. It checks the microphone switch and opens its place in Settings, and says that the sound of calls needs nothing | Owner expected to be asked before signing in |
+| A card size the person chose | The app no longer listens to the card's own height then, only while it is folded | A late report put the card back to its old size |
 
 ## Admin: every saved action ends in a pop-up (2026-12-28)
 

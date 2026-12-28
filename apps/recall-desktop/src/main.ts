@@ -154,18 +154,21 @@ function closeTag(): void {
   was?.destroy();
 }
 
+/** Folded down to its bar. A new card always opens whole. */
+let folded = false;
 const fitted = (b: Box): Box => (kept.size ? shaped(b, kept.size, areaOf(b)) : b);
 function openCard(place?: Box): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const size = { x: 0, y: 0, width: CARD_WIDTH, height: 200 };
   const from = kept.at ? { ...size, ...kept.at } : cornerOf(size, kept.place, area);
   const win = new BrowserWindow({
-    ...(place ?? fitted(onScreen(from, kept.at ? areaOf(from) : area))),
+    ...fitted(place ?? onScreen(from, kept.at ? areaOf(from) : area)),
     title: "Recall answers",
     ...FLOATS,
     webPreferences: { ...safe, preload: file("overlay.cjs"), backgroundThrottling: false },
   });
   card = win;
+  folded = false;
   locked(win);
   win.webContents.once("did-finish-load", () => {
     if (!view || win.isDestroyed()) return;
@@ -261,6 +264,7 @@ ipcMain.on("card", (e, m: unknown) => {
     keep({ size: { w: now.width, h: now.height } });
     card.setBounds(now);
   }
+  if (typeof c.small === "boolean") folded = c.small;
   if (c.small === false) card.setBounds(fitted(card.getBounds()));
   if (typeof c.asking === "boolean") {
     asking = c.asking;
@@ -270,6 +274,8 @@ ipcMain.on("card", (e, m: unknown) => {
 });
 ipcMain.on("tall", (e, height: unknown) => {
   if (!card || e.sender !== card.webContents || typeof height !== "number" || !Number.isFinite(height)) return;
+  // The person chose the size. A report from before their last change would put the card back.
+  if (kept.size && !folded) return;
   card.setBounds(sized(card.getBounds(), height, areaOf(card.getBounds())));
 });
 
@@ -691,15 +697,18 @@ function permissions(): void {
   });
 }
 
-/** What this Mac lets Recall hear. Elsewhere there is nothing to allow beforehand. */
+/** What this computer lets Recall hear. Windows gives the sound of calls without asking, and has a switch for the microphone. */
 let sentToSettings = false;
 const allowed = (): Allowed => ({
-  mic: !MAC || systemPreferences.getMediaAccessStatus("microphone") === "granted",
+  mac: MAC,
+  mic: MAC
+    ? systemPreferences.getMediaAccessStatus("microphone") === "granted"
+    : systemPreferences.getMediaAccessStatus("microphone") !== "denied",
   sound: !MAC || systemPreferences.getMediaAccessStatus("screen") === "granted",
   asked: sentToSettings,
 });
 let setup: BrowserWindow | null = null;
-/** The first time on a Mac: both permissions on one page, so nothing is in the way when a call starts. */
+/** The first time: what Recall needs to hear on one page, so nothing is in the way when a call starts. */
 function openSetup(): void {
   const win = new BrowserWindow({
     width: 1080,
@@ -729,6 +738,7 @@ const settingsFor = (what: string) =>
 ipcMain.on("setup", (e, what: SetupAsk) => {
   if (!setup || e.sender !== setup.webContents) return;
   if (what === "mic") {
+    if (!MAC) return void shell.openExternal("ms-settings:privacy-microphone");
     // The computer asks once. After a no, only its settings can change it.
     if (systemPreferences.getMediaAccessStatus("microphone") === "denied") void settingsFor("Microphone");
     else void systemPreferences.askForMediaAccess("microphone");
@@ -857,7 +867,7 @@ else {
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
     if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) return;
     const { mic, sound } = allowed();
-    if (kept.ready || (mic && sound)) openHome("/home");
+    if (kept.ready || (MAC && mic && sound)) openHome("/home");
     else openSetup();
   });
 }

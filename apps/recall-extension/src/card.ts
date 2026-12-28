@@ -646,7 +646,7 @@ label{display:flex;align-items:center;gap:16px;min-height:36px;padding:0 24px;fo
   };
   const draw = (v: CardView) => {
     mood = v.state === "paused" ? "paused" : v.writing ? "writing" : "listening";
-    status.textContent = `${v.broken ? "Reconnecting" : mood === "paused" ? "Paused" : mood === "writing" ? "Writing" : "Listening"}, ${v.clock}`;
+    status.textContent = `${v.broken ? "Reconnecting" : v.starting ? "Starting" : mood === "paused" ? "Paused" : mood === "writing" ? "Writing" : "Listening"}, ${v.clock}`;
     named(pause, v.state === "paused" ? "Carry on" : "Pause", v.state === "paused" ? "play" : "pause");
     shot.hidden = !v.shots;
     // Drawn again only when it changed, so reading and scrolling are not disturbed every second.

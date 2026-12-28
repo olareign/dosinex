@@ -290,6 +290,30 @@ test("a call whose connection drops comes back by itself, however long it takes"
   await expect(await conversation(page)).toContainText("Thanks for joining us today.");
 });
 
+test("connections that end as soon as they start never use up the day's listening", async ({ page }, info) => {
+  let tries = 0;
+  const reasons: string[] = [];
+  page.on("request", (q) => {
+    if (q.url().endsWith("/api/voice/listen")) reasons.push(q.postDataJSON()?.after ?? "");
+  });
+  await page.routeWebSocket(/speech-to-text\/realtime/, (ws) => {
+    tries++;
+    tell(ws, "session_started");
+    ws.onMessage(() => undefined);
+    setTimeout(
+      () => (ws.send(JSON.stringify({ message_type: "transcriber_error", error: "no" })), void ws.close()),
+      50,
+    );
+  });
+  await onSpeaker(page, info.project.name);
+  await page.waitForTimeout(12_000);
+  // It was 240 of them in one call.
+  expect(tries).toBeGreaterThan(2);
+  expect(tries).toBeLessThan(9);
+  expect(reasons.at(-1)).toMatch(/^transcriber_error after \d+s$/);
+  await expect(page.getByText("The connection dropped.")).toBeVisible();
+});
+
 test("a call the service will not hear any more offers one press to start again", async ({ page }, info) => {
   const sockets = await calling(page, info.project.name);
   await page.route("**/api/voice/listen", (r) => r.fulfill({ json: { pass: null } }));

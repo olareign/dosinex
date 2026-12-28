@@ -1,4 +1,6 @@
-/* Loaded before the app: remembers what each shortcut does, since a test cannot press a key in another app. */
+/* Loaded before the app. RECALL_WINDOWS: it takes this computer for a Windows one. */
+if (process.env.RECALL_WINDOWS) Object.defineProperty(process, "platform", { value: "win32" });
+/* It also: remembers what each shortcut does, since a test cannot press a key in another app. */
 const { globalShortcut } = require("electron");
 globalThis.pressed = {};
 const take = globalShortcut.register;

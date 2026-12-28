@@ -4,10 +4,14 @@ import type { Account } from "../auth/auth.js";
 import { Database } from "../database/database.js";
 import { notFound } from "../problem.js";
 import { Providers } from "../providers.js";
+import { z } from "zod";
 import { takeVoice } from "../usage.js";
 
 /** The longest one answer can be listened to. An open microphone nobody is using stops costing money here. */
 export const LISTEN_SECONDS = 600;
+
+/** Only the service's own word for it and a number, so nothing else can end up in the log. */
+const Again = z.object({ after: z.string().regex(/^[a-z0-9_]{1,40} after \d{1,6}s$/) });
 
 /**
  * Every way this can go wrong ends in "use the device instead" (null), never in an error: a practice carries on without
@@ -20,9 +24,16 @@ export class VoiceService {
     @Inject(Providers) private readonly providers: Providers,
   ) {}
 
-  async listen(me: Account): Promise<ListenPass> {
+  async listen(me: Account, body: unknown): Promise<ListenPass> {
+    const { after } = Again.safeParse(body).data ?? {};
+    // Why a connection ended is otherwise only known to the person's own browser.
+    if (after) console.info(`[voice] listening again: ${after}`);
     const voice = await this.providers.voice(me);
-    if (!voice || !(await this.db.as(me.id, (q) => takeVoice(q, me, "listen")))) return null;
+    if (!voice) return null;
+    if (!(await this.db.as(me.id, (q) => takeVoice(q, me, "listen")))) {
+      console.warn("[voice] today's share of listening is used up");
+      return null;
+    }
     try {
       return { address: await voice.listen(LISTEN_SECONDS) };
     } catch (err) {

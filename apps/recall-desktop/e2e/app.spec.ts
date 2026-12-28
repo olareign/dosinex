@@ -441,7 +441,19 @@ test("the card goes on without the window, can be put away, switches language an
 
   // Any size, by its corner or with the arrow keys, and back to fitting the answer.
   const box = async () => (await cardWindow(desk))!.box;
-  const was = await box();
+  // Measured once the answer is whole: the card grows while it is being written.
+  await expect(card.getByText(/^Listening, /)).toBeVisible({ timeout: 20_000 });
+  let was = await box();
+  await expect
+    .poll(
+      async () => {
+        const before = was.height;
+        was = await box();
+        return was.height === before;
+      },
+      { intervals: [500] },
+    )
+    .toBe(true);
   const corner = card.getByRole("button", { name: /Change the size of the card/ });
   for (let i = 0; i < 4; i++) await corner.press("ArrowRight");
   await expect.poll(async () => (await box()).width).toBe(was.width + 96);
@@ -450,6 +462,12 @@ test("the card goes on without the window, can be put away, switches language an
   expect(await card.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await card.screenshot({ path: "test-results/shots/sized.png" });
   const mine = await box();
+  // A report of its height from before the last change does not put it back.
+  await app.evaluate(({ BrowserWindow, ipcMain }) => {
+    const { webContents } = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("card.html"))!;
+    ipcMain.emit("tall", { sender: webContents }, 596);
+  });
+  expect((await box()).height).toBe(mine.height);
   await card.getByRole("button", { name: "Make small" }).click();
   await expect.poll(async () => (await box()).height).toBeLessThan(100);
   await card.getByRole("button", { name: "Show" }).click();
@@ -752,4 +770,58 @@ test("the first time on a Mac, both permissions are asked for on one page before
   await expect((await again.firstWindow()).getByRole("heading", { name: "Let Recall hear your calls" })).toBeHidden();
   await again.close();
   rmSync(data, { recursive: true, force: true });
+});
+
+test("the first time on Windows, one page says what Recall hears and sends them to the right switch", async () => {
+  const data = mkdtempSync(join(tmpdir(), "recall-desktop-"));
+  const env = { ...process.env, RECALL_WINDOWS: "1" } as Record<string, string>;
+  const args = ["-r", "./e2e/listen.cjs", ".e2e-dist/main.cjs", `--user-data-dir=${data}`];
+  const app = await electron.launch({ args, env });
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { did: string[]; allowed?: string };
+    g.did = [];
+    g.allowed = "denied";
+    shell.openExternal = (url) => Promise.resolve(void g.did.push(url));
+  });
+  const page = await app.firstWindow();
+  await expect(page.getByRole("heading", { name: "Let Recall hear your calls" })).toBeVisible();
+  await expect(page.getByText("Nothing to turn on.")).toBeVisible();
+  await expect(page.getByText("Let desktop apps access your microphone")).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/setup-windows.png" });
+  await page.getByRole("button", { name: "Open Settings" }).click();
+  expect(await app.evaluate(() => (globalThis as unknown as { did: string[] }).did)).toEqual([
+    "ms-settings:privacy-microphone",
+  ]);
+  await app.evaluate(() => void ((globalThis as { allowed?: string }).allowed = "granted"));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())))
+    .toEqual([expect.stringContaining("/sign-in")]);
+  await app.close();
+  const again = await electron.launch({ args, env });
+  await expect((await again.firstWindow()).getByRole("heading", { name: "Let Recall hear your calls" })).toBeHidden();
+  await again.close();
+  rmSync(data, { recursive: true, force: true });
+});
+
+test("the card is up while the call is still getting ready, and goes if it cannot start", async ({ desk }) => {
+  const { app, home } = desk;
+  await person("jide@example.com", [STORY]);
+  let open: (() => void) | undefined;
+  await app.context().route("**/api/voice/listen", async (r) => {
+    await new Promise<void>((done) => (open = done));
+    await r.continue();
+  });
+  await app.context().routeWebSocket(/speech-to-text/, (ws) => {
+    ws.onMessage(() => undefined);
+    ws.send(JSON.stringify({ message_type: "session_started" }));
+  });
+  await openCall(home);
+  await fakeSound(home);
+  await startCall(home);
+  const card = await cardOf(desk);
+  await expect(card.getByText(/^Starting, /)).toBeVisible();
+  await expect.poll(async () => (await cardWindow(desk))?.shown).toBe(true);
+  await card.screenshot({ path: "test-results/shots/card-starting.png", omitBackground: true });
+  await expect.poll(() => (open?.(), card.getByText(/^Listening, /).isVisible()), { timeout: 15_000 }).toBe(true);
 });
