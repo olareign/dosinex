@@ -1,6 +1,16 @@
 import { expect, it } from "vitest";
 import { mayBeQuestion } from "./call.js";
 
+it("hears a question with words between what and you, and without a question mark", () => {
+  for (const q of [
+    "Meaning, when you say complete recall in the top results, what cutoff are you using in practice, like top K",
+    "so tell us which database would you pick for that",
+    "and how many people did you lead there",
+  ])
+    expect(mayBeQuestion(q), q).toBe(true);
+  for (const s of ["That sounds like a tricky consistency issue.", "I see what you mean about the gate."])
+    expect(mayBeQuestion(s), s).toBe(false);
+});
 it("notices questions, with or without a question mark", () => {
   for (const q of [
     "Tell me about a time something broke",

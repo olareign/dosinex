@@ -681,3 +681,14 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | What is not on the CV and was not said | A tool only the advert names is never claimed. A start date, hours or pay is never guessed | Seen in the timing test, with every AI |
 | Which AI for what is said | Still Sonnet 5.6. Sonnet 5.5 without thinking starts in 1.1 seconds but made up work and talked about the CV aloud | An untrue answer costs the person more than half a second |
 | Speed words in the admin | Measured seconds instead of "Fast". `MEASURE_AI=true` on staging prints the times and answers of each AI once at start-up, with the demo's person | Owner: it said fast and felt slow |
+
+### Sharper live answers (2026-12-29)
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| How the AI learns the sound | A short standard for a sharp answer and two worked examples about other people, instead of only a list of things to avoid | Owner: less sharp in accuracy and expression. On ten unseen questions a blind judge took the new answers eight times out of ten |
+| Two questions in one | Both are answered, in their order, also in the paragraph | On a real call half a question was passed over |
+| Written to be said | No symbols or short forms the mouth can't say, and Steps, Why and Trade-offs are whole sentences | People read the answer aloud and stumbled over it |
+| A number of theirs that nobody told | "I'd start with", never stated as theirs | Same reason as for hours and dates |
+| What counts as a question | Also "what cutoff are you using", with words between "what" and "are you" | A real question got no answer, because it had no question mark |
+| Which AI | Still Sonnet 5.6 | With the new rules Opus 5.6 was judged equal, five to five, at almost twice the price |

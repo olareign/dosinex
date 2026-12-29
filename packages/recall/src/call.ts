@@ -246,7 +246,7 @@ const ASKS =
  * out full stops and question marks: "thanks for joining us today tell me about a time".
  */
 const ASKS_ANYWHERE =
-  /\b(?:tell (?:me|us) (?:about|how|why|what|when|where|who|a little|a bit|more)|(?:walk|talk) (?:me|us) through|(?:what|how|why|when|where) (?:would|do|did|have|are|were|will|should|could) you|what(?:'s| is| are| was| were) your|have you (?:ever|worked|used|built|led|managed)|(?:can|could|would) you (?:please )?(?:tell|explain|describe|walk|talk|give|share|show)|(?:i'd|i would|we'd|we would) (?:love|like) to (?:hear|know))\b/i;
+  /\b(?:tell (?:me|us) (?:about|how|why|what|when|where|who|a little|a bit|more)|(?:walk|talk) (?:me|us) through|(?:what|how|why|when|where) (?:would|do|did|have|are|were|will|should|could) you|(?:what|which|how) [a-z-]+(?: [a-z-]+){0,2} (?:would|do|did|have|are|were|will|should|could|can) you|what(?:'s| is| are| was| were) your|have you (?:ever|worked|used|built|led|managed)|(?:can|could|would) you (?:please )?(?:tell|explain|describe|walk|talk|give|share|show)|(?:i'd|i would|we'd|we would) (?:love|like) to (?:hear|know))\b/i;
 /** "Can you do it in Python", "change it to JavaScript". */
 const IN_ANOTHER =
   /\b(?:change|switch|convert|rewrite|translate|write|do|show|give|use|solve|try)\b.{0,40}\b(?:javascript|typescript|python|java|c\+\+|c#|c sharp|golang|php|ruby|swift|kotlin|rust)(?![\w+#])/i;

@@ -428,6 +428,10 @@ describe("Claude on a call", () => {
     expect(whole).toMatchObject({ points: [], say: "I **stopped the queue** first. 12 sellers were paid twice." });
     expect(new Set(parts.map((p) => JSON.stringify(p))).size).toBe(parts.length);
     expect(stream.mock.calls[0]![0].system[0]!.cache_control).toEqual({ type: "ephemeral" });
+    // The examples are about other people, and the AI is told so.
+    const rules = stream.mock.calls[0]![0].system[0]!.text;
+    expect(rules).toContain("never use their facts");
+    expect(rules).not.toMatch(/undefined|\$\{/);
     expect(meter).toHaveBeenCalledWith("help", { input: 10, stored: 0, again: 1000, output: 5 }, { model: "a-model" });
   });
   it("reads the same words before the call as during it, or getting ready would be for nothing", async () => {
