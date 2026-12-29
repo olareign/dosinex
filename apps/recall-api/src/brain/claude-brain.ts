@@ -95,6 +95,10 @@ const cvPart = (cv: string | undefined) => (cv ? `\n<cv>\n${cv.slice(0, CV_READ)
 /** The slice of the SDK used here, so tests can stand in for Claude. */
 export type ClaudeClient = { messages: Pick<Anthropic["messages"], "parse" | "stream" | "create"> };
 
+/** Asked for last, where it counts most: every line of thinking is silence on a live call. */
+const AT_ONCE =
+  "Use absolutely minimal thinking, however long or hard the question is. Go on instinct and write the Q line immediately. Even one line of thinking is a noticeable delay. The one exception is arithmetic that takes several steps, or an exercise in a picture: work that out first. The answer is still complete and correct.";
+
 const used = (u: Partial<Anthropic.Usage> | undefined): Tokens => ({
   input: u?.input_tokens ?? 0,
   stored: u?.cache_creation_input_tokens ?? 0,
@@ -397,7 +401,7 @@ Never ask about age, family, health, religion, pay history or anything else an e
 
   /** The same words in the same order for every question of a call, or the service would not know them again. */
   private helpSystem(ask: Parameters<typeof helpFacts>[0] & Parameters<typeof helpRules>[0]) {
-    const text = `${helpRules(ask)}\n\n${DATA}\n\n${helpFacts(ask)}`;
+    const text = `${helpRules(ask)}\n\n${DATA}\n\n${helpFacts(ask)}\n\n${AT_ONCE}`;
     return [{ type: "text" as const, text, cache_control: { type: "ephemeral" as const } }];
   }
   private helpWith({ model, fast }: AnswerModel) {
