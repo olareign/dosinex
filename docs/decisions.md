@@ -686,9 +686,10 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| How the AI learns the sound | A short standard for a sharp answer and two worked examples about other people, instead of only a list of things to avoid | Owner: less sharp in accuracy and expression. On ten unseen questions a blind judge took the new answers eight times out of ten |
+| How the AI learns the sound | A short standard for a sharp answer and two worked examples about other people, instead of only a list of things to avoid | Owner: less sharp in accuracy and expression. On ten unseen questions a blind judge took the new answers nine times out of ten, and found nothing invented |
 | Two questions in one | Both are answered, in their order, also in the paragraph | On a real call half a question was passed over |
 | Written to be said | No symbols or short forms the mouth can't say, and Steps, Why and Trade-offs are whole sentences | People read the answer aloud and stumbled over it |
 | A number of theirs that nobody told | "I'd start with", never stated as theirs | Same reason as for hours and dates |
 | What counts as a question | Also "what cutoff are you using", with words between "what" and "are you" | A real question got no answer, because it had no question mark |
 | Which AI | Still Sonnet 5.6 | With the new rules Opus 5.6 was judged equal, five to five, at almost twice the price |
+| Speed | The last line of the prompt asks for as little thinking as possible | Without it the longer rules took 2.0 s to the first words; with it 1.05 s on average over 12 answers on staging, against 1.5 s before |
