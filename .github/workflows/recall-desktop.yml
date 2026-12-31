@@ -1,13 +1,13 @@
 # Tests the Recall desktop app on a Mac and makes the three installers for the download page: Mac with an Apple chip,
-# Mac with an Intel chip, and Windows. Only a Mac can seal a Mac app, so it runs on one. Started by hand. It publishes
-# nothing: the installers are kept with the run, and a person puts them in a release. It runs on a push to a branch
-# named recall-desktop/*, or by hand once this file is on main.
+# Mac with an Intel chip, and Windows. Only a Mac can seal a Mac app, so it runs on one. On a branch the installers are
+# kept with the run. On main, once every test has passed, they go into the release recall-apps-<version>, unless that
+# release is already there; the run's log then shows the downloads.ts to commit.
 name: Recall desktop app
 
 on:
   workflow_dispatch:
   push:
-    branches: ["recall-desktop/**", "feat/recall-desktop-cue-card"]
+    branches: [main, "recall-desktop/**", "feat/recall-desktop-cue-card"]
     paths: ["apps/recall-desktop/**", "apps/recall-web/**", "apps/recall-api/**", "packages/recall/**", ".github/workflows/recall-desktop.yml"]
 
 permissions:
@@ -36,9 +36,19 @@ jobs:
       - name: The app itself, against Recall's test stack
         run: pnpm --filter @dosinex/recall-desktop test:e2e
       - name: Make the installers
-        run: pnpm --filter @dosinex/recall-desktop pack -- --all
-        env:
-          RECALL_URL: https://recall.dosinex.com
+        # No RECALL_URL: the installers open recall.dosinex.com, and only then does pack write the version and the
+        # Windows fingerprint into downloads.ts. (pnpm's own "pack" would make a tarball, so the script runs directly.)
+        working-directory: apps/recall-desktop
+        run: |
+          npx vite build
+          node scripts/pack.mjs --all
+          version=$(node -p 'require("./package.json").version')
+          grep -q "DOWNLOADS_VERSION = \"$version\"" ../../packages/recall/src/downloads.ts
+          for f in Dosinex-Recall-Mac-Apple.dmg Dosinex-Recall-Mac-Intel.dmg Dosinex-Recall-Setup.exe; do
+            size=$(stat -f %z "release/$f")
+            echo "$f $size bytes"
+            test "$size" -gt 50000000
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: recall-installers
@@ -53,3 +63,32 @@ jobs:
         with:
           name: test-results
           path: apps/recall-desktop/test-results
+
+  release:
+    needs: test-and-pack
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: recall-installers
+          path: out
+      - name: Put the installers in a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          downloads=$(find out -name downloads.ts)
+          version=$(grep -o 'DOWNLOADS_VERSION = "[^"]*"' "$downloads" | cut -d'"' -f2)
+          tag="recall-apps-$version"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag is already released, so nothing changes."
+            exit 0
+          fi
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "Recall apps $version" --notes "Recall for Mac (Apple chip and Intel) and Windows, version $version." \
+            $(find out -name 'Dosinex-Recall-*')
+          echo "Commit this downloads.ts:"
+          cat "$downloads"
