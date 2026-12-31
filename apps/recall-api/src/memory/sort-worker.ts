@@ -3,10 +3,13 @@ import { checkSorted } from "../brain/guard.js";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { ENV, type Env } from "../config/config.js";
 import { Database } from "../database/database.js";
+import { everyHour, OneTimer } from "../hourly.js";
 import { Providers } from "../providers.js";
 import { addItems } from "./items.js";
 
 const TRIES = 3;
+/** How soon to look again when an import was due but could not be taken just now. */
+const AGAIN_SOON_MS = 15_000;
 type Job = {
   id: string;
   account_id: string;
@@ -20,11 +23,17 @@ type Job = {
 /**
  * Sorts what people send, one import at a time, with the imports table as its queue: a job is claimed for a few
  * minutes, so a restart picks it up again and a second server never sorts it twice.
+ *
+ * Nothing polls. Sorting starts when something is added; when a try fails or a claim is still held, one timer is set
+ * for the moment it is due; and an hourly round, on the same clock as the other backups, catches anything missed. So
+ * the database can sleep when nobody is using Recall.
  */
 @Injectable()
 export class SortWorker implements OnApplicationBootstrap, OnApplicationShutdown {
   private chain: Promise<void> = Promise.resolve();
-  private timer: NodeJS.Timeout | undefined;
+  private round: { stop(): void } | undefined;
+  private readonly retry = new OneTimer(() => this.kick());
+  private timed = false;
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
@@ -33,25 +42,54 @@ export class SortWorker implements OnApplicationBootstrap, OnApplicationShutdown
 
   onApplicationBootstrap() {
     if (this.env.NODE_ENV === "test") return;
-    this.timer = setInterval(() => this.kick(), 15_000);
-    this.timer.unref();
+    this.start();
   }
   async onApplicationShutdown() {
-    clearInterval(this.timer);
+    this.stop();
     await this.chain;
+  }
+
+  /** On start: pick up whatever was waiting, set the timer for anything still held, and join the hourly round. */
+  start() {
+    this.timed = true;
+    this.round ??= everyHour(() => this.kick());
+    this.kick();
+  }
+  stop() {
+    this.timed = false;
+    this.round?.stop();
+    this.round = undefined;
+    this.retry.clear();
+  }
+  /** Milliseconds until the retry timer fires, or null. For tests. */
+  retryIn(): number | null {
+    return this.retry.left();
   }
 
   /** Starts sorting without making the person wait for it. */
   kick() {
     void this.drain().catch((err) => console.error("[sort] stopped:", err instanceof Error ? err.message : "unknown"));
   }
-  /** Sorts everything that is due, then returns. */
+  /** Sorts everything that is due, then sets one timer for whatever is due later. */
   drain(): Promise<void> {
     const run = this.chain.then(async () => {
       while (await this.next());
+      if (this.timed) await this.planRetry();
     });
     this.chain = run.catch(() => undefined);
     return run;
+  }
+
+  /** Asked in the same minute as the work it follows, so it never wakes the database by itself. */
+  private async planRetry() {
+    const [due] = await this.db.system((q) =>
+      q.query<{ ms: number | null }>(
+        `select (extract(epoch from (min(run_after) - now())) * 1000)::float8 as ms
+           from imports where status in ('queued', 'sorting')`,
+      ),
+    );
+    // Due straight after a drain means another server holds it for now: look again soon, as the old round did.
+    if (due?.ms != null && this.timed) this.retry.set(due.ms > 0 ? due.ms + 250 : AGAIN_SOON_MS);
   }
 
   private async next(): Promise<boolean> {

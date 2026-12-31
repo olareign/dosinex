@@ -4,16 +4,18 @@ import { type EmailKind, EmailsQuery, type EmailState, type EmailWhy, type Recal
 import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { DOSINEX, type DosinexPort } from "../dosinex/dosinex.port.js";
+import { everyHour, OneTimer } from "../hourly.js";
 import { shareToken } from "../hours/link.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { readSettings } from "../settings.js";
 
-const EVERY_MS = 10 * 60_000;
 const AT_ONCE = 20;
 /** The email service remembers an id for a day. Past this, asking again could send the same email twice. */
 const GIVE_UP = "20 hours";
 /** Longer than any one try takes, so two servers never hold the same letter. */
 const TRY_AGAIN = "5 minutes";
+/** How soon to look again when something was due but could not be taken just now. */
+const AGAIN_SOON_MS = 15_000;
 
 /**
  * Emails to people. A letter is written in the same transaction as what it is about, and sent after that is saved, so
@@ -21,7 +23,10 @@ const TRY_AGAIN = "5 minutes";
  */
 @Injectable()
 export class LettersService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private round: { stop(): void } | undefined;
+  /** One timer for the next letter that is waiting to be tried again. */
+  private readonly retry = new OneTimer(() => this.sendSoon());
+  private timed = false;
   private running: Promise<unknown> = Promise.resolve();
   private closing = false;
   constructor(
@@ -30,13 +35,31 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
     @Inject(ENV) private readonly env: Env,
   ) {}
   onApplicationBootstrap() {
-    this.timer = setInterval(() => this.sendSoon(), EVERY_MS);
-    this.timer.unref();
+    if (this.env.NODE_ENV === "test") return;
+    this.start();
   }
   async onApplicationShutdown() {
     this.closing = true;
-    clearInterval(this.timer);
+    this.stop();
     await this.running;
+  }
+  /**
+   * Nothing polls. A letter goes out right after what it is about is saved; one that could not go sets a timer for its
+   * next try; and the hourly round, on the same clock as the other backups, writes pass reminders and catches the rest.
+   */
+  start() {
+    this.timed = true;
+    this.round ??= everyHour(() => this.sendSoon());
+  }
+  stop() {
+    this.timed = false;
+    this.round?.stop();
+    this.round = undefined;
+    this.retry.clear();
+  }
+  /** Milliseconds until the retry timer fires, or null. For tests. */
+  retryIn(): number | null {
+    return this.retry.left();
   }
 
   /** Once for each account, kind and ref. A welcome is only for someone who joined lately. */
@@ -73,11 +96,12 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
     );
   }
 
-  /** After the person's own work is done. What does not go out now goes with the next round. */
+  /** After the person's own work is done. What does not go out now gets a timer for its next try. */
   sendSoon(): void {
     if (this.closing) return;
     this.running = this.running
       .then(() => this.sendDue())
+      .then(() => (this.timed ? this.planRetry() : undefined))
       .catch((err: unknown) => console.error("[emails]", err instanceof Error ? err.message : "unknown"));
   }
 
@@ -128,6 +152,21 @@ export class LettersService implements OnApplicationBootstrap, OnApplicationShut
       );
     }
     return { sent };
+  }
+
+  /** Asked straight after a round, so it never wakes the database by itself. */
+  private async planRetry(): Promise<void> {
+    const due = await this.db.system(async (q) => {
+      // While emails are off nothing can go, so there is nothing to wait for.
+      if (!(await readSettings(q)).settings.features.emails) return null;
+      const [row] = await q.query<{ ms: number | null }>(
+        `select (extract(epoch from (min(coalesce(last_try_at + interval '${TRY_AGAIN}', now())) - now())) * 1000)::float8 as ms
+           from letters where state = 'waiting'`,
+      );
+      return row?.ms ?? null;
+    });
+    // Still due straight after a round means more than one round's worth, or another server holds it.
+    if (due != null && this.timed) this.retry.set(due > 0 ? due + 1_000 : AGAIN_SOON_MS);
   }
 
   /** The link is worked out at the last moment and never written down. It goes to the address the owner typed. */

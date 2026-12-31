@@ -7,6 +7,7 @@ import { CallsService } from "../calls/calls.service.js";
 import { CuesService } from "../cues/cues.service.js";
 import { CvsService } from "../cv-list/cvs.service.js";
 import { Database } from "../database/database.js";
+import { everyHour } from "../hourly.js";
 import { SharesService } from "../dosinex/shares.service.js";
 import { HoursService } from "../hours/hours.service.js";
 import { MemoryService } from "../memory/memory.service.js";
@@ -32,7 +33,7 @@ import {
  */
 @Injectable()
 export class DemoService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private timer: NodeJS.Timeout | undefined;
+  private round: { stop(): void } | undefined;
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
@@ -51,11 +52,11 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
 
   onApplicationBootstrap() {
     if (this.env.NODE_ENV === "test") return;
-    this.timer = setInterval(() => void this.sweep().catch(() => console.error("[demo] sweep failed")), 3_600_000);
-    this.timer.unref();
+    // On the shared hourly clock, so it wakes the database together with the other backups.
+    this.round = everyHour(() => void this.sweep().catch(() => console.error("[demo] sweep failed")));
   }
   onApplicationShutdown() {
-    clearInterval(this.timer);
+    this.round?.stop();
   }
   async sweep() {
     await this.db.system(async (q) => {

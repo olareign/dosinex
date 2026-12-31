@@ -21,9 +21,16 @@ export class HomeController {
     @Inject(ConnectService) private readonly connect: ConnectService,
   ) {}
 
-  @Public() @SkipThrottle() @Get("health") async health() {
-    await this.db.system((q) => q.query("select 1"));
+  /**
+   * The host asks this every few seconds, so it never touches the database: an answer here would keep the database
+   * awake all day. Whether the database answers is a separate address, asked only when someone wants to know.
+   */
+  @Public() @SkipThrottle() @Get("health") health() {
     return { ok: true };
+  }
+  @Public() @Get("health/db") async healthDb() {
+    await this.db.system((q) => q.query("select 1"));
+    return { ok: true, database: true };
   }
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
     // Asked for by every page, so nothing waits for anything else.
