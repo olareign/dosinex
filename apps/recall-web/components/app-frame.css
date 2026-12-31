@@ -1,5 +1,5 @@
 .appframe {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--bar, 0px));
   box-sizing: border-box;
   padding: 32px 20px;
   display: grid;
@@ -172,4 +172,185 @@
 }
 .deskset > .body {
   padding-bottom: 22px;
+}
+
+/* Practice in the app: one card at a time, the interviewer, your turn, then the feedback. */
+.deskpq {
+  max-width: 420px;
+}
+.deskpq > .body {
+  padding: 22px;
+}
+.deskpq .who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.deskpq .who > div {
+  flex: 1;
+  display: grid;
+}
+.deskpq .who b {
+  font-size: 15px;
+}
+.deskpq .face {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--ac) 14%, var(--card));
+  color: var(--ac);
+  font-weight: 700;
+}
+.deskpq .wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+}
+.deskpq .wave i {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ac);
+  animation: deskwave 0.9s ease-in-out infinite alternate;
+}
+@keyframes deskwave {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deskpq .wave i {
+    animation: none;
+  }
+}
+.deskpq .lbl {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.deskpq h2 {
+  margin: 0 0 16px;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.deskpq .turnnote {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+.deskpq .pair {
+  display: flex;
+  gap: 8px;
+}
+.deskpq .pair > .btn,
+.deskpq .wide {
+  flex: 1;
+  justify-content: center;
+}
+.deskpq .wide {
+  width: 100%;
+  margin-top: 14px;
+}
+.deskpq .quiet {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--mut);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.deskpq > .bar .rec {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+.deskpq > .bar .rec.off {
+  background: var(--mut);
+}
+.deskpq > .bar b {
+  font-size: 13px;
+}
+.deskpq > .bar .mut {
+  font-size: 13px;
+}
+.deskpq .asked {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--mut);
+}
+.deskpq .cues {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deskpq .cues li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.deskpq .cues li > span:last-child {
+  flex: none;
+  font-size: 12px;
+  color: var(--mut);
+}
+.deskpq .cues li.on {
+  border-color: var(--ok);
+}
+.deskpq .cues li.on > span:last-child {
+  color: var(--ok);
+  font-weight: 600;
+}
+.deskpq .score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.deskpq .score b {
+  font-size: 28px;
+}
+.deskpq .score span {
+  font-size: 14px;
+  color: var(--mut);
+}
+.deskpq .points {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.deskpq .points b {
+  display: block;
+  font-size: 12px;
+}
+.deskpq .points .pkeep b {
+  color: var(--ok);
+}
+.deskpq .points .pchange b {
+  color: var(--warn);
+}
+.deskpq .points .pleft b {
+  color: var(--mut);
+}
+.deskpq .busyline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }

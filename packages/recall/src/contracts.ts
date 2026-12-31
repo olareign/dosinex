@@ -245,6 +245,8 @@ export const AnswerInput = z.object({
   text: trimmed(15, ANSWER_MAX, "Say or type a little more, so there is something to work with"),
   seconds: z.coerce.number().int().min(0).max(3600).default(0),
   how: z.enum(["spoken", "typed"]),
+  /** Off: the interviewer keeps to the set questions and asks no follow-up. */
+  followUp: z.boolean().default(true),
 });
 export type AnswerInput = z.infer<typeof AnswerInput>;
 

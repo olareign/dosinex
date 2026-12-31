@@ -129,6 +129,14 @@ describe("answering", () => {
     expect(weak.feedback?.change.title).toMatch(/you/i);
     expect(weak.feedback?.leftOut.length).toBeGreaterThan(0);
   });
+  it("keeps to the set questions when asked, as the desktop app's interviewer does", async () => {
+    const p = (await start(ada)).body;
+    const after = (
+      await answer(p, "We had a problem with payments one time and the team fixed it.", { followUp: false })
+    ).body;
+    expect(after.questions.filter((q) => q.followUp)).toHaveLength(0);
+    expect(after.questions).toHaveLength(p.questions.length);
+  });
   it("adds one follow-up, however many times the person tries again", async () => {
     const p = (await start(ada)).body;
     await answer(p, "We had a problem with payments one time and the team fixed it.");

@@ -16,6 +16,8 @@ export function useAloud(
   seenBefore: boolean,
   /** Once a question read by itself has been heard to its end, such as to start listening. */
   onDone?: () => void,
+  /** Read every question by itself, as the desktop app's interviewer does, in the browser's voice when there is no natural one. */
+  always = false,
 ) {
   const [on, setOn] = useState(false);
   const [byItself, setByItself] = useState(false);
@@ -88,7 +90,7 @@ export function useAloud(
   );
 
   useEffect(() => {
-    const wanted = natural && localStorage.getItem(KEPT) !== "off";
+    const wanted = always || (natural && localStorage.getItem(KEPT) !== "off");
     // A moment's wait, so passing over a question does not start its voice.
     const t = setTimeout(() => {
       setByItself(wanted);
@@ -98,7 +100,7 @@ export function useAloud(
       clearTimeout(t);
       stop();
     };
-  }, [natural, play, seenBefore, stop]);
+  }, [always, natural, play, seenBefore, stop]);
   const keep = useCallback(
     (yes: boolean) => {
       localStorage.setItem(KEPT, yes ? "on" : "off");
@@ -107,5 +109,13 @@ export function useAloud(
     },
     [stop],
   );
-  return { on, byItself, play: () => void play(true), stop, keep };
+  return {
+    on,
+    byItself,
+    play: () => void play(true),
+    /** Reads it again and, once heard, moves on as if it had been read by itself. */
+    again: () => void play(false),
+    stop,
+    keep,
+  };
 }

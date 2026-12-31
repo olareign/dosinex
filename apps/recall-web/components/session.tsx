@@ -36,6 +36,7 @@ import { fieldErrors } from "@/lib/fields";
 import { answerLive } from "@/lib/live";
 import { useSpeech } from "@/lib/speech";
 import { clock, highlight } from "@/lib/words";
+import { DeskAsk, DeskReview, DeskSummary } from "./desk-practice";
 import { useFeedback } from "./feedback";
 import { Field, Spinner, useJob } from "./ui";
 
@@ -54,7 +55,7 @@ export function Session({
   /** Online listening and a natural voice for the questions. */
   voice: boolean;
   makesCues: boolean;
-  /** In the desktop app: the interviewer's question leads straight into listening, and the end leads back to start. */
+  /** In the desktop app: one card at a time, the interviewer asks out loud and keeps to the set questions. */
   desk?: boolean;
 }) {
   const [practice, setPractice] = useState(first);
@@ -71,6 +72,7 @@ export function Session({
   const [fresh, setFresh] = useState("");
   const { busy, run } = useJob();
   const { toast } = useFeedback();
+  const router = useRouter();
   const top = useRef<HTMLDivElement>(null);
   const q = practice.questions[at];
   const go = (n: number) => {
@@ -80,7 +82,7 @@ export function Session({
     window.scrollTo({ top: 0 });
     top.current?.focus();
   };
-  if (!q) return <Summary practice={practice} open={go} desk={desk} />;
+  if (!q) return desk ? <DeskSummary practice={practice} /> : <Summary practice={practice} open={go} />;
 
   const answer = last(q);
   const next = practice.questions.findIndex((x, i) => i > at && !x.answers.length);
@@ -91,6 +93,34 @@ export function Session({
         setPractice(p);
         go(-1);
       },
+    );
+  const answered = (p: Practice) => {
+    setPractice(p);
+    setAt(p.questions.findIndex((x) => x.id === q.id));
+    setTrying(false);
+    setFresh(q.id);
+  };
+  if (desk)
+    return answer && !trying ? (
+      <DeskReview
+        practice={practice}
+        at={at}
+        feedback={answer.feedback}
+        busy={busy}
+        again={() => setTrying(true)}
+        onNext={next >= 0 ? () => go(next) : finish}
+        isLast={next < 0}
+      />
+    ) : (
+      <DeskAsk
+        key={`${q.id}:${q.answers.length}`}
+        practice={practice}
+        at={at}
+        canSpeak={canSpeak}
+        voice={voice}
+        done={answered}
+        end={practice.answeredCount ? finish : () => router.push("/start")}
+      />
     );
   return (
     <div className="stack" ref={top} tabIndex={-1} style={{ outline: "none" }}>
@@ -126,13 +156,7 @@ export function Session({
           at={at}
           canSpeak={canSpeak}
           voice={voice}
-          desk={desk}
-          done={(p) => {
-            setPractice(p);
-            setAt(p.questions.findIndex((x) => x.id === q.id));
-            setTrying(false);
-            setFresh(q.id);
-          }}
+          done={answered}
           back={answer ? () => setTrying(false) : undefined}
           skip={next >= 0 ? () => go(next) : undefined}
           finish={practice.answeredCount ? finish : undefined}
@@ -198,7 +222,6 @@ function Ask(p: {
   at: number;
   canSpeak: boolean;
   voice: boolean;
-  desk: boolean;
   done: (p: Practice) => void;
   back?: () => void;
   skip?: () => void;
@@ -207,14 +230,7 @@ function Ask(p: {
   const q = p.practice.questions[p.at]!;
   const [hints] = useState(p.practice.hints);
   const speech = useSpeech(hints, p.voice);
-  // In the app the person's turn starts as the interviewer stops, as in a real interview.
-  const listenNext = useRef<() => void>(() => undefined);
-  const aloud = useAloud(
-    q,
-    p.voice,
-    q.answers.length > 0,
-    p.desk && p.canSpeak ? () => listenNext.current() : undefined,
-  );
+  const aloud = useAloud(q, p.voice, q.answers.length > 0);
   const [soFar, setSoFar] = useState<Partial<Feedback>>({});
   const router = useRouter();
   const { busy, run } = useJob();
@@ -237,14 +253,15 @@ function Ask(p: {
     setText(null);
     void speech.start();
   };
-  useEffect(() => {
-    listenNext.current = () => {
-      if (speech.state === "off" && text === null) begin();
-    };
-  });
   const send = () => {
     key.current ||= crypto.randomUUID();
-    const input = { key: key.current, text: text ?? "", seconds: how === "spoken" ? seconds.current : 0, how };
+    const input = {
+      key: key.current,
+      text: text ?? "",
+      seconds: how === "spoken" ? seconds.current : 0,
+      how,
+      followUp: true,
+    };
     const bad = fieldErrors(AnswerInput, input);
     if (bad) return setError(bad.text ?? "");
     setSoFar({});
@@ -709,7 +726,7 @@ function FeedbackCard({
   );
 }
 
-function Summary({ practice, open, desk }: { practice: Practice; open: (n: number) => void; desk: boolean }) {
+function Summary({ practice, open }: { practice: Practice; open: (n: number) => void }) {
   const router = useRouter();
   const saved = practice.questions.filter((q) => q.answers.some((a) => a.saved)).length;
   return (
@@ -723,16 +740,9 @@ function Summary({ practice, open, desk }: { practice: Practice; open: (n: numbe
             answered, {saved} saved.
           </p>
         </div>
-        <div className="btns">
-          {desk && (
-            <button type="button" className="btn" onClick={() => router.push("/start")}>
-              Back to start
-            </button>
-          )}
-          <button type="button" className="btn primary" onClick={() => router.push("/practice")}>
-            <Mic size={18} aria-hidden /> {desk ? "Practice again" : "Start another"}
-          </button>
-        </div>
+        <button type="button" className="btn primary" onClick={() => router.push("/practice")}>
+          <Mic size={18} aria-hidden /> Start another
+        </button>
       </section>
       <section className="card" aria-labelledby="answers">
         <h2 id="answers" style={{ marginBottom: 14 }}>

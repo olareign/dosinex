@@ -265,8 +265,8 @@ export class PracticeService {
            on conflict (account_id, request_key) do nothing`,
           [me.id, questionId, input.key, input.text, input.seconds, input.how, JSON.stringify(feedback), by],
         );
-        // One follow-up a question, like a person would ask; never a follow-up to a follow-up.
-        if (followUp && !question.follows_id)
+        // One follow-up a question, like a person would ask; never a follow-up to a follow-up, and none when asked to keep to the set questions.
+        if (followUp && input.followUp && !question.follows_id)
           await q.query(
             "insert into questions (account_id, practice_id, follows_id, position, text, item_id, say) values ($1, $2, $3, $4::numeric + 0.5, $5, $6, $7) on conflict (follows_id) do nothing",
             [me.id, question.practice_id, questionId, question.position, followUp, item?.id ?? null, followUpSay],

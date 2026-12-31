@@ -342,6 +342,17 @@ test("practice in the app asks only for the job and how many questions, with no 
   await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
   await home.getByRole("link", { name: "Back to start" }).click();
   await expect(home).toHaveURL(/start$/);
+  // The made-up interviewer asks, on one card, and the person can leave before answering.
+  await home.getByRole("button", { name: /Practice a call/ }).click();
+  await home.getByLabel("Job title").fill("Backend engineer");
+  await home.getByRole("button", { name: /Start the practice/ }).click();
+  const asks = home.getByRole("region", { name: "The interviewer asks" });
+  await expect(asks).toBeVisible({ timeout: 30_000 });
+  await expect(asks.getByText("Interviewer", { exact: true })).toBeVisible();
+  await expect(asks.getByRole("button", { name: "Say it again" })).toBeVisible();
+  await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
+  await asks.getByRole("button", { name: "End practice" }).click();
+  await expect(home).toHaveURL(/start$/);
 });
 
 test("other sites open in the person's browser and never get the app's powers", async ({ desk }) => {
