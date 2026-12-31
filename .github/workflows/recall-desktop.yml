@@ -1,10 +1,14 @@
 # Tests the Recall desktop app on a Mac and makes the three installers for the download page: Mac with an Apple chip,
 # Mac with an Intel chip, and Windows. Only a Mac can seal a Mac app, so it runs on one. Started by hand. It publishes
-# nothing: the installers are kept with the run, and a person puts them in a release.
+# nothing: the installers are kept with the run, and a person puts them in a release. It runs on a push to a branch
+# named recall-desktop/*, or by hand once this file is on main.
 name: Recall desktop app
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["recall-desktop/**", "feat/recall-desktop-cue-card"]
+    paths: ["apps/recall-desktop/**", "apps/recall-web/**", "apps/recall-api/**", "packages/recall/**", ".github/workflows/recall-desktop.yml"]
 
 permissions:
   contents: read
