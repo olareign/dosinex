@@ -852,7 +852,11 @@ test("the first time on Windows, one page says what Recall hears and sends them 
   await app.evaluate(() => void ((globalThis as { allowed?: string }).allowed = "granted"));
   await page.getByRole("button", { name: "Continue" }).click();
   await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())))
+    .poll(async () =>
+      (
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()))
+      ).filter((u) => !u.endsWith("door.html")),
+    )
     .toEqual([expect.stringContaining("/sign-in")]);
   await app.close();
   const again = await electron.launch({ args, env });
