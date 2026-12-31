@@ -461,6 +461,8 @@ test("the card goes on without the window, can be put away, switches language an
   await expect(card.getByRole("button", { name: "Help me now" })).toBeHidden();
   await card.getByRole("button", { name: "Show the card" }).click();
   await expect(card.getByRole("button", { name: "Help me now" })).toBeVisible();
+  // The window grows back to the whole card first.
+  await expect.poll(async () => (await cardWindow(desk))!.box.height).toBeGreaterThan(200);
 
   // Any size, by its corner or with the arrow keys, and back to fitting the answer.
   const box = async () => (await cardWindow(desk))!.box;
