@@ -693,3 +693,19 @@ Asked for by the owner after a tester's round. The design was approved on a canv
 | What counts as a question | Also "what cutoff are you using", with words between "what" and "are you" | A real question got no answer, because it had no question mark |
 | Which AI | Still Sonnet 5.6 | With the new rules Opus 5.6 was judged equal, five to five, at almost twice the price |
 | Speed | The last line of the prompt asks for as little thinking as possible | Without it the longer rules took 2.0 s to the first words; with it 1.05 s on average over 12 answers on staging, against 1.5 s before |
+
+## Recall: the database can sleep (31 December 2026)
+
+Owner asked for it: the Recall server checked its database every 15 seconds, and the host's health check asked the
+database too, so it never slept.
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| How sorting starts | When something is added, as before. Nothing polls | A timer every 15 seconds woke the database all day for work that was almost never there |
+| A failed try | One timer for the moment the next try is due, read from the database after each round | It is tried at the moment it is due, never later than the old round, and a second timer is never added |
+| A restart | Sorting starts as soon as the server does, and sets the timer for any upload another try still holds | Nothing waiting is lost, and a claim that ran out is picked up when it runs out |
+| The backup round | Once an hour, at the top of the hour, for sorting, emails, video tidying and the demo sweep together | One wake an hour for all of them, not one for each. Pass reminders are written then too, a day or more ahead |
+| Emails that got no answer | One timer for the next try, five minutes after the last, and none while emails are off | Sooner than the old ten-minute round, and nothing to wait for while emails cannot go |
+| Something due that another server holds | Looked at again 15 seconds later | As soon as the old round would have |
+| `/health` | Answers without the database. `/health/db` asks the database, and is rate limited | The host asks `/health` every few seconds. The host's health check path stays `/health` |
+| Opening Recall | The page still wakes the server, not the database | A window left open all day would otherwise keep the database awake. The first action after a quiet spell can take a moment longer while the database wakes |
