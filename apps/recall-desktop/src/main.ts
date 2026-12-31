@@ -1,7 +1,9 @@
 import { CARD_PRESSES, type CardPress, type CardView, FromPage, type ToPage } from "@dosinex/recall/extension";
+import { DESKTOP_SCHEME, readDesktopCode, readDesktopReturn } from "@dosinex/recall/desktop";
 import {
   app,
   BrowserWindow,
+  clipboard,
   desktopCapturer,
   dialog,
   globalShortcut,
@@ -23,6 +25,8 @@ import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
 import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import type { DoorAsk, DoorState } from "./door-bridge";
+import { type Asking, isDoor, newAsk, signInAddress } from "./door";
 import type { Allowed, SetupAsk } from "./setup";
 import { inTheMiddle, readRelease, saveChecked } from "./update";
 
@@ -760,6 +764,115 @@ ipcMain.on("setup", (e, what: SetupAsk) => {
   }
 });
 
+
+// ── Signing in through the browser ─────────────────────────────────────────
+
+/*
+ * When the session has ended, the app shows its own small window instead of the website's sign-in page. The person
+ * signs in in their browser, which hands back a one-use code at dosinex-recall://. The code is only good together with
+ * the secret this app made for that sign-in, which never leaves this computer.
+ */
+let door: BrowserWindow | null = null;
+/** The sign-in this app is waiting for. Only in memory: a restart starts afresh. */
+let signingIn: Asking | null = null;
+const toDoor = (s: DoorState) => door?.webContents.send("door", s);
+
+function openDoor(): void {
+  if (door) return void door.focus();
+  const win = new BrowserWindow({
+    width: 480,
+    height: 600,
+    minWidth: 380,
+    minHeight: 520,
+    title: "Sign in to Dosinex Recall",
+    icon: file("icon.png"),
+    backgroundColor: "#f1f1f5",
+    webPreferences: { ...safe, preload: file("door.cjs") },
+  });
+  door = win;
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.once("did-finish-load", () => toDoor({ step: signingIn ? "waiting" : "start" }));
+  win.on("closed", () => {
+    if (door === win) door = null;
+  });
+  void win.loadFile(file("door.html"));
+}
+/** A fresh secret each time, so an older link or code can never finish this one. */
+function startAsking(): string {
+  signingIn = newAsk();
+  return signInAddress(__RECALL_URL__, signingIn);
+}
+ipcMain.on("door", (e, m: unknown) => {
+  if (!door || e.sender !== door.webContents) return;
+  const ask = m as DoorAsk;
+  if (ask === "browser") {
+    void shell.openExternal(startAsking());
+    return toDoor({ step: "waiting" });
+  }
+  if (ask === "copy") {
+    clipboard.writeText(startAsking());
+    return toDoor({ step: "copied" });
+  }
+  if (ask === "cancel") {
+    signingIn = null;
+    return toDoor({ step: "start" });
+  }
+  const typed = typeof m === "object" && m !== null && "code" in m ? String((m as { code: unknown }).code) : "";
+  const code = readDesktopCode(typed);
+  if (!code) return toDoor({ step: "failed", message: "That code is 8 letters and numbers, like K7QM-4XPA. Check it and try again." });
+  void redeem(code);
+});
+/** The browser opened dosinex-recall://. Anything that is not the code for the sign-in this app started is ignored. */
+function fromBrowser(url: string): void {
+  const back = readDesktopReturn(url);
+  if (!back) return;
+  openDoor();
+  if (!signingIn || back.state !== signingIn.state)
+    return toDoor({
+      step: "failed",
+      message: "That sign-in was started somewhere else. Press Sign in with your browser here, and try again.",
+    });
+  void redeem(back.code);
+}
+let redeeming = false;
+/** The code and the secret go to Recall, which sets the session in this app's own cookies. */
+async function redeem(code: string): Promise<void> {
+  if (redeeming) return;
+  if (!signingIn)
+    return toDoor({ step: "failed", message: "Press Sign in with your browser first, then use the code it shows." });
+  redeeming = true;
+  toDoor({ step: "checking" });
+  try {
+    const answer = await session.defaultSession.fetch(`${__RECALL_URL__}/api/desktop/redeem`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Recall-Desktop": "1" },
+      body: JSON.stringify({ code, verifier: signingIn.verifier }),
+      credentials: "include",
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (answer.status !== 204) {
+      const said = (await answer.json().catch(() => null)) as { message?: unknown } | null;
+      return toDoor({
+        step: "failed",
+        message: typeof said?.message === "string" ? said.message : "Recall did not answer. Check your connection and try again.",
+      });
+    }
+    signingIn = null;
+    toDoor({ step: "done", name: "" });
+    // A moment to read the message, then straight to work.
+    setTimeout(() => {
+      door?.destroy();
+      if (home) void home.loadURL(`${__RECALL_URL__}/home`);
+      else openHome("/home");
+    }, 1500);
+  } catch {
+    toDoor({ step: "failed", message: "Recall did not answer. Check your connection and try again." });
+  } finally {
+    redeeming = false;
+  }
+}
+
 /** `shown`: false while a call starts from another app, so that app stays in front. */
 function openHome(path: string, shown = true): void {
   const win = new BrowserWindow({
@@ -799,6 +912,12 @@ function openHome(path: string, shown = true): void {
   });
   // Until the next page takes over, the old one can still send its card once more.
   web.on("did-navigate", () => show(null));
+  // Signed out: the app's own window signs in through the browser, so a password is never typed in here.
+  web.on("did-navigate", (_, url) => {
+    if (!url.startsWith(`${__RECALL_URL__}/`) || !isDoor(new URL(url).pathname)) return;
+    hideHome();
+    openDoor();
+  });
   // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
   web.on("will-prevent-unload", (e) => {
     if (leaving) return e.preventDefault();
@@ -842,9 +961,27 @@ function openHome(path: string, shown = true): void {
     .catch(() => undefined);
 }
 
+// The browser hands the sign-in code back at dosinex-recall://. From a build that is not installed, the computer needs
+// to know how to start it.
+if (process.defaultApp && process.argv[1])
+  app.setAsDefaultProtocolClient(DESKTOP_SCHEME, process.execPath, [join(process.cwd(), process.argv[1])]);
+else app.setAsDefaultProtocolClient(DESKTOP_SCHEME);
+const linkIn = (argv: readonly string[]) => argv.find((a) => a.startsWith(`${DESKTOP_SCHEME}://`));
+// A Mac says so with an event, even before the app is ready.
+app.on("open-url", (e, url) => {
+  e.preventDefault();
+  if (app.isReady()) fromBrowser(url);
+  else app.once("ready", () => fromBrowser(url));
+});
+
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", toFront);
+  // Windows starts the app again with the address. The copy that is running takes it.
+  app.on("second-instance", (_, argv) => {
+    const link = linkIn(argv);
+    if (link) return fromBrowser(link);
+    toFront();
+  });
   // It waits for its shortcut, with its icon at the top of the screen or near the clock.
   app.on("window-all-closed", () => undefined);
   app.on("before-quit", (e) => {
@@ -869,5 +1006,8 @@ else {
     const { mic, sound } = allowed();
     if (kept.ready || (MAC && mic && sound)) openHome("/home");
     else openSetup();
+    // Opened by the browser with a sign-in code, when it was not running yet.
+    const link = linkIn(process.argv);
+    if (link) fromBrowser(link);
   });
 }

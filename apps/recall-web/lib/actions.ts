@@ -31,6 +31,7 @@ import type {
   ShareResult,
 } from "@dosinex/recall";
 import { ConnectAskId, FILE_MAX_BYTES, NewPassword, SHARE_TOKEN } from "@dosinex/recall";
+import { type DesktopApproved, DesktopAskId } from "@dosinex/recall/desktop";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -60,10 +61,13 @@ const id = (v: string) => encodeURIComponent(v);
 // ── Signing in and out ──────────────────────────────────────────────────────
 
 /** Where to go after the door: back to an AI app that was asking, or Home. Never an address someone made up. */
-type After = { ask?: string; join?: string };
-function placeAfter({ ask }: After = {}): string {
+type After = { ask?: string; join?: string; desktop?: string };
+function placeAfter({ ask, desktop }: After = {}): string {
   const id = ConnectAskId.safeParse(ask).data;
-  return id ? `/connect?ask=${id}` : "/home";
+  if (id) return `/connect?ask=${id}`;
+  // Back to the page that hands the desktop app its code.
+  const app = DesktopAskId.safeParse(desktop).data;
+  return app ? `/desktop?ask=${app}` : "/home";
 }
 /** They pressed Accept before signing in. If it does not work now, the link's own page says why. */
 async function takeHours(token: string): Promise<string> {
@@ -137,6 +141,13 @@ export async function chooseNewPassword(token: string, input: { password: string
   if (res?.ok) redirect("/sign-in?changed=1");
   console.error("[auth] the new password was not saved:", res?.status ?? "no answer");
   return DOSINEX_AWAY;
+}
+/** The person pressed Open Recall: a one-use code for the desktop app that asked. */
+export async function approveDesktop(ask: string): Promise<Result<DesktopApproved>> {
+  const id = DesktopAskId.safeParse(ask).data;
+  if (!id)
+    return { ok: false, code: "OLD_CODE", message: "This sign-in link is not right. Press Sign in with your browser in the app again." };
+  return run(() => post<DesktopApproved>(`/v1/auth/desktop/asks/${id}/approve`, {}), false);
 }
 export async function openDemo(): Promise<Result> {
   const r = await run(() => post<SessionStart>("/v1/auth/demo"), false);

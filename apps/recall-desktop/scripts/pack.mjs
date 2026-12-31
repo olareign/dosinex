@@ -64,6 +64,8 @@ const installer = ({ app, file, platform, arch, projectDir, icon }) =>
         writeUpdateInfo: false,
       },
       win: { icon },
+      // The browser hands the sign-in code back to the app at this address (packages/recall/src/desktop.ts).
+      protocols: [{ name: "Dosinex Recall", schemes: ["dosinex-recall"] }],
       // One press, for this person only, so Windows asks for no administrator password.
       nsis: { oneClick: true, perMachine: false, differentialPackage: false, uninstallDisplayName: "Dosinex Recall" },
     },
@@ -120,6 +122,8 @@ try {
       ...(mac && { icon: platform === "darwin" ? icon : ico }),
       appBundleId: "com.dosinex.recall",
       appCategoryType: "public.app-category.productivity",
+      // So a Mac opens Recall when the browser hands back the sign-in code. Windows learns it from the installer.
+      protocols: [{ name: "Dosinex Recall", schemes: ["dosinex-recall"] }],
       win32metadata: { CompanyName: "Dosinex", FileDescription: "Dosinex Recall", ProductName: "Dosinex Recall" },
       extendInfo: {
         NSMicrophoneUsageDescription: "Recall listens to you during a call, to help you answer.",

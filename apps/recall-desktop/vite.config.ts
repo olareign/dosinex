@@ -29,6 +29,8 @@ export default defineConfig({
         frame: "src/frame.ts",
         setup: "src/setup.ts",
         ready: "src/ready.ts",
+        door: "src/door-bridge.ts",
+        "door-page": "src/door-page.ts",
         // Written for the browser extension, which is no longer part of the product.
         card: "../recall-extension/src/card.ts",
       },
@@ -48,8 +50,10 @@ export default defineConfig({
         emit("offline.html", "src/offline.html");
         emit("opening.html", "src/opening.html");
         emit("setup.html", "src/setup.html");
-        emit("logo.svg", "../recall-web/public/brand/recall.svg");
-        emit("logo-dark.svg", "../recall-web/public/brand/recall-dark.svg");
+        emit("door.html", "src/door.html");
+        // Recall's own XR mark, the website's favicon. Never the Dosinex logo.
+        emit("logo.svg", "../recall-web/app/icon.svg");
+        emit("logo-dark.svg", "../recall-web/app/icon.svg");
         emit("icon.png", "../recall-extension/public/icons/128.png");
       },
     },

@@ -93,10 +93,10 @@ const Email = ({ f }: { f: ReturnType<typeof useDoor<{ email: string }>> }) => (
   />
 );
 
-type Place = { dosinex: string; ask?: string; join?: string };
+type Place = { dosinex: string; ask?: string; join?: string; desktop?: string };
 /** Signing in, with creating an account and a forgotten password in a box over it, so nobody loses their place. */
-export function SignInForm({ dosinex, ask, join }: Place) {
-  const after = { ask, join };
+export function SignInForm({ dosinex, ask, join, desktop }: Place) {
+  const after = { ask, join, desktop };
   const f = useDoor({ email: "", password: "" }, PasswordSignIn, (v) => signInHere(v, after));
   const [box, setBox] = useState<"new" | "forgot" | null>(null);
   const shut = () => setBox(null);
@@ -128,7 +128,7 @@ export function SignInForm({ dosinex, ask, join }: Place) {
       </form>
       {box === "new" && (
         <Modal title="Create your account" onClose={shut}>
-          <SignUpForm dosinex={dosinex} ask={ask} join={join} onSignIn={shut} />
+          <SignUpForm dosinex={dosinex} ask={ask} join={join} desktop={desktop} onSignIn={shut} />
         </Modal>
       )}
       {box === "forgot" && (
@@ -210,7 +210,7 @@ function CodeForm({
   signIn,
 }: {
   account: NewAccount;
-  after: { ask?: string; join?: string };
+  after: { ask?: string; join?: string; desktop?: string };
   onBack: () => void;
   signIn: ReactNode;
 }) {
@@ -256,8 +256,8 @@ function CodeForm({
 }
 
 /** `onSignIn` closes the box this is in. On its own page, signing in is another page. */
-export function SignUpForm({ dosinex, ask, join, onSignIn }: Place & { onSignIn?: () => void }) {
-  const after = { ask, join };
+export function SignUpForm({ dosinex, ask, join, desktop, onSignIn }: Place & { onSignIn?: () => void }) {
+  const after = { ask, join, desktop };
   const [asked, setAsked] = useState<NewAccount | null>(null);
   const f = useDoor<NewAccount>({ name: "", email: "", password: "", agree: false }, PasswordSignUp, async (v) => {
     const r = await createAccount(v, after);

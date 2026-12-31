@@ -1,0 +1,36 @@
+/* The page that hands the desktop app its code. */
+.desk-done {
+  text-align: center;
+  align-items: center;
+}
+.desk-tick {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--oksoft);
+  color: var(--ok);
+}
+.desk-done .btn.primary {
+  width: 100%;
+}
+.desk-code {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  display: grid;
+  gap: 10px;
+}
+.desk-code .row {
+  justify-content: center;
+  gap: 8px;
+}
+.desk-code code {
+  padding: 10px 18px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--r2);
+  background: var(--sunk);
+  font: 700 20px/1.2 ui-monospace, monospace;
+  letter-spacing: 0.14em;
+}

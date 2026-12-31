@@ -7,6 +7,7 @@ import { AdminController } from "./admin/admin.controller.js";
 import { AdminService } from "./admin/admin.service.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthService, DoorGuard, OPEN, RateGuard } from "./auth/auth.js";
+import { DesktopDoor } from "./auth/desktop-door.js";
 import { PasswordDoor } from "./auth/password-door.js";
 import { BRAIN, type Brain } from "./brain/brain.js";
 import { ClaudeBrain } from "./brain/claude-brain.js";
@@ -117,6 +118,7 @@ class AppModule {
         Providers,
         AuthService,
         PasswordDoor,
+        DesktopDoor,
         ConnectService,
         CareerTools,
         SortWorker,
