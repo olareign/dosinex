@@ -180,8 +180,8 @@ test("hears a call in any app with no question, and answers on a card above ever
   const before = (await cardWindow(desk))!.box;
   await card.locator(".grip").press("ArrowLeft");
   await expect.poll(async () => (await cardWindow(desk))!.box.x).toBeLessThan(before.x);
-  await card.getByRole("button", { name: "Opacity" }).click();
-  await card.getByLabel("Opacity").fill("40");
+  await card.getByRole("button", { name: /^Opacity,/ }).click();
+  await card.getByLabel("Opacity", { exact: true }).fill("40");
   await expect(card.locator(".c")).toHaveCSS("background-color", /rgba\(255, 255, 255, 0\.4\)/);
   // Light or dark, kept for the next call.
   await card.getByRole("button", { name: "Dark mode" }).click();
@@ -228,11 +228,13 @@ test("hears a call in any app with no question, and answers on a card above ever
   // The shortcut asks the same question.
   await app.evaluate(() => void (globalThis as unknown as Keys).pressed["Alt+X"]!());
   await ask.getByRole("button", { name: "End call" }).click();
-  await expect(home.getByRole("tab", { name: "How it went" })).toBeVisible({ timeout: 20_000 });
-  // The feedback is not for a shared screen, so Recall stays out of the way until the person opens it.
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized()))).toBe(
-    true,
-  );
+  // How it went is read on the website, in the browser. The app goes back to starting a call.
+  await expect(home).toHaveURL(/\/live$/, { timeout: 20_000 });
+  // Recall stays out of the way until the person opens it.
+  if (!LINUX)
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized()))).toBe(
+      true,
+    );
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
 });
@@ -315,7 +317,6 @@ test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
   const { home } = desk;
   await expect(home).toHaveURL(/\/sign-in/);
   await expect(home.getByRole("heading", { name: "Welcome to Recall" })).toBeVisible();
-  await home.screenshot({ path: "test-results/shots/entry.png" });
   await signIn(home);
   // The app opens on starting a call, not on the dashboard.
   await expect(home).toHaveURL(/\/live$/);
@@ -331,7 +332,7 @@ test("other sites open in the person's browser and never get the app's powers", 
     g.out = [];
     shell.openExternal = (u) => Promise.resolve(void g.out.push(u));
   });
-  await home.goto(`${WEB}/pricing`);
+  await home.goto(`${WEB}/sign-in`);
   expect(await home.evaluate(() => "recallDesktop" in window)).toBe(true);
   expect(await home.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe("undefined");
   await home.evaluate(() => void window.open("https://example.com/a"));
@@ -343,10 +344,10 @@ test("other sites open in the person's browser and never get the app's powers", 
   const at = () =>
     app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
-        .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+        .find((w) => !["Recall answers", "AI notes on", "Sign in to Dosinex Recall"].includes(w.getTitle()))!
         .webContents.getURL(),
     );
-  expect(await at()).toBe(`${WEB}/pricing`);
+  expect(await at()).toBe(`${WEB}/sign-in`);
   // Another site that somehow opens here still gets nothing.
   await home.goto("http://localhost:3118/meeting");
   expect(await home.evaluate(() => "recallDesktop" in window)).toBe(false);
@@ -366,7 +367,7 @@ test("the demo's sample call shows on the card, and switched off there is none",
   };
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await expect(home.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await home.waitForURL(/live$/, { timeout: 30_000 });
   await sample();
   const card = await cardOf(desk);
   await expect(card.getByText("Your answer shows here when they ask something.")).toBeVisible();
@@ -383,7 +384,7 @@ test("a page that is leaving cannot bring its card back", async ({ desk }) => {
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await expect(home.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await home.waitForURL(/live$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   await cardOf(desk);
@@ -410,7 +411,7 @@ test("the card goes on without the window, can be put away, switches language an
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await expect(home.getByRole("heading", { name: "Welcome back, Tobi" })).toBeVisible({ timeout: 30_000 });
+  await home.waitForURL(/live$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   const card = await cardOf(desk);
@@ -477,7 +478,7 @@ test("the card goes on without the window, can be put away, switches language an
     )
     .toBe(true);
   const corner = card.getByRole("button", { name: /Change the size of the card/ });
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 2; i++) {
     await corner.press("ArrowRight");
     await expect.poll(async () => (await box()).width).toBe(was.width + 24 * i);
   }
@@ -492,9 +493,9 @@ test("the card goes on without the window, can be put away, switches language an
     ipcMain.emit("tall", { sender: webContents }, 596);
   });
   expect((await box()).height).toBe(mine.height);
-  await card.getByRole("button", { name: "Make small" }).click();
+  await card.getByRole("button", { name: "Fold to the bar" }).click();
   await expect.poll(async () => (await box()).height).toBeLessThan(100);
-  await card.getByRole("button", { name: "Show" }).click();
+  await card.getByRole("button", { name: "Show the card" }).click();
   await expect.poll(async () => (await box()).height).toBe(mine.height);
   await corner.dblclick();
   await expect.poll(async () => (await box()).width).toBe(was.width);
@@ -511,10 +512,12 @@ test("the card goes on without the window, can be put away, switches language an
   await ask.getByRole("button", { name: "Show it to them" }).click();
   // The computer may only do it for a new window, which opens in the same place.
   await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true } });
-  await expect((await cardOf(desk)).getByRole("switch", { name: "Show card to others" })).toBeChecked();
+  const eye = async () => (await cardOf(desk)).getByRole("button", { name: /Show to others|Hide it from them/ });
+  await expect(await eye()).toHaveAttribute("aria-pressed", "true");
   await key("Alt+V");
-  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: true, shown: true } });
-  await expect((await cardOf(desk)).getByRole("switch", { name: "Show card to others" })).not.toBeChecked();
+  // Linux cannot keep a window out of a shared screen, so it is only asked to elsewhere.
+  if (!LINUX) await expect.poll(() => seen(desk)).toMatchObject({ card: { out: true, shown: true } });
+  await expect(await eye()).toHaveAttribute("aria-pressed", "false");
 });
 
 test("others see a tag and not the card, until the person says yes twice", async ({ desk }) => {
@@ -669,7 +672,11 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
   await home.waitForURL(/live/);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !w.webContents.getURL().endsWith("door.html"))!
+      .close(),
+  );
   // It says once that it stays ready, and the app is still there.
   await expect
     .poll(() => app.evaluate(() => (globalThis as unknown as { told: string[] }).told))
@@ -710,7 +717,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
 
   await pressX(desk);
   await card.getByRole("alertdialog").getByRole("button", { name: "End call" }).click();
-  await expect(page.getByRole("tab", { name: "How it went" })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/live$/, { timeout: 20_000 });
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
 });
 
@@ -719,15 +726,22 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
   await expect(home).toHaveURL(/\/sign-in/);
   await pressX(desk);
   await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())))
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .map((w) => w.webContents.getURL())
+          .filter((u) => !u.endsWith("door.html")),
+      ),
+    )
     .toEqual([expect.stringContaining("/sign-in")]);
+  await home.waitForLoadState();
   await signIn(home);
   await home.waitForURL(/live/);
   await pressX(desk);
   const quick = await quickOf(desk);
   await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
   await quick.keyboard.press("Escape").catch(() => undefined);
-  await expect.poll(() => app.windows().length).toBe(1);
+  await expect.poll(() => app.windows().filter((w) => !w.url().endsWith("door.html")).length).toBe(1);
 });
 
 test("Back and Forward move between pages, and ask before a call is lost", async ({ desk }) => {

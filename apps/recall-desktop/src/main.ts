@@ -1018,11 +1018,22 @@ function openHome(path: string, shown = true): void {
     if (to === "here" && inApp(new URL(url).pathname)) return;
     e.preventDefault();
     // In the app, Recall's home is starting a call.
-    if (to === "here" && ["/", "/home"].includes(new URL(url).pathname)) return void win.loadURL(__RECALL_URL__ + START);
+    if (to === "here" && ["/", "/home"].includes(new URL(url).pathname))
+      return void win.loadURL(__RECALL_URL__ + START);
     // The dashboard and the rest of Recall live in the browser. The app is the card, starting a call and practice.
     if (to !== "nowhere") void shell.openExternal(url);
   };
   web.on("will-navigate", (e) => stay(e, e.url));
+  // Recall's own links move within the page without loading a new one, so they are checked here too.
+  web.on("did-navigate-in-page", (_, url, main) => {
+    if (!main || !url.startsWith(`${__RECALL_URL__}/`)) return;
+    const path = new URL(url).pathname;
+    if (inApp(path)) return;
+    if (["/", "/home"].includes(path)) return void win.loadURL(__RECALL_URL__ + START);
+    // Such as how a call went, which is read on the website. The app goes back to starting a call.
+    void shell.openExternal(url);
+    void win.loadURL(__RECALL_URL__ + START);
+  });
   web.on("will-redirect", (e) => stay(e, e.url));
   web.setWindowOpenHandler(({ url }) => {
     const to = whereTo(url, __RECALL_URL__);
@@ -1037,9 +1048,16 @@ function openHome(path: string, shown = true): void {
   web.on("did-navigate", () => show(null));
   // Signed out: the app's own window signs in through the browser, so a password is never typed in here.
   web.on("did-navigate", (_, url) => {
-    if (!url.startsWith(`${__RECALL_URL__}/`) || !isDoor(new URL(url).pathname)) return;
-    hideHome();
-    openDoor();
+    if (!url.startsWith(`${__RECALL_URL__}/`)) return;
+    if (isDoor(new URL(url).pathname)) {
+      hideHome();
+      return openDoor();
+    }
+    // Signed in by now, so the sign-in window is done and the app's own window is back.
+    if (door) {
+      door.destroy();
+      if (!win.isVisible()) win.show();
+    }
   });
   // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
   web.on("will-prevent-unload", (e) => {

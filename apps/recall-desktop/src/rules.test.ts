@@ -171,7 +171,16 @@ describe("the corner alert", () => {
 
 describe("what the app keeps in its own window", () => {
   it("keeps starting a call, practice and signing in", () => {
-    for (const p of ["/live", "/live/abc?x=1", "/practice", "/practice/3", "/sign-in?ended=1", "/sign-up", "/desktop", "/quick"])
+    for (const p of [
+      "/live",
+      "/live/abc?x=1",
+      "/practice",
+      "/practice/3",
+      "/sign-in?ended=1",
+      "/sign-up",
+      "/desktop",
+      "/quick",
+    ])
       expect(inApp(p)).toBe(true);
   });
   it("sends the rest of Recall to the browser", () => {

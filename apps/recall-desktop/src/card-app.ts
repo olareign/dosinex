@@ -22,9 +22,9 @@ import type { CardBridge } from "./overlay";
 *{box-sizing:border-box}
 html,body{margin:0;background:transparent;overflow:hidden}
 body{padding:12px;font:400 14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.c{--a:1;position:relative;display:flex;flex-direction:column;max-height:calc(100vh - 24px);border-radius:18px;background:rgb(var(--bg) / var(--a));
+.c{--a:1;position:relative;display:flex;flex-direction:column;max-height:620px;border-radius:18px;background:rgb(var(--bg) / var(--a));
  border:1px solid var(--line);box-shadow:var(--glow);color:var(--ink);overflow:hidden}
-.c.sized{height:calc(100vh - 24px)}
+.c.sized{height:calc(100vh - 24px);max-height:none}.c.sized.small{height:auto}
 button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:9px;text-align:center}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 button:disabled{opacity:.4;cursor:default}
@@ -49,7 +49,7 @@ p{margin:0 0 10px}
 .q{font-size:13px;color:var(--sub)}
 .n{font-size:13px;font-weight:600;color:var(--warn)}
 .say{font-size:17px;line-height:1.5;color:var(--say)}.say b{color:var(--strong);font-weight:650}
-ul{margin:0 0 10px;padding:0 0 0 20px}li{font-size:15px;line-height:1.5;margin-bottom:4px;color:var(--say)}li b{color:var(--strong)}
+ul{margin:0 0 10px;padding:0 0 0 20px}li,li.say{font-size:15px;line-height:1.5;margin-bottom:4px;color:var(--say)}li b{color:var(--strong)}
 pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--code);border:1px solid var(--line2);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow:auto;white-space:pre}
 .m{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}.m.own{color:var(--ok)}.m svg{width:14px;height:14px}
 .l{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
@@ -272,6 +272,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   speedChip.b.hidden = true;
   const fadeChip = chip("fade", "fade", "100%");
   fadeChip.b.title = "Opacity";
+  fadeChip.b.setAttribute("aria-label", "Opacity, 100%");
   /** Kept between panels, so a slide is never lost when another panel opens. */
   const solid = make("input");
   solid.type = "range";
@@ -525,6 +526,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   solid.addEventListener("input", () => {
     at = { ...at, solid: Number(solid.value) };
     solidNow.textContent = `${at.solid}%`;
+    fadeChip.b.setAttribute("aria-label", `Opacity, ${at.solid}%`);
     paint();
   });
   solid.addEventListener("change", () => send({ place: at }));
@@ -579,7 +581,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   };
   /** What to say, with its key words standing out. */
   const words = (text: string, tag: "p" | "li" = "p") => {
-    const p = make(tag, tag === "p" ? "say" : "");
+    const p = make(tag, "say");
     text.split("**").forEach((t, i) => t && p.append(i % 2 ? make("b", "", t) : t));
     return p;
   };
