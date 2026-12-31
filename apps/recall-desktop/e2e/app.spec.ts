@@ -611,32 +611,30 @@ test("others see a tag and not the card, until the person says yes twice", async
   await expect(plain.getByRole("button", { name: /Show to others|Hide it from them/ })).toBeHidden();
 });
 
-test("recording a video asks the Mac for the camera, and explains a refusal", async ({ desk }) => {
-  test.skip(process.platform !== "darwin", "only a Mac asks");
+test("recording a video and the rest of Recall open in the browser, and the app goes back to starting a call", async ({
+  desk,
+}) => {
   const { app, home } = desk;
-  await app.evaluate(({ systemPreferences, dialog }) => {
-    const g = globalThis as unknown as { asked: string[]; told: string[] };
-    g.asked = [];
-    g.told = [];
-    systemPreferences.askForMediaAccess = (t) => (g.asked.push(t), Promise.resolve(t !== "camera"));
-    dialog.showMessageBox = ((o: { message: string }) => {
-      g.told.push(o.message);
-      return Promise.resolve({ response: 1, checkboxChecked: false });
-    }) as never;
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { out: string[] };
+    g.out = [];
+    shell.openExternal = (u) => Promise.resolve(void g.out.push(u));
   });
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live/);
-  await home.goto(`${WEB}/record`);
-  await home.getByLabel("Your script", { exact: true }).fill("Hello, I am Hana, and I build payment systems.");
-  await home.getByRole("radio", { name: "Steady pace" }).click();
-  await home.getByRole("button", { name: "Open the camera" }).click();
-  await expect(home.getByText(/Your browser is blocking the camera/)).toBeVisible();
-  const said = await app.evaluate(() => {
-    const g = globalThis as unknown as { asked: string[]; told: string[] };
-    return [g.asked, g.told];
-  });
-  expect(said).toEqual([["microphone", "camera"], ["Recall needs your camera"]]);
+  await home.waitForURL(/live$/);
+  for (const page of ["/record", "/memory", "/plan"]) {
+    await home.evaluate((to) => void (location.href = to), `${WEB}${page}`);
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { out: string[] }).out))
+      .toContain(`${WEB}${page}`);
+  }
+  const at = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .map((w) => w.webContents.getURL())
+      .filter((u) => u.includes("/live")),
+  );
+  expect(at).toEqual([expect.stringMatching(/\/live$/)]);
 });
 
 const quickOf = async ({ app }: Desk) => {
@@ -806,7 +804,13 @@ test("the first time on a Mac, both permissions are asked for on one page before
   await page.screenshot({ path: "test-results/shots/setup-done.png" });
   await page.getByRole("button", { name: "Continue" }).click();
   await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())))
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .map((w) => w.webContents.getURL())
+          .filter((u) => !u.endsWith("door.html")),
+      ),
+    )
     .toEqual([expect.stringContaining("/sign-in")]);
   await app.close();
   // Asked once, even if they did not finish.
