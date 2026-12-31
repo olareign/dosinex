@@ -1,0 +1,51 @@
+# Tests the Recall desktop app on a Mac and makes the three installers for the download page: Mac with an Apple chip,
+# Mac with an Intel chip, and Windows. Only a Mac can seal a Mac app, so it runs on one. Started by hand. It publishes
+# nothing: the installers are kept with the run, and a person puts them in a release.
+name: Recall desktop app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-pack:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build what the app's tests start
+        run: |
+          pnpm --filter @dosinex/shared build
+          pnpm --filter @dosinex/recall build
+          pnpm --filter @dosinex/recall-api build
+          pnpm --filter @dosinex/recall-web exec next build
+      - name: The app's own tests
+        run: pnpm --filter @dosinex/recall-desktop test
+      - name: The app itself, against Recall's test stack
+        run: pnpm --filter @dosinex/recall-desktop test:e2e
+      - name: Make the installers
+        run: pnpm --filter @dosinex/recall-desktop pack -- --all
+        env:
+          RECALL_URL: https://recall.dosinex.com
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-installers
+          path: |
+            apps/recall-desktop/release/Dosinex-Recall-Mac-Apple.dmg
+            apps/recall-desktop/release/Dosinex-Recall-Mac-Intel.dmg
+            apps/recall-desktop/release/Dosinex-Recall-Setup.exe
+            packages/recall/src/downloads.ts
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: apps/recall-desktop/test-results
