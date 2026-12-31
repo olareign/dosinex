@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CARD_WIDTH,
+  inApp,
   cornerOf,
   keepsOut,
   onScreen,
@@ -165,5 +166,16 @@ describe("the corner alert", () => {
   it("keeps where it was dragged, and drops a damaged place", () => {
     expect(readKept({ toast: { dx: -40, dy: 8 } }).toast).toEqual({ dx: -40, dy: 8 });
     expect(readKept({ toast: { dx: "x" } }).toast).toBeNull();
+  });
+});
+
+describe("what the app keeps in its own window", () => {
+  it("keeps starting a call, practice and signing in", () => {
+    for (const p of ["/live", "/live/abc?x=1", "/practice", "/practice/3", "/sign-in?ended=1", "/sign-up", "/desktop", "/quick"])
+      expect(inApp(p)).toBe(true);
+  });
+  it("sends the rest of Recall to the browser", () => {
+    for (const p of ["/", "/home", "/cues", "/memory", "/past/1", "/plan", "/account", "/get", "/lively"])
+      expect(inApp(p)).toBe(false);
   });
 });

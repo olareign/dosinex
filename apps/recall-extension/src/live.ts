@@ -28,6 +28,8 @@ export type FromCard =
   | { small: boolean }
   /** Desktop card only: the speed for the next answers. */
   | { speed: Speed }
+  /** Desktop card only: the field of work for the next answers, from the list or typed. */
+  | { field: string }
   /** Desktop card only: a page of Recall to open in the browser. */
   | { open: "plan" };
 /** Whether people the screen is shared with see the card. `sure`: this computer is known to keep a window out of it. */

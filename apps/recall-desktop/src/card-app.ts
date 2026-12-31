@@ -71,12 +71,18 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--code);b
 .help i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--onink)}
 .help i svg{width:14px;height:14px;stroke-width:2.4}
 .row{display:flex;align-items:center;gap:6px;padding:4px 10px 10px}
-.op{gap:6px}.op input{width:56px;accent-color:var(--ink);margin:0}.op span{width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.slide{display:flex;align-items:center;gap:12px;padding:4px 8px 8px;font-size:13px;color:var(--sub)}.slide input{flex:1;accent-color:var(--ink);margin:0}
+.row .chip{padding:0 9px;gap:6px}.row .chip[aria-expanded=true]{background:var(--soft)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}.grid .opt{min-height:32px;padding:4px 8px;font-size:13px}
 .chip.low{color:var(--warn);border-color:var(--warn)}.chip.out{color:var(--bad);border-color:var(--badline)}
 .panel{margin:0 10px 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:rgb(var(--bg))}
 .lab{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);padding:4px 8px}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:6px 8px;text-align:left;font-size:14px;color:var(--ink)}
 .opt:hover{background:var(--soft)}.opt[aria-selected=true]{background:var(--soft)}.opt small{display:block;font-size:12px;color:var(--sub)}.opt .tick{color:var(--ok);font-weight:700}
+.own{display:flex;gap:6px;padding:8px 4px 2px;margin-top:6px;border-top:1px solid var(--line2)}
+.own input{all:unset;box-sizing:border-box;flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--field);font-size:13px;color:var(--ink)}
+.own input::placeholder{color:var(--faint)}.own button{height:36px;padding:0 12px;background:var(--ink);color:var(--onink);font-size:13px;font-weight:600}
+.hint{margin:6px 8px 2px;font-size:12px;color:var(--sub)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;padding:4px 8px 6px;font-size:13px;align-items:center}
 kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink)}
 .pass{padding:6px 8px;font-size:13px;color:var(--sub)}.pass b{display:block;font-size:14px;color:var(--ink);margin-bottom:6px}
@@ -115,6 +121,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
       "M2 2l20 20M10.6 6.1A10 10 0 0 1 22 12a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
     shown: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
     bolt: "M13 2 3 14h9l-1 8 10-12h-9z",
+    case: "M20 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2",
     clock: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2",
     keys: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2M7 14h10M7 10h.01M11 10h.01M15 10h.01",
     fade: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18",
@@ -247,7 +254,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   const row = make("div", "row");
   const panel = make("div", "panel");
   panel.hidden = true;
-  type Open = "speed" | "pass" | "keys" | null;
+  type Open = "field" | "speed" | "fade" | "pass" | "keys" | null;
   let open: Open = null;
   const chip = (what: Exclude<Open, null>, pic: Picture, label: string) => {
     const b = make("button", "chip");
@@ -255,21 +262,23 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     b.setAttribute("aria-expanded", "false");
     const words = make("span", "", label);
     b.append(picture(pic), words);
-    if (what !== "keys") b.append(picture("down"));
     press(b, () => unfold(open === what ? null : what));
     return { b, words };
   };
+  const fieldChip = chip("field", "case", "Field of work");
+  fieldChip.b.hidden = true;
+  fieldChip.words.style.cssText = "max-width:104px;overflow:hidden;text-overflow:ellipsis";
   const speedChip = chip("speed", "bolt", "Fast");
   speedChip.b.hidden = true;
-  const fade = make("label", "chip op");
-  fade.title = "Opacity";
+  const fadeChip = chip("fade", "fade", "100%");
+  fadeChip.b.title = "Opacity";
+  /** Kept between panels, so a slide is never lost when another panel opens. */
   const solid = make("input");
   solid.type = "range";
   solid.min = "40";
   solid.max = "100";
   solid.setAttribute("aria-label", "Opacity");
-  const solidNow = make("span");
-  fade.append(picture("fade"), solid, solidNow);
+  const solidNow = fadeChip.words;
   const passChip = chip("pass", "clock", "");
   passChip.b.hidden = true;
   const keysChip = chip("keys", "keys", "");
@@ -277,7 +286,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   keysChip.b.style.border = "1px solid var(--line)";
   keysChip.b.setAttribute("aria-label", "Shortcuts");
   keysChip.b.title = "Shortcuts";
-  row.append(speedChip.b, fade, passChip.b, keysChip.b);
+  row.append(fieldChip.b, speedChip.b, fadeChip.b, passChip.b, keysChip.b);
 
   const SPEEDS: { id: Speed; name: string; about: string }[] = [
     { id: "fast", name: "Fast", about: "Shortest wait. Good for quick, spoken questions." },
@@ -296,13 +305,67 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   const unfold = (to: Open) => {
     open = to;
     for (const [k, c] of [
+      ["field", fieldChip],
       ["speed", speedChip],
+      ["fade", fadeChip],
       ["pass", passChip],
       ["keys", keysChip],
     ] as const)
       c.b.setAttribute("aria-expanded", String(k === to));
     panel.hidden = !to;
     if (!to || !newest) return panel.replaceChildren();
+    if (to === "field") {
+      const v = newest;
+      const list = make("div");
+      list.setAttribute("role", "listbox");
+      list.setAttribute("aria-label", "Field of work");
+      const now = v.field || "General";
+      const grid = make("div", "grid");
+      list.append(make("div", "lab", "Field of work"), grid);
+      grid.append(
+        ...v.fields.map((f) => {
+          const o = make("button", "opt");
+          o.type = "button";
+          o.setAttribute("role", "option");
+          o.setAttribute("aria-selected", String(now === f));
+          o.append(make("span", "", f), make("span", "tick", now === f ? "✓" : ""));
+          press(o, () => {
+            send({ field: f });
+            unfold(null);
+          });
+          return o;
+        }),
+      );
+      const own = make("form", "own");
+      const typed = make("input");
+      typed.placeholder = "Not listed? Type your own";
+      typed.setAttribute("aria-label", "Your own field of work");
+      typed.maxLength = 60;
+      if (v.field && !v.fields.includes(v.field)) typed.value = v.field;
+      const use = make("button", "", "Use");
+      use.type = "submit";
+      own.append(typed, use);
+      own.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = typed.value.trim();
+        if (!(e as SubmitEvent).isTrusted || text.length < 2) return;
+        send({ field: text });
+        unfold(null);
+      });
+      panel.replaceChildren(
+        list,
+        own,
+        make("p", "hint", "The list comes from the Recall website, so new fields show up here by themselves."),
+      );
+      return;
+    }
+    if (to === "fade") {
+      const line = make("label", "slide");
+      line.append(make("span", "", "Opacity"), solid);
+      panel.replaceChildren(make("div", "lab", "See-through"), line);
+      solid.focus();
+      return;
+    }
     if (to === "speed") {
       const list = make("div");
       list.setAttribute("role", "listbox");
@@ -414,9 +477,14 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     eye.hidden = !others;
     const see = others?.see ?? true;
     eye.setAttribute("aria-pressed", String(see));
+    // Never says it is hidden where that is not known to work.
     named(
       eye,
-      see ? "Others can see this card. Hide it from them" : "Hidden from screen share. Show to others",
+      see
+        ? "Others can see this card if you share your whole screen. Hide it from them"
+        : others?.sure
+          ? "Hidden from screen share. Others see \u201cAI notes on\u201d. Show to others"
+          : "Others see \u201cAI notes on\u201d, and on this computer may still see this card. Share only the call\u2019s window. Show to others",
       see ? "shown" : "hidden",
     );
   };
@@ -595,6 +663,8 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     clock.textContent = v.clock;
     named(pause, paused ? "Carry on (Alt P)" : "Pause (Alt P)", paused ? "play" : "pause");
     shot.hidden = !v.shots;
+    fieldChip.b.hidden = !v.fields.length;
+    fieldChip.words.textContent = v.field || "General";
     speedChip.b.hidden = v.speed === null;
     if (v.speed) speedChip.words.textContent = SPEEDS.find((s) => s.id === v.speed)!.name;
     passChip.b.hidden = v.left === null;

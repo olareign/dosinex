@@ -120,6 +120,17 @@ export type Picture = z.infer<typeof Picture>;
 export const SPEEDS = ["fast", "balanced", "deep"] as const;
 export type Speed = (typeof SPEEDS)[number];
 export const SPEED_NAME: Record<Speed, string> = { fast: "Fast", balanced: "Balanced", deep: "Deep" };
+/** A field of work picked on the desktop card, from the admin's list or typed by the person. One short line. */
+export const FIELD_MOST = 60;
+export const Field = z
+  .string()
+  .transform((v) =>
+    v
+      .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+  .pipe(z.string().min(2).max(FIELD_MOST));
 
 const HelpBody = z.object({
   key: Key,
@@ -139,6 +150,8 @@ const HelpBody = z.object({
     .refine((all) => all.reduce((n, p) => n + p.data.length, 0) <= SEEN_BYTES, "Those screenshots are too large"),
   /** The speed picked on the desktop card. Left out by the website and older apps. */
   speed: z.enum(SPEEDS).optional().catch(undefined),
+  /** Their field of work, from the desktop card. Left out: the call's own job is enough. */
+  field: Field.optional().catch(undefined),
 });
 export const HelpInput = HelpBody.refine((i) => i.picture || i.lines.length, {
   path: ["lines"],

@@ -23,6 +23,17 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
   return url.protocol === "https:" ? "browser" : "nowhere";
 }
 
+/** Where the app opens: the setup form for a call, which leads to the card. */
+export const START = "/live";
+/**
+ * The pages the app keeps in its own window: starting a call, practice and signing in. Everything else on Recall, such
+ * as the dashboard, memory, past calls and the plan, opens in the person's browser.
+ */
+export function inApp(path: string): boolean {
+  const top = `/${path.split(/[?#]/)[0]!.split("/")[1] ?? ""}`;
+  return ["/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
+}
+
 /**
  * Whether this computer is known to leave a window out of a shared screen when asked. From macOS 15 many apps capture it
  * anyway, and the ways before that are only known from what Apple and Microsoft write. Nothing is here until it was

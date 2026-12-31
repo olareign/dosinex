@@ -83,6 +83,9 @@ const EXERCISE = "/opening/exercise.jpg";
 const refused = (err: unknown) =>
   err instanceof Error && ["NotAllowedError", "AbortError", "InvalidStateError"].includes(err.name);
 
+/** Where the field of work picked on the desktop card is kept between calls. */
+const FIELD_KEPT = "recall-field";
+
 export function LiveCall({
   first,
   voice,
@@ -90,6 +93,7 @@ export function LiveCall({
   desktop,
   hide,
   speed = null,
+  fields = [],
 }: {
   first: Call;
   voice: boolean;
@@ -100,12 +104,14 @@ export function LiveCall({
   hide: boolean;
   /** The speed a call starts on, when the desktop card offers speeds. */
   speed?: Speed | null;
+  /** The fields of work the desktop card offers. */
+  fields?: string[];
 }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
   if (call.plannedFor && first.plannedFor)
     return <PlannedView call={first} voice={voice} see={shots} started={setCall} />;
-  return <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} speed={speed} />;
+  return <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} speed={speed} fields={fields} />;
 }
 
 function OnCall({
@@ -115,6 +121,7 @@ function OnCall({
   desktop,
   hide,
   speed: startSpeed,
+  fields,
 }: {
   call: Call;
   voice: boolean;
@@ -123,6 +130,7 @@ function OnCall({
   desktop: boolean;
   hide: boolean;
   speed: Speed | null;
+  fields: string[];
 }) {
   const { sample } = call;
   const router = useRouter();
@@ -136,6 +144,11 @@ function OnCall({
   const [speed, setSpeed] = useState<Speed | null>(startSpeed);
   const speedNow = useRef(speed);
   speedNow.current = speed;
+  /** Picked or typed on the desktop card, and kept on this computer for the next call. */
+  const [field, setField] = useState("");
+  useEffect(() => setField(localStorage.getItem(FIELD_KEPT) ?? ""), []);
+  const fieldNow = useRef(field);
+  fieldNow.current = field;
   const { busy: ending, run } = useJob();
   const going = useRef(false);
   const again = useRef<{ asked: boolean } | null>(null);
@@ -184,6 +197,7 @@ function OnCall({
           lines,
           seen: picture ? [] : fitSeen(answeredShots.current),
           ...(speedNow.current && { speed: speedNow.current }),
+          ...(fieldNow.current && fieldNow.current !== "General" && { field: fieldNow.current }),
           ...(picture && { picture, prefer: likes() }),
         },
         (part) => {
@@ -260,6 +274,7 @@ function OnCall({
     language: (name: string) => void;
     typed: (question: string) => void;
     speed: (to: Speed) => void;
+    field: (to: string) => void;
   }>(null);
   const ears = useEars(desktop, {
     press: (p, sure) => pressed.current?.press(p, sure),
@@ -267,6 +282,7 @@ function OnCall({
     language: (name) => pressed.current?.language(name),
     typed: (question) => pressed.current?.typed(question),
     speed: (to) => pressed.current?.speed(to),
+    field: (to) => pressed.current?.field(to),
   });
   const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
@@ -474,6 +490,12 @@ function OnCall({
       },
       start: listenAgain,
       speed: (to) => startSpeed && setSpeed(to),
+      field: (to) => {
+        const clean = to.replace(/\s+/g, " ").trim().slice(0, 60);
+        setField(clean);
+        if (clean) localStorage.setItem(FIELD_KEPT, clean);
+        else localStorage.removeItem(FIELD_KEPT);
+      },
       language: (name) => {
         const m = moments.at(-1);
         if (m) void turn(m, name);
@@ -553,6 +575,8 @@ function OnCall({
                     ? "time"
                     : "",
             speed,
+            fields,
+            field,
           }
         : null,
     );
@@ -569,6 +593,8 @@ function OnCall({
     used,
     counting,
     speed,
+    fields,
+    field,
     hide,
     listed,
     note,

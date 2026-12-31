@@ -434,6 +434,15 @@ describe("Claude on a call", () => {
     expect(rules).not.toMatch(/undefined|\$\{/);
     expect(meter).toHaveBeenCalledWith("help", { input: 10, stored: 0, again: 1000, output: 5 }, { model: "a-model" });
   });
+  it("names their field of work in what it knows about the call, only when there is one", async () => {
+    const { client, stream } = writes(good);
+    const b = new ClaudeBrain("a-model", client);
+    await b.help(ask);
+    await b.help({ ...ask, field: "Cloud and DevOps" });
+    const facts = (n: number) => JSON.stringify(stream.mock.calls[n]![0].system);
+    expect(facts(0)).not.toContain('\\"field\\"');
+    expect(facts(1)).toContain('\\"field\\":\\"Cloud and DevOps\\"');
+  });
   it("thinks as hard as the speed on the card asks, within its limit, and as calls always ran without one", async () => {
     const { client, stream } = writes(good);
     const b = new ClaudeBrain("a-model", client);
@@ -581,6 +590,14 @@ describe("the admin's choice of AI", () => {
       expect((await own.admin().put("/v1/admin/settings", later)).status).toBe(200);
       expect(await at("deep")).toBe("claude-haiku-5-5 low");
       expect((await amy.get("/v1/me")).body.speeds).toBeNull();
+      // The field of work picked on the card goes with the question, cleaned to one short line.
+      await amy.post(`/v1/calls/${id}/help`, { key: key(), lines: [them(ASKED)], field: " Data\nand <ML> " });
+      expect(asked.mock.lastCall![0].field).toBe("Data and ML");
+      await amy.post(`/v1/calls/${id}/help`, { key: key(), lines: [them(ASKED)], field: "x".repeat(200) });
+      expect(asked.mock.lastCall![0].field).toBeUndefined();
+      later.settings.fields = ["General", "Security"];
+      expect((await own.admin().put("/v1/admin/settings", { ...later, version: later.version + 1 })).status).toBe(200);
+      expect((await amy.get("/v1/me")).body.fields).toEqual(["General", "Security"]);
       // Nobody but an admin is told who writes the answers.
       expect(JSON.stringify((await amy.get("/v1/me")).body)).not.toMatch(/claude|haiku|opus|sonnet/i);
     } finally {

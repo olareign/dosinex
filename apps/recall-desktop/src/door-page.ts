@@ -11,7 +11,13 @@ import type { DoorBridge, DoorState } from "./door-bridge";
   const use = waiting.querySelector<HTMLButtonElement>(".use")!;
   let after: (() => void) | null = null;
 
-  for (const [id, what] of [["browser", "browser"], ["new", "browser"], ["again", "browser"], ["copy", "copy"], ["cancel", "cancel"]] as const)
+  for (const [id, what] of [
+    ["browser", "browser"],
+    ["new", "browser"],
+    ["again", "browser"],
+    ["copy", "copy"],
+    ["cancel", "cancel"],
+  ] as const)
     of(id).addEventListener("click", (e) => e.isTrusted && ask(what));
   of<HTMLFormElement>("form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -45,7 +51,8 @@ import type { DoorBridge, DoorState } from "./door-bridge";
     else if (s.step === "copied") {
       show("waiting");
       tell(true, "Link copied", "Paste it into your browser, sign in, then come back here.");
-    } else if (s.step === "done") tell(true, "You're signed in", `Welcome back${s.name ? `, ${s.name}` : ""}. Your card is ready.`);
+    } else if (s.step === "done")
+      tell(true, "You're signed in", `Welcome back${s.name ? `, ${s.name}` : ""}. Your card is ready.`);
     else if (s.step === "failed") tell(false, "That didn't work", s.message);
   });
 }

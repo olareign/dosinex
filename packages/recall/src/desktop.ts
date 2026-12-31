@@ -40,11 +40,14 @@ export type DesktopAskMade = z.infer<typeof DesktopAskMade>;
 /** After Open Recall: the code to show and to hand back, and the state the app is waiting for. */
 export type DesktopApproved = { code: string; state: string; expiresAt: string };
 
-export const DesktopCode = z.string().max(20).transform((v, ctx) => {
-  const code = readDesktopCode(v);
-  if (!code) ctx.addIssue({ code: "custom", message: "That code is 8 letters and numbers, like K7QM-4XPA" });
-  return code ?? "";
-});
+export const DesktopCode = z
+  .string()
+  .max(20)
+  .transform((v, ctx) => {
+    const code = readDesktopCode(v);
+    if (!code) ctx.addIssue({ code: "custom", message: "That code is 8 letters and numbers, like K7QM-4XPA" });
+    return code ?? "";
+  });
 export const RedeemDesktop = z.object({ code: DesktopCode, verifier: random(43, 128) });
 export type RedeemDesktop = z.infer<typeof RedeemDesktop>;
 

@@ -581,6 +581,7 @@ export class CallsService {
               seen: input.seen,
               by: writer,
               thinking: writers.thinking,
+              field: input.field,
             },
             (part) => {
               heard ||= Date.now() - began;

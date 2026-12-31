@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_FIELDS,
   DEFAULT_RECALL_SETTINGS,
   describeRecallChanges,
   featureWorks,
@@ -90,5 +91,29 @@ describe("the speeds on the desktop card", () => {
       "Deep thinking: High to Highest",
       "Deep limit: usual limit to 6,000 words of thinking and answer",
     ]);
+  });
+});
+
+describe("the fields of work on the desktop card", () => {
+  const base = DEFAULT_RECALL_SETTINGS;
+  it("start with the usual list, and an older dashboard can still save", () => {
+    const { fields: _, ...older } = base;
+    expect(RecallSettings.parse(older).fields).toEqual(DEFAULT_FIELDS);
+  });
+  it("refuse an empty list, a field twice, or one letter", () => {
+    expect(RecallSettings.safeParse({ ...base, fields: [] }).success).toBe(false);
+    expect(RecallSettings.safeParse({ ...base, fields: ["Mobile", "mobile"] }).success).toBe(false);
+    expect(RecallSettings.safeParse({ ...base, fields: ["A"] }).success).toBe(false);
+  });
+  it("say in history what was added, removed or moved", () => {
+    expect(describeRecallChanges(base, { ...base, fields: [...base.fields, "Security"] })).toContain(
+      "Fields of work added: Security",
+    );
+    expect(describeRecallChanges(base, { ...base, fields: base.fields.slice(1) })).toContain(
+      "Fields of work removed: General",
+    );
+    expect(describeRecallChanges(base, { ...base, fields: [...base.fields].reverse() })).toContain(
+      "Fields of work put in a new order",
+    );
   });
 });

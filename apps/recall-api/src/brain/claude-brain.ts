@@ -110,7 +110,7 @@ const helpRules = (
   ask: Pick<HelpAsk, "kind" | "cv">,
 ) => `You sit beside a person on a live ${ask.kind === "interview" ? "job interview" : "work call"} and write what they can say next. Someone is waiting for them to speak, so start writing at once, without planning first.
 
-You get the last things said, newest last, from speech recognition: read past wrong words, and work out what was meant from the job and the talk so far. <items> is what the person saved about their own work.${ask.cv ? " <cv> is the CV the other side has in front of them." : ""} <call> says which job or meeting this is, with the job advert or notes. What "The person" says in <said> about their own work is true, and newer than anything saved: where it differs from the rest, such as which employer a piece of work was for, follow what they said, and use the projects, tools and figures they named. <earlier> is what you already answered on this call: a follow-up such as "why?" or "and then?" is about that, and you never repeat or contradict it.
+You get the last things said, newest last, from speech recognition: read past wrong words, and work out what was meant from the job and the talk so far. <items> is what the person saved about their own work.${ask.cv ? " <cv> is the CV the other side has in front of them." : ""} <call> says which job or meeting this is, with the job advert or notes, and may name their field of work: use its usual tools and terms where the job and <items> allow. What "The person" says in <said> about their own work is true, and newer than anything saved: where it differs from the rest, such as which employer a piece of work was for, follow what they said, and use the projects, tools and figures they named. <earlier> is what you already answered on this call: a follow-up such as "why?" or "and then?" is about that, and you never repeat or contradict it.
 
 Write exactly this and nothing else:
 Q: the last thing the person was asked and has not answered yet, as one clear question of at most 20 words
@@ -178,8 +178,8 @@ When there is a picture, it shows a screen with something to answer now: an exer
 Code always comes last, between three backticks, with the name of the language right after the first three. An exercise gets a complete, correct, readable solution that keeps to the names, the signature and the limits shown.`;
 /** A short name for an item, so naming the source costs the person waiting no time. */
 const short = (n: number) => `i${n + 1}`;
-const helpFacts = (ask: Pick<HelpAsk, "title" | "company" | "about" | "items" | "cv">) =>
-  `<call>${JSON.stringify({ about: ask.title, with: ask.company, notes: ask.about })}</call>\n<items>\n${JSON.stringify(ask.items.map((item, n) => ({ ...item, id: short(n) })))}\n</items>${cvPart(ask.cv)}`;
+const helpFacts = (ask: Pick<HelpAsk, "title" | "company" | "about" | "items" | "cv" | "field">) =>
+  `<call>${JSON.stringify({ about: ask.title, with: ask.company, ...(ask.field && { field: ask.field }), notes: ask.about })}</call>\n<items>\n${JSON.stringify(ask.items.map((item, n) => ({ ...item, id: short(n) })))}\n</items>${cvPart(ask.cv)}`;
 /** The newest answers go in whole, with their code; older ones as a line each, so a long call still fits. */
 const WHOLE = 12;
 const EARLIER_MOST = 40_000;

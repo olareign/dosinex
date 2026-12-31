@@ -97,6 +97,9 @@ export const CardView = z.object({
   about: z.enum(["", "time", "connection"]).default(""),
   /** The speed this call answers at, when the card offers speeds. Null: it offers none. */
   speed: z.enum(SPEEDS).nullable().default(null),
+  /** The admin's fields of work, and the one this call uses. Empty: the card offers none. */
+  fields: z.array(z.string().max(60)).max(40).default([]),
+  field: z.string().max(60).default(""),
 });
 export type CardView = z.infer<typeof CardView>;
 export const CARD_PRESSES = ["help", "shot", "pause", "end", "again"] as const;
@@ -135,6 +138,8 @@ export type ToPage =
   | { typed: string }
   /** The speed picked on the desktop card, for the next answers. */
   | { speed: Speed }
+  /** The field of work picked or typed on the desktop card, for the next answers. */
+  | { field: string }
   | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */

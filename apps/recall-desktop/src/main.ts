@@ -28,6 +28,8 @@ import type { CardPlace } from "../../recall-extension/src/store";
 import {
   type Box,
   CARD_WIDTH,
+  inApp,
+  START,
   cornerOf,
   keepsOut,
   onScreen,
@@ -347,6 +349,7 @@ ipcMain.on("card", (e, m: unknown) => {
     size: { w: number; h: number } | null;
     small: boolean;
     speed: Speed;
+    field: string;
     open: "plan";
   }>;
   if (c.place) {
@@ -362,6 +365,8 @@ ipcMain.on("card", (e, m: unknown) => {
   if (typeof c.language === "string" && view?.langs.some((l) => l.name === c.language)) tell({ language: c.language });
   if (typeof c.typed === "string" && c.typed.trim()) tell({ typed: c.typed.trim().slice(0, 500) });
   if (typeof c.speed === "string" && view?.speed && SPEEDS.includes(c.speed)) tell({ speed: c.speed });
+  if (typeof c.field === "string" && view?.fields.length)
+    tell({ field: c.field.replace(/\s+/g, " ").trim().slice(0, 60) });
   if (c.open === "plan") void shell.openExternal(`${__RECALL_URL__}/plan`);
   if (c.size === null) {
     keep({ size: null });
@@ -421,7 +426,9 @@ function openQuick(): void {
   const { webContents: web } = win;
   // Links there, such as the one to the passes, belong in the whole window.
   const leave = (url: string) => {
-    if (whereTo(url, __RECALL_URL__) === "nowhere") return;
+    const to = whereTo(url, __RECALL_URL__);
+    if (to === "nowhere") return;
+    if (to === "browser" || !inApp(new URL(url).pathname)) return void shell.openExternal(url);
     closeQuick();
     if (home) void home.loadURL(url);
     else openHome(url.slice(__RECALL_URL__.length));
@@ -683,7 +690,7 @@ const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin 
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
   if (setup) return setup.focus();
-  if (!home) return openHome("/home");
+  if (!home) return openHome(START);
   if (home.isMinimized()) home.restore();
   home.show();
   home.focus();
@@ -862,7 +869,7 @@ ipcMain.on("setup", (e, what: SetupAsk) => {
   } else if (what === "go") {
     keep({ ready: true });
     const was = setup;
-    openHome("/home");
+    openHome(START);
     was.destroy();
   }
 });
@@ -972,8 +979,8 @@ async function redeem(code: string): Promise<void> {
     // A moment to read the message, then straight to work.
     setTimeout(() => {
       door?.destroy();
-      if (home) void home.loadURL(`${__RECALL_URL__}/home`);
-      else openHome("/home");
+      if (home) void home.loadURL(__RECALL_URL__ + START);
+      else openHome(START);
     }, 1500);
   } catch {
     toDoor({ step: "failed", message: "Recall did not answer. Check your connection and try again." });
@@ -984,6 +991,10 @@ async function redeem(code: string): Promise<void> {
 
 /** `shown`: false while a call starts from another app, so that app stays in front. */
 function openHome(path: string, shown = true): void {
+  if (!inApp(path)) {
+    if (!["", "/", "/home"].includes(path)) void shell.openExternal(__RECALL_URL__ + path);
+    path = START;
+  }
   const win = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -1001,12 +1012,15 @@ function openHome(path: string, shown = true): void {
   const stay = (e: { preventDefault: () => void }, url: string) => {
     if (url === "recall:again") {
       e.preventDefault();
-      return void win.loadURL(`${__RECALL_URL__}/home`);
+      return void win.loadURL(__RECALL_URL__ + START);
     }
     const to = whereTo(url, __RECALL_URL__);
-    if (to === "here") return;
+    if (to === "here" && inApp(new URL(url).pathname)) return;
     e.preventDefault();
-    if (to === "browser") void shell.openExternal(url);
+    // In the app, Recall's home is starting a call.
+    if (to === "here" && ["/", "/home"].includes(new URL(url).pathname)) return void win.loadURL(__RECALL_URL__ + START);
+    // The dashboard and the rest of Recall live in the browser. The app is the card, starting a call and practice.
+    if (to !== "nowhere") void shell.openExternal(url);
   };
   web.on("will-navigate", (e) => stay(e, e.url));
   web.on("will-redirect", (e) => stay(e, e.url));
@@ -1113,7 +1127,7 @@ else {
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
     if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) return;
     const { mic, sound } = allowed();
-    if (kept.ready || (MAC && mic && sound)) openHome("/home");
+    if (kept.ready || (MAC && mic && sound)) openHome(START);
     else openSetup();
     // Opened by the browser with a sign-in code, when it was not running yet.
     const link = linkIn(process.argv);

@@ -64,6 +64,8 @@ export class HomeController {
       },
       // Only names: which AI each speed uses stays with the admin.
       speeds: speeds.shown ? { start: speeds.start } : null,
+      // The demo shows the usual list, whatever the admin keeps.
+      fields: me.isDemo ? DEFAULT_RECALL_SETTINGS.fields : now.fields,
     };
   }
   /** Closes the Recall account: memory, practices, cues and sessions. The Dosinex account is not touched. */

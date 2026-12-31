@@ -397,6 +397,24 @@ export const DEFAULT_SPEEDS: SpeedSettings = {
   balanced: { effort: "medium", cap: null },
   deep: { effort: "high", cap: null },
 };
+/** The fields of work offered on the desktop card. People can still type their own. */
+export const DEFAULT_FIELDS = [
+  "General",
+  "AI engineer",
+  "Frontend",
+  "Backend engineer",
+  "Full-stack",
+  "Cloud and DevOps",
+  "Data and ML",
+  "Mobile",
+  "Product and design",
+];
+export const FIELDS_MOST = 30;
+export const FieldList = z
+  .array(z.string().trim().min(2, "Give each field at least two letters").max(40, "Keep each field under 40 letters"))
+  .min(1, "Keep at least one field")
+  .max(FIELDS_MOST, `Keep it to ${FIELDS_MOST} fields`)
+  .refine((all) => new Set(all.map((f) => f.toLowerCase())).size === all.length, "Each field can be listed once");
 /** How hard this answer thinks: the speed picked on the card while speeds are shown, else as calls always ran. */
 export function speedFor(settings: Pick<RecallSettings, "speeds">, speed: Speed | undefined): OneSpeed {
   return settings.speeds.shown && speed ? settings.speeds[speed] : DEFAULT_SPEEDS.fast;
@@ -473,6 +491,8 @@ export const RecallSettings = z.object({
   answers: z.enum(ANSWER_CHOICES).default("mixed"),
   /** The speeds on the desktop card. With a default, so an older dashboard can still save. */
   speeds: SpeedSettings.default(DEFAULT_SPEEDS),
+  /** The fields of work on the desktop card, in the order shown. */
+  fields: FieldList.default(DEFAULT_FIELDS),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
     .number({ error: "Use an amount from $1 to $10,000" })
@@ -518,6 +538,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   onlineVideos: 20,
   answers: "mixed",
   speeds: DEFAULT_SPEEDS,
+  fields: DEFAULT_FIELDS,
   monthlyCapCents: 2000,
 };
 
@@ -557,6 +578,12 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
     add(`${SPEED_NAME[speed]} thinking`, EFFORT_NAME[a.speeds[speed].effort], EFFORT_NAME[b.speeds[speed].effort]);
     add(`${SPEED_NAME[speed]} limit`, capOf(a.speeds[speed].cap), capOf(b.speeds[speed].cap));
   }
+  const added = b.fields.filter((f) => !a.fields.includes(f));
+  const gone = a.fields.filter((f) => !b.fields.includes(f));
+  if (added.length) out.push(`Fields of work added: ${added.join(", ")}`);
+  if (gone.length) out.push(`Fields of work removed: ${gone.join(", ")}`);
+  if (!added.length && !gone.length && a.fields.join("|") !== b.fields.join("|"))
+    out.push("Fields of work put in a new order");
   add("Monthly Claude limit", `$${money(a.monthlyCapCents)}`, `$${money(b.monthlyCapCents)}`);
   return out;
 }

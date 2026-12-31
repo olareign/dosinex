@@ -378,6 +378,8 @@ export type Me = {
   };
   /** The speeds the desktop card offers, and the one a call starts on. Null while the admin hides them. */
   speeds?: { start: "fast" | "balanced" | "deep" } | null;
+  /** The fields of work the desktop card offers. */
+  fields?: string[];
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */

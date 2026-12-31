@@ -74,6 +74,8 @@ export type HelpAsk = OnCall & {
   by?: AnswerModel;
   /** How hard it thinks, from the speed picked on the desktop card. Left out: as calls have always run. */
   thinking?: OneSpeed;
+  /** Their field of work, picked or typed on the desktop card. */
+  field?: string;
   /** Nobody may take over from `by`. For an admin trying it out. */
   only?: boolean;
   /** The made-up call, whose exercise is known without looking. */

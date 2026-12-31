@@ -8,49 +8,212 @@
     />
     <title>Sign in to Dosinex Recall</title>
     <style>
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; }
-      body {
-        display: grid; place-items: center; padding: 24px; background: #f1f1f5; color: #111118;
-        font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      * {
+        box-sizing: border-box;
       }
-      main { width: min(420px, 100%); background: #fff; border: 1px solid #dedee6; border-radius: 18px; padding: 28px;
-        box-shadow: 0 18px 48px rgb(20 20 40 / 12%); }
-      img { display: block; height: 28px; margin-bottom: 20px; }
-      h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
-      p { margin: 0 0 20px; color: #3d3f52; }
-      button { font: inherit; cursor: pointer; }
-      .go, .plain, .quiet, .use { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
-        border-radius: 11px; font-weight: 600; }
-      .go { height: 46px; border: 0; background: #5a31f4; color: #fff; }
-      .go:hover { background: #4a24d8; }
-      .plain { height: 44px; margin-top: 8px; border: 1px solid #dedee6; background: #fff; color: #111118; font-weight: 500; }
-      .plain:hover, .quiet:hover { background: #f4f4f7; }
-      .quiet { height: 38px; margin-top: 14px; border: 0; background: transparent; color: #3d3f52; font-size: 13px; font-weight: 500; }
-      button:focus-visible, input:focus-visible { outline: 2px solid #5a31f4; outline-offset: 2px; }
-      .wait { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 14px; color: #3d3f52; }
-      .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #dedee6; border-top-color: #5a31f4;
-        animation: s 0.9s linear infinite; }
-      @keyframes s { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
-      label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
-      .row { display: flex; gap: 8px; }
-      input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid #dedee6; border-radius: 11px;
-        font: 600 17px ui-monospace, monospace; letter-spacing: 0.12em; color: #111118; text-transform: uppercase; }
-      .use { width: auto; height: 44px; padding: 0 16px; border: 0; background: #111118; color: #fff; }
-      .small { margin: 10px 0 0; font-size: 12px; color: #55576b; }
-      .two { display: flex; gap: 8px; margin-top: 18px; }
-      .two .plain { margin: 0; font-size: 13px; height: 40px; }
-      dialog { border: 1px solid #dedee6; border-radius: 18px; padding: 24px; width: min(380px, calc(100% - 32px));
-        box-shadow: 0 18px 48px rgb(20 20 40 / 18%); color: #111118; }
-      dialog::backdrop { background: rgb(17 17 24 / 30%); }
-      .mark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 12px;
-        font-weight: 700; font-size: 20px; }
-      .ok { background: #e8f8ef; color: #157a45; }
-      .bad { background: #ffecea; color: #b42318; }
-      dialog h2 { margin: 0 0 6px; font-size: 18px; }
-      dialog .go { margin-top: 4px; background: #111118; }
-      [hidden] { display: none !important; }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f1f1f5;
+        color: #111118;
+        font:
+          400 15px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        width: min(420px, 100%);
+        background: #fff;
+        border: 1px solid #dedee6;
+        border-radius: 18px;
+        padding: 28px;
+        box-shadow: 0 18px 48px rgb(20 20 40 / 12%);
+      }
+      img {
+        display: block;
+        height: 28px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        line-height: 1.3;
+      }
+      p {
+        margin: 0 0 20px;
+        color: #3d3f52;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      .go,
+      .plain,
+      .quiet,
+      .use {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        border-radius: 11px;
+        font-weight: 600;
+      }
+      .go {
+        height: 46px;
+        border: 0;
+        background: #5a31f4;
+        color: #fff;
+      }
+      .go:hover {
+        background: #4a24d8;
+      }
+      .plain {
+        height: 44px;
+        margin-top: 8px;
+        border: 1px solid #dedee6;
+        background: #fff;
+        color: #111118;
+        font-weight: 500;
+      }
+      .plain:hover,
+      .quiet:hover {
+        background: #f4f4f7;
+      }
+      .quiet {
+        height: 38px;
+        margin-top: 14px;
+        border: 0;
+        background: transparent;
+        color: #3d3f52;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid #5a31f4;
+        outline-offset: 2px;
+      }
+      .wait {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+        font-size: 14px;
+        color: #3d3f52;
+      }
+      .spin {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2.5px solid #dedee6;
+        border-top-color: #5a31f4;
+        animation: s 0.9s linear infinite;
+      }
+      @keyframes s {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid #dedee6;
+        border-radius: 11px;
+        font:
+          600 17px ui-monospace,
+          monospace;
+        letter-spacing: 0.12em;
+        color: #111118;
+        text-transform: uppercase;
+      }
+      .use {
+        width: auto;
+        height: 44px;
+        padding: 0 16px;
+        border: 0;
+        background: #111118;
+        color: #fff;
+      }
+      .small {
+        margin: 10px 0 0;
+        font-size: 12px;
+        color: #55576b;
+      }
+      .two {
+        display: flex;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      .two .plain {
+        margin: 0;
+        font-size: 13px;
+        height: 40px;
+      }
+      dialog {
+        border: 1px solid #dedee6;
+        border-radius: 18px;
+        padding: 24px;
+        width: min(380px, calc(100% - 32px));
+        box-shadow: 0 18px 48px rgb(20 20 40 / 18%);
+        color: #111118;
+      }
+      dialog::backdrop {
+        background: rgb(17 17 24 / 30%);
+      }
+      .mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        margin-bottom: 12px;
+        font-weight: 700;
+        font-size: 20px;
+      }
+      .ok {
+        background: #e8f8ef;
+        color: #157a45;
+      }
+      .bad {
+        background: #ffecea;
+        color: #b42318;
+      }
+      dialog h2 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+      dialog .go {
+        margin-top: 4px;
+        background: #111118;
+      }
+      [hidden] {
+        display: none !important;
+      }
     </style>
     <script src="door-page.cjs" defer></script>
   </head>
@@ -67,9 +230,13 @@
       <section id="waiting" hidden>
         <div class="wait" role="status"><span class="spin" aria-hidden="true"></span>Waiting for your browser…</div>
         <h1>Finish signing in in your browser</h1>
-        <p>Press <b>Open Recall</b> there when you're done. If the browser can't open the app, paste the code it shows here.</p>
+        <p>
+          Press <b>Open Recall</b> there when you're done. If the browser can't open the app, paste the code it shows
+          here.
+        </p>
         <form id="form">
-          <label>Code from the browser
+          <label
+            >Code from the browser
             <span class="row">
               <input id="code" maxlength="9" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX" />
               <button type="submit" class="use">Use code</button>
