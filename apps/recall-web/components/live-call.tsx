@@ -18,6 +18,7 @@ import {
   SEEN_MOST,
   showIn,
 } from "@dosinex/recall";
+import type { Speed } from "@dosinex/recall";
 import type { CardPress } from "@dosinex/recall/extension";
 import { ChevronLeft, ChevronRight, Copy, FileText, LoaderCircle, Radio, RotateCw, SendHorizontal } from "lucide-react";
 import Link from "next/link";
@@ -88,6 +89,7 @@ export function LiveCall({
   shots,
   desktop,
   hide,
+  speed = null,
 }: {
   first: Call;
   voice: boolean;
@@ -96,12 +98,14 @@ export function LiveCall({
   desktop: boolean;
   /** It may keep its card out of a shared screen. */
   hide: boolean;
+  /** The speed a call starts on, when the desktop card offers speeds. */
+  speed?: Speed | null;
 }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
   if (call.plannedFor && first.plannedFor)
     return <PlannedView call={first} voice={voice} see={shots} started={setCall} />;
-  return <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} />;
+  return <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} speed={speed} />;
 }
 
 function OnCall({
@@ -110,6 +114,7 @@ function OnCall({
   see,
   desktop,
   hide,
+  speed: startSpeed,
 }: {
   call: Call;
   voice: boolean;
@@ -117,6 +122,7 @@ function OnCall({
   see: boolean;
   desktop: boolean;
   hide: boolean;
+  speed: Speed | null;
 }) {
   const { sample } = call;
   const router = useRouter();
@@ -126,6 +132,10 @@ function OnCall({
   const [writing, setWriting] = useState<Partial<CallHelp> | null>(null);
   const [failed, setFailed] = useState("");
   const [typed, setTyped] = useState("");
+  /** Picked on the desktop card. Only the desktop card offers speeds. */
+  const [speed, setSpeed] = useState<Speed | null>(startSpeed);
+  const speedNow = useRef(speed);
+  speedNow.current = speed;
   const { busy: ending, run } = useJob();
   const going = useRef(false);
   const again = useRef<{ asked: boolean } | null>(null);
@@ -173,6 +183,7 @@ function OnCall({
           asked,
           lines,
           seen: picture ? [] : fitSeen(answeredShots.current),
+          ...(speedNow.current && { speed: speedNow.current }),
           ...(picture && { picture, prefer: likes() }),
         },
         (part) => {
@@ -248,12 +259,14 @@ function OnCall({
     start: () => void;
     language: (name: string) => void;
     typed: (question: string) => void;
+    speed: (to: Speed) => void;
   }>(null);
   const ears = useEars(desktop, {
     press: (p, sure) => pressed.current?.press(p, sure),
     start: () => pressed.current?.start(),
     language: (name) => pressed.current?.language(name),
     typed: (question) => pressed.current?.typed(question),
+    speed: (to) => pressed.current?.speed(to),
   });
   const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
@@ -460,6 +473,7 @@ function OnCall({
         void help(true);
       },
       start: listenAgain,
+      speed: (to) => startSpeed && setSpeed(to),
       language: (name) => {
         const m = moments.at(-1);
         if (m) void turn(m, name);
@@ -528,6 +542,17 @@ function OnCall({
             note: cut(note),
             shots: see,
             hide,
+            left: left === null ? null : Math.round(left),
+            lost: lostIt && !(ear.lost && ears.again && retries.current < RETRIES),
+            about:
+              failed || ear.problem || preparing || ear.without
+                ? ""
+                : ear.broken || ear.lost
+                  ? "connection"
+                  : used || counting
+                    ? "time"
+                    : "",
+            speed,
           }
         : null,
     );
@@ -535,6 +560,15 @@ function OnCall({
     ear.broken,
     ear.lost,
     ear.state,
+    ear.problem,
+    ear.without,
+    ears.again,
+    failed,
+    left,
+    lostIt,
+    used,
+    counting,
+    speed,
     hide,
     listed,
     note,

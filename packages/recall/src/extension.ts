@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SPEEDS, type Speed } from "./call.js";
 
 /*
  * What passes between Recall's page and the desktop app, at the end of this file. The first part belongs to the browser
@@ -88,6 +89,14 @@ export const CardView = z.object({
   shots: z.boolean(),
   /** The desktop app may keep the card out of a shared screen, with a tag in its place. An older website never asks. */
   hide: z.boolean().default(false),
+  /** Seconds of live time left on the pass. Null: no limit, or not known yet. An older website sends none. */
+  left: z.number().int().min(0).max(100_000_000).nullable().default(null),
+  /** Listening stopped and will not start again by itself. Only Reconnect brings it back. */
+  lost: z.boolean().default(false),
+  /** What `note` is about, so a card that shows time and connection in its own way can leave the note out. */
+  about: z.enum(["", "time", "connection"]).default(""),
+  /** The speed this call answers at, when the card offers speeds. Null: it offers none. */
+  speed: z.enum(SPEEDS).nullable().default(null),
 });
 export type CardView = z.infer<typeof CardView>;
 export const CARD_PRESSES = ["help", "shot", "pause", "end", "again"] as const;
@@ -124,6 +133,8 @@ export type ToPage =
   | { language: string }
   /** A question typed on the card. */
   | { typed: string }
+  /** The speed picked on the desktop card, for the next answers. */
+  | { speed: Speed }
   | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */

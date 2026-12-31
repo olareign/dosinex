@@ -1,4 +1,5 @@
-"use client";
+import type { Speed } from "@dosinex/recall";
+("use client");
 
 import type { CardPress, CardView, DesktopBridge, FromPage } from "@dosinex/recall/extension";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +20,8 @@ type Hears = {
   language: (name: string) => void;
   /** They typed a question on the card. */
   typed: (question: string) => void;
+  /** They picked another speed on the card. */
+  speed: (to: Speed) => void;
 };
 export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
@@ -42,6 +45,7 @@ export function useEars(desktop: boolean, hears: Hears) {
       if ("press" in m) latest.current.press(m.press, m.sure === true);
       else if ("language" in m) latest.current.language(m.language);
       else if ("typed" in m) latest.current.typed(m.typed);
+      else if ("speed" in m) latest.current.speed(m.speed);
       else if ("start" in m) latest.current.start();
     });
     const known = setTimeout(() => {
