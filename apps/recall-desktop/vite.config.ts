@@ -51,9 +51,9 @@ export default defineConfig({
         emit("opening.html", "src/opening.html");
         emit("setup.html", "src/setup.html");
         emit("door.html", "src/door.html");
-        // Recall's own XR mark, the website's favicon. Never the Dosinex logo.
-        emit("logo.svg", "../recall-web/app/icon.svg");
-        emit("logo-dark.svg", "../recall-web/app/icon.svg");
+        // Recall's DXR logo: the Dosinex D joined to the XR. The owner's choice (Dec 23, again on Dec 31).
+        emit("logo.svg", "../recall-web/public/brand/recall.svg");
+        emit("logo-dark.svg", "../recall-web/public/brand/recall-dark.svg");
         emit("icon.png", "../recall-extension/public/icons/128.png");
       },
     },
