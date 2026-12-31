@@ -8,6 +8,7 @@ import {
   RECALL_FEATURES,
   type RecallFeature,
   RecallSettings,
+  speedFor,
 } from "./admin.js";
 
 describe("the feature switches", () => {
@@ -51,5 +52,43 @@ describe("video in each plan", () => {
     ]);
     now.passes[0].videoMinutes = 21;
     expect(RecallSettings.safeParse(now).success).toBe(false);
+  });
+});
+
+describe("the speeds on the desktop card", () => {
+  const { speeds } = DEFAULT_RECALL_SETTINGS;
+  it("changes only how hard the AI thinks, and runs as calls always did when no speed is sent", () => {
+    expect(speedFor(DEFAULT_RECALL_SETTINGS, "fast")).toEqual({ effort: "low", cap: null });
+    expect(speedFor(DEFAULT_RECALL_SETTINGS, "balanced").effort).toBe("medium");
+    expect(speedFor(DEFAULT_RECALL_SETTINGS, "deep").effort).toBe("high");
+    expect(speedFor(DEFAULT_RECALL_SETTINGS, undefined).effort).toBe("low");
+    expect(speedFor({ speeds: { ...speeds, shown: false } }, "deep").effort).toBe("low");
+  });
+  it("refuses speeds that do not really differ, so Deep never secretly means Balanced", () => {
+    const same = { ...DEFAULT_RECALL_SETTINGS, speeds: { ...speeds, deep: { effort: "medium", cap: null } } };
+    const r = RecallSettings.safeParse(same);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toMatch(/more thinking than the one before/);
+    const backwards = { ...DEFAULT_RECALL_SETTINGS, speeds: { ...speeds, fast: { effort: "max", cap: null } } };
+    expect(RecallSettings.safeParse(backwards).success).toBe(false);
+  });
+  it("keeps a limit within reason", () => {
+    const at = (cap: number) => ({ ...DEFAULT_RECALL_SETTINGS, speeds: { ...speeds, fast: { effort: "low", cap } } });
+    expect(RecallSettings.safeParse(at(999)).success).toBe(false);
+    expect(RecallSettings.safeParse(at(8001)).success).toBe(false);
+    expect(RecallSettings.safeParse(at(2000)).success).toBe(true);
+  });
+  it("lets a dashboard from before speeds still save, and says each change in plain words", () => {
+    const { speeds: _, ...older } = DEFAULT_RECALL_SETTINGS;
+    expect(RecallSettings.parse(older).speeds).toEqual(speeds);
+    const now = {
+      ...DEFAULT_RECALL_SETTINGS,
+      speeds: { ...speeds, shown: false, deep: { effort: "max" as const, cap: 6000 } },
+    };
+    expect(describeRecallChanges(DEFAULT_RECALL_SETTINGS, now)).toEqual([
+      "Speeds on the card: Shown to Hidden",
+      "Deep thinking: High to Highest",
+      "Deep limit: usual limit to 6,000 words of thinking and answer",
+    ]);
   });
 });

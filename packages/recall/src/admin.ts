@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SPEED_NAME, SPEEDS, type Speed } from "./call.js";
 import type { InstallCount } from "./install.js";
 import { saySpace, VIDEO_LONGEST_MINUTES, type VideoPlan } from "./video.js";
 import {
@@ -337,6 +338,70 @@ export type TryAnswerInput = z.infer<typeof TryAnswerInput>;
 /** `firstMs`: until the first sentence could be read. `costMicros`: millionths of a dollar. */
 export type TriedAnswer = { say: string; model: string; firstMs: number; allMs: number; costMicros: number };
 
+export { SPEED_NAME, SPEEDS, type Speed };
+/** What the card says under each name. Plain words about the wait and the care, nothing about the technology. */
+export const SPEED_ABOUT: Record<Speed, string> = {
+  fast: "Shortest wait. Good for quick, spoken questions.",
+  balanced: "Thinks a little longer before it answers.",
+  deep: "Thinks longest, for hard technical questions.",
+};
+/**
+ * How hard the AI thinks before it answers, lowest first. The AI itself stays the admin's one choice: a speed only
+ * changes how long it thinks, so every speed costs about the same per hour of a pass.
+ */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+export const EFFORT_NAME: Record<Effort, string> = {
+  low: "Low, as calls have always run",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Very high",
+  max: "Highest",
+};
+/** The most an answer may write, thinking included, when an admin sets a cap. */
+export const SPEED_CAP = { least: 1000, most: 8000 } as const;
+const OneSpeed = z.object({
+  effort: z.enum(EFFORTS),
+  /** Null: the usual limit, 4,000 for what is said and 8,000 for screenshots and code. */
+  cap: z
+    .number({
+      error: `Use a number from ${SPEED_CAP.least.toLocaleString("en")} to ${SPEED_CAP.most.toLocaleString("en")}`,
+    })
+    .int()
+    .min(
+      SPEED_CAP.least,
+      `Use a number from ${SPEED_CAP.least.toLocaleString("en")} to ${SPEED_CAP.most.toLocaleString("en")}`,
+    )
+    .max(
+      SPEED_CAP.most,
+      `Use a number from ${SPEED_CAP.least.toLocaleString("en")} to ${SPEED_CAP.most.toLocaleString("en")}`,
+    )
+    .nullable(),
+});
+export type OneSpeed = z.infer<typeof OneSpeed>;
+const rank = (e: Effort) => EFFORTS.indexOf(e);
+/** Whether the card offers speeds, where a call starts, and how hard each speed thinks. */
+export const SpeedSettings = z
+  .object({ shown: z.boolean(), start: z.enum(SPEEDS), fast: OneSpeed, balanced: OneSpeed, deep: OneSpeed })
+  // Each name must mean what it says: Balanced thinks more than Fast, and Deep more than Balanced.
+  .refine((s) => rank(s.fast.effort) < rank(s.balanced.effort) && rank(s.balanced.effort) < rank(s.deep.effort), {
+    path: ["deep"],
+    message: "Give each speed more thinking than the one before it: Fast, then Balanced, then Deep.",
+  });
+export type SpeedSettings = z.infer<typeof SpeedSettings>;
+export const DEFAULT_SPEEDS: SpeedSettings = {
+  shown: true,
+  // Fast is how every call ran before speeds, so a call starts the same as before.
+  start: "fast",
+  fast: { effort: "low", cap: null },
+  balanced: { effort: "medium", cap: null },
+  deep: { effort: "high", cap: null },
+};
+/** How hard this answer thinks: the speed picked on the card while speeds are shown, else as calls always ran. */
+export function speedFor(settings: Pick<RecallSettings, "speeds">, speed: Speed | undefined): OneSpeed {
+  return settings.speeds.shown && speed ? settings.speeds[speed] : DEFAULT_SPEEDS.fast;
+}
+
 /** What one AI costs. Null for one that is not listed. */
 export const priceOf = (model: string) =>
   Object.entries(AI_PRICE).find(([name]) => model.startsWith(name))?.[1] ?? null;
@@ -406,6 +471,8 @@ export const RecallSettings = z.object({
   onlineVideos: whole(1, 200).default(20),
   /** Who writes the answers on live calls. With a default, so an older dashboard can still save. */
   answers: z.enum(ANSWER_CHOICES).default("mixed"),
+  /** The speeds on the desktop card. With a default, so an older dashboard can still save. */
+  speeds: SpeedSettings.default(DEFAULT_SPEEDS),
   /** What Claude may cost in a month, for everyone together. */
   monthlyCapCents: z
     .number({ error: "Use an amount from $1 to $10,000" })
@@ -450,6 +517,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   freeVideo: FREE_VIDEO,
   onlineVideos: 20,
   answers: "mixed",
+  speeds: DEFAULT_SPEEDS,
   monthlyCapCents: 2000,
 };
 
@@ -481,6 +549,14 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
   for (const f of RECALL_FEATURES)
     add(RECALL_FEATURE_LABEL[f].label, a.features[f] ? "on" : "off", b.features[f] ? "on" : "off");
   add("AI for live answers", ANSWER_CHOICE[a.answers].label, ANSWER_CHOICE[b.answers].label);
+  add("Speeds on the card", a.speeds.shown ? "Shown" : "Hidden", b.speeds.shown ? "Shown" : "Hidden");
+  add("Speed a call starts on", SPEED_NAME[a.speeds.start], SPEED_NAME[b.speeds.start]);
+  const capOf = (c: number | null) =>
+    c === null ? "usual limit" : `${c.toLocaleString("en")} words of thinking and answer`;
+  for (const speed of SPEEDS) {
+    add(`${SPEED_NAME[speed]} thinking`, EFFORT_NAME[a.speeds[speed].effort], EFFORT_NAME[b.speeds[speed].effort]);
+    add(`${SPEED_NAME[speed]} limit`, capOf(a.speeds[speed].cap), capOf(b.speeds[speed].cap));
+  }
   add("Monthly Claude limit", `$${money(a.monthlyCapCents)}`, `$${money(b.monthlyCapCents)}`);
   return out;
 }

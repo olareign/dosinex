@@ -28,13 +28,14 @@ export class HomeController {
   @Get("v1/me") async me(@Me() me: Account): Promise<MeView> {
     // Asked for by every page, so nothing waits for anything else.
     const [now, plan, brain, voice, connect] = await Promise.all([
-      this.settings.read().then((s) => s.settings.features),
+      this.settings.read().then((s) => s.settings),
       this.db.as(me.id, (q) => planNow(q, me)),
       this.providers.brain(me),
       this.providers.voice(me),
       this.connect.isOpen(me),
     ]);
-    const features = me.isDemo ? DEFAULT_RECALL_SETTINGS.features : now;
+    const features = me.isDemo ? DEFAULT_RECALL_SETTINGS.features : now.features;
+    const speeds = me.isDemo ? DEFAULT_RECALL_SETTINGS.speeds : now.speeds;
     return {
       id: me.id,
       name: me.name,
@@ -54,13 +55,15 @@ export class HomeController {
         backdrops: features.backdrops,
         screenshots: features.screenshots,
         // Unlike the rest, the demo follows this one too: until it opens, nobody is shown it.
-        desktop: now.desktop,
+        desktop: now.features.desktop,
         hiddenCard: features.hiddenCard,
         connect,
-        install: now.install,
+        install: now.features.install,
         welcome: features.welcome,
         callCvs: features.callCvs,
       },
+      // Only names: which AI each speed uses stays with the admin.
+      speeds: speeds.shown ? { start: speeds.start } : null,
     };
   }
   /** Closes the Recall account: memory, practices, cues and sessions. The Dosinex account is not touched. */

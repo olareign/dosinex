@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { type AiTask, ANSWER_CHOICE, type AnswerModel } from "@dosinex/recall/admin";
+import { type AiTask, ANSWER_CHOICE, type AnswerModel, type Effort } from "@dosinex/recall/admin";
 import {
   type CallHelp,
   type CallLine,
@@ -414,14 +414,15 @@ Never ask about age, family, health, religion, pay history or anything else an e
     const text = `${helpRules(ask)}\n\n${DATA}\n\n${helpFacts(ask)}\n\n${AT_ONCE}`;
     return [{ type: "text" as const, text, cache_control: { type: "ephemeral" as const } }];
   }
-  private helpWith({ model, fast }: AnswerModel) {
+  /** `effort`: from the speed picked on the desktop card. Low is how calls have always run. */
+  private helpWith({ model, fast }: AnswerModel, effort: Effort = "low") {
     return {
       model,
       ...(fast && { speed: "fast" as const }),
       // These two may answer without thinking first, which saves one to four seconds. The others always think a little.
       ...(model.startsWith("claude-haiku-5-5") && { thinking: { type: "disabled" as const } }),
       ...(model.startsWith("claude-sonnet-5-5") && { thinking: { type: "between_tools" as const } }),
-      output_config: { effort: "low" as const },
+      output_config: { effort },
     };
   }
 
@@ -493,8 +494,8 @@ Never ask about age, family, health, religion, pay history or anything else an e
     for (let tries = 1; ; tries++) {
       const r = await this.client.messages
         .stream({
-          ...this.helpWith(by),
-          max_tokens: picture || before || seen.length ? 8_000 : 4_000,
+          ...this.helpWith(by, ask.thinking?.effort),
+          max_tokens: Math.min(picture || before || seen.length ? 8_000 : 4_000, ask.thinking?.cap ?? Infinity),
           system: this.helpSystem(ask),
           messages: [
             {

@@ -1,4 +1,5 @@
 import { AnswerForm } from "@/components/admin/recall/AnswerForm";
+import { SpeedForm } from "@/components/admin/recall/SpeedForm";
 import { Head, RecallAway } from "@/components/admin/recall/parts";
 import { requireAdmin } from "@/lib/admin-session";
 import { fromRecall, recallAdmin } from "@/lib/recall-admin";
@@ -15,7 +16,10 @@ export default async function RecallAnswersPage() {
       {"problem" in answer ? (
         <RecallAway problem={answer.problem} retry="/admin/recall/answers" />
       ) : (
-        <AnswerForm key={answer.data.version} saved={answer.data.settings} version={answer.data.version} />
+        <>
+          <AnswerForm key={answer.data.version} saved={answer.data.settings} version={answer.data.version} />
+          <SpeedForm key={`speeds-${answer.data.version}`} saved={answer.data.settings} version={answer.data.version} />
+        </>
       )}
     </>
   );

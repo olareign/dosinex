@@ -376,6 +376,8 @@ export type Me = {
     /** The walkthrough for someone new. Missing from an API that is one release behind. */
     welcome?: boolean;
   };
+  /** The speeds the desktop card offers, and the one a call starts on. Null while the admin hides them. */
+  speeds?: { start: "fast" | "balanced" | "deep" } | null;
 };
 /** What the front page may offer before anyone signs in. */
 /** What anyone may know before signing in. */

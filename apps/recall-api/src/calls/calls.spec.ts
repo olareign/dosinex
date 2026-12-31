@@ -434,6 +434,15 @@ describe("Claude on a call", () => {
     expect(rules).not.toMatch(/undefined|\$\{/);
     expect(meter).toHaveBeenCalledWith("help", { input: 10, stored: 0, again: 1000, output: 5 }, { model: "a-model" });
   });
+  it("thinks as hard as the speed on the card asks, within its limit, and as calls always ran without one", async () => {
+    const { client, stream } = writes(good);
+    const b = new ClaudeBrain("a-model", client);
+    await b.help(ask);
+    await b.help({ ...ask, thinking: { effort: "high", cap: 2000 } });
+    expect(stream.mock.calls[0]![0]).toMatchObject({ output_config: { effort: "low" }, max_tokens: 4000 });
+    expect(stream.mock.calls[1]![0]).toMatchObject({ output_config: { effort: "high" }, max_tokens: 2000 });
+    expect(stream.mock.calls[1]![0].model).toBe(stream.mock.calls[0]![0].model);
+  });
   it("reads the same words before the call as during it, or getting ready would be for nothing", async () => {
     const { client, stream, create } = writes(good);
     const b = new ClaudeBrain("a-model", client);
@@ -483,7 +492,10 @@ describe("Claude on a call", () => {
     ];
     await new ClaudeBrain("a-model", client).help({ ...ask, lines: [them("why that loop?")], asked: true, seen });
     const content = stream.mock.calls[0]![0].messages[0]!.content as { type: string; source?: { data: string } }[];
-    expect(content.filter((c) => c.type === "image").map((c) => c.source!.data)).toEqual(["iVBORw0KGgoAAAA", "/9j/BBBB"]);
+    expect(content.filter((c) => c.type === "image").map((c) => c.source!.data)).toEqual([
+      "iVBORw0KGgoAAAA",
+      "/9j/BBBB",
+    ]);
     expect(turn(stream.mock.calls[0]![0])).toContain("already answered on this call");
     const picture = { type: "image/png" as const, data: "iVBORw0KGgoCCCC" };
     await new ClaudeBrain("a-model", client).help({ ...ask, picture, seen });
@@ -555,8 +567,22 @@ describe("the admin's choice of AI", () => {
       expect(await said(ASKED)).toBe("claude-haiku-5-5");
       now.settings.answers = "gpt";
       expect((await own.admin().put("/v1/admin/settings", { ...now, version: 1 })).status).toBe(400);
+      // The desktop card's speeds only change how hard the chosen AI thinks. The website sends none.
+      const at = async (speed: string) => {
+        await amy.post(`/v1/calls/${id}/help`, { key: key(), lines: [them(ASKED)], speed });
+        const sent = asked.mock.lastCall![0];
+        return `${sent.by?.model} ${sent.thinking?.effort}`;
+      };
+      expect(await at("deep")).toBe("claude-haiku-5-5 high");
+      expect(await at("fast")).toBe("claude-haiku-5-5 low");
+      expect(await at("warp")).toBe("claude-haiku-5-5 low");
+      const later = (await own.admin().get("/v1/admin/settings")).body;
+      later.settings.speeds.shown = false;
+      expect((await own.admin().put("/v1/admin/settings", later)).status).toBe(200);
+      expect(await at("deep")).toBe("claude-haiku-5-5 low");
+      expect((await amy.get("/v1/me")).body.speeds).toBeNull();
       // Nobody but an admin is told who writes the answers.
-      expect(JSON.stringify((await amy.get("/v1/me")).body)).not.toMatch(/claude|haiku/i);
+      expect(JSON.stringify((await amy.get("/v1/me")).body)).not.toMatch(/claude|haiku|opus|sonnet/i);
     } finally {
       await own.close();
     }

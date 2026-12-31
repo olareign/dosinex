@@ -31,7 +31,7 @@ import {
   type Talk,
   TryInput,
 } from "@dosinex/recall";
-import { ANSWER_CHOICE } from "@dosinex/recall/admin";
+import { ANSWER_CHOICE, type Speed, speedFor } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import type { KnownItem } from "../brain/brain.js";
 import { checkCv } from "../cv-list/cvs.service.js";
@@ -248,9 +248,13 @@ export class CallsService {
       if (!call.ended_at && !call.sample) await brain.warm({ ...about(call), items, by: by.questions });
     })().catch((err) => console.error("[help] could not get ready:", err instanceof Error ? err.name : "unknown"));
   }
-  /** Who writes the answers now. Read each time, so an admin's choice counts from the next question. */
-  private async writers(q: Q) {
-    return ANSWER_CHOICE[(await readSettings(q)).settings.answers];
+  /**
+   * Who writes the answers now, and how hard they think. Read each time, so an admin's choice counts from the next
+   * question. `speed`: the one picked on the desktop card. It changes only the thinking, never the AI.
+   */
+  private async writers(q: Q, speed?: Speed) {
+    const { settings } = await readSettings(q);
+    return { ...ANSWER_CHOICE[settings.answers], thinking: speedFor(settings, speed) };
   }
   planned(me: Account): Promise<PlannedCall[]> {
     return this.db.as(me.id, (q) => this.plannedWith(q, me));
@@ -548,7 +552,7 @@ export class CallsService {
               say: plainSay(m.say),
               ...(m.code && { code: { language: m.code.language, text: m.code.text } }),
             })),
-          by: await this.writers(q),
+          by: await this.writers(q, input.speed),
         };
       });
       if (had) return toMoment(had);
@@ -557,7 +561,9 @@ export class CallsService {
       let first = 0;
       // Code and screenshots are where a mistake costs most, so they may have a writer of their own.
       const writer =
-        input.picture || ((before || input.seen.length) && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions;
+        input.picture || ((before || input.seen.length) && mayBeAboutCode(input.lines))
+          ? writers.screens
+          : writers.questions;
       const { result, by } = await this.providers.think(
         me,
         (b) =>
@@ -574,6 +580,7 @@ export class CallsService {
               earlier,
               seen: input.seen,
               by: writer,
+              thinking: writers.thinking,
             },
             (part) => {
               heard ||= Date.now() - began;

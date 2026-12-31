@@ -116,6 +116,11 @@ export const Picture = z.object({
     .max(PICTURE_MOST, "That picture is too large"),
 });
 export type Picture = z.infer<typeof Picture>;
+/** The speeds people pick on the desktop card. Only their names are ever shown there, never a model. */
+export const SPEEDS = ["fast", "balanced", "deep"] as const;
+export type Speed = (typeof SPEEDS)[number];
+export const SPEED_NAME: Record<Speed, string> = { fast: "Fast", balanced: "Balanced", deep: "Deep" };
+
 const HelpBody = z.object({
   key: Key,
   /** The person pressed the button, so there is always an answer. Otherwise only a real question gets one. */
@@ -132,6 +137,8 @@ const HelpBody = z.object({
     .max(SEEN_MOST)
     .default([])
     .refine((all) => all.reduce((n, p) => n + p.data.length, 0) <= SEEN_BYTES, "Those screenshots are too large"),
+  /** The speed picked on the desktop card. Left out by the website and older apps. */
+  speed: z.enum(SPEEDS).optional().catch(undefined),
 });
 export const HelpInput = HelpBody.refine((i) => i.picture || i.lines.length, {
   path: ["lines"],

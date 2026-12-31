@@ -12,7 +12,7 @@ import type {
   Remarks,
   Writer,
 } from "@dosinex/recall";
-import type { AnswerModel } from "@dosinex/recall/admin";
+import type { AnswerModel, OneSpeed } from "@dosinex/recall/admin";
 import type { Meter } from "./cost.js";
 
 /* The thinking behind Recall, behind one narrow port: Claude when there is a key, built-in rules when there is not. */
@@ -72,6 +72,8 @@ export type HelpAsk = OnCall & {
   seen?: Picture[];
   /** Who should write it. An admin chooses. */
   by?: AnswerModel;
+  /** How hard it thinks, from the speed picked on the desktop card. Left out: as calls have always run. */
+  thinking?: OneSpeed;
   /** Nobody may take over from `by`. For an admin trying it out. */
   only?: boolean;
   /** The made-up call, whose exercise is known without looking. */
