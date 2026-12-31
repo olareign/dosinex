@@ -13,6 +13,7 @@ import {
 import type { Account } from "../auth/auth.js";
 import { ENV, type Env } from "../config/config.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
+import { everyHour } from "../hourly.js";
 import { oneAtATime, videoNow } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Providers } from "../providers.js";
@@ -41,7 +42,7 @@ const fileName = (title: string, type: VideoType) =>
 /** Online copies of videos. Each is sent only when its owner asks, and only its owner can open it. */
 @Injectable()
 export class VideosService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private timer: NodeJS.Timeout | undefined;
+  private round: { stop(): void } | undefined;
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(Providers) private readonly providers: Providers,
@@ -55,11 +56,11 @@ export class VideosService implements OnApplicationBootstrap, OnApplicationShutd
       () => console.log("[videos] storage is ready"),
       (err) => console.error("[videos] storage does not work:", err instanceof Error ? err.message : "unknown"),
     );
-    this.timer = setInterval(() => this.tidySoon(), 600_000);
-    this.timer.unref();
+    // Tidying is never urgent, so it waits for the hourly round the other backups share.
+    this.round = everyHour(() => this.tidySoon());
   }
   onApplicationShutdown() {
-    clearInterval(this.timer);
+    this.round?.stop();
   }
 
   list(me: Account): Promise<OnlineVideos> {
