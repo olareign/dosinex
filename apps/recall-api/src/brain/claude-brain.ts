@@ -180,11 +180,21 @@ Code always comes last, between three backticks, with the name of the language r
 const short = (n: number) => `i${n + 1}`;
 const helpFacts = (ask: Pick<HelpAsk, "title" | "company" | "about" | "items" | "cv">) =>
   `<call>${JSON.stringify({ about: ask.title, with: ask.company, notes: ask.about })}</call>\n<items>\n${JSON.stringify(ask.items.map((item, n) => ({ ...item, id: short(n) })))}\n</items>${cvPart(ask.cv)}`;
-/** Enough to build on, and short enough to cost no time. */
-const earlierPart = (earlier: HelpAsk["earlier"]) =>
-  earlier?.length
-    ? `<earlier>\n${earlier.map((e) => `Q: ${e.question}\nA: ${e.say.slice(0, 500)}`).join("\n")}\n</earlier>\n`
-    : "";
+/** The newest answers go in whole, with their code; older ones as a line each, so a long call still fits. */
+const WHOLE = 12;
+const EARLIER_MOST = 40_000;
+export const earlierPart = (earlier: HelpAsk["earlier"]) => {
+  if (!earlier?.length) return "";
+  const cut = earlier.length - WHOLE;
+  const parts = earlier.map((e, n) => {
+    if (n < cut) return `Q: ${e.question}\nA: ${e.say.slice(0, 200)}`;
+    const code = e.code ? `\nCode (${e.code.language}):\n${e.code.text.slice(0, 3_000)}` : "";
+    return `Q: ${e.question}\nA: ${e.say.slice(0, 1_500)}${code}`;
+  });
+  // Still too long: the oldest go first. What was said last matters most to a follow-up.
+  while (parts.length > 1 && parts.join("\n").length > EARLIER_MOST) parts.shift();
+  return `<earlier>\n${parts.join("\n")}\n</earlier>\n`;
+};
 
 /**
  * The fields of a JSON object that are already complete while it is still arriving. A field counts once the comma
@@ -448,6 +458,7 @@ Never ask about age, family, health, religion, pay history or anything else an e
     onPart?: (part: Partial<CallHelp>) => void,
   ): Promise<CallHelp | null> {
     const { before, picture } = ask;
+    const seen = picture ? [] : (ask.seen ?? []);
     let shown = "";
     const checked = (w: Written, whole: boolean) =>
       checkHelp({ ...w, itemId: ask.items.find((_, n) => short(n) === w.itemId)?.id ?? w.itemId }, ask, whole);
@@ -467,6 +478,10 @@ Never ask about age, family, health, religion, pay history or anything else an e
     const text = `${earlierPart(ask.earlier)}<said>\n${script(ask.lines)}\n</said>${
       picture ? "\nAnswer what is on the screen in the picture." : ""
     }${
+      seen.length
+        ? `\nThe ${seen.length === 1 ? "picture is a screenshot" : `${seen.length} pictures are screenshots`} already answered on this call, oldest first. Use them only when the last thing said is about one of them, such as a follow-up on that exercise.`
+        : ""
+    }${
       ask.asked && !picture
         ? '\nThe person pressed "Help me now": work out what they need help with, even if it was not worded as a question. Never write NOTHING.'
         : ""
@@ -479,17 +494,21 @@ Never ask about age, family, health, religion, pay history or anything else an e
       const r = await this.client.messages
         .stream({
           ...this.helpWith(by),
-          max_tokens: picture || before ? 8_000 : 4_000,
+          max_tokens: picture || before || seen.length ? 8_000 : 4_000,
           system: this.helpSystem(ask),
           messages: [
             {
               role: "user",
-              content: picture
-                ? [
-                    { type: "image", source: { type: "base64", media_type: picture.type, data: picture.data } },
-                    { type: "text", text },
-                  ]
-                : text,
+              content:
+                picture || seen.length
+                  ? [
+                      ...[...seen, ...(picture ? [picture] : [])].map((p) => ({
+                        type: "image" as const,
+                        source: { type: "base64" as const, media_type: p.type, data: p.data },
+                      })),
+                      { type: "text" as const, text },
+                    ]
+                  : text,
             },
           ],
         })

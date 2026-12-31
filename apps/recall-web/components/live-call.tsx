@@ -14,6 +14,8 @@ import {
   SAMPLE_CALL,
   SAMPLE_EXERCISE,
   sayTime,
+  SEEN_BYTES,
+  SEEN_MOST,
   showIn,
 } from "@dosinex/recall";
 import type { CardPress } from "@dosinex/recall/extension";
@@ -47,6 +49,17 @@ const gettingReady = (progress: number) =>
   progress > 0 && progress < 1 ? `Getting the listener ready, ${Math.round(progress * 100)}%` : "Starting";
 /** How often the desktop app asks for the sound again by itself, before the person has to press. */
 const RETRIES = 3;
+/** The newest earlier screenshots that fit through together. */
+const fitSeen = (all: Picture[]): Picture[] => {
+  const out: Picture[] = [];
+  let size = 0;
+  for (const p of [...all].reverse()) {
+    if (size + p.data.length > SEEN_BYTES) break;
+    size += p.data.length;
+    out.unshift(p);
+  }
+  return out;
+};
 const BROKEN = "The connection dropped. Recall is connecting again, and keeps what is said meanwhile.";
 /** The last lines that go along with a question, so a follow-up is understood. */
 const HEARD = 24;
@@ -122,6 +135,8 @@ function OnCall({
   const [shots, setShots] = useState<Shot[]>([]);
   /** Screenshots waiting to be sent, or to be sent again. They live only here. */
   const pictures = useRef(new Map<string, Picture>());
+  /** Screenshots already answered, newest last, so a follow-up about one still has it. Kept in this page only. */
+  const answeredShots = useRef<Picture[]>([]);
   const queue = useRef<string[]>([]);
   /** The answer whose code is being turned into another language. */
   const [turning, setTurning] = useState<{ id: string; to: string } | null>(null);
@@ -153,7 +168,13 @@ function OnCall({
       if (picture) mark("reading");
       const r = await helpLive(
         call.id,
-        { key: crypto.randomUUID(), asked, lines, ...(picture && { picture, prefer: likes() }) },
+        {
+          key: crypto.randomUUID(),
+          asked,
+          lines,
+          seen: picture ? [] : fitSeen(answeredShots.current),
+          ...(picture && { picture, prefer: likes() }),
+        },
         (part) => {
           setAt(null);
           setWriting(part);
@@ -166,6 +187,7 @@ function OnCall({
         if (made) setMoments((m) => [...m, made]);
         if (picture) {
           pictures.current.delete(shot!);
+          answeredShots.current = [...answeredShots.current, picture].slice(-SEEN_MOST);
           mark("ready");
         } else if (!made && asked) setFailed("Nothing was asked yet. Press it again after a question.");
       } else if (r.code === "SIGN_IN") return router.push("/sign-in?ended=1");

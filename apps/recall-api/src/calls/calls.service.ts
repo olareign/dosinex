@@ -89,8 +89,8 @@ const about = (r: Row) => ({
   about: r.about as string,
   cv: (r.cv as string | null) ?? "",
 });
-/** How many earlier answers a follow-up may build on. */
-const EARLIER = 6;
+/** How many earlier answers a follow-up may build on: all of a call, as far as the brain can fit them. */
+const EARLIER = 200;
 const ahead = (r: Row) => r.planned_for !== null && r.started_at === null;
 /** The first bytes say what a file really is, whatever it was called. */
 const SIGNS = { "image/jpeg": /^\/9j\//, "image/png": /^iVBORw0KGgo/, "image/webp": /^UklGR.{8}XRUJQ/ } as const;
@@ -515,7 +515,7 @@ export class CallsService {
         if (!had && ahead(call)) throw notYet();
         if (!had && call.ended_at) throw new ApiProblem(409, "ENDED", "That call has ended. Start a new one.");
         if (!had) {
-          if (input.picture) await need(q, me, "screenshots");
+          if (input.picture || input.seen.length) await need(q, me, "screenshots");
           await takeHelp(q, me);
           if (call.sample ? Number(call.helped) >= SAMPLE_HELP : (await countTime(q, me, id, 0)) === 0)
             throw new ApiProblem(
@@ -543,7 +543,11 @@ export class CallsService {
           earlier: past
             .slice(0, EARLIER)
             .reverse()
-            .map((m) => ({ question: m.question, say: plainSay(m.say) })),
+            .map((m) => ({
+              question: m.question,
+              say: plainSay(m.say),
+              ...(m.code && { code: { language: m.code.language, text: m.code.text } }),
+            })),
           by: await this.writers(q),
         };
       });
@@ -552,7 +556,8 @@ export class CallsService {
       let heard = 0;
       let first = 0;
       // Code and screenshots are where a mistake costs most, so they may have a writer of their own.
-      const writer = input.picture || (before && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions;
+      const writer =
+        input.picture || ((before || input.seen.length) && mayBeAboutCode(input.lines)) ? writers.screens : writers.questions;
       const { result, by } = await this.providers.think(
         me,
         (b) =>
@@ -567,6 +572,7 @@ export class CallsService {
               prefer: input.prefer,
               before,
               earlier,
+              seen: input.seen,
               by: writer,
             },
             (part) => {

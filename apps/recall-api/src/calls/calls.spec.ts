@@ -475,6 +475,21 @@ describe("Claude on a call", () => {
     await new ClaudeBrain("a-model", client).help({ ...ask, picture, prefer: "Python" });
     expect(turn(stream.mock.calls[1]![0])).toContain("3: Python.");
   });
+  it("shows earlier screenshots with a follow-up, but not beside a new one", async () => {
+    const { client, stream } = writes("Q: Why that loop?\nFROM: none\nIt visits each letter once.");
+    const seen = [
+      { type: "image/png" as const, data: "iVBORw0KGgoAAAA" },
+      { type: "image/jpeg" as const, data: "/9j/BBBB" },
+    ];
+    await new ClaudeBrain("a-model", client).help({ ...ask, lines: [them("why that loop?")], asked: true, seen });
+    const content = stream.mock.calls[0]![0].messages[0]!.content as { type: string; source?: { data: string } }[];
+    expect(content.filter((c) => c.type === "image").map((c) => c.source!.data)).toEqual(["iVBORw0KGgoAAAA", "/9j/BBBB"]);
+    expect(turn(stream.mock.calls[0]![0])).toContain("already answered on this call");
+    const picture = { type: "image/png" as const, data: "iVBORw0KGgoCCCC" };
+    await new ClaudeBrain("a-model", client).help({ ...ask, picture, seen });
+    const next = stream.mock.calls[1]![0].messages[0]!.content as { type: string }[];
+    expect(next.filter((c) => c.type === "image")).toHaveLength(1);
+  });
   it("sees the code they already have when they ask to change it", async () => {
     const { client, stream } = writes("Q: Write it in Python\nFROM: none\nIt counts.\n```python3\ndef f(): pass\n```");
     const before = { question: "Two sum", language: "C++", text: "int f();" };

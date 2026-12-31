@@ -104,6 +104,9 @@ export const TryInput = z.object({ question: text(300).min(3, "Type a question")
 
 /** What fits through every door on the way, after the browser has made the picture smaller. */
 export const PICTURE_MOST = 3_000_000;
+/** Earlier screenshots that go along with a follow-up: the last few, and never more than fits beside a new one. */
+export const SEEN_MOST = 3;
+export const SEEN_BYTES = 2_500_000;
 /** A screenshot, or a photo of a screen. Read once to write the answer and never stored. */
 export const Picture = z.object({
   type: z.enum(["image/jpeg", "image/png", "image/webp"], "Use a JPG, PNG or WebP picture"),
@@ -123,6 +126,12 @@ const HelpBody = z.object({
   picture: Picture.optional(),
   /** The language they last switched an answer to, for when the exercise does not show one. */
   prefer: CodeLanguage.optional().catch(undefined),
+  /** Screenshots already answered on this call, oldest first, so a follow-up about one can still see it. */
+  seen: z
+    .array(Picture)
+    .max(SEEN_MOST)
+    .default([])
+    .refine((all) => all.reduce((n, p) => n + p.data.length, 0) <= SEEN_BYTES, "Those screenshots are too large"),
 });
 export const HelpInput = HelpBody.refine((i) => i.picture || i.lines.length, {
   path: ["lines"],

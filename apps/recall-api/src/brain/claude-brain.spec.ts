@@ -218,3 +218,28 @@ describe("what gets past the guard", () => {
     expect(checkSorted([item], "I led a team.")[0]!.invented).toEqual(["9"]);
   });
 });
+
+describe("follow-ups on a call", () => {
+  const e = (n: number, code = false) => ({
+    question: `Question ${n}`,
+    say: `Answer ${n} `.repeat(40),
+    ...(code && { code: { language: "python" as const, text: `print(${n})` } }),
+  });
+  it("sends every answer so far, the newest whole with their code", async () => {
+    const { earlierPart } = await import("./claude-brain.js");
+    const all = Array.from({ length: 20 }, (_, n) => e(n + 1, n === 19 || n === 2));
+    const text = earlierPart(all);
+    for (let n = 1; n <= 20; n++) expect(text).toContain(`Q: Question ${n}\n`);
+    expect(text).toContain("print(20)");
+    // An old one is a line: its question, the start of its answer, and no code.
+    expect(text).not.toContain("print(3)");
+  });
+  it("lets the oldest go first when a very long call does not fit", async () => {
+    const { earlierPart } = await import("./claude-brain.js");
+    const long = Array.from({ length: 300 }, (_, n) => e(n + 1, true));
+    const text = earlierPart(long);
+    expect(text.length).toBeLessThan(45_000);
+    expect(text).toContain("Question 300");
+    expect(text).not.toContain("Q: Question 1\n");
+  });
+});

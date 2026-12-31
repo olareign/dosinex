@@ -66,8 +66,10 @@ export type HelpAsk = OnCall & {
   prefer?: CodeLanguage;
   /** The code they were given last on this call, so "do it in Python" or "make it faster" can be answered. */
   before?: { question: string } & CodeText;
-  /** What was answered earlier on this call, oldest first, so a follow-up builds on it. */
-  earlier?: { question: string; say: string }[];
+  /** Everything answered earlier on this call, oldest first, so a follow-up builds on any of it. */
+  earlier?: { question: string; say: string; code?: CodeText }[];
+  /** Screenshots already answered on this call, oldest first. */
+  seen?: Picture[];
   /** Who should write it. An admin chooses. */
   by?: AnswerModel;
   /** Nobody may take over from `by`. For an admin trying it out. */
