@@ -27,8 +27,8 @@ export function DeskStart({
   practice: boolean;
   planned: PlannedCall | null;
   cvId: string | null;
-  /** The last call's job, so a new call carries on with it. */
-  last: { kind: CallKind; title: string; company: string } | null;
+  /** The last call's job, so a new call carries on with it. Never its company, which may not be this interview's. */
+  last: { kind: CallKind; title: string } | null;
 }) {
   const router = useRouter();
   const { busy, run } = useJob();
@@ -42,7 +42,8 @@ export function DeskStart({
       key: key.current,
       kind: last?.kind ?? "interview",
       title: last?.title || CALL_KIND.interview,
-      company: last?.company ?? "",
+      // Never the last call's company: the AI would name it as if it were this interview.
+      company: "",
       allowed: true,
       cvId,
     });

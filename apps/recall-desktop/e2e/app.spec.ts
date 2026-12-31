@@ -85,6 +85,16 @@ const test = base.extend<{ desk: Desk }>({
   },
 });
 
+/** Signs in without the form, which stops people after a few tries, as it should, and a whole suite would run into that. */
+async function enter(home: Page, email: string) {
+  const { token } = await person(email, [STORY]);
+  // The app opens its own sign-in first; let it, so that page does not take over afterwards.
+  await home.goto(`${WEB}/sign-in`);
+  await home
+    .context()
+    .addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
+  await home.goto(`${WEB}/start`);
+}
 /** Stands in for the computer's sound, which a test may not listen to. */
 const fakeSound = (home: Page) =>
   home.evaluate(() => {
@@ -328,8 +338,7 @@ test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
 
 test("practice in the app asks only for the job and how many questions, with no menu", async ({ desk }) => {
   const { home } = desk;
-  await home.goto(`${WEB}/sign-in`);
-  await signIn(home);
+  await enter(home, "kemi@example.com");
   await home.waitForURL(/start$/);
   await home.getByRole("button", { name: /Practice a call/ }).click();
   await expect(home).toHaveURL(/practice$/);
@@ -776,8 +785,7 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
 
 test("the app has no Back and Forward bar: each card has its own way back", async ({ desk }) => {
   const { home } = desk;
-  await home.goto(`${WEB}/sign-in`);
-  await signIn(home);
+  await enter(home, "lola@example.com");
   await home.waitForURL(/start$/);
   const bar = home.getByRole("group", { name: "Move between pages" });
   await expect(bar).toHaveCount(0);

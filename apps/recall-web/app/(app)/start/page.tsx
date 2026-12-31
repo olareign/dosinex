@@ -67,7 +67,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
     me.features.live && me.features.callCvs ? load<SavedCv[]>("/v1/cvs") : [],
     me.features.live ? load<Page<CallSummary>>("/v1/calls") : null,
   ]);
-  // A new call carries on with the last real call's job and CV.
+  // A new call carries on with the last real call's job title and CV, never its company.
   const lastCall = calls?.items.find((c) => !c.plannedFor && c.ended) ?? null;
   const lastCv =
     lastCall && me.features.callCvs ? (await load<Call>(`/v1/calls/${encodeURIComponent(lastCall.id)}`)).cv : null;
@@ -84,7 +84,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
           cvId={
             (lastCv && cvs.some((c) => c.id === lastCv.id) ? lastCv.id : null) ?? cvs.find((c) => c.next)?.id ?? null
           }
-          last={lastCall && { kind: lastCall.kind, title: lastCall.title, company: lastCall.company }}
+          last={lastCall && { kind: lastCall.kind, title: lastCall.title }}
           voice={me.voice}
         />
       </div>
