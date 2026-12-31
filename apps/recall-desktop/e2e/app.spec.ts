@@ -88,8 +88,9 @@ const test = base.extend<{ desk: Desk }>({
 /** Signs in without the form, which stops people after a few tries, as it should, and a whole suite would run into that. */
 async function enter(home: Page, email: string) {
   const { token } = await person(email, [STORY]);
-  // The app opens its own sign-in first; let it, so that page does not take over afterwards.
-  await home.goto(`${WEB}/sign-in`);
+  // The app opens its own sign-in by itself. Wait for it to land, so it cannot cut across the next page.
+  await home.waitForURL(/\/sign-in\?ended=1/, { timeout: 30_000 });
+  await home.waitForLoadState("load");
   await home
     .context()
     .addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
