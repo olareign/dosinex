@@ -257,6 +257,41 @@ const about = (i: KnownItem, n: number): string => {
   return `What helps you do your best work?`;
 };
 
+/**
+ * A few of the item's own words for each part of a good answer, for the cue card: the first clause of the sentence that
+ * says it, never a word that is not there. A part the item says nothing about is left out, and the card names the part.
+ */
+export function cuesOf(i: KnownItem): Partial<Record<Part, string>> {
+  const lines = i.body
+    .split(/(?<=[.!?])\s+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const short = (l: string) =>
+    l
+      .split(/,|;| and | so | but /)[0]!
+      .replace(/[.!?]+$/, "")
+      .replace(/^I\s+/, "")
+      .split(/\s+/)
+      .slice(0, 7)
+      .join(" ")
+      .replace(/^./, (c) => c.toUpperCase());
+  const used: string[] = [];
+  const take = (l: string | undefined) => (l && !used.includes(l) ? (used.push(l), l) : undefined);
+  const did = take(lines.find((l) => /\bI\b/.test(l)));
+  const after = take(
+    lines.find((l) => /\b(after\w*|since then|learn\w*|added|changed|now)\b/i.test(l) && !used.includes(l)),
+  );
+  const result = take(
+    lines.find(
+      (l) => /\b(by \w+ no|result|saved|nobody|no one|fell|rose|grew|on time|so that)\b/i.test(l) && !used.includes(l),
+    ),
+  );
+  const problem = take(lines.find((l) => !used.includes(l)));
+  return Object.fromEntries(
+    Object.entries({ problem, did, result, after }).flatMap(([k, l]) => (l ? [[k, short(l)]] : [])),
+  ) as Partial<Record<Part, string>>;
+}
+
 export class RulesBrain implements Brain {
   readonly writer = "rules" as const;
 
@@ -281,7 +316,7 @@ export class RulesBrain implements Brain {
             ...byFit(["role"]),
             ...(focus === "mixed" ? byFit(["skill"]) : []),
           ]
-    ).map((i, n): NewQuestion => ({ text: about(i, n), itemId: i.id, approach: [], say: "" }));
+    ).map((i, n): NewQuestion => ({ text: about(i, n), itemId: i.id, approach: [], say: "", cues: cuesOf(i) }));
 
     const known = items
       .map((i) => `${i.title} ${i.body}`)

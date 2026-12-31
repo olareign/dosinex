@@ -1,7 +1,6 @@
 import { launchPictures, OPENING_SCRIPT } from "@dosinex/recall/install";
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
-import { AppBar } from "@/components/app-bar";
 import { Awake } from "@/components/awake";
 import { ConsentNotice } from "@/components/consent";
 import { Feedback } from "@/components/feedback";
@@ -43,10 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME + APP_START + MENU_START + OPENING_SCRIPT }} />
       </head>
       <body>
-        <Feedback>
-          <AppBar />
-          {children}
-        </Feedback>
+        <Feedback>{children}</Feedback>
         <AppReady />
         <Awake />
         <GetAppCard />

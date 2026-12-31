@@ -66,7 +66,13 @@ const Sorted = z.object({
 });
 const Questions = z.object({
   questions: z.array(
-    z.object({ text: z.string(), itemId: z.string(), approach: z.array(z.string()), say: z.string() }),
+    z.object({
+      text: z.string(),
+      itemId: z.string(),
+      approach: z.array(z.string()),
+      say: z.string(),
+      cues: z.object({ problem: z.string(), did: z.string(), result: z.string(), after: z.string() }),
+    }),
   ),
 });
 const Said = z.object({
@@ -352,11 +358,13 @@ ${
 ${
   own
     ? `About two thirds are about the person's own items. Choose the items that matter most for this job, name the item in the question so they know which one you mean, put its id in itemId and leave approach and say empty.
+For these, cues are the few words they glance at while answering: for each part (problem: what went wrong or was needed; did: what they did themselves; result: how it ended; after: what they changed or learned), 2 to 5 words taken from the item that remind them of that part, or "" when the item says nothing about it. Write no fact the item does not give.
 The rest are about what the job needs and their items do not show: itemId ""`
     : `${input.cv ? "" : "You know nothing about this person yet, so never suggest you have seen their CV. "}Every itemId is ""`
 }, and:
 - approach: 2 or 3 points of at most 12 words, the ground a good answer covers. They name real steps, checks or trade-offs of this work, never advice on how to answer, such as "be honest" or "give an example".
 - say: the full answer, ready to say out loud: 4 to 6 short, natural sentences in the first person. ${ANSWER}
+- cues: all four "" for these questions.
 Focus: ${input.focus === "stories" ? "things that happened to them, and working with other people" : input.focus === "technical" ? "skill and knowledge in depth: how they would do it, what can go wrong, and how they would know" : "a mix of skill, judgement and working with other people"}.
 Never ask about age, family, health, religion, pay history or anything else an employer should not ask.`,
       `<job>\n${JSON.stringify({ title: input.jobTitle, company: input.company, description: input.jobText })}\n</job>\n<items>\n${JSON.stringify(input.items)}\n</items>${cvPart(input.cv)}`,

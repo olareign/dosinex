@@ -84,13 +84,23 @@ export function checkSorted(items: SortedItem[], source: string): (SortedItem & 
 }
 
 export function checkQuestions(list: NewQuestion[], input: QuestionInput): NewQuestion[] {
-  const ids = new Set(input.items.map((i) => i.id));
   const seen = new Set<string>();
   return list.flatMap((q): NewQuestion[] => {
     const text = cut(q.text, 400);
     if (!text || seen.has(text.toLowerCase())) return [];
     seen.add(text.toLowerCase());
-    if (q.itemId && ids.has(q.itemId)) return [{ text, itemId: q.itemId, approach: [], say: "" }];
+    const item = q.itemId ? input.items.find((i) => i.id === q.itemId) : undefined;
+    if (item) {
+      // Only the item's own facts, in a few words each: what is not there falls back to the part's name on the card.
+      const facts = factsOf(item);
+      const cues = Object.fromEntries(
+        PARTS.flatMap((p) => {
+          const c = cut(q.cues?.[p] ?? "", 60).replace(/[.!?]+$/, "");
+          return c && c.split(" ").length <= 6 && onlyFrom(c, facts) ? [[p, c]] : [];
+        }),
+      );
+      return [{ text, itemId: item.id, approach: [], say: "", cues }];
+    }
     const approach = q.approach
       .map((a) => cut(a, 240))
       .filter((a) => a && !claims(a))

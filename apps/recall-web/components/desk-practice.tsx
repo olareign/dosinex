@@ -12,6 +12,13 @@ import { clock } from "@/lib/words";
 import { Field, Spinner, useJob } from "./ui";
 
 const WAVE = [8, 16, 24, 14, 20, 10, 26, 12, 18, 8, 22, 14];
+/** Beside a cue word, which part of the answer it is for. */
+const SHORT = {
+  problem: "What went wrong",
+  did: "What you did",
+  result: "The result",
+  after: "What you learned",
+} as const;
 
 /**
  * Practice in the desktop app, one card at a time: the interviewer asks out loud, the person's turn starts when it
@@ -171,12 +178,19 @@ export function DeskAsk(p: {
                     <span />
                   </li>
                 ))
-              : PARTS.map((x) => (
-                  <li key={x} className={covered.includes(x) ? "on" : ""}>
-                    <span>{PART_LABEL[x]}</span>
-                    <span>{covered.includes(x) ? "Said" : "Not yet"}</span>
-                  </li>
-                ))}
+              : PARTS.map((x) => {
+                  const cue = q.cues[x];
+                  const said = covered.includes(x);
+                  return (
+                    <li key={x} className={said ? "on" : ""}>
+                      <span>{cue ?? PART_LABEL[x]}</span>
+                      <span>
+                        {cue ? SHORT[x] : said ? "Said" : ""}
+                        <span className="sr">{said ? ", said" : ", not yet"}</span>
+                      </span>
+                    </li>
+                  );
+                })}
           </ul>
           {speech.problem && (
             <p role="alert" className="turnnote" style={{ marginTop: 12, color: "var(--warn)" }}>
@@ -191,9 +205,11 @@ export function DeskAsk(p: {
           >
             Done answering
           </button>
-          <button type="button" className="quiet" onClick={typeInstead}>
-            Type instead
-          </button>
+          {speech.problem && (
+            <button type="button" className="quiet" onClick={typeInstead}>
+              Type instead
+            </button>
+          )}
         </div>
       </section>
     );
@@ -245,7 +261,7 @@ export function DeskAsk(p: {
             <Mic size={17} aria-hidden /> {p.canSpeak ? "Start answering" : "Type my answer"}
           </button>
         )}
-        {p.canSpeak && (
+        {p.canSpeak && speech.problem && (
           <button type="button" className="quiet" onClick={typeInstead}>
             Type instead
           </button>
@@ -323,7 +339,7 @@ export function DeskSummary({ practice }: { practice: Practice }) {
   for (const f of last) if (f.change) often.set(f.change.title, (often.get(f.change.title) ?? 0) + 1);
   const [next, times] = [...often].sort((a, b) => b[1] - a[1])[0] ?? [];
   return (
-    <section className="deskcard deskdone">
+    <section className="deskcard deskdone deskpq">
       <h1>Practice finished</h1>
       <p className="lede" style={{ marginBottom: 16 }}>
         You answered {answered} {answered === 1 ? "question" : "questions"}.{" "}
@@ -339,7 +355,7 @@ export function DeskSummary({ practice }: { practice: Practice }) {
           </p>
         </div>
       )}
-      <div className="btns">
+      <div className="pair">
         <button type="button" className="btn" onClick={() => router.push("/start")}>
           Back to start
         </button>

@@ -116,7 +116,8 @@ export class PracticeService {
               n + 1,
               one.text,
               one.itemId && still.has(one.itemId) ? one.itemId : null,
-              JSON.stringify(one.approach),
+              // A question about a kept item has no points of its own, so the same place keeps its cue words.
+              JSON.stringify(one.itemId && one.cues ? { cues: one.cues } : one.approach),
               one.say,
             ],
           );
@@ -182,7 +183,8 @@ export class PracticeService {
           text: r.text as string,
           followUp: r.follows_id !== null,
           item: r.item_id ? { id: r.item_id as string, title: r.item_title as string } : null,
-          approach: r.approach as string[],
+          approach: Array.isArray(r.approach) ? (r.approach as string[]) : [],
+          cues: Array.isArray(r.approach) ? {} : ((r.approach as { cues?: Question["cues"] }).cues ?? {}),
           // A follow-up has words of its own. Any other question about a kept item is answered by that item.
           say: (r.say as string) || ((r.item_body as string | null) ?? ""),
           answers: answers

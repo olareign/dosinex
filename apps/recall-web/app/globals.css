@@ -474,53 +474,10 @@ ol.bullets {
   color: var(--warn);
 }
 
-/* Back and Forward in the desktop app, which has no browser around it. What sticks to the top sticks under it. */
-.appbar {
-  display: none;
-}
-/* The desktop app's own bar. A height, used in calc() everywhere below: never give a colour this name. */
+/* The desktop app shows one card at a time, each with its own way back, so it has no bar of its own. --bar is a
+   height used in calc() below: never give a colour this name. */
 html[data-app] {
-  --bar: 44px;
-}
-html[data-app] .appbar {
-  position: sticky;
-  z-index: 30;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: var(--bar);
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--card);
-}
-.appbar button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 40px;
-  height: 36px;
-  padding: 0 12px 0 8px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.appbar button + button {
-  padding: 0 8px;
-}
-.appbar button:hover:enabled {
-  background: var(--sunk);
-}
-.appbar button:disabled {
-  color: var(--mut);
-  opacity: 0.5;
-  cursor: default;
+  --bar: 0px;
 }
 
 /* Shell. html[data-menu] is "full" or "small"; see lib/menu.ts. */

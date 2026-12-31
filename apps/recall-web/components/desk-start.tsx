@@ -1,6 +1,6 @@
 "use client";
 
-import { type Call, CALL_KIND, CallInput, type PlannedCall } from "@dosinex/recall";
+import { type Call, CALL_KIND, CallInput, type CallKind, type PlannedCall } from "@dosinex/recall";
 import { Mic, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -10,14 +10,15 @@ import { Refused } from "./pass";
 import { Spinner, useJob } from "./ui";
 
 /**
- * The desktop app's two choices. Start a call opens the cue card straight away, with the planned call or the last CV,
- * which the person changes on the card. Practice goes to its short set-up.
+ * The desktop app's two choices. Start a call opens the cue card straight away, with the planned call, or the last call's job and CV.
+ * Practice goes to its short set-up.
  */
 export function DeskStart({
   live,
   practice,
   planned,
   cvId,
+  last,
   voice,
 }: {
   /** Online listening for this account. */
@@ -26,6 +27,8 @@ export function DeskStart({
   practice: boolean;
   planned: PlannedCall | null;
   cvId: string | null;
+  /** The last call's job, so a new call carries on with it. */
+  last: { kind: CallKind; title: string; company: string } | null;
 }) {
   const router = useRouter();
   const { busy, run } = useJob();
@@ -37,9 +40,9 @@ export function DeskStart({
     key.current ||= crypto.randomUUID();
     const input = CallInput.parse({
       key: key.current,
-      kind: "interview",
-      title: CALL_KIND.interview,
-      company: "",
+      kind: last?.kind ?? "interview",
+      title: last?.title || CALL_KIND.interview,
+      company: last?.company ?? "",
       allowed: true,
       cvId,
     });

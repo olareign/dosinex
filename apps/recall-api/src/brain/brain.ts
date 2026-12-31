@@ -8,6 +8,7 @@ import type {
   CueCard,
   Feedback,
   ItemKind,
+  Part,
   Picture,
   Remarks,
   Writer,
@@ -43,7 +44,14 @@ export type QuestionInput = {
   /** The words of the CV they sent for this job. */
   cv?: string;
 };
-export type NewQuestion = { text: string; itemId: string | null; approach: string[]; say: string };
+export type NewQuestion = {
+  text: string;
+  itemId: string | null;
+  approach: string[];
+  say: string;
+  /** For a question about a kept item: a few of the item's own words for each part, to remind them on the cue card. */
+  cues?: Partial<Record<Part, string>>;
+};
 export type FeedbackInput = {
   jobTitle: string;
   question: string;

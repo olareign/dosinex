@@ -300,6 +300,8 @@ export type Question = {
   item: { id: string; title: string } | null;
   /** How the person could approach it when their memory has nothing for it. */
   approach: string[];
+  /** For a question about a kept item: a few of its words for each part of a good answer, for the cue card. */
+  cues: Partial<Record<Part, string>>;
   /** What they could say: their own kept words when it is about an item, a full suggested answer when it is not. */
   say: string;
   answers: Answer[];

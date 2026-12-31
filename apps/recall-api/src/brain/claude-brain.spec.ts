@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { FeedbackInput, QuestionInput } from "./brain.js";
 import { costMicros } from "./cost.js";
 import { ClaudeBrain, type ClaudeClient, finishedFields, readHelp } from "./claude-brain.js";
-import { checkCues, checkFeedback, checkSorted } from "./guard.js";
+import { checkCues, checkFeedback, checkQuestions, checkSorted } from "./guard.js";
+import { cuesOf } from "./rules-brain.js";
 
 const answer = (parsed_output: unknown, stop_reason = "end_turn") => ({ parsed_output, stop_reason });
 function brain(...replies: unknown[]) {
@@ -100,7 +101,7 @@ describe("asking Claude", () => {
     });
     const b = brain(answer({ questions: [q(story.id, "One?"), q("made-up", "Two?"), q("", "one?")] }));
     expect(await b.brain.questions(ask)).toEqual([
-      { text: "One?", itemId: story.id, approach: [], say: "" },
+      { text: "One?", itemId: story.id, approach: [], say: "", cues: {} },
       { text: "Two?", itemId: null, approach: ["Say what you would do"], say: "I would start small." },
     ]);
   });
@@ -212,6 +213,32 @@ describe("what gets past the guard", () => {
     );
     expect([f.change.detail, f.leftOut, f.strongest]).toEqual(["", [], []]);
     expect(checkCues([{ label: "Result", words: "Saved 40%", details: [] }], story.body)).toEqual([]);
+  });
+  it("keeps a story's cue words only when the story gives them, so the card never shows a made-up fact", () => {
+    const [q] = checkQuestions(
+      [
+        {
+          text: "Tell me about the payouts.",
+          itemId: story.id,
+          approach: [],
+          say: "",
+          cues: { problem: "Payout job restarted", did: "Stopped the queue", result: "Saved 40% at Stripe", after: "" },
+        },
+      ],
+      ask,
+    );
+    expect(q!.cues).toEqual({ problem: "Payout job restarted", did: "Stopped the queue" });
+  });
+  it("without the AI, takes cue words from the story's own sentences", () => {
+    const body =
+      "One night our payout job ran twice. I paused the job and wrote a script to take the money back. By morning no seller had lost money. Afterwards I added a lock so the job cannot run twice.";
+    expect(cuesOf({ ...story, body })).toEqual({
+      problem: "One night our payout job ran twice",
+      did: "Paused the job",
+      result: "By morning no seller had lost money",
+      after: "Afterwards I added a lock",
+    });
+    expect(cuesOf({ ...story, body: "Led the move." })).toEqual({ problem: "Led the move" });
   });
   it("marks a sorted item whose figure is not in the text", () => {
     const item = { ...story, certainty: "told" as const, body: "Led 9 people" };

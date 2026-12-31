@@ -774,34 +774,20 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
   await expect.poll(() => app.windows().filter((w) => !w.url().endsWith("door.html")).length).toBe(1);
 });
 
-test("Back and Forward move between pages, and ask before a call is lost", async ({ desk }) => {
+test("the app has no Back and Forward bar: each card has its own way back", async ({ desk }) => {
   const { home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
   await home.waitForURL(/start$/);
   const bar = home.getByRole("group", { name: "Move between pages" });
+  await expect(bar).toHaveCount(0);
   await home.getByRole("button", { name: /Practice a call/ }).click();
   await expect(home).toHaveURL(/practice$/);
-  await home.screenshot({ path: "test-results/shots/bar.png" });
-  await bar.getByRole("button", { name: "Back" }).click();
-  await expect(home).toHaveURL(/start$/);
-  // The start card is the first page, so it has no Back and Forward of its own.
   await expect(bar).toHaveCount(0);
-  await home.goForward();
-  await expect(home).toHaveURL(/practice/);
-  await bar.getByRole("button", { name: "Back" }).click();
+  await home.getByRole("link", { name: "Back to start" }).click();
   await expect(home).toHaveURL(/start$/);
   await home.goto(`${WEB}/live`);
-  await home.getByRole("button", { name: "Play the sample call" }).click();
-  await expect(home).toHaveURL(/live\/./);
-  await cardOf(desk);
-  await bar.getByRole("button", { name: "Back" }).click();
-  const ask = home.getByRole("dialog", { name: "Leave this page?" });
-  await ask.getByRole("button", { name: "Cancel" }).click();
-  await expect(home).toHaveURL(/live\/./);
-  await bar.getByRole("button", { name: "Back" }).click();
-  await ask.getByRole("button", { name: "Leave" }).click();
-  await expect(home).toHaveURL(/live$/);
+  await expect(bar).toHaveCount(0);
 });
 
 test("the first time on a Mac, both permissions are asked for on one page before anything else", async () => {
