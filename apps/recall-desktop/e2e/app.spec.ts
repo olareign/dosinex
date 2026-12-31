@@ -320,10 +320,28 @@ test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
   await expect(home.getByRole("button", { name: /Start a call/ })).toBeVisible();
   await expect(home.getByRole("button", { name: /Practice a call/ })).toBeVisible();
   await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
-  await expect(home.getByRole("link", { name: "Past calls" })).toHaveCount(0);
+  await expect(home.getByRole("link", { name: "Past calls", exact: true })).toHaveCount(0);
   await home.goto(`${WEB}/account`);
   await home.getByRole("button", { name: "Sign out" }).first().click();
   await expect(home).toHaveURL(/\/sign-in/);
+});
+
+test("practice in the app asks only for the job and how many questions, with no menu", async ({ desk }) => {
+  const { home } = desk;
+  await home.goto(`${WEB}/sign-in`);
+  await signIn(home);
+  await home.waitForURL(/start$/);
+  await home.getByRole("button", { name: /Practice a call/ }).click();
+  await expect(home).toHaveURL(/practice$/);
+  await expect(home.getByRole("heading", { name: "Practice a call" })).toBeVisible();
+  await expect(home.getByLabel("Job title")).toBeVisible();
+  await expect(home.getByLabel("Company (optional)")).toBeVisible();
+  await expect(home.getByRole("radiogroup", { name: "How many questions" })).toBeVisible();
+  await expect(home.getByLabel("Job description (optional)")).toHaveCount(0);
+  await expect(home.getByText("A made-up interviewer asks the questions out loud")).toBeVisible();
+  await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
+  await home.getByRole("link", { name: "Back to start" }).click();
+  await expect(home).toHaveURL(/start$/);
 });
 
 test("other sites open in the person's browser and never get the app's powers", async ({ desk }) => {
@@ -756,8 +774,12 @@ test("Back and Forward move between pages, and ask before a call is lost", async
   await home.screenshot({ path: "test-results/shots/bar.png" });
   await bar.getByRole("button", { name: "Back" }).click();
   await expect(home).toHaveURL(/start$/);
-  await bar.getByRole("button", { name: "Forward" }).click();
+  // The start card is the first page, so it has no Back and Forward of its own.
+  await expect(bar).toHaveCount(0);
+  await home.goForward();
   await expect(home).toHaveURL(/practice/);
+  await bar.getByRole("button", { name: "Back" }).click();
+  await expect(home).toHaveURL(/start$/);
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   await expect(home).toHaveURL(/live\/./);
