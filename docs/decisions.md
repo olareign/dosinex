@@ -709,3 +709,20 @@ database too, so it never slept.
 | Something due that another server holds | Looked at again 15 seconds later | As soon as the old round would have |
 | `/health` | Answers without the database. `/health/db` asks the database, and is rate limited | The host asks `/health` every few seconds. The host's health check path stays `/health` |
 | Opening Recall | The page still wakes the server, not the database | A window left open all day would otherwise keep the database awake. The first action after a quiet spell can take a moment longer while the database wakes |
+
+## Recall: the desktop app becomes the cue card (31 December 2026)
+
+Owner asked for it: the desktop app slimmed down to a focused cue card, version 0.2.0. The rest of Recall stays on
+the website.
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| What the app opens on | Starting a call. Practice and signing in stay in its window; the dashboard, memory, past calls, how a call went and the plan open in the browser | Owner: the app is for the call itself |
+| Signing in | Through the browser, which hands a one-time code back to the app (PKCE). No password is typed in the app | Owner: the expired-session hand-back |
+| The card | Its own card for the app: light and dark with a sun and moon switch, kept on the computer. Dark is soft charcoal with a faint violet glow, not black | Owner, on the call |
+| Asking | One bar at the foot: screenshot, a typed question, Help me now. An empty bar asks for help with what was just said | Like the card the owner liked |
+| Time left and the connection | A small corner alert in its own window, always kept out of a shared screen, shown only while the AI notes tag is up. Dragged by its grip; the place is kept | Owner: never an OS notification, hidden even when others may see the card |
+| Speeds | Fast, Balanced and Deep change only how hard the admin's chosen AI thinks, never the AI. Fast is how calls always ran, and calls start there. Admin sets each speed's thinking, an optional limit, the start speed and a hide switch, and cannot save two speeds that think the same | Owner: people pay for hours, not speed |
+| Field of work | Picked from the admin's list or typed, kept on the computer, and sent beside the job | Owner: the list is managed in admin |
+| Logo | DXR | Owner, again on 31 December |
+| Installers | Tested and made on GitHub's Mac machines from the tested commit, free for a public repository | Only a Mac can seal a Mac app |
