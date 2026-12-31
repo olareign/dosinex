@@ -23,15 +23,17 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
   return url.protocol === "https:" ? "browser" : "nowhere";
 }
 
-/** Where the app opens: the setup form for a call, which leads to the card. */
-export const START = "/live";
+/** Where the app opens once someone is signed in: one card, to start a call or to practise. */
+export const START = "/start";
+/** Added to the app's requests, so Recall's pages leave out the website's menu (apps/recall-web/lib/app-mode.ts). */
+export const APP_MARK = "DosinexRecallApp";
 /**
  * The pages the app keeps in its own window: starting a call, practice and signing in. Everything else on Recall, such
  * as the dashboard, memory, past calls and the plan, opens in the person's browser.
  */
 export function inApp(path: string): boolean {
   const top = `/${path.split(/[?#]/)[0]!.split("/")[1] ?? ""}`;
-  return ["/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
+  return ["/start", "/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
 }
 
 /**

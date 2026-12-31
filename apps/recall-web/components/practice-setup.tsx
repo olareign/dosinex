@@ -10,7 +10,14 @@ import { speechProblem } from "@/lib/speech";
 import { Refused } from "./pass";
 import { Field, Segments, Spinner, useJob } from "./ui";
 
-export function PracticeSetup({ jobs }: { jobs: { title: string; company: string }[] }) {
+export function PracticeSetup({
+  jobs,
+  desk = false,
+}: {
+  jobs: { title: string; company: string }[];
+  /** The desktop app's short form: the job, how many questions, and a word on the interviewer's voice. */
+  desk?: boolean;
+}) {
   const router = useRouter();
   const { busy, run } = useJob();
   const [v, setV] = useState({
@@ -31,7 +38,7 @@ export function PracticeSetup({ jobs }: { jobs: { title: string; company: string
   };
   return (
     <form
-      className="card stack wide"
+      className={desk ? "stack" : "card stack wide"}
       onSubmit={(e) => {
         e.preventDefault();
         key.current ||= crypto.randomUUID();
@@ -85,17 +92,19 @@ export function PracticeSetup({ jobs }: { jobs: { title: string; company: string
         onChange={(company) => put({ company })}
         error={errors.company}
       />
-      <Field
-        label="Job description (optional)"
-        name="jobText"
-        area
-        rows={5}
-        placeholder="Paste the advert, so the questions fit the job"
-        value={v.jobText}
-        max={20_000}
-        onChange={(jobText) => put({ jobText })}
-        error={errors.jobText}
-      />
+      {!desk && (
+        <Field
+          label="Job description (optional)"
+          name="jobText"
+          area
+          rows={5}
+          placeholder="Paste the advert, so the questions fit the job"
+          value={v.jobText}
+          max={20_000}
+          onChange={(jobText) => put({ jobText })}
+          error={errors.jobText}
+        />
+      )}
       <Segments
         label="How many questions"
         value={v.count}
@@ -106,15 +115,23 @@ export function PracticeSetup({ jobs }: { jobs: { title: string; company: string
         ]}
         onChange={(count) => put({ count })}
       />
-      <Segments
-        label="What about"
-        value={v.focus}
-        options={Object.entries(FOCUS) as [keyof typeof FOCUS, string][]}
-        onChange={(focus) => put({ focus })}
-      />
+      {!desk && (
+        <Segments
+          label="What about"
+          value={v.focus}
+          options={Object.entries(FOCUS) as [keyof typeof FOCUS, string][]}
+          onChange={(focus) => put({ focus })}
+        />
+      )}
       <button className="btn primary" type="submit" disabled={busy} style={{ minHeight: 50 }}>
         {busy ? <Spinner /> : <Mic size={18} aria-hidden />} {busy ? "Writing your questions" : "Start the practice"}
       </button>
+      {desk && (
+        <p className="mut small">
+          A made-up interviewer asks the questions out loud, so turn your sound on. Questions come from your memory and
+          CV. This uses 1 practice from your pass.
+        </p>
+      )}
     </form>
   );
 }

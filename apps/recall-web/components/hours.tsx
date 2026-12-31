@@ -2,7 +2,7 @@ import { hoursNow, type HoursNow, type PlanNow, sayTime } from "@dosinex/recall"
 import Link from "next/link";
 import { clock } from "@/lib/words";
 
-const headline = ({ state, leftSeconds, usedSeconds }: HoursNow): string => {
+export const headline = ({ state, leftSeconds, usedSeconds }: HoursNow): string => {
   const left = sayTime(leftSeconds ?? 0);
   switch (state) {
     case "fine":

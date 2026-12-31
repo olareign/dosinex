@@ -103,7 +103,7 @@ const fakeSound = (home: Page) =>
 async function openCall(home: Page) {
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live/);
+  await home.waitForURL(/start/);
   await home.goto(`${WEB}/live`);
   await home.getByLabel("Job title").fill("Engineer");
 }
@@ -228,13 +228,10 @@ test("hears a call in any app with no question, and answers on a card above ever
   // The shortcut asks the same question.
   await app.evaluate(() => void (globalThis as unknown as Keys).pressed["Alt+X"]!());
   await ask.getByRole("button", { name: "End call" }).click();
-  // How it went is read on the website, in the browser. The app goes back to starting a call.
-  await expect(home).toHaveURL(/\/live$/, { timeout: 20_000 });
-  // Recall stays out of the way until the person opens it.
-  if (!LINUX)
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized()))).toBe(
-      true,
-    );
+  // The app comes back with a short card: how it went is read on the website, in the browser.
+  await expect(home).toHaveURL(/\/start\?ended=/, { timeout: 20_000 });
+  await expect(home.getByRole("heading", { name: "Call ended" })).toBeVisible();
+  await expect(home.getByRole("link", { name: "See how it went" })).toBeVisible();
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
 });
@@ -318,8 +315,12 @@ test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
   await expect(home).toHaveURL(/\/sign-in/);
   await expect(home.getByRole("heading", { name: "Welcome to Recall" })).toBeVisible();
   await signIn(home);
-  // The app opens on starting a call, not on the dashboard.
-  await expect(home).toHaveURL(/\/live$/);
+  // The app opens on its one card, to start a call or practise, with no menu or dashboard.
+  await expect(home).toHaveURL(/\/start$/);
+  await expect(home.getByRole("button", { name: /Start a call/ })).toBeVisible();
+  await expect(home.getByRole("button", { name: /Practice a call/ })).toBeVisible();
+  await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
+  await expect(home.getByRole("link", { name: "Past calls" })).toHaveCount(0);
   await home.goto(`${WEB}/account`);
   await home.getByRole("button", { name: "Sign out" }).first().click();
   await expect(home).toHaveURL(/\/sign-in/);
@@ -367,7 +368,7 @@ test("the demo's sample call shows on the card, and switched off there is none",
   };
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/live$/, { timeout: 30_000 });
+  await home.waitForURL(/start$/, { timeout: 30_000 });
   await sample();
   const card = await cardOf(desk);
   await expect(card.getByText("Your answer shows here when they ask something.")).toBeVisible();
@@ -384,7 +385,7 @@ test("a page that is leaving cannot bring its card back", async ({ desk }) => {
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/live$/, { timeout: 30_000 });
+  await home.waitForURL(/start$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   await cardOf(desk);
@@ -411,7 +412,7 @@ test("the card goes on without the window, can be put away, switches language an
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/live$/, { timeout: 30_000 });
+  await home.waitForURL(/start$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   const card = await cardOf(desk);
@@ -531,7 +532,7 @@ test("others see a tag and not the card, until the person says yes twice", async
   };
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live/);
+  await home.waitForURL(/start/);
   await sample();
   let card = await cardOf(desk);
   const lets = () => card.getByRole("button", { name: /Show to others|Hide it from them/ });
@@ -624,7 +625,7 @@ test("recording a video and the rest of Recall open in the browser, and the app 
   });
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live$/);
+  await home.waitForURL(/start$/);
   for (const page of ["/record", "/memory", "/plan"]) {
     await home.evaluate((to) => void (location.href = to), `${WEB}${page}`);
     await expect
@@ -634,9 +635,9 @@ test("recording a video and the rest of Recall open in the browser, and the app 
   const at = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .map((w) => w.webContents.getURL())
-      .filter((u) => u.includes("/live")),
+      .filter((u) => u.includes("/start")),
   );
-  expect(at).toEqual([expect.stringMatching(/\/live$/)]);
+  expect(at).toEqual([expect.stringMatching(/\/start$/)]);
 });
 
 const quickOf = async ({ app }: Desk) => {
@@ -671,7 +672,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   });
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live/);
+  await home.waitForURL(/start/);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => !w.webContents.getURL().endsWith("door.html"))!
@@ -717,7 +718,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
 
   await pressX(desk);
   await card.getByRole("alertdialog").getByRole("button", { name: "End call" }).click();
-  await expect(page).toHaveURL(/\/live$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/start\?ended=/, { timeout: 20_000 });
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
 });
 
@@ -736,7 +737,7 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
     .toEqual([expect.stringContaining("/sign-in")]);
   await home.waitForLoadState();
   await signIn(home);
-  await home.waitForURL(/live/);
+  await home.waitForURL(/start/);
   await pressX(desk);
   const quick = await quickOf(desk);
   await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
@@ -748,13 +749,13 @@ test("Back and Forward move between pages, and ask before a call is lost", async
   const { home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/live/);
+  await home.waitForURL(/start$/);
   const bar = home.getByRole("group", { name: "Move between pages" });
-  await home.getByRole("link", { name: "Practice", exact: true }).first().click();
-  await expect(home).toHaveURL(/practice/);
+  await home.getByRole("button", { name: /Practice a call/ }).click();
+  await expect(home).toHaveURL(/practice$/);
   await home.screenshot({ path: "test-results/shots/bar.png" });
   await bar.getByRole("button", { name: "Back" }).click();
-  await expect(home).toHaveURL(/live$/);
+  await expect(home).toHaveURL(/start$/);
   await bar.getByRole("button", { name: "Forward" }).click();
   await expect(home).toHaveURL(/practice/);
   await home.goto(`${WEB}/live`);

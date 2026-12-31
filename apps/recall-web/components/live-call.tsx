@@ -27,7 +27,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { beatCall, endCall, recode } from "@/lib/actions";
 import { canShare, forget, rememberSpeaker, useCallListener } from "@/lib/call";
-import { useEars } from "@/lib/ears";
+import { desktopApp, useEars } from "@/lib/ears";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
 import { isJustOpened, takeOpened } from "@/lib/opened";
@@ -414,7 +414,8 @@ function OnCall({
       () => {
         forget(call.id);
         ears.tell("ended");
-        router.replace(`/past/${call.id}`);
+        // In the desktop app the call ends on a short card; how it went is read on the website.
+        router.replace(desktopApp() ? `/start?ended=${encodeURIComponent(call.id)}` : `/past/${call.id}`);
       },
       (r) => {
         setFailed(`${r.message} Your words are still here, so press End again.`);

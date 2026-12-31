@@ -46,6 +46,7 @@ export function Session({
   canSpeak,
   voice,
   makesCues,
+  desk = false,
 }: {
   first: Practice;
   /** Off: people type their answers. */
@@ -53,6 +54,8 @@ export function Session({
   /** Online listening and a natural voice for the questions. */
   voice: boolean;
   makesCues: boolean;
+  /** In the desktop app: the interviewer's question leads straight into listening, and the end leads back to start. */
+  desk?: boolean;
 }) {
   const [practice, setPractice] = useState(first);
   const [at, setAt] = useState(() =>
@@ -77,7 +80,7 @@ export function Session({
     window.scrollTo({ top: 0 });
     top.current?.focus();
   };
-  if (!q) return <Summary practice={practice} open={go} />;
+  if (!q) return <Summary practice={practice} open={go} desk={desk} />;
 
   const answer = last(q);
   const next = practice.questions.findIndex((x, i) => i > at && !x.answers.length);
@@ -123,6 +126,7 @@ export function Session({
           at={at}
           canSpeak={canSpeak}
           voice={voice}
+          desk={desk}
           done={(p) => {
             setPractice(p);
             setAt(p.questions.findIndex((x) => x.id === q.id));
@@ -194,6 +198,7 @@ function Ask(p: {
   at: number;
   canSpeak: boolean;
   voice: boolean;
+  desk: boolean;
   done: (p: Practice) => void;
   back?: () => void;
   skip?: () => void;
@@ -202,7 +207,14 @@ function Ask(p: {
   const q = p.practice.questions[p.at]!;
   const [hints] = useState(p.practice.hints);
   const speech = useSpeech(hints, p.voice);
-  const aloud = useAloud(q, p.voice, q.answers.length > 0);
+  // In the app the person's turn starts as the interviewer stops, as in a real interview.
+  const listenNext = useRef<() => void>(() => undefined);
+  const aloud = useAloud(
+    q,
+    p.voice,
+    q.answers.length > 0,
+    p.desk && p.canSpeak ? () => listenNext.current() : undefined,
+  );
   const [soFar, setSoFar] = useState<Partial<Feedback>>({});
   const router = useRouter();
   const { busy, run } = useJob();
@@ -225,6 +237,11 @@ function Ask(p: {
     setText(null);
     void speech.start();
   };
+  useEffect(() => {
+    listenNext.current = () => {
+      if (speech.state === "off" && text === null) begin();
+    };
+  });
   const send = () => {
     key.current ||= crypto.randomUUID();
     const input = { key: key.current, text: text ?? "", seconds: how === "spoken" ? seconds.current : 0, how };
@@ -692,7 +709,7 @@ function FeedbackCard({
   );
 }
 
-function Summary({ practice, open }: { practice: Practice; open: (n: number) => void }) {
+function Summary({ practice, open, desk }: { practice: Practice; open: (n: number) => void; desk: boolean }) {
   const router = useRouter();
   const saved = practice.questions.filter((q) => q.answers.some((a) => a.saved)).length;
   return (
@@ -706,9 +723,16 @@ function Summary({ practice, open }: { practice: Practice; open: (n: number) => 
             answered, {saved} saved.
           </p>
         </div>
-        <button type="button" className="btn primary" onClick={() => router.push("/practice")}>
-          <Mic size={18} aria-hidden /> Start another
-        </button>
+        <div className="btns">
+          {desk && (
+            <button type="button" className="btn" onClick={() => router.push("/start")}>
+              Back to start
+            </button>
+          )}
+          <button type="button" className="btn primary" onClick={() => router.push("/practice")}>
+            <Mic size={18} aria-hidden /> {desk ? "Practice again" : "Start another"}
+          </button>
+        </div>
       </section>
       <section className="card" aria-labelledby="answers">
         <h2 id="answers" style={{ marginBottom: 14 }}>

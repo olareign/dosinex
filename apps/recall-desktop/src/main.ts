@@ -27,6 +27,7 @@ import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
 import {
   type Box,
+  APP_MARK,
   CARD_WIDTH,
   inApp,
   START,
@@ -476,18 +477,8 @@ function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
 /** Word from the call's page. */
 function stands(call: "ready" | "stuck" | "ended"): void {
   if (call === "stuck") return showPage();
-  if (call === "ended") {
-    if (home?.isVisible() && !home.isMinimized()) return;
-    if (MAC) app.dock?.bounce("informational");
-    else home?.flashFrame(true);
-    const done = new Notification({
-      title: "Your call has ended",
-      body: "Your feedback is ready in Recall.",
-      silent: true,
-    });
-    done.on("click", toFront);
-    return done.show();
-  }
+  // The app comes back with its short "Call ended" card, which leads to how it went and back to the start.
+  if (call === "ended") return toFront();
   if (!starting || !home || new URL(home.webContents.getURL()).pathname !== `/live/${starting.id}`) return;
   // The person pressed Start in the small window. The page may only ask for sound after a press, so this one counts.
   void home.webContents.executeJavaScript("0", true).then(() => starting && tell({ start: true }));
@@ -764,6 +755,8 @@ async function askFor(what: "Microphone" | "Camera" | "ScreenCapture"): Promise<
 
 function permissions(): void {
   const ses = session.defaultSession;
+  // Recall's pages see that they are in the app, and leave out the website's menu: the app is for calls and practice.
+  ses.setUserAgent(`${ses.getUserAgent()} ${APP_MARK}/${app.getVersion()}`);
   const allowed = new Set(["media", "display-capture", "clipboard-sanitized-write", "fullscreen"]);
   ses.setPermissionCheckHandler((_, permission, origin) => {
     try {

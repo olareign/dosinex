@@ -1,10 +1,12 @@
 import type { Home, MemoryCounts, Page, PracticeSummary, Share } from "@dosinex/recall";
 import type { Metadata } from "next";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { Pager } from "@/components/pager";
 import { PracticeSetup, SoundCheck } from "@/components/practice-setup";
 import { Progress } from "@/components/progress";
 import { Day } from "@/components/ui";
+import { inDesktopApp } from "@/lib/app-mode";
 import { load, requirePerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Practice" };
@@ -12,6 +14,7 @@ export const metadata: Metadata = { title: "Practice" };
 export default async function PracticePage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   const { page } = await searchParams;
   const { features } = await requirePerson();
+  if (await inDesktopApp()) return <DeskPractice open={features.practice} />;
   const [past, counts, shares, home] = await Promise.all([
     load<Page<PracticeSummary>>(`/v1/practices?page=${encodeURIComponent(String(page ?? 1))}`),
     load<MemoryCounts>("/v1/memory/counts"),
@@ -88,5 +91,28 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         </section>
       )}
     </>
+  );
+}
+
+/** In the desktop app: only what starting a practice needs (the mockup's step 5a). */
+function DeskPractice({ open }: { open: boolean }) {
+  return (
+    <section className="deskcard deskset" aria-labelledby="practise">
+      <div className="bar">
+        <Link href="/start" className="back" aria-label="Back to start">
+          <ChevronLeft size={20} aria-hidden />
+        </Link>
+        <h1 id="practise">Practice a call</h1>
+      </div>
+      <div className="body">
+        {open ? (
+          <PracticeSetup jobs={[]} desk />
+        ) : (
+          <p role="status" className="mut">
+            New practices are paused for now. They will open again soon.
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

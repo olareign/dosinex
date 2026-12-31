@@ -1,6 +1,7 @@
 import type { Practice } from "@dosinex/recall";
 import type { Metadata } from "next";
 import { Session } from "@/components/session";
+import { inDesktopApp } from "@/lib/app-mode";
 import { load, requirePerson } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Practice" };
@@ -18,6 +19,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
       canSpeak={features.speaking}
       voice={voice}
       makesCues={features.cues}
+      desk={await inDesktopApp()}
     />
   );
 }

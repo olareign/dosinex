@@ -172,6 +172,8 @@ describe("the corner alert", () => {
 describe("what the app keeps in its own window", () => {
   it("keeps starting a call, practice and signing in", () => {
     for (const p of [
+      "/start",
+      "/start?ended=abc",
       "/live",
       "/live/abc?x=1",
       "/practice",

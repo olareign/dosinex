@@ -26,7 +26,8 @@ export function AppBar() {
     nav()?.addEventListener("currententrychange", read);
     return () => nav()?.removeEventListener("currententrychange", read);
   }, [path]);
-  if (path === "/quick") return null;
+  // The start card is the first page; the quick window has no room.
+  if (path === "/quick" || path === "/start") return null;
   const go = async (by: 1 | -1) => {
     if (
       unfinished() &&
