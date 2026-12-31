@@ -1,4 +1,5 @@
 import { CARD_PRESSES, type CardPress, type CardView, FromPage, type ToPage } from "@dosinex/recall/extension";
+import { SPEEDS, type Speed } from "@dosinex/recall";
 import { DESKTOP_SCHEME, readDesktopCode, readDesktopReturn } from "@dosinex/recall/desktop";
 import {
   app,
@@ -24,7 +25,21 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import { type Box, CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import {
+  type Box,
+  CARD_WIDTH,
+  cornerOf,
+  keepsOut,
+  onScreen,
+  quickAt,
+  readKept,
+  shaped,
+  sized,
+  type Toast,
+  toastAt,
+  toastFor,
+  whereTo,
+} from "./rules";
 import type { DoorAsk, DoorState } from "./door-bridge";
 import { type Asking, isDoor, newAsk, signInAddress } from "./door";
 import type { Allowed, SetupAsk } from "./setup";
@@ -140,6 +155,7 @@ function openTag(): void {
     tagShows = true;
     keepTagNear();
     guard();
+    drawToast();
   });
   win.on("moved", keepTagNear);
   win.on("closed", () => {
@@ -148,6 +164,7 @@ function openTag(): void {
     tagShows = false;
     // Until the next word from the page brings it back, everybody sees the card.
     guard();
+    drawToast();
   });
   void win.loadFile(file("tag.html"));
 }
@@ -157,6 +174,77 @@ function closeTag(): void {
   tagShows = false;
   was?.destroy();
 }
+
+// ── The corner alert: time left and the connection, while the tag is up ──────
+
+let toast: BrowserWindow | null = null;
+let toastSays: Toast | null = null;
+let toastWidth = 220;
+/** Listening came back a moment ago, so the alert says so for three seconds. */
+let backUntil = 0;
+let backLater: NodeJS.Timeout | undefined;
+let wasTrouble = false;
+/** The app is moving it to follow the card. Only the person's own drag is kept. */
+let placing = false;
+const toastWanted = (): Toast | null =>
+  view?.hide && tagShows && !away && card ? toastFor(view, Date.now() < backUntil) : null;
+function placeToast(): void {
+  if (!toast || !card) return;
+  placing = true;
+  toast.setBounds(toastAt(card.getBounds(), toastWidth, kept.toast, areaOf(card.getBounds())));
+  setTimeout(() => (placing = false), 80);
+}
+function drawToast(): void {
+  const want = toastWanted();
+  if (!want) return closeToast();
+  toastSays = want;
+  if (toast) toast.webContents.send("toast", want);
+  else openToast();
+}
+function openToast(): void {
+  if (!card) return;
+  const win = new BrowserWindow({
+    ...toastAt(card.getBounds(), toastWidth, kept.toast, areaOf(card.getBounds())),
+    title: "Recall alert",
+    ...FLOATS,
+    webPreferences: { ...safe, preload: file("toast-bridge.cjs") },
+  });
+  toast = win;
+  locked(win);
+  // Never in a shared screen, whatever others may see of the card. It only shows while the tag says Recall is on.
+  win.setContentProtection(true);
+  win.webContents.once("did-finish-load", () => {
+    if (win.isDestroyed() || toast !== win) return;
+    win.webContents.send("toast", toastSays);
+    win.showInactive();
+  });
+  win.on("moved", () => {
+    if (placing || !card || toast !== win) return;
+    const t = win.getBounds();
+    const c = card.getBounds();
+    keep({ toast: { dx: t.x - (c.x + c.width), dy: t.y - (c.y + c.height) } });
+  });
+  win.on("closed", () => {
+    if (toast === win) toast = null;
+  });
+  void win.loadFile(file("toast.html"));
+}
+function closeToast(): void {
+  const was = toast;
+  toast = null;
+  toastSays = null;
+  was?.destroy();
+}
+ipcMain.on("toast", (e, act: unknown) => {
+  if (!toast || e.sender !== toast.webContents) return;
+  if (act === "buy") void shell.openExternal(`${__RECALL_URL__}/plan`);
+  else if (act === "again" && view?.lost) press("again");
+});
+ipcMain.on("toast-wide", (e, width: unknown) => {
+  if (!toast || e.sender !== toast.webContents || typeof width !== "number" || !Number.isFinite(width)) return;
+  toastWidth = Math.round(Math.min(Math.max(width, 120), 420));
+  placeToast();
+});
 
 /** Folded down to its bar. A new card always opens whole. */
 let folded = false;
@@ -185,6 +273,7 @@ function openCard(place?: Box): void {
     const { x, y } = win.getBounds();
     keep({ at: { x, y } });
     keepTagNear();
+    placeToast();
   });
   win.on("closed", () => {
     if (card === win) card = null;
@@ -195,11 +284,19 @@ function openCard(place?: Box): void {
 function closeCard(): void {
   const was = card;
   card = null;
+  closeToast();
   was?.destroy();
 }
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
+  const trouble = !!next && (next.broken || next.lost);
+  if (wasTrouble && next && !trouble) {
+    backUntil = Date.now() + 3000;
+    clearTimeout(backLater);
+    backLater = setTimeout(drawToast, 3100);
+  }
+  wasTrouble = trouble;
   if (first) othersSee = asking = away = false;
   keys();
   if (first === !!next) drawTray();
@@ -211,6 +308,7 @@ function show(next: CardView | null): void {
   if (!next) closeCard();
   else if (first || !card) openCard();
   else toCard({ view: next, place: undefined, app: true, others: others() });
+  drawToast();
 }
 
 function letOthers(see: boolean): void {
@@ -225,6 +323,7 @@ function putAway(to: boolean): void {
   away = to;
   if (away) card.hide();
   else card.showInactive();
+  drawToast();
   drawTray();
 }
 /** Brings the card up to ask something only this person sees. */
@@ -247,6 +346,8 @@ ipcMain.on("card", (e, m: unknown) => {
     asking: boolean;
     size: { w: number; h: number } | null;
     small: boolean;
+    speed: Speed;
+    open: "plan";
   }>;
   if (c.place) {
     const { x, y } = c.place;
@@ -260,6 +361,8 @@ ipcMain.on("card", (e, m: unknown) => {
   if (typeof c.others === "boolean") letOthers(c.others);
   if (typeof c.language === "string" && view?.langs.some((l) => l.name === c.language)) tell({ language: c.language });
   if (typeof c.typed === "string" && c.typed.trim()) tell({ typed: c.typed.trim().slice(0, 500) });
+  if (typeof c.speed === "string" && view?.speed && SPEEDS.includes(c.speed)) tell({ speed: c.speed });
+  if (c.open === "plan") void shell.openExternal(`${__RECALL_URL__}/plan`);
   if (c.size === null) {
     keep({ size: null });
     card.setBounds(onScreen({ ...card.getBounds(), width: CARD_WIDTH }, areaOf(card.getBounds())));
@@ -764,7 +867,6 @@ ipcMain.on("setup", (e, what: SetupAsk) => {
   }
 });
 
-
 // ── Signing in through the browser ─────────────────────────────────────────
 
 /*
@@ -820,7 +922,11 @@ ipcMain.on("door", (e, m: unknown) => {
   }
   const typed = typeof m === "object" && m !== null && "code" in m ? String((m as { code: unknown }).code) : "";
   const code = readDesktopCode(typed);
-  if (!code) return toDoor({ step: "failed", message: "That code is 8 letters and numbers, like K7QM-4XPA. Check it and try again." });
+  if (!code)
+    return toDoor({
+      step: "failed",
+      message: "That code is 8 letters and numbers, like K7QM-4XPA. Check it and try again.",
+    });
   void redeem(code);
 });
 /** The browser opened dosinex-recall://. Anything that is not the code for the sign-in this app started is ignored. */
@@ -855,7 +961,10 @@ async function redeem(code: string): Promise<void> {
       const said = (await answer.json().catch(() => null)) as { message?: unknown } | null;
       return toDoor({
         step: "failed",
-        message: typeof said?.message === "string" ? said.message : "Recall did not answer. Check your connection and try again.",
+        message:
+          typeof said?.message === "string"
+            ? said.message
+            : "Recall did not answer. Check your connection and try again.",
       });
     }
     signingIn = null;

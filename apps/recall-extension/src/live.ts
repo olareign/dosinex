@@ -1,3 +1,4 @@
+import type { Speed } from "@dosinex/recall";
 import {
   CALL_PORT,
   CARD_PRESSES,
@@ -24,7 +25,11 @@ export type FromCard =
   | { others: boolean }
   /** Dragged to a size of its own, or back to fitting its answer. */
   | { size: { w: number; h: number } | null }
-  | { small: boolean };
+  | { small: boolean }
+  /** Desktop card only: the speed for the next answers. */
+  | { speed: Speed }
+  /** Desktop card only: a page of Recall to open in the browser. */
+  | { open: "plan" };
 /** Whether people the screen is shared with see the card. `sure`: this computer is known to keep a window out of it. */
 export type Others = { see: boolean; sure: boolean };
 /** `app`: the card is in the desktop app, in a window of its own that the computer moves. */

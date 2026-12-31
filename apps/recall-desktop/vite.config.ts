@@ -26,13 +26,14 @@ export default defineConfig({
         main: "src/main.ts",
         page: "src/page.ts",
         overlay: "src/overlay.ts",
-        frame: "src/frame.ts",
         setup: "src/setup.ts",
         ready: "src/ready.ts",
         door: "src/door-bridge.ts",
         "door-page": "src/door-page.ts",
-        // Written for the browser extension, which is no longer part of the product.
-        card: "../recall-extension/src/card.ts",
+        "toast-bridge": "src/toast-bridge.ts",
+        "toast-page": "src/toast-page.ts",
+        // The desktop app's own card. It speaks the same messages the extension's card did.
+        card: "src/card-app.ts",
       },
       external: ["electron", /^node:/],
       output: { format: "cjs", entryFileNames: "[name].cjs", chunkFileNames: "[name].cjs" },
@@ -46,6 +47,7 @@ export default defineConfig({
           this.emitFile({ type: "asset", fileName, source: readFileSync(here(from)) });
         emit("card.html", "src/card.html");
         emit("tag.html", "src/tag.html");
+        emit("toast.html", "src/toast.html");
         emit("quick.html", "src/quick.html");
         emit("offline.html", "src/offline.html");
         emit("opening.html", "src/opening.html");

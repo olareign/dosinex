@@ -5,7 +5,7 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
-export const CARD_WIDTH = 432;
+export const CARD_WIDTH = 488;
 /** The small window that starts a call. */
 export const QUICK_WIDTH = 400;
 const MOST = 644;
@@ -73,6 +73,8 @@ export type Kept = {
   told: boolean;
   behind: boolean;
   ready: boolean;
+  /** Where they dragged the corner alert, from the card's lower right corner. Null: the usual place. */
+  toast: { dx: number; dy: number } | null;
 };
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
@@ -81,12 +83,39 @@ export function readKept(found: unknown): Kept {
   };
   const all = (...n: unknown[]) => n.every(Number.isFinite);
   return {
-    place: all(k.place?.x, k.place?.y, k.place?.solid) ? (k.place as CardPlace) : { x: 1, y: 1, solid: 70 },
+    place: all(k.place?.x, k.place?.y, k.place?.solid) ? (k.place as CardPlace) : { x: 1, y: 1, solid: 100 },
     at: all(k.at?.x, k.at?.y) ? (k.at as { x: number; y: number }) : null,
     size: all(k.size?.w, k.size?.h) ? (k.size as Size) : null,
     quick: k.quick !== false,
     told: k.told === true,
     behind: k.behind === true,
     ready: k.ready === true,
+    toast: all(k.toast?.dx, k.toast?.dy) ? (k.toast as { dx: number; dy: number }) : null,
   };
+}
+
+/**
+ * The corner alert: the time left on the pass and how the connection stands, shown while the tag is up instead of on
+ * the card. `back`: listening came back a moment ago. Null: nothing to say.
+ */
+export type Toast = {
+  tone: "warn" | "bad" | "ok";
+  mark: "clock" | "alert" | "spin" | "ok";
+  text: string;
+  act: "buy" | "again" | null;
+};
+export function toastFor(v: { left: number | null; broken: boolean; lost: boolean }, back: boolean): Toast | null {
+  if (v.lost) return { tone: "bad", mark: "alert", text: "Can\u2019t connect", act: "again" };
+  if (v.broken) return { tone: "warn", mark: "spin", text: "Reconnecting\u2026", act: null };
+  if (back) return { tone: "ok", mark: "ok", text: "Connected", act: null };
+  if (v.left === null || v.left > 1800) return null;
+  if (v.left <= 0) return { tone: "bad", mark: "alert", text: "Pass used up", act: "buy" };
+  const s = Math.floor(v.left);
+  const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
+  return { tone: v.left <= 600 ? "bad" : "warn", mark: "clock", text, act: "buy" };
+}
+/** The alert's place: beside the card's lower right corner, where they last put it, and always on the screen. */
+export function toastAt(card: Box, width: number, at: { dx: number; dy: number } | null, area: Box): Box {
+  const from = at ?? { dx: -width - 12, dy: 6 };
+  return onScreen({ x: card.x + card.width + from.dx, y: card.y + card.height + from.dy, width, height: 56 }, area);
 }

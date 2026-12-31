@@ -116,8 +116,13 @@ const seen = ({ app }: Desk) =>
       const w = BrowserWindow.getAllWindows().find((x) => x.getTitle() === title);
       return w && { out: w.isContentProtected(), shown: w.isVisible(), top: w.isAlwaysOnTop() };
     };
-    return { card: of("Recall answers"), tag: of("AI notes on") };
+    return { card: of("Recall answers"), tag: of("AI notes on"), toast: of("Recall alert") };
   });
+const toastOf = async ({ app }: Desk) => {
+  const find = () => app.windows().find((w) => w.url().endsWith("toast.html"));
+  await expect.poll(() => !!find()).toBe(true);
+  return find()!;
+};
 const cardOf = async ({ app }: Desk) => {
   const find = () => app.windows().find((w) => w.url().endsWith("card.html"));
   await expect.poll(() => !!find()).toBe(true);
@@ -159,7 +164,7 @@ test("hears a call in any app with no question, and answers on a card above ever
   // The window fits the card, so nothing under it is blocked.
   const tall = await card.locator(".c").evaluate((n) => (n as HTMLElement).offsetHeight);
   await expect.poll(async () => (await cardWindow(desk))!.box.height).toBe(tall + 24);
-  expect((await cardWindow(desk))!.box.width).toBe(432);
+  expect((await cardWindow(desk))!.box.width).toBe(488);
   await expect(card.getByRole("button", { name: "Float outside" })).toBeHidden();
   await card.screenshot({ path: "test-results/shots/card.png", omitBackground: true });
 
@@ -167,8 +172,13 @@ test("hears a call in any app with no question, and answers on a card above ever
   const before = (await cardWindow(desk))!.box;
   await card.locator(".grip").press("ArrowLeft");
   await expect.poll(async () => (await cardWindow(desk))!.box.x).toBeLessThan(before.x);
-  await card.getByLabel("Background").fill("0");
-  await expect(card.locator(".c")).toHaveCSS("background-color", /rgba\(20, 16, 50, 0\)/);
+  await card.getByLabel("Opacity").fill("40");
+  await expect(card.locator(".c")).toHaveCSS("background-color", /rgba\(255, 255, 255, 0\.4\)/);
+  // Light or dark, kept for the next call.
+  await card.getByRole("button", { name: "Dark mode" }).click();
+  await expect(card.locator(".c")).toHaveCSS("background-color", /rgba\(38, 39, 45, 0\.4\)/);
+  await card.screenshot({ path: "test-results/shots/card-dark.png", omitBackground: true });
+  await card.getByRole("button", { name: "Light mode" }).click();
 
   // The shortcuts work from other apps, during the call only.
   const taken = () =>
@@ -194,7 +204,7 @@ test("hears a call in any app with no question, and answers on a card above ever
 
   // Ending asks in the card's place, and Cancel brings the card back with the call still going.
   const ask = card.getByRole("alertdialog", { name: "End this call?" });
-  await card.getByRole("button", { name: "End", exact: true }).click();
+  await card.getByRole("button", { name: "End call", exact: true }).click();
   await expect(ask.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(card.getByRole("button", { name: "Help me now" })).toBeHidden();
   await card.screenshot({ path: "test-results/shots/card-end.png", omitBackground: true });
@@ -237,16 +247,18 @@ test("a call that loses its connection or its sound is heard again, with nothing
   const card = await cardOf(desk);
   await expect.poll(() => heard.filter((n) => n > 5).length).toBe(2);
 
-  // The network goes. The card says so, and one press or the network coming back is enough.
+  // The network goes. The card's bar and the corner alert say so, and the network coming back is enough.
   away = true;
   await sockets[0]!.close();
-  await expect(card.getByText("The connection dropped.")).toBeVisible();
-  const again = card.getByRole("button", { name: "Reconnect", exact: true });
-  await expect(again).toBeVisible();
+  await expect(card.locator(".st")).toHaveText("Reconnecting");
+  const alert = await toastOf(desk);
+  await expect(alert.getByText("Reconnecting\u2026")).toBeVisible();
+  expect((await seen(desk)).toast).toMatchObject({ out: true, shown: true });
   await card.screenshot({ path: "test-results/shots/card-broken.png", omitBackground: true });
+  await alert.screenshot({ path: "test-results/shots/alert-broken.png", omitBackground: true });
   away = false;
-  await again.click();
-  await expect(again).toBeHidden({ timeout: 10_000 });
+  await expect(card.locator(".st")).toHaveText("Listening", { timeout: 15_000 });
+  const again = card.getByRole("button", { name: "Reconnect", exact: true });
   await expect.poll(() => heard.at(-1)!).toBeGreaterThan(5);
   sockets.at(-1)!.send(JSON.stringify({ message_type: "committed_transcript", text: QUESTION, segment_index: 0 }));
   await expect(card.locator(".say b").first()).toBeVisible({ timeout: 20_000 });
@@ -348,7 +360,7 @@ test("the demo's sample call shows on the card, and switched off there is none",
   const card = await cardOf(desk);
   await expect(card.getByText("Your answer shows here when they ask something.")).toBeVisible();
   // The demo has the tag and the switch too.
-  await expect(card.getByRole("switch", { name: "Show card to others" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Show to others/ })).toBeVisible();
   await expect.poll(async () => (await seen(desk)).tag?.shown).toBe(true);
   await turnDesktop(false);
   await sample();
@@ -430,19 +442,18 @@ test("the card goes on without the window, can be put away, switches language an
   await card.locator(".b").press("ArrowRight");
   await expect(card.getByText("def first_unique(text):")).toBeVisible();
   // Something it did not hear can be typed, and the controls fold away.
-  await card.getByRole("button", { name: "Type a question" }).click();
-  await card.getByLabel("The question you missed").fill("Have you ever flown a helicopter?");
-  await card.getByLabel("The question you missed").press("Enter");
+  await card.getByLabel("Ask a question").fill("Have you ever flown a helicopter?");
+  await card.getByLabel("Ask a question").press("Enter");
   await expect(card.getByText("Have you ever flown a helicopter?")).toBeVisible();
-  await card.getByRole("button", { name: "Fold the controls away" }).click();
+  await card.getByRole("button", { name: "Fold to the bar" }).click();
   await expect(card.getByRole("button", { name: "Help me now" })).toBeHidden();
-  await card.getByRole("button", { name: "Show the controls" }).click();
+  await card.getByRole("button", { name: "Show the card" }).click();
   await expect(card.getByRole("button", { name: "Help me now" })).toBeVisible();
 
   // Any size, by its corner or with the arrow keys, and back to fitting the answer.
   const box = async () => (await cardWindow(desk))!.box;
   // Measured once the answer is whole: the card grows while it is being written.
-  await expect(card.getByText(/^Listening, /)).toBeVisible({ timeout: 20_000 });
+  await expect(card.locator(".st")).toHaveText("Listening", { timeout: 20_000 });
   let was = await box();
   await expect
     .poll(

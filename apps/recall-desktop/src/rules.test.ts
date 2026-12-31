@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { CARD_WIDTH, cornerOf, keepsOut, onScreen, quickAt, readKept, shaped, sized, whereTo } from "./rules";
+import {
+  CARD_WIDTH,
+  cornerOf,
+  keepsOut,
+  onScreen,
+  quickAt,
+  readKept,
+  shaped,
+  sized,
+  toastAt,
+  toastFor,
+  whereTo,
+} from "./rules";
 
 const area = { x: 0, y: 25, width: 1440, height: 875 };
 const box = { x: 1000, y: 500, width: CARD_WIDTH, height: 200 };
@@ -79,13 +91,14 @@ describe("the small window that starts a call", () => {
 });
 describe("what is kept on this computer", () => {
   const usual = {
-    place: { x: 1, y: 1, solid: 70 },
+    place: { x: 1, y: 1, solid: 100 },
     at: null,
     size: null,
     quick: true,
     told: false,
     behind: false,
     ready: false,
+    toast: null,
   };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {
@@ -104,5 +117,53 @@ describe("what is kept on this computer", () => {
       ...usual,
       quick: false,
     });
+  });
+});
+
+describe("the corner alert", () => {
+  const fine = { left: 7200, broken: false, lost: false };
+  it("says nothing with plenty of time and a good connection", () => {
+    expect(toastFor(fine, false)).toBeNull();
+    expect(toastFor({ ...fine, left: null }, false)).toBeNull();
+  });
+  it("counts down the last 30 minutes, red for the last 10, and offers more time", () => {
+    expect(toastFor({ ...fine, left: 1781 }, false)).toEqual({
+      tone: "warn",
+      mark: "clock",
+      text: "29:41 left",
+      act: "buy",
+    });
+    expect(toastFor({ ...fine, left: 552.4 }, false)).toEqual({
+      tone: "bad",
+      mark: "clock",
+      text: "9:12 left",
+      act: "buy",
+    });
+    expect(toastFor({ ...fine, left: 0 }, false)).toEqual({
+      tone: "bad",
+      mark: "alert",
+      text: "Pass used up",
+      act: "buy",
+    });
+  });
+  it("puts the connection before the time", () => {
+    expect(toastFor({ ...fine, left: 300, broken: true }, false)?.text).toBe("Reconnecting\u2026");
+    expect(toastFor({ ...fine, lost: true, broken: true }, false)).toEqual({
+      tone: "bad",
+      mark: "alert",
+      text: "Can\u2019t connect",
+      act: "again",
+    });
+    expect(toastFor(fine, true)).toEqual({ tone: "ok", mark: "ok", text: "Connected", act: null });
+  });
+  it("sits by the card's corner, where it was dragged, and never off the screen", () => {
+    const card = { x: 900, y: 300, width: 432, height: 400 };
+    expect(toastAt(card, 200, null, area)).toEqual({ x: 1120, y: 706, width: 200, height: 56 });
+    expect(toastAt(card, 200, { dx: -300, dy: -100 }, area)).toMatchObject({ x: 1032, y: 600 });
+    expect(toastAt({ ...card, y: 800 }, 200, null, area).y).toBe(844);
+  });
+  it("keeps where it was dragged, and drops a damaged place", () => {
+    expect(readKept({ toast: { dx: -40, dy: 8 } }).toast).toEqual({ dx: -40, dy: 8 });
+    expect(readKept({ toast: { dx: "x" } }).toast).toBeNull();
   });
 });
