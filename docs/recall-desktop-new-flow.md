@@ -1,0 +1,59 @@
+# Recall desktop: the new flow (work in progress)
+
+Branch `feat/recall-desktop-new-flow`, off `main` at 5377046 (Recall 0.2.0). Nothing here is on `main`, in production or in
+an installer yet. Merging, deploying and releasing wait for the owner's yes.
+
+The approved design is the "New flow (draft)" page of the Recall mockup canvas (version 1798764845-44b6). Each flow
+below is built screen for screen from its boards. Board names are given so the canvas can be checked side by side.
+
+## What changes from 0.2.0
+
+- The app window with the website is never shown. It stays hidden and runs the call page only while a call is on.
+- After the two permissions, and sign-in only when the person is not signed in, the cue card opens straight away. It is
+  the only thing on the screen: no window behind it, and it can be moved anywhere.
+- Practice and the "what would you like to do" start screen are gone from the app. The website keeps them.
+- Every 0.2.0 card feature stays. The new parts are added: a pass bar, call details in 3 steps, a connection icon,
+  past calls, and panels that open below the card, never over the answer.
+- Card action buttons are icons, with their name shown on hover. Words appear only for values, such as the field or speed.
+
+## Flows
+
+| # | Flow | Boards | State |
+| - | ---- | ------ | ----- |
+| 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | not started |
+| 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | not started |
+| 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | not started |
+| 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | not started |
+| 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | not started |
+| 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | not started |
+| 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
+| 8 | Light and dark on every screen, then a full run on staging | every board | not started |
+
+## Defaults for the points the owner has not answered (each is easy to change)
+
+1. Pass time counts only from Start, as drawn. The card opens ready and nothing is counted until Start.
+2. Pass time stops while the connection is lost.
+3. The card says "meeting" in places, but only the word changes. Answers are written the same way.
+4. Company stays in step 2 of the call details.
+5. Suggestions for field and role use both the jobs on the CV and the person's past calls.
+
+## How to run and test
+
+```
+pnpm install
+pnpm --filter @dosinex/recall build
+pnpm --filter @dosinex/recall-desktop test        # unit tests
+pnpm --filter @dosinex/recall-desktop build       # builds dist/
+pnpm --filter @dosinex/recall-desktop test:e2e    # Electron tests (needs a display, e.g. xvfb-run on Linux)
+```
+
+The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Commands".
+
+## Progress log
+
+- Branch made and pushed. This file added.
+
+## Next step
+
+Flow 1: the redesigned permissions window (`setup.html`) and sign-in window (`door.html`) as one floating 860px window
+with a dark violet side, in light and dark.
