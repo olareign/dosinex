@@ -29,13 +29,14 @@ below is built screen for screen from its boards. Board names are given so the c
 | 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
 | 8 | Light and dark on every screen, then a full run on staging | every board | not started |
 
-## Defaults for the points the owner has not answered (each is easy to change)
+## The owner's decisions on the five open points (Jan 1, 02:03 Lagos)
 
 1. Pass time counts only from Start, as drawn. The card opens ready and nothing is counted until Start.
 2. Pass time stops while the connection is lost.
 3. The card says "meeting" in places, but only the word changes. Answers are written the same way.
 4. Company stays in step 2 of the call details.
-5. Suggestions for field and role use both the jobs on the CV and the person's past calls.
+5. Field and role suggestions use the jobs on the CV and the person's past calls, and also offer related fields and roles
+   that match the CV.
 
 ## How to run and test
 
