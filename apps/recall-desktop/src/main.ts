@@ -1,4 +1,11 @@
-import { CARD_PRESSES, type CardPress, type CardView, FromPage, type ToPage } from "@dosinex/recall/extension";
+import {
+  WorkspaceRequest,
+  CARD_PRESSES,
+  type CardPress,
+  type CardView,
+  FromPage,
+  type ToPage,
+} from "@dosinex/recall/extension";
 import { SPEEDS, type Speed } from "@dosinex/recall";
 import { DESKTOP_SCHEME, readDesktopCode, readDesktopReturn } from "@dosinex/recall/desktop";
 import {
@@ -62,14 +69,12 @@ const safe = { contextIsolation: true, sandbox: true, nodeIntegration: false } a
 let home: BrowserWindow | null = null;
 let card: BrowserWindow | null = null;
 let view: CardView | null = null;
-/** The small "AI notes on" window that people the screen is shared with always see. */
-let tag: BrowserWindow | null = null;
-let tagShows = false;
+let cardDark: boolean | undefined;
 /** Whether they see the card too. Every call starts with no. */
 let othersSee = false;
 /** The card is asking whether to end the call. Nobody else sees that, whatever they may see of the card. */
 let asking = false;
-/** The person put the card away with its shortcut. The call goes on, and so does the tag. */
+/** The person put the card away with its shortcut. The call goes on. */
 let away = false;
 
 // ── What is kept on this computer: the card's place, and how the app waits in the background ──
@@ -121,10 +126,10 @@ function locked(win: BrowserWindow): void {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 }
 
-/** The card is only ever left out of a shared screen while the tag is on it, saying that Recall is in use. */
+/** Apply the person’s screen-sharing choice to the card. */
 function guard(): void {
   if (!card || !view) return;
-  const out = view.hide && (!othersSee || asking) && tagShows;
+  const out = view.hide && (!othersSee || asking);
   card.setContentProtection(out);
   if (out || !card.isContentProtected()) return;
   // macOS 26 does not let a window back in once it was left out, so a new one takes its place.
@@ -133,52 +138,7 @@ function guard(): void {
   openCard(box);
   was.destroy();
 }
-/** The tag follows the card to another screen, since that may be the shared one, and never leaves it. */
-function keepTagNear(): void {
-  if (!tag || !card) return;
-  const now = tag.getBounds();
-  const to = onScreen(now, areaOf(card.getBounds()));
-  if (to.x !== now.x || to.y !== now.y) tag.setBounds(to);
-}
-function openTag(): void {
-  const area = screen.getDisplayNearestPoint(kept.at ?? screen.getCursorScreenPoint()).workArea;
-  const size = { width: 104, height: 26 };
-  const win = new BrowserWindow({
-    ...{ ...size, x: Math.round(area.x + (area.width - size.width) / 2), y: area.y + 12 },
-    ...FLOATS,
-    title: "AI notes on",
-    focusable: false,
-    webPreferences: safe,
-  });
-  tag = win;
-  locked(win);
-  win.webContents.once("did-finish-load", () => {
-    if (win.isDestroyed()) return;
-    win.showInactive();
-    tagShows = true;
-    keepTagNear();
-    guard();
-    drawToast();
-  });
-  win.on("moved", keepTagNear);
-  win.on("closed", () => {
-    if (tag !== win) return;
-    tag = null;
-    tagShows = false;
-    // Until the next word from the page brings it back, everybody sees the card.
-    guard();
-    drawToast();
-  });
-  void win.loadFile(file("tag.html"));
-}
-function closeTag(): void {
-  const was = tag;
-  tag = null;
-  tagShows = false;
-  was?.destroy();
-}
-
-// ── The corner alert: time left and the connection, while the tag is up ──────
+// ── The corner alert: time left and the connection ──────
 
 let toast: BrowserWindow | null = null;
 let toastSays: Toast | null = null;
@@ -189,8 +149,7 @@ let backLater: NodeJS.Timeout | undefined;
 let wasTrouble = false;
 /** The app is moving it to follow the card. Only the person's own drag is kept. */
 let placing = false;
-const toastWanted = (): Toast | null =>
-  view?.hide && tagShows && !away && card ? toastFor(view, Date.now() < backUntil) : null;
+const toastWanted = (): Toast | null => (view?.hide && !away && card ? toastFor(view, Date.now() < backUntil) : null);
 function placeToast(): void {
   if (!toast || !card) return;
   placing = true;
@@ -214,7 +173,7 @@ function openToast(): void {
   });
   toast = win;
   locked(win);
-  // Never in a shared screen, whatever others may see of the card. It only shows while the tag says Recall is on.
+  // Keep the alert out of a shared screen regardless of the card’s visibility choice.
   win.setContentProtection(true);
   win.webContents.once("did-finish-load", () => {
     if (win.isDestroyed() || toast !== win) return;
@@ -267,7 +226,14 @@ function openCard(place?: Box): void {
   locked(win);
   win.webContents.once("did-finish-load", () => {
     if (!view || win.isDestroyed()) return;
-    toCard({ view, place: kept.place, app: true, others: others(), sized: kept.size !== null });
+    toCard({
+      view,
+      place: kept.place,
+      app: true,
+      others: others(),
+      sized: kept.size !== null,
+      ...(cardDark !== undefined && { dark: cardDark }),
+    });
     guard();
     // Without taking the keyboard from the call.
     if (!away) win.showInactive();
@@ -275,7 +241,6 @@ function openCard(place?: Box): void {
   win.on("moved", () => {
     const { x, y } = win.getBounds();
     keep({ at: { x, y } });
-    keepTagNear();
     placeToast();
   });
   win.on("closed", () => {
@@ -304,9 +269,10 @@ function show(next: CardView | null): void {
   keys();
   if (first === !!next) drawTray();
   // The call has begun, so the small window that started it is done.
-  if (next) closeQuick();
-  if (!next?.hide) closeTag();
-  else if (!tag) openTag();
+  if (next) {
+    closeQuick();
+    hideHome();
+  }
   guard();
   if (!next) closeCard();
   else if (first || !card) openCard();
@@ -349,9 +315,11 @@ ipcMain.on("card", (e, m: unknown) => {
     asking: boolean;
     size: { w: number; h: number } | null;
     small: boolean;
+    theme: boolean;
     speed: Speed;
     field: string;
     open: "plan";
+    workspace: import("@dosinex/recall/extension").WorkspaceRequest;
   }>;
   if (c.place) {
     const { x, y } = c.place;
@@ -361,6 +329,10 @@ ipcMain.on("card", (e, m: unknown) => {
       card.setBounds(cornerOf(now, { x, y }, areaOf(now)));
     }
     keep({ place: c.place });
+    if (home && Number.isFinite(c.place.solid))
+      void home.webContents
+        .executeJavaScript("localStorage.setItem('recall-workspace-opacity','" + Math.round(c.place.solid) + "')")
+        .catch(() => undefined);
   }
   if (typeof c.others === "boolean") letOthers(c.others);
   if (typeof c.language === "string" && view?.langs.some((l) => l.name === c.language)) tell({ language: c.language });
@@ -368,6 +340,17 @@ ipcMain.on("card", (e, m: unknown) => {
   if (typeof c.speed === "string" && view?.speed && SPEEDS.includes(c.speed)) tell({ speed: c.speed });
   if (typeof c.field === "string" && view?.fields.length)
     tell({ field: c.field.replace(/\s+/g, " ").trim().slice(0, 60) });
+  if (typeof c.theme === "boolean") {
+    cardDark = c.theme;
+    if (home)
+      void home.webContents
+        .executeJavaScript("localStorage.setItem('recall-card-theme','" + (c.theme ? "dark" : "light") + "')")
+        .catch(() => undefined);
+  }
+  if (c.workspace) {
+    const request = WorkspaceRequest.safeParse(c.workspace);
+    if (request.success) tell({ workspace: request.data });
+  }
   if (c.open === "plan") void shell.openExternal(`${__RECALL_URL__}/plan`);
   if (c.size === null) {
     keep({ size: null });
@@ -397,6 +380,8 @@ ipcMain.on("tall", (e, height: unknown) => {
 let quick: BrowserWindow | null = null;
 /** The call the small window asked for, until its card is up. */
 let starting: { id: string; late: NodeJS.Timeout } | null = null;
+let workspaceReady = false;
+let startWhenWorkspaceReady = false;
 
 function closeQuick(): void {
   if (starting) clearTimeout(starting.late);
@@ -464,21 +449,27 @@ function openQuick(): void {
     win.loadURL(`${__RECALL_URL__}/quick`).catch(() => undefined);
   });
 }
-function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
-  if (!quick) return;
-  if (m === "close") return closeQuick();
-  if ("tall" in m) return quick.setBounds(quickAt(m.tall, areaOf(quick.getBounds()), quick.getBounds()));
+function startQuickCall(m: { open: string; solid?: number; dark?: boolean }): void {
   // The card is up within seconds. If not, the whole window says why.
+  if (m.solid !== undefined) keep({ place: { ...kept.place, solid: m.solid } });
+  if (m.dark !== undefined) cardDark = m.dark;
+  if (starting) clearTimeout(starting.late);
   starting = { id: m.open, late: setTimeout(showPage, 25_000) };
   const path = `/live/${m.open}`;
   if (home) home.loadURL(__RECALL_URL__ + path).catch(() => undefined);
   else openHome(path, false);
 }
+function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
+  if (!quick) return;
+  if (m === "close") return closeQuick();
+  if ("tall" in m) return quick.setBounds(quickAt(m.tall, areaOf(quick.getBounds()), quick.getBounds()));
+  startQuickCall(m);
+}
 /** Word from the call's page. */
 function stands(call: "ready" | "stuck" | "ended"): void {
   if (call === "stuck") return showPage();
   // The app comes back with its short "Call ended" card, which leads to how it went and back to the start.
-  if (call === "ended") return toFront();
+  if (call === "ended") return hideHome();
   if (!starting || !home || new URL(home.webContents.getURL()).pathname !== `/live/${starting.id}`) return;
   // The person pressed Start in the small window. The page may only ask for sound after a press, so this one counts.
   void home.webContents.executeJavaScript("0", true).then(() => starting && tell({ start: true }));
@@ -489,7 +480,20 @@ const QUICK_KEY = "Alt+X";
 function quickPress(): void {
   // The first time, the two permissions come before a call.
   if (setup) return toFront();
-  if (!view) return openQuick();
+  if (!view) {
+    if (home && new URL(home.webContents.getURL()).pathname === START) {
+      if (!workspaceReady) {
+        startWhenWorkspaceReady = true;
+        toFront();
+        return;
+      }
+      void home.webContents
+        .executeJavaScript("document.querySelector('[data-workspace-start]:not(:disabled)')?.click()", true)
+        .catch(() => undefined);
+      return;
+    }
+    return openQuick();
+  }
   askOnCard("end");
 }
 let quickTaken = false;
@@ -680,6 +684,11 @@ function hideHome(): void {
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
+  if (view && card) {
+    putAway(false);
+    card.focus();
+    return;
+  }
   if (setup) return setup.focus();
   if (!home) return openHome(START);
   if (home.isMinimized()) home.restore();
@@ -722,7 +731,26 @@ ipcMain.on("page", (e, message: unknown) => {
   const m = read.data;
   if (e.sender === quick?.webContents) return "quick" in m ? fromQuick(m.quick) : undefined;
   if (e.sender !== home?.webContents) return;
-  if ("show" in m) show(m.show);
+  if ("quick" in m) {
+    if (m.quick !== "close" && "open" in m.quick) return startQuickCall(m.quick);
+    if (m.quick !== "close" && "tall" in m.quick && home) {
+      const now = home.getBounds();
+      const area = areaOf(now);
+      const height = Math.min(Math.ceil(m.quick.tall), area.height - 24);
+      home.setBounds(onScreen({ ...now, y: now.y + now.height - height, height }, area));
+    }
+    return;
+  }
+  if ("workspaceReady" in m) {
+    workspaceReady = true;
+    if (startWhenWorkspaceReady) {
+      startWhenWorkspaceReady = false;
+      void home.webContents
+        .executeJavaScript("document.querySelector('[data-workspace-start]:not(:disabled)')?.click()", true)
+        .catch(() => undefined);
+    }
+  } else if ("workspace" in m) toCard({ workspace: m.workspace });
+  else if ("show" in m) show(m.show);
   else if ("clear" in m) toCard({ clear: m.clear });
   // The sound stopped, such as after a sleep or with other headphones. The page asks for it again by itself.
   else if ("listen" in m) reconnect();
@@ -818,8 +846,8 @@ let setup: BrowserWindow | null = null;
 /** The first time: what Recall needs to hear on one page, so nothing is in the way when a call starts. */
 function openSetup(): void {
   const win = new BrowserWindow({
-    width: 1080,
-    height: 680,
+    width: 860,
+    height: 500,
     minWidth: 380,
     minHeight: 560,
     title: "Set up Dosinex Recall",
@@ -882,8 +910,8 @@ const toDoor = (s: DoorState) => door?.webContents.send("door", s);
 function openDoor(): void {
   if (door) return void door.focus();
   const win = new BrowserWindow({
-    width: 480,
-    height: 600,
+    width: 860,
+    height: 500,
     minWidth: 380,
     minHeight: 520,
     title: "Sign in to Dosinex Recall",
@@ -984,15 +1012,20 @@ async function redeem(code: string): Promise<void> {
 
 /** `shown`: false while a call starts from another app, so that app stays in front. */
 function openHome(path: string, shown = true): void {
+  workspaceReady = false;
+  startWhenWorkspaceReady = false;
   if (!inApp(path)) {
     if (!["", "/", "/home"].includes(path)) void shell.openExternal(__RECALL_URL__ + path);
     path = START;
   }
   const win = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 380,
-    minHeight: 560,
+    width: 760,
+    height: 310,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    hasShadow: true,
+    skipTaskbar: true,
     title: "Dosinex Recall",
     icon: file("icon.png"),
     backgroundColor: ground(),
@@ -1021,6 +1054,11 @@ function openHome(path: string, shown = true): void {
   web.on("did-navigate-in-page", (_, url, main) => {
     if (!main || !url.startsWith(`${__RECALL_URL__}/`)) return;
     const path = new URL(url).pathname;
+    if (path === START) {
+      win.show();
+      win.focus();
+      return;
+    }
     if (inApp(path)) return;
     if (["/", "/home"].includes(path)) return void win.loadURL(__RECALL_URL__ + START);
     // Such as how a call went, which is read on the website. The app goes back to starting a call.
@@ -1042,6 +1080,10 @@ function openHome(path: string, shown = true): void {
   // Signed out: the app's own window signs in through the browser, so a password is never typed in here.
   web.on("did-navigate", (_, url) => {
     if (!url.startsWith(`${__RECALL_URL__}/`)) return;
+    if (new URL(url).pathname === START) {
+      win.show();
+      win.focus();
+    }
     if (isDoor(new URL(url).pathname)) {
       hideHome();
       return openDoor();

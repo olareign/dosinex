@@ -5,7 +5,7 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
-export const CARD_WIDTH = 488;
+export const CARD_WIDTH = 760;
 /** The small window that starts a call. */
 export const QUICK_WIDTH = 400;
 const MOST = 644;
@@ -24,7 +24,7 @@ export function whereTo(address: string, recall: string): "here" | "browser" | "
 }
 
 /** Where the app opens once someone is signed in: one card, to start a call or to practise. */
-export const START = "/start";
+export const START = "/workspace";
 /** Added to the app's requests, so Recall's pages leave out the website's menu (apps/recall-web/lib/app-mode.ts). */
 export const APP_MARK = "DosinexRecallApp";
 /**
@@ -33,7 +33,7 @@ export const APP_MARK = "DosinexRecallApp";
  */
 export function inApp(path: string): boolean {
   const top = `/${path.split(/[?#]/)[0]!.split("/")[1] ?? ""}`;
-  return ["/start", "/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
+  return ["/workspace", "/start", "/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
 }
 
 /**
@@ -108,7 +108,7 @@ export function readKept(found: unknown): Kept {
 }
 
 /**
- * The corner alert: the time left on the pass and how the connection stands, shown while the tag is up instead of on
+ * The corner alert: the time left on the pass and how the connection stands, shown instead of on
  * the card. `back`: listening came back a moment ago. Null: nothing to say.
  */
 export type Toast = {

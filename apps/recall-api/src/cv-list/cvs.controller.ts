@@ -10,6 +10,9 @@ export class CvsController {
   @Get() list(@Me() me: Account) {
     return this.cvs.list(me);
   }
+  @Get(":id/text") text(@Me() me: Account, @Param("id") id: string) {
+    return this.cvs.text(me, readId(id));
+  }
   @Post() save(@Me() me: Account, @Body() body: unknown) {
     return this.cvs.save(me, body);
   }

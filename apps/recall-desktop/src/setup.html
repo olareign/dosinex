@@ -219,6 +219,23 @@
           transform: translateY(10px);
         }
       }
+      body { grid-template-columns: 34% 66%; gap: 0; align-content: stretch; padding: 0; }
+      header { background: #211b39; color: #fff; padding: 32px; display: flex; flex-direction: column; align-items: flex-start; }
+      header p { color: #c6c1de; }
+      header h1 { font-size: 30px; }
+      header img { height: 33px; }
+      .wave { margin: 28px 0; padding: 12px; width: 100%; border-radius: 10px; background: #302948; color: #bcaaff; letter-spacing: 2px; }
+      .steps { padding: 30px; align-content: center; background: var(--card); gap: 16px; }
+      .steps h2 { font-size: 19px; }
+      ul { padding: 4px 16px; }
+      li { padding: 15px 0; gap: 10px; }
+      .steps > h2 + p { font-size: 14px; }
+      .progress { margin-top: auto; padding-top: 20px; color: #bcaaff; font-size: 13px; }
+      @media (max-width: 650px) {
+        body { grid-template-columns: 1fr; }
+        header, .steps { padding: 20px; }
+        .wave, .progress { display: none; }
+      }
     </style>
     <script src="ready.cjs" defer></script>
   </head>
@@ -226,12 +243,16 @@
     <header>
       <picture>
         <source srcset="logo-dark.svg" media="(prefers-color-scheme: dark)" />
-        <img src="logo.svg" alt="Dosinex Recall" />
+        <img src="logo-dark.svg" alt="Dosinex Recall" />
       </picture>
       <h1>Let Recall hear your calls</h1>
       <p>You do this once. After that, calls start straight away.</p>
+      <div class="wave" aria-hidden="true">▂ ▅ ▃ ▆ ▂ ▄ ▇ ▃ ▅</div>
+      <div class="progress">① Sound　 ② Sign in</div>
     </header>
     <div class="steps">
+      <h2>Two things to allow</h2>
+      <p>Allow your microphone and the sound of your call.</p>
       <ul>
         <li>
           <svg viewBox="0 0 24 24" aria-hidden="true">

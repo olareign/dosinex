@@ -80,6 +80,9 @@ export const CallInput = z.object({
   sample: z.boolean().default(false),
 });
 export type CallInput = z.infer<typeof CallInput>;
+/** Changes to the context used for subsequent answers on an active call. */
+export const LiveDetails = CallInput.pick({ title: true, company: true, about: true, cvId: true });
+export type LiveDetails = z.infer<typeof LiveDetails>;
 
 const When = z.iso.datetime({ offset: true, error: "Choose the day and time" }).transform((v, ctx) => {
   const ahead = Date.parse(v) - Date.now();

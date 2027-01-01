@@ -1,5 +1,5 @@
-import type { Speed } from "@dosinex/recall";
-import type { CardView } from "@dosinex/recall/extension";
+import type { Call, CallSummary, SavedCv, Speed } from "@dosinex/recall";
+import type { CardView, WorkspaceRequest, WorkspaceReply } from "@dosinex/recall/extension";
 import type { FromCard, Others, ToCard } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
 import type { CardBridge } from "./overlay";
@@ -7,7 +7,7 @@ import type { CardBridge } from "./overlay";
 /*
  * The desktop app's cue card, in a window of its own. It speaks the same messages as the extension's card, and is drawn
  * for the app alone: light or dark, an ask bar at the foot, and the settings for this call in one row. Time left and the
- * connection show in the corner alert instead, while the tag is up; without the tag they show here. It shows what
+ * connection show in the corner alert where available. It shows what
  * Recall answered and never what was said.
  */
 (() => {
@@ -31,9 +31,15 @@ button:disabled{opacity:.4;cursor:default}
 svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ib{display:flex;align-items:center;justify-content:center;width:32px;height:32px;color:var(--muted)}.ib:hover:not(:disabled){background:var(--soft)}
 .ib[aria-pressed=true]{background:var(--soft);color:var(--ink)}
-.bar{display:flex;align-items:center;gap:4px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line2);app-region:drag;user-select:none}
+.bar{display:flex;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line2);-webkit-app-region:drag;user-select:none}
 .bar button:not(.grip),.bar .pg{app-region:no-drag}
 .grip{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 4px;margin-left:-4px;cursor:grab;text-align:left}
+.wave{display:flex;align-items:center;gap:2px;height:18px;color:var(--ok)}
+.wave i{width:2px;height:9px;border-radius:2px;background:currentColor;animation:wave .8s ease-in-out infinite alternate}
+.wave i:nth-child(2n){height:15px;animation-delay:-.4s}.wave i:nth-child(3n){height:12px;animation-delay:-.2s}
+@keyframes wave{to{transform:scaleY(.4)}}
+.paused .wave,.trouble .wave{display:none}
+@media(prefers-reduced-motion:reduce){.wave i{animation:none}}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
 .st{font-size:13px;font-weight:600;color:var(--ok);white-space:nowrap}
 .clk{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-left:4px}
@@ -70,12 +76,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--code);b
 .help:hover{background:var(--soft)}
 .help i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--onink)}
 .help i svg{width:14px;height:14px;stroke-width:2.4}
-.row{display:flex;align-items:center;gap:6px;padding:4px 10px 10px}
+.row{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--soft)}
 .slide{display:flex;align-items:center;gap:12px;padding:4px 8px 8px;font-size:13px;color:var(--sub)}.slide input{flex:1;accent-color:var(--ink);margin:0}
 .row .chip{padding:0 9px;gap:6px}.row .chip[aria-expanded=true]{background:var(--soft)}
+.passmeter{display:block;width:48px;height:5px;border-radius:8px;background:var(--line);overflow:hidden}.passmeter i{display:block;height:100%;background:var(--ok)}
+.editform{display:grid;gap:10px;padding:8px}.editlabel{display:grid;gap:4px;font-size:13px;color:var(--sub)}.editlabel input,.editlabel select,.editlabel textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}.editlabel textarea{min-height:70px;resize:vertical}.historygrid{display:grid;grid-template-columns:1fr 2fr;gap:12px}.historylist{display:grid;align-content:start;gap:4px}.historybody{font-size:13px;overflow-wrap:anywhere}.historybody p{margin:6px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}.grid .opt{min-height:32px;padding:4px 8px;font-size:13px}
 .chip.low{color:var(--warn);border-color:var(--warn)}.chip.out{color:var(--bad);border-color:var(--badline)}
-.panel{margin:0 10px 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:rgb(var(--bg))}
+.panel{max-height:400px;overflow:auto;flex:none;margin:0 10px 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:rgb(var(--bg))}
 .lab{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);padding:4px 8px}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:6px 8px;text-align:left;font-size:14px;color:var(--ink)}
 .opt:hover{background:var(--soft)}.opt[aria-selected=true]{background:var(--soft)}.opt small{display:block;font-size:12px;color:var(--sub)}.opt .tick{color:var(--ok);font-weight:700}
@@ -188,6 +196,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   pages.append(before, place, after);
   const theme = icon("Dark mode", "moon", () => {
     localStorage.setItem(THEME, dark() ? "light" : "dark");
+    send({ theme: dark() });
     paint();
   });
   const eye = icon("Hidden from screen share. Show to others", "hidden", () =>
@@ -208,7 +217,10 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   const grip = make("button", "grip");
   grip.type = "button";
   grip.title = "Drag to move, or use the arrow keys";
-  grip.append(dot, state, clock);
+  const wave = make("span", "wave");
+  wave.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 5; i++) wave.append(make("i"));
+  grip.append(wave, dot, state, clock);
   grip.addEventListener("keydown", (e) => {
     const to = { ArrowLeft: { x: 0 }, ArrowRight: { x: 1 }, ArrowUp: { y: 0 }, ArrowDown: { y: 1 } }[e.key];
     if (!to || !e.isTrusted) return;
@@ -216,7 +228,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     at = { ...at, ...to };
     send({ place: at });
   });
-  bar.append(grip, pages, make("span", "gap"), theme, eye, pause, less, end);
+  bar.append(grip, pages, make("span", "gap"));
 
   // ── The answer ──────────────────────────────────────────────────────────
   const body = make("div", "b");
@@ -254,7 +266,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   const row = make("div", "row");
   const panel = make("div", "panel");
   panel.hidden = true;
-  type Open = "field" | "speed" | "fade" | "pass" | "keys" | null;
+  type Open = "field" | "speed" | "fade" | "pass" | "keys" | "history" | null;
   let open: Open = null;
   const chip = (what: Exclude<Open, null>, pic: Picture, label: string) => {
     const b = make("button", "chip");
@@ -281,13 +293,34 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
   solid.setAttribute("aria-label", "Opacity");
   const solidNow = fadeChip.words;
   const passChip = chip("pass", "clock", "");
+  const meter = make("span", "passmeter");
+  meter.append(make("i"));
+  passChip.b.append(meter);
+  passChip.b.title = "Your pass";
+  passChip.b.setAttribute("aria-label", "Your pass");
   passChip.b.hidden = true;
   const keysChip = chip("keys", "keys", "");
   keysChip.b.classList.replace("chip", "ib");
   keysChip.b.style.border = "1px solid var(--line)";
   keysChip.b.setAttribute("aria-label", "Shortcuts");
   keysChip.b.title = "Shortcuts";
-  row.append(fieldChip.b, speedChip.b, fadeChip.b, passChip.b, keysChip.b);
+  bar.append(passChip.b, less);
+  const historyChip = chip("history", "page", "");
+  historyChip.b.classList.replace("chip", "ib");
+  historyChip.b.title = "Past calls";
+  historyChip.b.setAttribute("aria-label", "Past calls");
+  row.append(
+    fieldChip.b,
+    speedChip.b,
+    fadeChip.b,
+    keysChip.b,
+    historyChip.b,
+    make("span", "gap"),
+    theme,
+    eye,
+    pause,
+    end,
+  );
 
   const SPEEDS: { id: Speed; name: string; about: string }[] = [
     { id: "fast", name: "Fast", about: "Shortest wait. Good for quick, spoken questions." },
@@ -311,53 +344,14 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
       ["fade", fadeChip],
       ["pass", passChip],
       ["keys", keysChip],
+      ["history", historyChip],
     ] as const)
       c.b.setAttribute("aria-expanded", String(k === to));
     panel.hidden = !to;
     if (!to || !newest) return panel.replaceChildren();
-    if (to === "field") {
-      const v = newest;
-      const list = make("div");
-      list.setAttribute("role", "listbox");
-      list.setAttribute("aria-label", "Field of work");
-      const now = v.field || "General";
-      const grid = make("div", "grid");
-      list.append(make("div", "lab", "Field of work"), grid);
-      grid.append(
-        ...v.fields.map((f) => {
-          const o = make("button", "opt");
-          o.type = "button";
-          o.setAttribute("role", "option");
-          o.setAttribute("aria-selected", String(now === f));
-          o.append(make("span", "", f), make("span", "tick", now === f ? "✓" : ""));
-          press(o, () => {
-            send({ field: f });
-            unfold(null);
-          });
-          return o;
-        }),
-      );
-      const own = make("form", "own");
-      const typed = make("input");
-      typed.placeholder = "Not listed? Type your own";
-      typed.setAttribute("aria-label", "Your own field of work");
-      typed.maxLength = 60;
-      if (v.field && !v.fields.includes(v.field)) typed.value = v.field;
-      const use = make("button", "", "Use");
-      use.type = "submit";
-      own.append(typed, use);
-      own.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const text = typed.value.trim();
-        if (!(e as SubmitEvent).isTrusted || text.length < 2) return;
-        send({ field: text });
-        unfold(null);
-      });
-      panel.replaceChildren(
-        list,
-        own,
-        make("p", "hint", "The list comes from the Recall website, so new fields show up here by themselves."),
-      );
+    if (to === "field" || to === "history") {
+      panelMessage("Loading…");
+      request({ kind: to === "field" ? "details" : "history" });
       return;
     }
     if (to === "fade") {
@@ -399,7 +393,14 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
           : left === 0
             ? "Live answers stop until you add time."
             : `${spoken(left)} of live time left.`,
-        make("p", "", "Pause when you don't need answers. Listening counts as use."),
+        make(
+          "p",
+          "",
+          newest.passTotal && left !== null
+            ? spoken(Math.max(0, newest.passTotal - left)) + " used of " + spoken(newest.passTotal) + "."
+            : "Time counts while listening.",
+        ),
+        make("p", "", "Time stops while the connection is lost."),
       );
       const buy = make("button", "go", "Buy more pass");
       buy.type = "button";
@@ -419,6 +420,258 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     return h ? `${h} h ${m} min` : `${Math.max(1, m)} min`;
+  };
+  // The panels use the signed-in page for account data and changes.
+  type DetailData = { call: Call; cvs: SavedCv[]; fields: string[]; past: CallSummary[]; field: string };
+  let context: DetailData | null = null;
+  let suggestions = { fields: [] as string[], roles: [] as string[], topics: [] as string[] };
+  let draft = { title: "", company: "", about: "", cvId: null as string | null, field: "" };
+  let summary = "";
+  let keepSummary = false;
+  let step = 0;
+  let selected: Call | null = null;
+  let historyTab: "remarks" | "talk" = "remarks";
+  const request = (workspace: WorkspaceRequest) => send({ workspace });
+  const panelMessage = (text: string) => panel.replaceChildren(make("p", "hint", text));
+  const labelInput = (
+    label: string,
+    value: string,
+    change: (s: string) => void,
+    multi = false,
+    choices: string[] = [],
+  ) => {
+    const wrap = make("label", "editlabel");
+    const input = multi ? make("textarea") : make("input");
+    input.value = value;
+    input.addEventListener("input", () => change(input.value));
+    wrap.append(make("span", "", label), input);
+    if (!multi && choices.length && input instanceof HTMLInputElement) {
+      const list = make("datalist");
+      list.id = "choices-" + Math.random().toString(36).slice(2);
+      list.append(
+        ...choices.map((s) => {
+          const o = make("option");
+          o.value = s;
+          return o;
+        }),
+      );
+      input.setAttribute("list", list.id);
+      wrap.append(list);
+    }
+    return wrap;
+  };
+  const action = (name: string, fn: () => void) => {
+    const b = make("button", "chip", name);
+    b.type = "button";
+    press(b, fn);
+    return b;
+  };
+  const detailsPanel = () => {
+    const tabs = make("div", "l");
+    for (const [i, label] of ["Resume & projects", "Target job & role", "Interview focus area"].entries()) {
+      const b = action(i + 1 + ". " + label, () => {
+        step = i;
+        detailsPanel();
+      });
+      b.setAttribute("aria-pressed", String(step === i));
+      tabs.append(b);
+    }
+    const form = make("div", "editform");
+    if (step === 0) {
+      const label = make("label", "editlabel");
+      const select = make("select");
+      const options = [{ id: "", name: "No CV, only my memory" }, ...(context?.cvs ?? [])];
+      for (const c of options) {
+        const o = make("option", "", c.name);
+        o.value = c.id;
+        select.append(o);
+      }
+      select.value = draft.cvId ?? "";
+      select.addEventListener("change", () => {
+        draft.cvId = select.value || null;
+        summary = "";
+        keepSummary = false;
+        suggestions = { fields: [], roles: [], topics: [] };
+        if (draft.cvId) request({ kind: "cv", id: draft.cvId });
+      });
+      label.append(make("span", "", "Answers follow this CV"), select);
+      const file = make("input");
+      file.type = "file";
+      file.accept = ".pdf,.docx,.txt,.md";
+      file.hidden = true;
+      file.addEventListener("change", () => {
+        const f = file.files?.[0];
+        if (!f) return;
+        if (f.size > 3_000_000) return panelMessage("Choose a CV smaller than 3 MB.");
+        const oldest = context?.cvs.length === 5 ? context.cvs.at(-1) : undefined;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const data = String(reader.result).split(",")[1];
+          if (!data) return;
+          if (!oldest) return request({ kind: "upload", name: f.name, data });
+          const confirm = make("div", "row");
+          confirm.append(
+            make("span", "", "Replace " + oldest.name + "?"),
+            action("Cancel", () => detailsPanel()),
+            action("Replace", () => request({ kind: "upload", name: f.name, data, replaces: oldest.id })),
+          );
+          panel.replaceChildren(confirm);
+        };
+        reader.readAsDataURL(f);
+      });
+      form.append(
+        label,
+        action("Upload a CV", () => file.click()),
+        file,
+        labelInput("Summary of your CV", summary, (s) => (summary = s), true),
+      );
+    } else if (step === 1) {
+      form.append(
+        labelInput(
+          "Field of work",
+          draft.field,
+          (s) => (draft.field = s),
+          false,
+          suggestions.fields.length ? suggestions.fields : (context?.fields ?? []),
+        ),
+        labelInput("Target job and role", draft.title, (s) => (draft.title = s), false, suggestions.roles),
+        labelInput("Company", draft.company, (s) => (draft.company = s)),
+        labelInput("Job responsibilities and description", draft.about, (s) => (draft.about = s), true),
+      );
+    } else {
+      form.append(make("p", "hint", "Choose topics from your CV or type your own."));
+      const topics = make("div", "l");
+      for (const topic of suggestions.topics)
+        topics.append(
+          action(topic, () => {
+            const current = draft.about.split("\nFocus: ")[1] ?? "";
+            const all = current.split(", ").filter(Boolean);
+            const next = all.includes(topic) ? all.filter((t) => t !== topic) : [...all, topic];
+            draft.about = draft.about.split("\nFocus: ")[0] + (next.length ? "\nFocus: " + next.join(", ") : "");
+            detailsPanel();
+          }),
+        );
+      form.append(
+        topics,
+        labelInput(
+          "Interview focus topics",
+          draft.about.includes("\nFocus: ") ? (draft.about.split("\nFocus: ").at(-1) ?? "") : "",
+          (s) => {
+            draft.about = draft.about.split("\nFocus: ")[0] + (s ? "\nFocus: " + s : "");
+          },
+          true,
+        ),
+      );
+    }
+    const actions = make("div", "row");
+    actions.append(action("Cancel", () => unfold(null)));
+    if (step < 2)
+      actions.append(
+        action("Next", () => {
+          step++;
+          detailsPanel();
+        }),
+      );
+    actions.append(
+      action("Save", () => {
+        if (draft.title.trim().length < 2) {
+          step = 1;
+          detailsPanel();
+          return;
+        }
+        const about = (draft.about + (summary ? "\nCV summary: " + summary : "")).slice(0, 20000);
+        request({
+          kind: "save",
+          details: { title: draft.title, company: draft.company, about, cvId: draft.cvId },
+          field: draft.field,
+        });
+      }),
+    );
+    panel.replaceChildren(make("div", "lab", "Before your meeting"), tabs, form, actions);
+  };
+  const historyPanel = () => {
+    const list = make("div", "historylist");
+    const article = make("article", "historybody");
+    if (!context?.past.length) list.append(make("p", "hint", "No past calls yet."));
+    for (const c of context?.past ?? []) list.append(action(c.title, () => request({ kind: "call", id: c.id })));
+    if (selected) {
+      const remove = action("Delete call", () => {
+        const confirm = make("div", "row");
+        confirm.append(
+          make("span", "", "Delete this call and its conversation?"),
+          action("Cancel", () => historyPanel()),
+          action("Delete", () => request({ kind: "delete", id: selected!.id })),
+        );
+        article.replaceChildren(confirm);
+      });
+      article.append(
+        make("b", "", selected.title),
+        action("How it went", () => {
+          historyTab = "remarks";
+          historyPanel();
+        }),
+        action("Conversation", () => {
+          historyTab = "talk";
+          historyPanel();
+        }),
+        remove,
+      );
+      if (historyTab === "remarks") {
+        article.append(make("p", "", selected.remarks?.headline ?? "Remarks are not ready yet."));
+        for (const p of [...(selected.remarks?.well ?? []), ...(selected.remarks?.improve ?? [])])
+          article.append(make("p", "", p.title + ". " + p.detail));
+      } else {
+        for (const l of selected.talk?.lines ?? [])
+          article.append(make("p", "", (l.who === "me" ? "You: " : "Interviewer: ") + l.text));
+        if (!selected.talk?.lines.length) article.append(make("p", "", "No conversation saved."));
+      }
+    }
+    const grid = make("div", "historygrid");
+    grid.append(list, article);
+    panel.replaceChildren(make("div", "lab", "Past calls"), grid);
+  };
+  const received = (reply: WorkspaceReply) => {
+    if (reply.error) return panelMessage(reply.error);
+    if (reply.kind === "details" || reply.kind === "history") {
+      if ((reply.kind === "details" && open !== "field") || (reply.kind === "history" && open !== "history")) return;
+      context = reply.data as DetailData;
+      selected = null;
+      historyTab = "remarks";
+      if (reply.kind === "history") return historyPanel();
+      const c = context.call;
+      draft = {
+        title: c.title,
+        company: c.company,
+        about: c.about.split(/(?:^|\n)CV summary: /)[0] ?? "",
+        cvId: c.cv?.id ?? null,
+        field: context.field,
+      };
+      summary = c.about.split(/(?:^|\n)CV summary: /)[1] ?? "";
+      step = 0;
+      suggestions = { fields: [], roles: [], topics: [] };
+      keepSummary = !!summary;
+      detailsPanel();
+      if (draft.cvId) request({ kind: "cv", id: draft.cvId });
+    } else if (reply.kind === "cv") {
+      const data = reply.data as { text: string; fields: string[]; roles: string[]; topics: string[] };
+      if (!keepSummary) summary = data.text;
+      suggestions = data;
+      if (open === "field" && step === 0) detailsPanel();
+    } else if (reply.kind === "upload") {
+      const cv = reply.data as SavedCv;
+      if (context) context.cvs = [cv, ...context.cvs.filter((c) => c.id !== cv.id)].slice(0, 5);
+      keepSummary = false;
+      draft.cvId = cv.id;
+      request({ kind: "cv", id: cv.id });
+    } else if (reply.kind === "call") {
+      selected = reply.data as Call;
+      historyTab = "remarks";
+      historyPanel();
+    } else if (reply.kind === "delete") {
+      if (context && selected) context.past = context.past.filter((c) => c.id !== selected!.id);
+      selected = null;
+      historyPanel();
+    } else if (reply.kind === "save") unfold(null);
   };
   addEventListener("keydown", (e) => e.key === "Escape" && open && unfold(null));
 
@@ -484,8 +737,8 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
       see
         ? "Others can see this card if you share your whole screen. Hide it from them"
         : others?.sure
-          ? "Hidden from screen share. Others see \u201cAI notes on\u201d. Show to others"
-          : "Others see \u201cAI notes on\u201d, and on this computer may still see this card. Share only the call\u2019s window. Show to others",
+          ? "Hidden from screen share. Show to others"
+          : "On this computer others may still see this card. Share only the call\u2019s window. Show to others",
       see ? "shown" : "hidden",
     );
   };
@@ -604,7 +857,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     const now = Math.min(shown ?? all.length - 1, all.length - 1);
     const one = all[now] ?? v;
     const parts: HTMLElement[] = [];
-    // Time and the connection show in the corner alert while the tag is up. Without it, here.
+    // Time and connection status can appear in the corner alert.
     const corner = v.hide && v.about !== "";
     if (v.note && !corner) parts.push(make("p", "n", v.note));
     if ((v.broken || v.lost) && !corner) {
@@ -665,11 +918,14 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     clock.textContent = v.clock;
     named(pause, paused ? "Carry on (Alt P)" : "Pause (Alt P)", paused ? "play" : "pause");
     shot.hidden = !v.shots;
-    fieldChip.b.hidden = !v.fields.length;
+    fieldChip.b.hidden = false;
     fieldChip.words.textContent = v.field || "General";
     speedChip.b.hidden = v.speed === null;
     if (v.speed) speedChip.words.textContent = SPEEDS.find((s) => s.id === v.speed)!.name;
     passChip.b.hidden = v.left === null;
+    meter.hidden = !v.passTotal;
+    (meter.firstElementChild as HTMLElement).style.width =
+      (v.passTotal && v.left !== null ? Math.max(0, Math.min(100, (1 - v.left / v.passTotal) * 100)) : 0) + "%";
     if (v.left !== null) passChip.words.textContent = v.left === 0 ? "Used up" : `${(v.left / 3600).toFixed(1)} h`;
     passChip.b.classList.toggle("low", v.left !== null && v.left > 0 && v.left <= 1800);
     passChip.b.classList.toggle("out", v.left === 0);
@@ -686,7 +942,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
     const old = kept.findIndex((k) => k.id === v.id);
     if (v.id) kept = old < 0 ? [...kept, v] : kept.with(old, v);
     fill();
-    if (open) unfold(open);
+    if (open && open !== "field" && open !== "history") unfold(open);
   };
 
   // The window is never larger than what can be seen, so nothing under it is blocked.
@@ -694,6 +950,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 
   on((m: ToCard) => {
     if ("view" in m) {
+      if (m.dark !== undefined) localStorage.setItem(THEME, m.dark ? "dark" : "light");
       if (m.sized !== undefined) card.classList.toggle("sized", m.sized);
       if (m.place) at = { ...m.place, solid: Math.max(40, m.place.solid) };
       solid.value = String(at.solid);
@@ -704,6 +961,8 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
         document.body.append(card);
         paint();
       }
+    } else if ("workspace" in m) {
+      if (open === "field" || open === "history") received(m.workspace);
     } else if ("ask" in m) {
       if (m.ask === "end" || !eye.hidden) question(m.ask);
     } else if ("clear" in m) card.style.visibility = m.clear ? "hidden" : "visible";

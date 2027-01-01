@@ -31,6 +31,9 @@ export class CallsController {
   @Patch(":id") move(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
     return this.calls.move(me, readId(id), body);
   }
+  @Patch(":id/details") details(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
+    return this.calls.details(me, readId(id), body);
+  }
   @Post(":id/open") @HttpCode(200) open(@Me() me: Account, @Param("id") id: string, @Body() body: unknown) {
     return this.calls.open(me, readId(id), body);
   }

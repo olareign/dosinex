@@ -14,6 +14,7 @@ import {
   HelpInput,
   type Home,
   type Item,
+  LiveDetails,
   type LikelyQuestion,
   mayBeAboutCode,
   MoveCallInput,
@@ -219,6 +220,19 @@ export class CallsService {
       const c = await this.one(q, me, id, true);
       if (!ahead(c)) throw new ApiProblem(409, "STARTED", "That call has already started.");
       await q.query("update calls set planned_for = $3 where id = $1 and account_id = $2", [id, me.id, at]);
+    });
+    return this.get(me, id);
+  }
+  async details(me: Account, id: string, body: unknown): Promise<Call> {
+    const input = read(LiveDetails, body);
+    await this.db.as(me.id, async (q) => {
+      const c = await this.one(q, me, id, true);
+      if (ahead(c) || c.ended_at) throw new ApiProblem(409, "ENDED", "This call is not active.");
+      await checkCv(q, me, input.cvId);
+      await q.query(
+        "update calls set title = $3, company = $4, about = $5, cv_id = $6 where id = $1 and account_id = $2",
+        [id, me.id, input.title, input.company, input.about, input.cvId],
+      );
     });
     return this.get(me, id);
   }

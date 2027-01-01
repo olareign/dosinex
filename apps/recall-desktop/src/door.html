@@ -214,14 +214,37 @@
       [hidden] {
         display: none !important;
       }
+      :root { color-scheme: light dark; }
+      body { display:grid; grid-template-columns:34% 66%; place-items:stretch; padding:0; background:light-dark(#fff,#1b1c3a); }
+      .side { background:#211b39; color:#fff; padding:32px; display:flex; flex-direction:column; align-items:flex-start; gap:18px; }
+      .side img { height:33px; margin:0 0 12px; }
+      .side h2 { font-size:28px; margin:0; }
+      .side p { color:#c6c1de; margin:0; }
+      .side ul { display:grid; gap:8px; list-style:none; padding:0; margin:0; width:100%; }
+      .side li { background:#302948; color:#e1ddf6; padding:10px; border-radius:8px; font-size:13px; }
+      main { width:100%; border:0; border-radius:0; box-shadow:none; padding:32px; align-self:center; background:transparent; color:light-dark(#111118,#f1f1f4); }
+      main img { display:none; }
+      main p { color:light-dark(#55576b,#cfd0da); }
+      dialog { position:fixed; }
+      @media(max-width:650px) {
+        body { grid-template-columns:1fr; }
+        .side, main { padding:20px; }
+        .side ul { display:none; }
+      }
     </style>
     <script src="door-page.cjs" defer></script>
   </head>
   <body>
+    <aside class="side">
+      <img src="logo-dark.svg" alt="Dosinex Recall" />
+      <h2>Welcome to Recall</h2>
+      <p>Your account brings everything with you.</p>
+      <ul><li>Your pass and hours left</li><li>Your saved CVs</li><li>Your past calls</li></ul>
+    </aside>
     <main>
       <img src="logo.svg" alt="Dosinex Recall" />
       <section id="start">
-        <h1>You've been signed out</h1>
+        <h1>Sign in to Recall</h1>
         <p>Sign in again in your browser, and it brings you straight back here.</p>
         <button type="button" class="go" id="browser">Sign in with your browser</button>
         <button type="button" class="plain" id="new">New to Recall? Create an account</button>

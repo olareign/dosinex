@@ -26,17 +26,27 @@ export type FromCard =
   /** Dragged to a size of its own, or back to fitting its answer. */
   | { size: { w: number; h: number } | null }
   | { small: boolean }
+  | { theme: boolean }
   /** Desktop card only: the speed for the next answers. */
   | { speed: Speed }
   /** Desktop card only: the field of work for the next answers, from the list or typed. */
   | { field: string }
   /** Desktop card only: a page of Recall to open in the browser. */
-  | { open: "plan" };
+  | { open: "plan" }
+  | { workspace: import("@dosinex/recall/extension").WorkspaceRequest };
 /** Whether people the screen is shared with see the card. `sure`: this computer is known to keep a window out of it. */
 export type Others = { see: boolean; sure: boolean };
 /** `app`: the card is in the desktop app, in a window of its own that the computer moves. */
 export type ToCard =
-  | { view: CardView; place: CardPlace | undefined; app?: true; others?: Others | undefined; sized?: boolean }
+  | {
+      view: CardView;
+      place: CardPlace | undefined;
+      app?: true;
+      others?: Others | undefined;
+      sized?: boolean;
+      dark?: boolean;
+    }
+  | { workspace: import("@dosinex/recall/extension").WorkspaceReply }
   | { clear: boolean }
   /** The app's shortcut for ending, or for letting others see the card, was pressed. */
   | { ask: "end" | "others" }

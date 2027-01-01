@@ -25,8 +25,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { beatCall, endCall, recode } from "@/lib/actions";
+import {
+  beatCall,
+  endCall,
+  recode,
+  liveDetails,
+  liveWorkspace,
+  workspaceCall,
+  workspaceCvText,
+  sendCv,
+  deleteCall,
+} from "@/lib/actions";
 import { canShare, forget, rememberSpeaker, useCallListener } from "@/lib/call";
+import type { WorkspaceRequest, WorkspaceReply } from "@dosinex/recall/extension";
+import { relatedSuggestions } from "@/lib/desktop-suggestions";
 import { desktopApp, useEars } from "@/lib/ears";
 import { type CallKey, useCallKeys, useKeysWanted } from "@/lib/keys";
 import { helpLive } from "@/lib/live";
@@ -94,6 +106,7 @@ export function LiveCall({
   hide,
   speed = null,
   fields = [],
+  passTotal = 0,
 }: {
   first: Call;
   voice: boolean;
@@ -106,12 +119,24 @@ export function LiveCall({
   speed?: Speed | null;
   /** The fields of work the desktop card offers. */
   fields?: string[];
+  passTotal?: number;
 }) {
   const [call, setCall] = useState(first);
   // The page may bring a newer version while the call is still ahead, such as a new time or a story just added.
   if (call.plannedFor && first.plannedFor)
     return <PlannedView call={first} voice={voice} see={shots} started={setCall} />;
-  return <OnCall call={call} voice={voice} see={shots} desktop={desktop} hide={hide} speed={speed} fields={fields} />;
+  return (
+    <OnCall
+      call={call}
+      voice={voice}
+      see={shots}
+      desktop={desktop}
+      hide={hide}
+      speed={speed}
+      fields={fields}
+      passTotal={passTotal}
+    />
+  );
 }
 
 function OnCall({
@@ -122,6 +147,7 @@ function OnCall({
   hide,
   speed: startSpeed,
   fields,
+  passTotal,
 }: {
   call: Call;
   voice: boolean;
@@ -131,6 +157,7 @@ function OnCall({
   hide: boolean;
   speed: Speed | null;
   fields: string[];
+  passTotal: number;
 }) {
   const { sample } = call;
   const router = useRouter();
@@ -142,6 +169,10 @@ function OnCall({
   const [typed, setTyped] = useState("");
   /** Picked on the desktop card. Only the desktop card offers speeds. */
   const [speed, setSpeed] = useState<Speed | null>(startSpeed);
+  useEffect(() => {
+    const stored = localStorage.getItem("recall-workspace-speed");
+    if (startSpeed && (stored === "fast" || stored === "balanced" || stored === "deep")) setSpeed(stored);
+  }, [startSpeed]);
   const speedNow = useRef(speed);
   speedNow.current = speed;
   /** Picked or typed on the desktop card, and kept on this computer for the next call. */
@@ -275,6 +306,7 @@ function OnCall({
     typed: (question: string) => void;
     speed: (to: Speed) => void;
     field: (to: string) => void;
+    workspace: (request: WorkspaceRequest) => void;
   }>(null);
   const ears = useEars(desktop, {
     press: (p, sure) => pressed.current?.press(p, sure),
@@ -283,6 +315,7 @@ function OnCall({
     typed: (question) => pressed.current?.typed(question),
     speed: (to) => pressed.current?.speed(to),
     field: (to) => pressed.current?.field(to),
+    workspace: (r) => pressed.current?.workspace(r),
   });
   const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
   useEffect(() => {
@@ -381,7 +414,7 @@ function OnCall({
   const { stop } = ear;
   const used = left === 0;
   useEffect(() => {
-    if (ear.state !== "on" || sample) return;
+    if (ear.state !== "on" || ear.broken || sample) return;
     // A lost beat is not a reason to stop: the next one says the whole time again.
     const beat = async () => {
       const at = heard.current;
@@ -395,7 +428,7 @@ function OnCall({
     void beat();
     const t = setInterval(() => void beat(), BEAT);
     return () => clearInterval(t);
-  }, [call.id, ear.state, sample, stop, used]);
+  }, [call.id, ear.state, ear.broken, sample, stop, used]);
   const counting = on && left !== null && left > 0 && left <= COUNTDOWN;
   const end = async (sure = false) => {
     if (!sample && !sure) {
@@ -415,7 +448,7 @@ function OnCall({
         forget(call.id);
         ears.tell("ended");
         // In the desktop app the call ends on a short card; how it went is read on the website.
-        router.replace(desktopApp() ? `/start?ended=${encodeURIComponent(call.id)}` : `/past/${call.id}`);
+        router.replace(desktopApp() ? `/workspace?ended=${encodeURIComponent(call.id)}` : `/past/${call.id}`);
       },
       (r) => {
         setFailed(`${r.message} Your words are still here, so press End again.`);
@@ -476,6 +509,53 @@ function OnCall({
   useCallKeys(on && keys, float.at, press);
   const listenAgain = () => (sample ? void start("sample") : share ? void start("share") : onSpeaker());
   const reconnect = () => (on ? ear.renew() : listenAgain());
+  const workspace = useRef<Awaited<ReturnType<typeof liveWorkspace>> | null>(null);
+  const handleWorkspace = async (request: WorkspaceRequest) => {
+    const reply = (data: unknown) => workspaceReply({ kind: request.kind, data } satisfies WorkspaceReply);
+    const fail = (message: string) => workspaceReply({ kind: request.kind, error: message });
+    try {
+      if (request.kind === "details" || request.kind === "history") {
+        const r = await liveWorkspace(call.id);
+        workspace.current = r;
+        if (!r.ok) return fail(r.message);
+        return reply({ ...r.data, field: fieldNow.current });
+      }
+      if (request.kind === "cv") {
+        const r = await workspaceCvText(request.id);
+        if (!r.ok) return fail(r.message);
+        const context = workspace.current?.ok ? workspace.current.data : null;
+        return reply({
+          text: r.data.text.slice(0, 4000),
+          ...relatedSuggestions(r.data.text, context?.fields ?? [], context?.past.map((c) => c.title) ?? []),
+        });
+      }
+      if (request.kind === "delete") {
+        const r = await deleteCall(request.id);
+        return r.ok ? reply({}) : fail(r.message);
+      }
+      if (request.kind === "call") {
+        const r = await workspaceCall(request.id);
+        return r.ok ? reply(r.data) : fail(r.message);
+      }
+      if (request.kind === "upload") {
+        const bytes = Uint8Array.from(atob(request.data), (c) => c.charCodeAt(0));
+        const form = new FormData();
+        form.set("file", new File([bytes], request.name));
+        if (request.replaces) form.set("replaces", request.replaces);
+        const r = await sendCv(form, false);
+        return r.ok ? reply(r.data.cv) : fail(r.message);
+      }
+      const r = await liveDetails(call.id, request.details);
+      if (!r.ok) return fail(r.message);
+      const clean = request.field.trim().slice(0, 60);
+      setField(clean);
+      if (clean) localStorage.setItem(FIELD_KEPT, clean);
+      else localStorage.removeItem(FIELD_KEPT);
+      return reply(r.data);
+    } catch {
+      fail("Recall could not open this panel. Check your connection and try again.");
+    }
+  };
   useEffect(() => {
     pressed.current = {
       press: (p, sure) => {
@@ -490,6 +570,7 @@ function OnCall({
         void help(true);
       },
       start: listenAgain,
+      workspace: (r) => void handleWorkspace(r),
       speed: (to) => startSpeed && setSpeed(to),
       field: (to) => {
         const clean = to.replace(/\s+/g, " ").trim().slice(0, 60);
@@ -503,7 +584,7 @@ function OnCall({
       },
     };
   });
-  const { show, front, keys: takeKeys, tell, listen } = ears;
+  const { show, front, keys: takeKeys, tell, listen, workspaceReply } = ears;
   const lostIt = ear.state === "off" && ear.problem !== "";
   useEffect(() => {
     // With a button on the card for it, the page can stay out of the way.
@@ -566,6 +647,7 @@ function OnCall({
             shots: see,
             hide,
             left: left === null ? null : Math.round(left),
+            passTotal,
             lost: lostIt && !(ear.lost && ears.again && retries.current < RETRIES),
             about:
               failed || ear.problem || preparing || ear.without
@@ -582,6 +664,7 @@ function OnCall({
         : null,
     );
   }, [
+    passTotal,
     ear.broken,
     ear.lost,
     ear.state,

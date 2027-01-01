@@ -3,7 +3,7 @@ import type { ToastBridge } from "./toast-bridge";
 
 /*
  * The corner alert: time left on the pass, or how the connection stands. A window of its own that is always kept out
- * of a shared screen, and shown only while the "AI notes on" tag is up. It is dragged by its grip, and the app keeps
+ * of a shared screen. It is dragged by its grip, and the app keeps
  * where it was put. It follows the card's light or dark look.
  */
 (() => {

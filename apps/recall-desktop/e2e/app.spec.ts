@@ -7,6 +7,7 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 import { signToken } from "@dosinex/recall/tokens";
+import { CARD_WIDTH } from "../src/rules";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,15 +86,15 @@ const test = base.extend<{ desk: Desk }>({
   },
 });
 
-/** Signs in without the form, which stops people after a few tries, as it should, and a whole suite would run into that. */
-async function enter(home: Page, email: string) {
-  const { token } = await person(email, [STORY]);
-  // The app opens its own sign-in first; let it, so that page does not take over afterwards.
-  await home.goto(`${WEB}/sign-in`);
-  await home
-    .context()
-    .addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
-  await home.goto(`${WEB}/start`);
+/** Gives the app a test session without making the whole suite hit the sign-in rate limit. */
+async function enterWithToken(home: Page, token: string) {
+  await home.context().addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
+  await home.goto(`${WEB}/workspace`);
+  await home.waitForURL(/workspace$/);
+}
+let workspaceSession = "";
+async function enter(home: Page) {
+  await enterWithToken(home, workspaceSession);
 }
 /** Stands in for the computer's sound, which a test may not listen to. */
 const fakeSound = (home: Page) =>
@@ -113,7 +114,7 @@ const fakeSound = (home: Page) =>
 async function openCall(home: Page) {
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/start/);
+  await home.waitForURL(/workspace/);
   await home.goto(`${WEB}/live`);
   await home.getByLabel("Job title").fill("Engineer");
 }
@@ -147,7 +148,7 @@ const cardOf = async ({ app }: Desk) => {
 
 test.beforeEach(async () => {
   await turnDesktop(true);
-  await person("hana@example.com", [STORY]);
+  workspaceSession = (await person("hana@example.com", [STORY])).token;
 });
 
 test("hears a call in any app with no question, and answers on a card above everything", async ({ desk }) => {
@@ -169,12 +170,17 @@ test("hears a call in any app with no question, and answers on a card above ever
   const card = await cardOf(desk);
   await expect(card.getByText("Your answer shows here when they ask something.")).toBeVisible();
   await expect.poll(() => heard.filter((n) => n > 5).length, { message: "both sides are heard" }).toBe(2);
-  // Recall steps out of the way, and goes on working.
-  // A Linux test machine has no window manager to minimise to.
-  if (!LINUX)
-    await expect
-      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isMinimized())))
-      .toBe(true);
+  // The workspace hides while the card is active.
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()
+            .find((w) => w.webContents.getURL().includes("/live/"))
+            ?.isVisible() ?? null,
+      ),
+    )
+    .toBe(false);
   expect(await cardWindow(desk)).toMatchObject({ top: true, shown: true });
 
   sockets[0]!.send(JSON.stringify({ message_type: "committed_transcript", text: QUESTION, segment_index: 0 }));
@@ -182,7 +188,7 @@ test("hears a call in any app with no question, and answers on a card above ever
   // The window fits the card, so nothing under it is blocked.
   const tall = await card.locator(".c").evaluate((n) => (n as HTMLElement).offsetHeight);
   await expect.poll(async () => (await cardWindow(desk))!.box.height).toBe(tall + 24);
-  expect((await cardWindow(desk))!.box.width).toBe(488);
+  expect((await cardWindow(desk))!.box.width).toBe(760);
   await expect(card.getByRole("button", { name: "Float outside" })).toBeHidden();
   await card.screenshot({ path: "test-results/shots/card.png", omitBackground: true });
 
@@ -208,14 +214,14 @@ test("hears a call in any app with no question, and answers on a card above ever
     const g = globalThis as unknown as { told: string[]; answer: number };
     g.answer = 2;
     BrowserWindow.getAllWindows()
-      .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+      .find((w) => !["Recall answers"].includes(w.getTitle()))!
       .close();
     await new Promise((r) => setTimeout(r, 1000));
     g.answer = 0;
     return g.told.at(-1);
   });
   expect(asked).toBe("Keep the card on?");
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(3);
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
   expect(await cardWindow(desk)).toMatchObject({ shown: true });
 
   await card.getByRole("button", { name: "Pause" }).click();
@@ -232,16 +238,16 @@ test("hears a call in any app with no question, and answers on a card above ever
   await expect(card.getByRole("button", { name: "Help me now" })).toBeVisible();
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find((w) => !["Recall answers", "AI notes on"].includes(w.getTitle()))!
+      .find((w) => !["Recall answers"].includes(w.getTitle()))!
       .minimize(),
   );
   // The shortcut asks the same question.
   await app.evaluate(() => void (globalThis as unknown as Keys).pressed["Alt+X"]!());
   await ask.getByRole("button", { name: "End call" }).click();
   // The app comes back with a short card: how it went is read on the website, in the browser.
-  await expect(home).toHaveURL(/\/start\?ended=/, { timeout: 20_000 });
+  await expect(home).toHaveURL(/\/workspace\?ended=/, { timeout: 20_000 });
   await expect(home.getByRole("heading", { name: "Call ended" })).toBeVisible();
-  await expect(home.getByRole("link", { name: "See how it went" })).toBeVisible();
+  await expect(home.getByRole("button", { name: "See how it went" })).toBeVisible();
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
   expect(await taken()).toEqual([false, false, false]);
 });
@@ -325,43 +331,63 @@ test("opens on Recall's own sign-in, not on the website", async ({ desk }) => {
   await expect(home).toHaveURL(/\/sign-in/);
   await expect(home.getByRole("heading", { name: "Welcome to Recall" })).toBeVisible();
   await signIn(home);
-  // The app opens on its one card, to start a call or practise, with no menu or dashboard.
-  await expect(home).toHaveURL(/\/start$/);
-  await expect(home.getByRole("button", { name: /Start a call/ })).toBeVisible();
-  await expect(home.getByRole("button", { name: /Practice a call/ })).toBeVisible();
+  // The app opens on the ready card and asks for consent before listening starts.
+  await expect(home).toHaveURL(/\/workspace$/);
+  await expect(home.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await expect(home.getByRole("button", { name: "Start listening" })).toBeVisible();
+  await expect(home.getByText(/By starting, you confirm that notes and AI help are allowed/)).toBeVisible();
   await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
   await expect(home.getByRole("link", { name: "Past calls", exact: true })).toHaveCount(0);
-  await home.goto(`${WEB}/account`);
-  await home.getByRole("button", { name: "Sign out" }).first().click();
-  await expect(home).toHaveURL(/\/sign-in/);
 });
 
-test("practice in the app asks only for the job and how many questions, with no menu", async ({ desk }) => {
-  const { home } = desk;
-  await enter(home, "kemi@example.com");
-  await home.waitForURL(/start$/);
-  await home.getByRole("button", { name: /Practice a call/ }).click();
-  await expect(home).toHaveURL(/practice$/);
-  await expect(home.getByRole("heading", { name: "Practice a call" })).toBeVisible();
-  await expect(home.getByLabel("Job title")).toBeVisible();
-  await expect(home.getByLabel("Company (optional)")).toBeVisible();
-  await expect(home.getByRole("radiogroup", { name: "How many questions" })).toBeVisible();
-  await expect(home.getByLabel("Job description (optional)")).toHaveCount(0);
-  await expect(home.getByText("A made-up interviewer asks the questions out loud")).toBeVisible();
+test("the desktop workspace matches role and meeting details to the CV and past calls", async ({ desk }) => {
+  const { app, home } = desk;
+  const ada = await person("hana@example.com", [STORY]);
+  const cv = "Ada Obi\nSenior backend engineer, Copper Lane\nBuilt a reliable service in Go and PostgreSQL.";
+  const saved = await fetch("http://localhost:3117/v1/cvs", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-recall-web": "e".repeat(40),
+      Authorization: `Bearer ${ada.token}`,
+    },
+    body: JSON.stringify({ name: "Ada platform CV.txt", data: Buffer.from(cv).toString("base64") }),
+  });
+  expect(saved.status).toBe(201);
+  await enterWithToken(home, ada.token);
+  await expect(home).toHaveURL(/\/workspace$/);
+  await expect(home.locator(".dw")).toHaveAttribute("data-ready", "true");
+  await home.screenshot({ path: "test-results/shots/workspace.png" });
+  const noBackBar = home.getByRole("group", { name: "Move between pages" });
+  await expect(noBackBar).toHaveCount(0);
+  const bottom = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((item) => new URL(item.webContents.getURL()).pathname === "/workspace");
+      return w ? w.getBounds().y + w.getBounds().height : null;
+    });
+  const beforeBottom = await bottom();
+  await home.getByRole("button", { name: /General/ }).click();
+  await expect.poll(bottom).toBe(beforeBottom);
+  await home.screenshot({ path: "test-results/shots/workspace-details.png" });
+  const panel = home.getByRole("complementary");
+  await expect(panel.getByText("Before your meeting")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Resume & projects/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Target job & role/ })).toBeVisible();
+  await panel.getByRole("button", { name: /Target job & role/ }).click();
+  await expect(panel.getByLabel("Field of work")).toBeVisible();
+  await expect(panel.getByLabel("Role")).toBeVisible();
+  await expect(panel.locator("#dw-roles option[value='Backend Engineer']")).toHaveCount(1);
+  await expect(panel.locator("#dw-fields option[value='Backend Development']")).toHaveCount(1);
+  await panel.getByLabel("Role").fill("Platform Engineer");
+  await panel.getByLabel("Target job").fill("Senior Platform Engineer");
+  await panel.getByLabel("Company").fill("Copper Lane");
+  await panel.getByRole("button", { name: /Interview focus area/ }).click();
+  await panel.getByRole("button", { name: "Teamwork" }).click();
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(home.getByRole("heading", { name: "Ready for Copper Lane" })).toBeVisible();
+  await expect(home.getByRole("button", { name: "Start listening" })).toBeEnabled();
   await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
-  await home.getByRole("link", { name: "Back to start" }).click();
-  await expect(home).toHaveURL(/start$/);
-  // The made-up interviewer asks, on one card, and the person can leave before answering.
-  await home.getByRole("button", { name: /Practice a call/ }).click();
-  await home.getByLabel("Job title").fill("Backend engineer");
-  await home.getByRole("button", { name: /Start the practice/ }).click();
-  const asks = home.getByRole("region", { name: "The interviewer asks" });
-  await expect(asks).toBeVisible({ timeout: 30_000 });
-  await expect(asks.getByText("Interviewer", { exact: true })).toBeVisible();
-  await expect(asks.getByRole("button", { name: "Say it again" })).toBeVisible();
-  await expect(home.getByRole("complementary", { name: "Menu" })).toHaveCount(0);
-  await asks.getByRole("button", { name: "End practice" }).click();
-  await expect(home).toHaveURL(/start$/);
 });
 
 test("other sites open in the person's browser and never get the app's powers", async ({ desk }) => {
@@ -383,7 +409,7 @@ test("other sites open in the person's browser and never get the app's powers", 
   const at = () =>
     app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
-        .find((w) => !["Recall answers", "AI notes on", "Sign in to Dosinex Recall"].includes(w.getTitle()))!
+        .find((w) => !["Recall answers", "Sign in to Dosinex Recall"].includes(w.getTitle()))!
         .webContents.getURL(),
     );
   expect(await at()).toBe(`${WEB}/sign-in`);
@@ -406,13 +432,13 @@ test("the demo's sample call shows on the card, and switched off there is none",
   };
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/start$/, { timeout: 30_000 });
+  await home.waitForURL(/workspace$/, { timeout: 30_000 });
   await sample();
   const card = await cardOf(desk);
   await expect(card.getByText("Your answer shows here when they ask something.")).toBeVisible();
-  // The demo has the tag and the switch too.
+  // The demo has the hide control, without a separate status window.
   await expect(card.getByRole("button", { name: /Show to others/ })).toBeVisible();
-  await expect.poll(async () => (await seen(desk)).tag?.shown).toBe(true);
+  await expect.poll(async () => (await seen(desk)).tag).toBeUndefined();
   await turnDesktop(false);
   await sample();
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
@@ -423,7 +449,7 @@ test("a page that is leaving cannot bring its card back", async ({ desk }) => {
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/start$/, { timeout: 30_000 });
+  await home.waitForURL(/workspace$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   await cardOf(desk);
@@ -450,7 +476,7 @@ test("the card goes on without the window, can be put away, switches language an
   const { app, home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await home.getByRole("button", { name: "Try the demo" }).click();
-  await home.waitForURL(/start$/, { timeout: 30_000 });
+  await home.waitForURL(/workspace$/, { timeout: 30_000 });
   await home.goto(`${WEB}/live`);
   await home.getByRole("button", { name: "Play the sample call" }).click();
   const card = await cardOf(desk);
@@ -539,13 +565,13 @@ test("the card goes on without the window, can be put away, switches language an
   await card.getByRole("button", { name: "Show the card" }).click();
   await expect.poll(async () => (await box()).height).toBe(mine.height);
   await corner.dblclick();
-  await expect.poll(async () => (await box()).width).toBe(was.width);
+  await expect.poll(async () => (await box()).width).toBe(CARD_WIDTH);
 
-  // Away and back with its shortcut, while the tag stays up. Then the question about showing it to others.
+  // Away and back with its shortcut, then check the card visibility controls.
   const key = (k: string) => app.evaluate((_, name) => (globalThis as unknown as Keys).pressed[name]!(), k);
   await key("Alt+W");
   await expect.poll(async () => (await seen(desk)).card?.shown).toBe(false);
-  expect((await seen(desk)).tag?.shown).toBe(true);
+  expect((await seen(desk)).tag).toBeUndefined();
   await key("Alt+W");
   await expect.poll(async () => (await seen(desk)).card?.shown).toBe(true);
   await key("Alt+V");
@@ -561,95 +587,33 @@ test("the card goes on without the window, can be put away, switches language an
   await expect(await eye()).toHaveAttribute("aria-pressed", "false");
 });
 
-test("others see a tag and not the card, until the person says yes twice", async ({ desk }) => {
-  test.skip(LINUX, "Linux cannot keep a window out of a shared screen");
-  const { app, home } = desk;
-  const sample = async () => {
-    await home.goto(`${WEB}/live`);
-    await home.getByRole("button", { name: "Play the sample call" }).click();
-  };
+test("the hidden cue card stays protected and can be shown only after confirmation", async ({ desk }) => {
+  test.skip(LINUX, "Linux cannot verify real screen sharing");
+  const { home } = desk;
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/start/);
-  await sample();
+  await home.waitForURL(/workspace/);
+  await home.goto(`${WEB}/live`);
+  await home.getByRole("button", { name: "Play the sample call" }).click();
   let card = await cardOf(desk);
-  const lets = () => card.getByRole("button", { name: /Show to others|Hide it from them/ });
-  const ask = () => card.getByRole("alertdialog");
-  const letThem = async () => {
-    await lets().click();
-    await ask().getByRole("button", { name: "Show it to them" }).click();
-    // The computer may only do it for a new window, which opens in the same place.
-    await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true }, tag: { shown: true } });
-    card = await cardOf(desk);
-    await expect(lets()).toHaveAttribute("aria-pressed", "true");
-  };
-  await expect(lets()).toHaveAttribute("aria-pressed", "false");
-  const HIDDEN = { card: { out: true, shown: true }, tag: { out: false, shown: true, top: true } };
-  await expect.poll(() => seen(desk)).toMatchObject(HIDDEN);
-  // Not tried on this computer yet, so it does not say the card is hidden.
-  await expect(lets()).toHaveAttribute("title", /may still see this card/);
-  const tag = app.windows().find((w) => w.url().endsWith("tag.html"))!;
-  await expect(tag.getByText("AI notes on")).toBeVisible();
-  await expect(tag.locator("svg")).toBeVisible();
-  await tag.screenshot({ path: "test-results/shots/tag.png", omitBackground: true });
-  await card.screenshot({ path: "test-results/shots/card-hidden.png", omitBackground: true });
-  // The whole tag fits in its window.
-  expect(
-    await tag.evaluate(() => {
-      const b = document.querySelector("p")!.getBoundingClientRect();
-      return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
-    }),
-  ).toBe(true);
-
-  // The first press only asks, and starts on Cancel.
-  await lets().click();
-  await expect(ask().getByRole("button", { name: "Cancel" })).toBeFocused();
-  await card.screenshot({ path: "test-results/shots/card-ask.png", omitBackground: true });
-  expect(await seen(desk)).toMatchObject(HIDDEN);
-  await card.keyboard.press("Escape");
-  await expect(ask()).toBeHidden();
-  await lets().click();
-  await ask().getByRole("button", { name: "Cancel" }).click();
-  await expect(lets()).toHaveAttribute("aria-pressed", "false");
-  expect(await seen(desk)).toMatchObject(HIDDEN);
-
-  const box = (await cardWindow(desk))!.box;
-  await letThem();
-  // Its line of words is shorter now. In the lower half of a screen the bottom edge is the one that stays.
-  await expect
-    .poll(async () => {
-      const b = (await cardWindow(desk))!.box;
-      return [b.x, Math.abs(b.y + b.height - box.y - box.height) <= 1];
-    })
-    .toEqual([box.x, true]);
-  await expect(lets()).toHaveAttribute("title", /Others can see this card/);
-  // Off needs no question.
-  await lets().click();
-  await expect(lets()).toHaveAttribute("aria-pressed", "false");
-  expect(await seen(desk)).toMatchObject(HIDDEN);
-
-  // Never out of a shared screen without the tag on it, and the tag comes back by itself.
-  const alone = await app.evaluate(({ BrowserWindow }) => {
-    const of = (title: string) => BrowserWindow.getAllWindows().filter((w) => w.getTitle() === title);
-    of("AI notes on")[0]!.destroy();
-    // A new card has no title of its own until it loads, and starts seen.
-    return of("Recall answers").some((w) => w.isContentProtected());
-  });
-  expect(alone).toBe(false);
-  await expect.poll(() => seen(desk)).toMatchObject(HIDDEN);
-
-  // The next call starts with no again.
-  card = await cardOf(desk);
-  await letThem();
-  await sample();
-  await expect.poll(() => seen(desk)).toMatchObject(HIDDEN);
-
-  // Switched off by an admin: no tag, no switch, and the card is there for everybody.
-  await turnDesktop(true, false);
-  await sample();
+  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: true, shown: true }, tag: undefined });
+  const eye = () => card.getByRole("button", { name: /Show to others/ });
+  await expect(eye()).toHaveAttribute("aria-pressed", "false");
+  await eye().click();
+  const ask = card.getByRole("alertdialog", { name: "Show your cue card to others?" });
+  await ask.getByRole("button", { name: "Show it to them" }).click();
   await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true }, tag: undefined });
-  const plain = await cardOf(desk);
-  await expect(plain.getByRole("button", { name: /Show to others|Hide it from them/ })).toBeHidden();
+  card = await cardOf(desk);
+  await expect(card.getByRole("button", { name: /Hide it from them/ })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: /Hide it from them/ }).click();
+  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: true, shown: true }, tag: undefined });
+
+  await turnDesktop(true, false);
+  await home.goto(`${WEB}/live`);
+  await home.getByRole("button", { name: "Play the sample call" }).click();
+  card = await cardOf(desk);
+  await expect.poll(() => seen(desk)).toMatchObject({ card: { out: false, shown: true }, tag: undefined });
+  await expect(card.getByRole("button", { name: /Show to others|Hide it from them/ })).toBeHidden();
 });
 
 test("recording a video and the rest of Recall open in the browser, and the app goes back to starting a call", async ({
@@ -663,7 +627,7 @@ test("recording a video and the rest of Recall open in the browser, and the app 
   });
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/start$/);
+  await home.waitForURL(/workspace$/);
   for (const page of ["/record", "/memory", "/plan"]) {
     await home.evaluate((to) => void (location.href = to), `${WEB}${page}`);
     await expect
@@ -673,9 +637,9 @@ test("recording a video and the rest of Recall open in the browser, and the app 
   const at = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .map((w) => w.webContents.getURL())
-      .filter((u) => u.includes("/start")),
+      .filter((u) => u.includes("/workspace")),
   );
-  expect(at).toEqual([expect.stringMatching(/\/start$/)]);
+  expect(at).toEqual([expect.stringMatching(/\/workspace$/)]);
 });
 
 const quickOf = async ({ app }: Desk) => {
@@ -710,7 +674,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   });
   await home.goto(`${WEB}/sign-in`);
   await signIn(home);
-  await home.waitForURL(/start/);
+  await home.waitForURL(/workspace/);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => !w.webContents.getURL().endsWith("door.html"))!
@@ -744,7 +708,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   const page = app.windows().find((w) => w.url().includes("/live/"))!;
   expect(await page.evaluate(() => (globalThis as { asked?: boolean }).asked)).toBe(true);
   expect(sockets.length).toBe(2);
-  // Only the card and its tag are on the screen.
+  // Only the cue card is visible.
   expect(
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
@@ -752,48 +716,48 @@ test("a call starts from the shortcut while the window is closed, with nothing e
         .map((w) => w.getTitle())
         .sort(),
     ),
-  ).toEqual(["AI notes on", "Recall answers"]);
+  ).toEqual(["Recall answers"]);
 
   await pressX(desk);
   await card.getByRole("alertdialog").getByRole("button", { name: "End call" }).click();
-  await expect(page).toHaveURL(/\/start\?ended=/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/workspace\?ended=/, { timeout: 20_000 });
   await expect.poll(() => cardWindow(desk)).toBeUndefined();
 });
 
-test("the shortcut leads someone who is not signed in to the sign-in page, and Escape closes it", async ({ desk }) => {
-  const { app, home } = desk;
-  await expect(home).toHaveURL(/\/sign-in/);
-  await pressX(desk);
-  await expect
-    .poll(() =>
-      app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()
-          .map((w) => w.webContents.getURL())
-          .filter((u) => !u.endsWith("door.html")),
-      ),
-    )
-    .toEqual([expect.stringContaining("/sign-in")]);
-  await home.waitForLoadState();
-  await signIn(home);
-  await home.waitForURL(/start/);
-  await pressX(desk);
-  const quick = await quickOf(desk);
-  await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
-  await quick.keyboard.press("Escape").catch(() => undefined);
-  await expect.poll(() => app.windows().filter((w) => !w.url().endsWith("door.html")).length).toBe(1);
+test("the ready workspace starts listening after its consent is shown", async ({ desk }) => {
+  const { home } = desk;
+  await enter(home);
+  await home.evaluate(() => {
+    MediaDevices.prototype.getDisplayMedia = () => {
+      const sound = new AudioContext();
+      const out = sound.createMediaStreamDestination();
+      const tone = sound.createOscillator();
+      tone.connect(out);
+      tone.start();
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      return Promise.resolve(new MediaStream([...out.stream.getTracks(), ...canvas.captureStream(3).getTracks()]));
+    };
+  });
+  await home.getByRole("button", { name: "Start listening" }).click();
+  await expect.poll(() => cardWindow(desk)).toMatchObject({ shown: true, top: true });
 });
 
-test("the app has no Back and Forward bar: each card has its own way back", async ({ desk }) => {
+test("Alt+X starts listening from the ready workspace", async ({ desk }) => {
   const { home } = desk;
-  await enter(home, "lola@example.com");
-  await home.waitForURL(/start$/);
+  await enter(home);
+  await expect(home.locator(".dw")).toHaveAttribute("data-ready", "true");
+  await fakeSound(home);
+  await pressX(desk);
+  await expect.poll(() => cardWindow(desk)).toMatchObject({ shown: true, top: true });
+});
+
+test("the workspace and live call have no browser navigation bar", async ({ desk }) => {
+  const { home } = desk;
+  await enter(home);
+  await expect(home).toHaveURL(/workspace$/);
   const bar = home.getByRole("group", { name: "Move between pages" });
   await expect(bar).toHaveCount(0);
-  await home.getByRole("button", { name: /Practice a call/ }).click();
-  await expect(home).toHaveURL(/practice$/);
-  await expect(bar).toHaveCount(0);
-  await home.getByRole("link", { name: "Back to start" }).click();
-  await expect(home).toHaveURL(/start$/);
   await home.goto(`${WEB}/live`);
   await expect(bar).toHaveCount(0);
 });

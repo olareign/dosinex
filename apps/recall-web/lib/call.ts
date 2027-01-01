@@ -161,10 +161,10 @@ export function useCallListener(
     return () => clearTimeout(t);
   }, [id, setAll, setSide]);
   useEffect(() => {
-    if (state !== "on") return;
+    if (state !== "on" || broken) return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
-  }, [state]);
+  }, [state, broken]);
   useEffect(() => {
     if (!raw.length) return;
     try {

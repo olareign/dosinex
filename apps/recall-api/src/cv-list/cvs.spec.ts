@@ -53,6 +53,8 @@ describe("CVs a person uploads", () => {
       { id, name: "Newer name.txt", createdAt: expect.any(String), next: true },
     ]);
     expect((await ben.get("/v1/cvs")).body).toEqual([]);
+    expect((await ada.get(`/v1/cvs/${id}/text`)).body.text).toContain("Moved forty services");
+    expect((await ben.get(`/v1/cvs/${id}/text`)).status).toBe(404);
     expect((await ben.del(`/v1/cvs/${id}`)).status).toBe(404);
     const refused = await ben.post("/v1/calls", call({ cvId: id }));
     expect(refused.status).toBe(400);

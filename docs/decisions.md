@@ -488,7 +488,7 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Decision | Choice | Why |
 | --- | --- | --- |
 | Who sees the card | The person does. Others do not, unless "Show card to others" is turned on. Desktop app only | Owner: keeps the focus on the interview when the whole screen is shared. Replaces "nothing hides Recall from a shared screen" for the card's answers |
-| An "AI notes on" tag | Always on the shared screen while the card is left out. The app cannot do one without the other | Recall cannot check that the other side agreed to AI help, so its use is always in plain sight. Taken out in 0.1.5 and put back in 0.1.6, both by the owner |
+| An "AI notes on" tag | Removed. Screen protection and the card visibility controls remain available | Owner: redundant because consent is given and checked before the call starts |
 | Turning it on | Asks first, starts on Cancel. Off for every new call | Owner: nobody shows their answers by accident |
 | Where it may not work | The card says others may see it, on every computer not tried yet | Newer Macs let apps capture such a window. Nobody is told it is hidden before that is known |
 | Admin | "Hidden cue card", on when missing, needs "Desktop app" | Everything is managed from the admin |
@@ -721,7 +721,7 @@ the website.
 | Signing in | Through the browser, which hands a one-time code back to the app (PKCE). No password is typed in the app | Owner: the expired-session hand-back |
 | The card | Its own card for the app: light and dark with a sun and moon switch, kept on the computer. Dark is soft charcoal with a faint violet glow, not black | Owner, on the call |
 | Asking | One bar at the foot: screenshot, a typed question, Help me now. An empty bar asks for help with what was just said | Like the card the owner liked |
-| Time left and the connection | A small corner alert in its own window, always kept out of a shared screen, shown only while the AI notes tag is up. Dragged by its grip; the place is kept | Owner: never an OS notification, hidden even when others may see the card |
+| Time left and the connection | A small corner alert in its own window, always kept out of a shared screen. Dragged by its grip; the place is kept | Owner: never an OS notification, hidden even when others may see the card |
 | Speeds | Fast, Balanced and Deep change only how hard the admin's chosen AI thinks, never the AI. Fast is how calls always ran, and calls start there. Admin sets each speed's thinking, an optional limit, the start speed and a hide switch, and cannot save two speeds that think the same | Owner: people pay for hours, not speed |
 | Field of work | Picked from the admin's list or typed, kept on the computer, and sent beside the job | Owner: the list is managed in admin |
 | Logo | DXR | Owner, again on 31 December |
