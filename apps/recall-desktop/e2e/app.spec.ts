@@ -88,9 +88,20 @@ const test = base.extend<{ desk: Desk }>({
 
 /** Gives the app a test session without making the whole suite hit the sign-in rate limit. */
 async function enterWithToken(home: Page, token: string) {
-  await home.context().addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
-  await home.goto(`${WEB}/workspace`);
-  await home.waitForURL(/workspace$/);
+  await home
+    .context()
+    .addCookies([{ name: "recall_session", value: token, url: WEB, httpOnly: true, sameSite: "Lax" }]);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await home.goto(`${WEB}/workspace`);
+      await home.waitForURL(/workspace$/, { timeout: 5_000 });
+      return;
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("interrupted by another navigation") || attempt === 2)
+        throw error;
+      await home.waitForLoadState("domcontentloaded").catch(() => undefined);
+    }
+  }
 }
 let workspaceSession = "";
 async function enter(home: Page) {
@@ -362,7 +373,9 @@ test("the desktop workspace matches role and meeting details to the CV and past 
   await expect(noBackBar).toHaveCount(0);
   const bottom = () =>
     app.evaluate(({ BrowserWindow }) => {
-      const w = BrowserWindow.getAllWindows().find((item) => new URL(item.webContents.getURL()).pathname === "/workspace");
+      const w = BrowserWindow.getAllWindows().find(
+        (item) => new URL(item.webContents.getURL()).pathname === "/workspace",
+      );
       return w ? w.getBounds().y + w.getBounds().height : null;
     });
   const beforeBottom = await bottom();
