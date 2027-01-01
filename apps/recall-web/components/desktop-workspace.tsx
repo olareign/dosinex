@@ -278,6 +278,7 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
     <section ref={root} className={"dw" + (dark ? " dark" : "")} style={{ opacity: opacity / 100 }}>
       <div className="dw-card">
         <header className="dw-head">
+          <span className="dw-space" />
           {icon(
             "Connection",
             () => {
@@ -286,7 +287,6 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
             <AudioLines size={16} />,
           )}
           {icon(dark ? "Light mode" : "Dark mode", theme, dark ? <Sun size={16} /> : <Moon size={16} />)}
-          <span className="dw-space" />
           <button className="dw-meter" onClick={() => toggle("pass")} aria-expanded={panel === "pass"}>
             <b>Pass</b>
             <i>
@@ -361,10 +361,10 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
           </b>
           {button(field || "General", "details", <Settings2 size={15} />)}
           {button(speeds.find((s) => s.id === speed)?.name || "Fast", "speed", <Zap size={15} />)}
+          {icon("Past calls", () => toggle("history"), <History size={16} />)}
           <span className="dw-space" />
           {button(opacity + "%", "opacity", <Eye size={15} />)}
           {icon("More", () => toggle("more"), <ChevronDown size={16} />)}
-          {icon("Past calls", () => toggle("history"), <History size={16} />)}
         </footer>
       </div>
       {error && (
@@ -387,6 +387,7 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
                 }[panel]
               }
             </b>
+            {panel === "details" && <span className="dw-optional">Optional</span>}
             {icon("Close panel", () => setPanel(null), <X size={16} />)}
           </div>
           {panel === "details" && (
@@ -401,7 +402,7 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
                       setError("");
                     }}
                   >
-                    {i + 1}. {s}
+                    {s}
                   </button>
                 ))}
               </div>
@@ -532,19 +533,11 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
                 </div>
               )}
               <div className="dw-actions">
+                <small>Step {step + 1} of 3. Save keeps all three steps. All optional.</small>
+                <span className="dw-space" />
                 <button className="dw-secondary" onClick={() => setPanel(null)}>
                   Cancel
                 </button>
-                {step > 0 && (
-                  <button className="dw-secondary" onClick={() => setStep(step - 1)}>
-                    Back
-                  </button>
-                )}
-                {step < 2 && (
-                  <button className="dw-secondary" onClick={() => setStep(step + 1)}>
-                    Next
-                  </button>
-                )}
                 <button className="dw-primary" disabled={busy} onClick={save}>
                   Save
                 </button>

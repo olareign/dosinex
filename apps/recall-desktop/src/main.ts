@@ -449,7 +449,7 @@ function openQuick(): void {
     win.loadURL(`${__RECALL_URL__}/quick`).catch(() => undefined);
   });
 }
-function startQuickCall(m: { open: string; solid?: number; dark?: boolean }): void {
+function startQuickCall(m: { open: string; solid?: number | undefined; dark?: boolean | undefined }): void {
   // The card is up within seconds. If not, the whole window says why.
   if (m.solid !== undefined) keep({ place: { ...kept.place, solid: m.solid } });
   if (m.dark !== undefined) cardDark = m.dark;
@@ -737,7 +737,8 @@ ipcMain.on("page", (e, message: unknown) => {
       const now = home.getBounds();
       const area = areaOf(now);
       const height = Math.min(Math.ceil(m.quick.tall), area.height - 24);
-      home.setBounds(onScreen({ ...now, y: now.y + now.height - height, height }, area));
+      const y = Math.max(area.y, now.y + now.height - height);
+      home.setBounds({ ...now, y, height });
     }
     return;
   }
@@ -1018,9 +1019,14 @@ function openHome(path: string, shown = true): void {
     if (!["", "/", "/home"].includes(path)) void shell.openExternal(__RECALL_URL__ + path);
     path = START;
   }
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(760, area.width - 24);
+  const height = Math.min(310, area.height - 24);
   const win = new BrowserWindow({
-    width: 760,
-    height: 310,
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + area.height - height - 24,
+    width,
+    height,
     frame: false,
     resizable: false,
     alwaysOnTop: true,

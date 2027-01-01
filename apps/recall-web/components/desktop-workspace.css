@@ -22,8 +22,15 @@
     -apple-system,
     "Segoe UI",
     sans-serif;
-  padding: 1px;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dw-card {
   position: relative;
+  width: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -190,9 +197,14 @@
   opacity: 0.8;
 }
 .dw-foot {
-  background: var(--soft);
+  background: #f0ebff;
+  border-top: 1px solid #ded4ff;
   padding: 6px 10px;
   -webkit-app-region: drag;
+}
+.dw.dark .dw-foot {
+  background: #302b42;
+  border-color: #48405f;
 }
 .dw-logo img {
   display: block;
@@ -211,24 +223,23 @@
   font-size: 12px !important;
 }
 .dw-panel {
-  position: absolute;
-  z-index: 2;
-  left: 1px;
-  right: 1px;
-  top: 0;
-  bottom: 46px;
-  transform-origin: center bottom;
+  margin-top: 10px;
+  width: 70%;
+  min-width: min(520px, 100%);
+  transform-origin: center top;
   animation: dw-rise 180ms ease-out;
-  border-top: 1px solid var(--line);
-  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px 14px;
+  max-height: 580px;
   overflow: auto;
   background: var(--bg);
-  box-shadow: 0 -8px 24px rgb(23 23 36 / 12%);
+  box-shadow: 0 8px 24px rgb(26 24 48 / 10%);
 }
 @keyframes dw-rise {
   from {
     opacity: 0.7;
-    transform: translateY(10px);
+    transform: translateY(-10px);
   }
   to {
     opacity: 1;
@@ -239,17 +250,23 @@
   justify-content: space-between;
   margin-bottom: 10px;
 }
+.dw-optional {
+  margin-left: auto;
+  color: var(--mut);
+  padding-right: 4px;
+}
 .dw-tabs {
   border-bottom: 1px solid var(--line);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 .dw-tabs button {
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 8px 6px;
-  font-size: 12px;
+  padding: 10px 7px;
+  font-size: 13px;
+  flex: 1 1 30%;
 }
 .dw-tabs button.active {
   color: var(--accent);
@@ -276,12 +293,21 @@
   font-weight: 400;
 }
 .dw-form textarea {
-  min-height: 70px;
+  min-height: 104px;
   resize: vertical;
 }
 .dw-actions {
   justify-content: flex-end;
   margin-top: 12px;
+  flex-wrap: wrap;
+}
+.dw-actions small {
+  color: var(--mut);
+  margin-right: auto;
+}
+.dw-actions .dw-primary,
+.dw-actions .dw-secondary {
+  min-width: 92px;
 }
 .dw-center {
   flex-wrap: wrap;
@@ -317,6 +343,23 @@
 .dw-error {
   padding: 8px 14px;
   color: #b42318;
+}
+@media (max-width: 640px) {
+  .dw-panel {
+    width: 100%;
+    min-width: 0;
+  }
+  .dw-tabs button {
+    flex-basis: 100%;
+  }
+  .dw-history {
+    grid-template-columns: 1fr;
+  }
+  .dw-history article {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 12px 0 0;
+  }
 }
 .dw-success {
   color: var(--green);
