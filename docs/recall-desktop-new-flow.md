@@ -25,7 +25,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | done, real call on staging still to check |
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | done |
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | done |
-| 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | not started |
+| 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | done |
 | 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
 | 8 | Light and dark on every screen, then a full run on staging | every board | not started |
 
@@ -107,7 +107,15 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   into memory from the card) and `GET cvs/:id/brief`.
 - The call details are kept by the app in memory only, never written to disk.
 
+- Flow 6 done. The connection shows as an icon only (names on hover): green when connected, amber and turning
+  while it reconnects, red with a red refresh button when the connection is lost. With no answer on the card it says
+  "Connection lost. Recall can't hear the call." and "Press the refresh icon at the top to reconnect."; with an answer
+  on the card the answer stays and a note says "Connection lost. This answer stays here. New ones wait until you are
+  back online." When it is back: "Back online. Recall is listening again." (or "Still paused."). The folded bar says
+  the same in a word. Pass time now stops while the connection is lost (`apps/recall-web/lib/call.ts`: the call's
+  clock, which the page reports to Recall, does not run while lost), as the owner decided.
+
 ## Next step
 
-Flow 6: connection icon states, refresh and reconnect (V2Lost, V2Reconnect, V2Back, V2LostAnswer), including pass
-time stopping while offline.
+Flow 7: past calls below the card (V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark): list, How it went,
+Conversation and delete, in the web app's words.

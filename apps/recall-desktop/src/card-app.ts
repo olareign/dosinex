@@ -103,6 +103,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .note.bad{border-color:var(--bad)}.note.warn{border-color:var(--iamb)}
 .note svg{color:var(--ok)}.note.bad svg{color:var(--bad)}.note.warn svg{color:var(--iamb)}
 @keyframes note{from{opacity:0;transform:translateY(6px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 .askw{padding:4px 10px 8px}
 .ask{display:flex;align-items:center;gap:8px;height:54px;padding:0 8px;border:1px solid var(--askline);border-radius:999px;background:var(--askbg);color:#f4f2fb}
 .ask:focus-within{box-shadow:0 0 0 3px rgb(124 92 255 / 38%)}
@@ -1475,6 +1476,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       note("Recall is listening. Your pass time is counting now.", "ok", 2600);
     }
     if (v.asked !== newest?.asked) shown = null;
+    const wasLost = !first && !!newest && (newest.lost || newest.broken);
+    const nowLost = v.lost || v.broken;
+    const hasAnswer = !!(v.say || v.points.length || v.code || keptAnswers.length);
+    if (!first && !wasLost && v.lost && hasAnswer)
+      note("Connection lost. This answer stays here. New ones wait until you are back online.", "bad");
+    else if (wasLost && !nowLost) note(v.state === "paused" ? "Back online. Still paused." : "Back online. Recall is listening again.", "ok", 3000);
     newest = v;
     if (v.id) {
       const old = keptAnswers.findIndex((k) => k.id === v.id);
