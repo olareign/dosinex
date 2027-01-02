@@ -383,7 +383,10 @@ ipcMain.on("card", (e, m: unknown) => {
   if (typeof c.speed === "string" && view?.speed && SPEEDS.includes(c.speed)) tell({ speed: c.speed });
   if (typeof c.field === "string" && view?.fields.length)
     tell({ field: c.field.replace(/\s+/g, " ").trim().slice(0, 60) });
-  if (c.open === "plan") void shell.openExternal(`${__RECALL_URL__}/plan`);
+  if (c.open === "plan") {
+    void shell.openExternal(`${__RECALL_URL__}/plan`);
+    watchPass();
+  }
   if (c.size === null) {
     keep({ size: null });
     card.setBounds(onScreen({ ...card.getBounds(), width: CARD_WIDTH }, areaOf(card.getBounds())));
@@ -440,17 +443,18 @@ async function askDesk(path: string, init: { method?: string; body?: unknown } =
     signal: AbortSignal.timeout(20_000),
   });
 }
-const PASS_NAMES: Record<number, string> = { 1: "Bronze", 7: "Silver", 30: "Gold" };
+const TIER_DAYS: Record<string, number> = { Bronze: 1, Silver: 7, Gold: 30 };
 function readDesk(me: Record<string, unknown>): Desk {
   const plan = (me.plan ?? {}) as Record<string, unknown>;
   const pass = (plan.pass ?? null) as Record<string, unknown> | null;
   const features = (me.features ?? {}) as Record<string, unknown>;
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  const unlimited = plan.access === "unlimited" || plan.access === "tester";
+  // A tester is let in by an admin, and "open" means passes are not on sale: nothing is counted for either.
+  const unlimited = plan.access === "tester" || plan.access === "open";
   const of = num(pass?.liveSeconds);
   const left = pass ? num(pass.liveSecondsLeft) : 0;
-  const used = num(plan.usedSeconds);
-  const days = num(pass?.days);
+  const used = Math.max(0, of - left);
+  const days = typeof pass?.tier === "string" ? (TIER_DAYS[pass.tier] ?? 0) : 0;
   const state: DeskPass["state"] = unlimited
     ? "unlimited"
     : !pass
@@ -472,7 +476,7 @@ function readDesk(me: Record<string, unknown>): Desk {
       usedSeconds: used,
       part: of ? Math.min(1, Math.max(0, 1 - left / of)) : 0,
       state,
-      name: pass ? `${PASS_NAMES[days] ?? ""} pass${days ? ` (${days} day${days === 1 ? "" : "s"})` : ""}`.trim() : "",
+      name: pass ? (days ? `${days}-day pass` : "Pass") : "",
       endsAt: typeof pass?.endsAt === "string" ? pass.endsAt : "",
       selling: plan.selling === true,
     },
@@ -488,11 +492,21 @@ async function refreshDesk(): Promise<boolean> {
     if (answer.status === 401) return false;
     if (!answer.ok) return true;
     desk = readDesk((await answer.json()) as Record<string, unknown>);
-    if (!view) toCard(deskNote(desk));
+    toCard(deskNote(desk));
   } catch {
     // Offline for now. The card says so when they press Start.
   }
   return true;
+}
+/** After the pass page opens in the browser, the card asks now and then, so new hours show without a restart. */
+let passWatch: NodeJS.Timeout | null = null;
+function watchPass(): void {
+  if (passWatch) clearInterval(passWatch);
+  let asks = 0;
+  passWatch = setInterval(() => {
+    if (++asks > 40 && passWatch) clearInterval(passWatch);
+    void refreshDesk();
+  }, 15_000);
 }
 /** The card, straight away after sign-in. No window behind it. */
 async function openDesk(): Promise<void> {

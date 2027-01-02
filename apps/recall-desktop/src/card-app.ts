@@ -118,6 +118,19 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .sw[aria-checked=true]{background:var(--ok);justify-content:flex-end}
 .sw span{width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0 / 25%)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:2px 10px 8px;font-size:13px;align-items:center}
+.plan .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.plan .ph b{font-weight:600}.plan .ph span{font-size:13px;color:var(--sub)}
+.plan .ph.back{justify-content:flex-start}.plan .ph.back .ib{width:28px;height:28px;margin-left:-6px}
+.big-h{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:1.1}.big-h span{font-size:15px;color:var(--sub)}
+.pbar{height:12px;border-radius:6px;background:var(--used);overflow:hidden}.pbar span{display:block;height:100%;background:var(--ok)}
+.legend{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;font-weight:600}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:9px;height:9px;border-radius:2px}
+.legend .l{color:var(--ok)}.legend .l i{background:var(--ok)}.legend .u{color:var(--sub)}.legend .u i{background:var(--used)}
+.facts{display:flex;flex-direction:column;margin-top:8px;font-size:13px;color:var(--sub)}
+.txt0{margin:12px 0;font-size:13px;line-height:1.45;color:var(--sub)}
+.big.wide{width:100%;justify-content:center;border-radius:10px}
+.lab0{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:12px 0 6px}
+.added{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--oksoft);color:var(--ok);font-size:13px;font-weight:600}
 .said{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
 .said h3{margin:0;font-size:15px;font-weight:600}.said p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
 .said .two{justify-content:flex-end}.said .big{height:38px;font-size:13px;padding:0 16px}
@@ -168,6 +181,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       "M2 2l20 20M5 12.600a10.500 10.500 0 0 1 5-2.400M14.500 10.400A10.500 10.500 0 0 1 19 12.600M2 8.800a15 15 0 0 1 4.500-2.900M10.500 5.100A15 15 0 0 1 22 8.800M8.500 16.300a5.500 5.500 0 0 1 7 0M12 20h.01",
     again: "M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5",
     tick: "M20 6 9 17l-5-5",
+    out: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     ai: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
     front: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
     back: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
@@ -246,7 +260,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   let newest: CardView | null = null;
   let endedCall: { seconds: number; id: string } | null = null;
   let at: CardPlace = { x: 1, y: 1, solid: 90 };
-  type Open = "speed" | "opacity" | "more" | null;
+  type Open = "speed" | "opacity" | "more" | "pass" | "buy" | null;
+  /** New hours came in after the pass page was opened. */
+  let passAdded = false;
   let open: Open = null;
   const live = () => phase === "call" && newest !== null;
 
@@ -288,7 +304,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const passPct = make("span");
   const passOf = make("span", "of");
   passChip.append(make("span", "", "Pass"), passBar, passPct, passOf);
-  press(passChip, () => send({ open: "plan" }));
+  passChip.setAttribute("aria-expanded", "false");
+  press(passChip, () => unfold(open === "pass" || open === "buy" ? null : "pass"));
   tr.append(net, theme, passChip);
   const body = make("div", "body");
   body.setAttribute("aria-live", "polite");
@@ -494,14 +511,91 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     drawRow();
   });
   solid.addEventListener("change", () => send({ place: at }));
+  const endsOn = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  };
+  const buyButton = (text: string, job: () => void, out = false) => {
+    const b = make("button", "big p wide", text);
+    b.type = "button";
+    if (out) b.append(picture("out"));
+    press(b, job);
+    return b;
+  };
+  function passPanel(): HTMLElement[] {
+    const p = passNow();
+    const head = make("div", "ph");
+    head.append(make("b", "", "Your pass"), make("span", "", p?.name ?? ""));
+    if (!p || p.state === "none") {
+      return [
+        head,
+        make("p", "txt0", "You have no pass yet. Buy one on the Recall website, then start a call here."),
+        ...(desk?.pass.selling ? [buyButton("Buy a pass", () => unfold("buy"))] : []),
+      ];
+    }
+    const left = p.leftSeconds ?? 0;
+    const used = Math.max(0, p.ofSeconds - left);
+    const pct = p.ofSeconds ? Math.round((left / p.ofSeconds) * 100) : 0;
+    const big = make("div", "big-h");
+    big.append(make("strong", "", `${hours(left)} h`), make("span", "", "left"));
+    const bar = make("div", "pbar");
+    bar.setAttribute("aria-hidden", "true");
+    const fill = make("span");
+    fill.style.width = `${pct}%`;
+    bar.append(fill);
+    const legend = make("div", "legend");
+    const l = make("span", "l");
+    l.append(make("i"), `${hours(left)} h left, ${pct}%`);
+    const u = make("span", "u");
+    u.append(make("i"), `${hours(used)} h used, ${100 - pct}%`);
+    legend.append(l, u);
+    const facts = make("div", "facts");
+    facts.append(make("span", "", `Bought: ${hours(p.ofSeconds)} h`));
+    if (p.endsAt && endsOn(p.endsAt)) facts.append(make("span", "", `Ends ${endsOn(p.endsAt)}`));
+    return [
+      head,
+      big,
+      bar,
+      legend,
+      facts,
+      make("p", "txt0", "Time counts only while Recall listens. Pause when you don't need answers."),
+      ...(p.selling ? [buyButton("Buy more pass", () => unfold("buy"))] : []),
+    ];
+  }
+  function buyPanel(): HTMLElement[] {
+    const head = make("div", "ph back");
+    head.append(icon("Back to your pass", "left", () => unfold("pass")), make("b", "", "Buy more pass"));
+    const out: HTMLElement[] = [
+      head,
+      make("p", "txt0", "You pay on the Recall website, the same as today. This opens its pass page in your browser."),
+      buyButton("Open the pass page", () => send({ open: "plan" }), true),
+    ];
+    if (passAdded) {
+      const rule = make("div");
+      rule.style.cssText = "border-top:1px solid var(--line2);margin:12px -4px 0";
+      const ok = make("div", "added");
+      ok.setAttribute("role", "status");
+      ok.append(picture("tick"), "Pass added. Your new hours show here.");
+      out.push(rule, make("div", "lab0", "When you come back"), ok);
+    }
+    return out;
+  }
   let othersNow: Others | undefined;
   const unfold = (to: Open) => {
     open = to;
     speedChip.setAttribute("aria-expanded", String(to === "speed"));
     fadeChip.setAttribute("aria-expanded", String(to === "opacity"));
     moreButton.setAttribute("aria-expanded", String(to === "more"));
+    passChip.setAttribute("aria-expanded", String(to === "pass" || to === "buy"));
     if (!to) return panels.replaceChildren();
     const pop = make("div", "pop");
+    if (to === "pass" || to === "buy") {
+      pop.classList.add("right", "plan");
+      pop.style.cssText = "width:338px;padding:14px 18px 16px";
+      pop.append(...(to === "pass" ? passPanel() : buyPanel()));
+      panels.replaceChildren(pop);
+      return;
+    }
     if (to === "speed") {
       pop.setAttribute("role", "listbox");
       pop.setAttribute("aria-label", "Answer speed");
@@ -1030,6 +1124,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 
   on((m: ToDesk) => {
     if ("desk" in m) {
+      const before = desk?.pass;
+      if (before && (m.desk.pass.leftSeconds ?? 0) > (before.leftSeconds ?? 0) + 60) {
+        passAdded = true;
+        note("Pass added. Your new hours show here.", "ok", 4000);
+      }
       desk = m.desk;
       dark = m.dark;
       at = { ...m.place, solid: Math.max(40, m.place.solid) };
@@ -1039,6 +1138,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       if (!wrap.isConnected) document.body.append(wrap);
       paint();
       drawAll();
+      if (open === "pass" || open === "buy") unfold(open);
     } else if ("view" in m) {
       if (m.sized !== undefined) card.classList.toggle("sized", m.sized);
       othersNow = m.others;

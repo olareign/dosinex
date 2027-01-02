@@ -23,7 +23,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | done |
 | 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | done (details form is Flow 5) |
 | 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | done, real call on staging still to check |
-| 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | not started |
+| 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | done |
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | not started |
 | 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | not started |
 | 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
@@ -84,6 +84,14 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   locked during a call. Field icons and the real DXR logo are used as on the boards. When End is pressed, the card
   waits for the page to save the call before it says "Call ended"; if saving fails it says so and keeps the call.
 
+- Flow 4 done. Pressing the pass bar opens "Your pass" below the card: hours left in large type, the bar, hours left
+  and used with their percentages, hours bought and the end date, and "Buy more pass" (shown only while passes are on
+  sale). "Buy more pass" opens its own panel with "Open the pass page", which opens Recall's pass page in the browser.
+  The app then asks Recall every 15 seconds for 10 minutes, and when new hours come in the card says "Pass added. Your
+  new hours show here." With no pass the panel says so; for testers and open access the bar is hidden. The pass name
+  reads as on the board ("7-day pass").
+
 ## Next step
 
-Flow 4: the pass panel below the card (V2Plan, V2Buy): used and left, the pass name and end date, and buying more.
+Flow 5: call details in 3 steps below the card (V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job,
+V2Focus, V2FocusNoCV), with Save and Cancel on each step, and the server side for them.
