@@ -36,9 +36,32 @@ export type CvBrief = {
 const FIELD_WORDS: Record<string, string[]> = {
   "AI engineer": ["ai", "llm", "machine learning engineer", "prompt", "genai", "generative", "rag", "agents", "nlp"],
   Frontend: ["frontend", "front-end", "front end", "react", "vue", "angular", "ui engineer", "css", "next.js"],
-  "Backend engineer": ["backend", "back-end", "back end", "node", "nestjs", "api", "django", "spring", "golang", "postgres", "microservice"],
+  "Backend engineer": [
+    "backend",
+    "back-end",
+    "back end",
+    "node",
+    "nestjs",
+    "api",
+    "django",
+    "spring",
+    "golang",
+    "postgres",
+    "microservice",
+  ],
   "Full-stack": ["full-stack", "fullstack", "full stack"],
-  "Cloud and DevOps": ["devops", "cloud", "aws", "azure", "gcp", "kubernetes", "sre", "terraform", "infrastructure", "platform engineer"],
+  "Cloud and DevOps": [
+    "devops",
+    "cloud",
+    "aws",
+    "azure",
+    "gcp",
+    "kubernetes",
+    "sre",
+    "terraform",
+    "infrastructure",
+    "platform engineer",
+  ],
   "Data and ML": ["data", "analytics", "ml", "machine learning", "scientist", "etl", "pipeline", "spark", "bi"],
   Mobile: ["mobile", "ios", "android", "flutter", "react native", "swift", "kotlin"],
   "Product and design": ["product", "designer", "design", "ux", "ui/ux", "figma", "product manager"],
@@ -68,7 +91,10 @@ const wordsOf = (field: string) =>
 const NO_ROLE = new Set(["interview", "general", "meeting", "call"]);
 
 /** One plain line for each field: the first thing that points to it, or the field it is close to. */
-export function whyFields(fields: readonly string[], found: readonly { text: string; label: string }[]): Record<string, string> {
+export function whyFields(
+  fields: readonly string[],
+  found: readonly { text: string; label: string }[],
+): Record<string, string> {
   const why: Record<string, string> = {};
   for (const field of fields) {
     const hit = found.find((f) => wordsOf(field).some((w) => hasWord(f.text.toLowerCase(), w)));
@@ -87,7 +113,9 @@ export const isRole = (title: string) =>
 export function withCalls(brief: CvBrief, calls: readonly string[], fields: readonly string[]): CvBrief {
   const titles = [...new Set(calls.map((c) => c.trim()))].filter(isRole);
   const known = new Set(brief.roles.map((r) => r.toLowerCase()));
-  const called = titles.filter((t) => fields.some((f) => f !== "General" && wordsOf(f).some((w) => hasWord(t.toLowerCase(), w))));
+  const called = titles.filter((t) =>
+    fields.some((f) => f !== "General" && wordsOf(f).some((w) => hasWord(t.toLowerCase(), w))),
+  );
   const more = fields.filter(
     (f) => f !== "General" && called.some((t) => wordsOf(f).some((w) => hasWord(t.toLowerCase(), w))),
   );
@@ -127,10 +155,15 @@ export function guessFields(jobs: string[], words: string[], calls: string[], fi
   return [...new Set([...best, ...near])].slice(0, 5);
 }
 
-const NOT_A_NAME = /\b(curriculum|vitae|resume|résumé|cv|profile|summary|contact|engineer|developer|manager|designer|analyst|experience|address|page)\b/i;
+const NOT_A_NAME =
+  /\b(curriculum|vitae|resume|résumé|cv|profile|summary|contact|engineer|developer|manager|designer|analyst|experience|address|page)\b/i;
 /** The name at the top of a CV: two to four words that start with a capital, in its first lines. "" when unsure. */
 export function nameOn(words: string): string {
-  const top = words.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 5);
+  const top = words
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 5);
   for (const line of top) {
     const parts = line.split(/\s+/);
     if (parts.length < 2 || parts.length > 4 || NOT_A_NAME.test(line)) continue;
@@ -144,20 +177,27 @@ export function nameOn(words: string): string {
 export function jobTopics(job: string): string[] {
   const out: string[] = [];
   for (const raw of job.split(/\r?\n/)) {
-    const line = raw.replace(/^[\s•*–-]+/, "").replace(/[.;:]+$/, "").trim();
+    const line = raw
+      .replace(/^[\s•*–-]+/, "")
+      .replace(/[.;:]+$/, "")
+      .trim();
     if (!line) continue;
     const listed = line.match(/^(?:skills|tools|technologies|stack|requirements)\s*[:-]\s*(.+)$/i);
     if (listed) out.push(...listed[1]!.split(/[,;|]/).map((x) => x.trim()));
     else if (/^[\s•*–-]/.test(raw) && line.split(" ").length <= 5) out.push(line);
-    else out.push(...(line.match(/\b(?:[A-Z][a-z]+\.js|[A-Z][a-z]+[A-Z][A-Za-z]*|[A-Z]{2,}(?:\/[A-Z]{2,})?)\b/g) ?? []));
+    else
+      out.push(...(line.match(/\b(?:[A-Z][a-z]+\.js|[A-Z][a-z]+[A-Z][A-Za-z]*|[A-Z]{2,}(?:\/[A-Z]{2,})?)\b/g) ?? []));
   }
   const seen = new Set<string>();
-  return out.filter((t) => t.length > 1 && t.length <= 60 && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 8);
+  return out
+    .filter((t) => t.length > 1 && t.length <= 60 && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
+    .slice(0, 8);
 }
 
 /** Topics from both: what the CV and the job share comes first, then the rest of the job, then the rest of the CV. */
 export function joinTopics(cv: readonly string[], job: readonly string[]): string[] {
-  const like = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+  const like = (a: string, b: string) =>
+    a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
   const shared = cv.filter((c) => job.some((j) => like(c, j)));
   const asked = job.filter((j) => !shared.some((c) => like(c, j))).slice(0, 7);
   return [...shared, ...asked, ...cv.filter((c) => !shared.includes(c))].slice(0, 14);
