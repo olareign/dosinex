@@ -775,3 +775,15 @@ Owner asked for it: a screenshot takes more work than a spoken question, and a p
 | Where it is said | In the app only: how many are left on My pass and on the desktop card, and "Extra screenshots use 3 minutes each." there and beside the passes on My pass. Not on the public prices | Owner. The old line, "Time counts only while Recall listens", would no longer be true |
 | Gold | N55,000 for 38 live hours | Owner |
 | How the count is kept | `take_screenshot` and `my_screenshots` in the database, run with the owner's rights, tell a guest only the count of a pass they share | Row-level security hides an owner's pass from a guest, and the last free one must not be given twice |
+
+## The shortcut from any app, and answers one level up (2 January 2027)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Opening with the computer | On by itself, once, after the first sign-in in the installed app, and the app says so. Switched off from the icon's menu, it stays off | Owner: Option X must work without opening Recall first. An app that is not running cannot hear a key |
+| The first press | Shows the card at once, or within a second when nobody has answered yet who is signed in. If they turn out to be signed out, the sign-in page takes its place | It used to wait for the server, up to 20 seconds |
+| Alt X held by another app | Recall says so in a notice | It used to fail without a word |
+| Level of an answer | One level above the person's own, for every CV, and always sure of itself. It goes beyond the CV, which is only a short list | Owner |
+| "Which tools do you use?" | Names the real ones from the CV as "I've used", then the usual ones for the role as "I'd also use" or "My pick for". It never says they used a tool that they did not name | Owner asked for more tools than the CV has; the wording keeps the rule that Recall never makes up experience |
+| The tag on a mixed answer | "Not on your CV" as soon as one thing in it is not there. No new tag | Owner: the two tags are enough |
+| Blanks to fill in | Never, in answers or in practice. A sentence with one, such as "[your tool]", is taken out | Owner: every word is read aloud |

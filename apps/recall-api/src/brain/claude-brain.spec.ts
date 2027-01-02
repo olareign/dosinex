@@ -189,7 +189,10 @@ describe("what gets past the guard", () => {
     const two = "Say the result out loud. Then add what you learned.";
     expect(with_(two)).toBe(two);
     expect(with_("Say the result. Then thank Stripe for it.")).toBe("");
-    expect(checkFeedback({ ...good, covered: [], followUp: null }, said).better).toBe(good.better);
+    // A gap left to fill in can never be read out.
+    expect(checkFeedback({ ...good, covered: [], followUp: null }, said).better).toBe(
+      "The payout job restarted. Then I stopped the queue.",
+    );
   });
   it("lets through feedback built on the person's own words", () => {
     expect(checkFeedback({ ...good, covered: ["did", "problem"], followUp: null }, said)).toMatchObject({

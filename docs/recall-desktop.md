@@ -34,8 +34,10 @@ question can be typed. While the website is on its way the window shows the shap
 for the next call.
 
 Closing the window when there is no call leaves Recall ready, with an icon at the top of the screen (Mac) or near the clock (Windows). Its menu starts a
-call, turns Alt+X off, opens Recall when the person signs in to the computer (off at first), and quits. Once it has quit, it cannot
-hear a key.
+call, turns Alt+X off, opens Recall when the person signs in to the computer, and quits. Once it has quit, it cannot hear a key. So the installed app
+switches opening with the computer on by itself, once, after the first sign-in, and says so. Whoever switches it off keeps it off
+(`startWithComputer` in `main.ts`). Opened that way it has no window, and the first Alt+X brings the card up over any app, within a
+second even when the server is slow.
 
 Only Recall's own address opens in the app, and only it can speak to the app. Every other site, Dosinex too, opens in the person's
 browser. Someone who is not signed in sees Recall's own sign-in page (`apps/recall-web/proxy.ts`), never the website's front page. The app keeps one small file: where the

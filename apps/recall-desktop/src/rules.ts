@@ -66,7 +66,11 @@ export function sized(b: Box, cardHeight: number, area: Box): Box {
 /** The size the person dragged it to, within reason and on the screen. */
 export const shaped = (b: Box, { w, h }: Size, area: Box): Box =>
   onScreen(
-    { ...b, width: within(w, NARROWEST, Math.min(1400, area.width)), height: within(h, 320, Math.min(900, area.height)) },
+    {
+      ...b,
+      width: within(w, NARROWEST, Math.min(1400, area.width)),
+      height: within(h, 320, Math.min(900, area.height)),
+    },
     area,
   );
 export const cornerOf = (b: Box, { x, y }: Pick<CardPlace, "x" | "y">, area: Box): Box =>
@@ -95,7 +99,8 @@ export function panelAt(
   const over = (c: Box) => c.y + EDGE - GAP - area.y - EDGE;
   const room = { below: under(card), above: over(card) };
   const other: PanelSide = now === "below" ? "above" : "below";
-  let side: PanelSide = room[now] >= p.h ? now : room[other] >= p.h ? other : room.below >= room.above ? "below" : "above";
+  let side: PanelSide =
+    room[now] >= p.h ? now : room[other] >= p.h ? other : room.below >= room.above ? "below" : "above";
   let at = card;
   if (slide && room[side] < p.h) {
     side = "below";
@@ -137,6 +142,8 @@ export type Kept = {
   told: boolean;
   behind: boolean;
   ready: boolean;
+  /** Recall was set to open with the computer, once. After that the switch in its menu is theirs alone. */
+  login: boolean;
   /** Where they dragged the corner alert, from the card's lower right corner. Null: the usual place. */
   toast: { dx: number; dy: number } | null;
   /** Light or dark, as the person last chose on a window of the app. Null: as the computer is set. */
@@ -156,8 +163,12 @@ export function readKept(found: unknown): Kept {
     told: k.told === true,
     behind: k.behind === true,
     ready: k.ready === true,
+    login: k.login === true,
     toast: all(k.toast?.dx, k.toast?.dy) ? (k.toast as { dx: number; dy: number }) : null,
-    theme: (k.theme as unknown) === "light" || (k.theme as unknown) === "dark" ? (k.theme as unknown as "light" | "dark") : null,
+    theme:
+      (k.theme as unknown) === "light" || (k.theme as unknown) === "dark"
+        ? (k.theme as unknown as "light" | "dark")
+        : null,
   };
 }
 

@@ -147,6 +147,7 @@ describe("what is kept on this computer", () => {
     told: false,
     behind: false,
     ready: false,
+    login: false,
     toast: null,
     theme: null,
   };

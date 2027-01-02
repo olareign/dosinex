@@ -816,11 +816,22 @@ function watchPass(): void {
     void refreshDesk();
   }, 15_000);
 }
-/** The card, straight away after sign-in. No window behind it. */
+/** How long a press of the shortcut waits to hear who is signed in, before the card shows anyway. */
+const DESK_WAIT = 1_000;
+/** The card, straight away after sign-in. No window behind it. A slow connection never holds it back. */
 async function openDesk(): Promise<void> {
-  if (!(await refreshDesk())) return openWelcome("sign");
+  const signedIn = refreshDesk();
+  // Known from before: the card shows at once, and the answer only corrects it.
+  if (!desk) {
+    const late = new Promise<true>((r) => setTimeout(() => r(true), DESK_WAIT));
+    if (!(await Promise.race([signedIn, late]))) return openWelcome("sign");
+  }
   if (!card) openCard();
   else card.show();
+  if ((await signedIn) || view || starting) return;
+  desk = null;
+  card?.destroy();
+  openWelcome("sign");
 }
 function tellCard(said: Said): void {
   toCard({ said });
@@ -981,7 +992,13 @@ function quickPress(): void {
 let quickTaken = false;
 function quickKey(): void {
   globalShortcut.unregister(QUICK_KEY);
+  const was = quickTaken;
   quickTaken = kept.quick && !globalShortcut.register(QUICK_KEY, quickPress);
+  if (quickTaken && !was)
+    note(
+      `${MAC ? "Option" : "Alt"} X is used by another app`,
+      `Close that app and open Recall again, or start a call from Recall's icon ${BY_ICON}.`,
+    );
   drawTray();
   if (desk) toCard(deskNote(desk));
 }
@@ -1050,9 +1067,36 @@ function watchForUpdates(): void {
 
 let tray: Tray | null = null;
 let quitting = false;
-const opensAtLogin = () => app.getLoginItemSettings().openAtLogin;
+const BY_ICON = MAC ? "at the top of your screen" : "near the clock";
+function note(title: string, body: string): void {
+  new Notification({ title, body, silent: true }).show();
+}
+/** Windows only finds the setting again when it is asked for with the same words it was made with. */
+const AT_LOGIN = { args: ["--waiting"] };
+const opensAtLogin = () => app.getLoginItemSettings(AT_LOGIN).openAtLogin;
+/**
+ * A shortcut only works while Recall runs, so it starts with the computer, out of sight. Set once, said once, and never
+ * again after that: whoever switches it off keeps it off.
+ */
+function startWithComputer(): void {
+  if (!app.isPackaged || kept.login) return;
+  keep({ login: true });
+  if (opensAtLogin()) return;
+  app.setLoginItemSettings({ openAtLogin: true, ...AT_LOGIN });
+  drawTray();
+  const key = `${MAC ? "Option" : "Alt"} X`;
+  if (opensAtLogin())
+    note(`${key} now works in any app`, `Recall opens with your computer. Switch this off from its icon ${BY_ICON}.`);
+  else
+    note(
+      `Keep ${key} working`,
+      MAC
+        ? "In System Settings, General, Login Items, add Dosinex Recall."
+        : "In Settings, Apps, Startup, turn on Dosinex Recall.",
+    );
+}
 async function openAtLogin(on: boolean): Promise<void> {
-  app.setLoginItemSettings({ openAtLogin: on, args: ["--waiting"] });
+  app.setLoginItemSettings({ openAtLogin: on, ...AT_LOGIN });
   if (on && !opensAtLogin())
     await dialog.showMessageBox({
       type: "info",
@@ -1112,7 +1156,7 @@ async function sayWaiting(): Promise<void> {
     type: "info",
     message: "Recall stays ready",
     detail: `Press ${MAC ? "Option" : "Alt"} X in any app to start a call. To close Recall fully, choose Quit from its icon ${MAC ? "at the top of your screen" : "near the clock"}.`,
-    checkboxLabel: "Open Recall when I sign in to this computer",
+    ...(!opensAtLogin() && { checkboxLabel: "Open Recall when I sign in to this computer" }),
     buttons: ["OK"],
   });
   if (checkboxChecked) await openAtLogin(true);
@@ -1167,7 +1211,7 @@ function hideHome(): void {
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
-  if (welcome) return welcome.focus();
+  if (welcome) return raise(welcome);
   // The app is the card. Everything else on Recall opens in the browser.
   if (!card) return void openDesk();
   putAway(false);
@@ -1338,11 +1382,19 @@ function drawWelcome(): void {
     looking = setInterval(look, 1000);
   } else toDoor({ step: signingIn ? "waiting" : "start" });
 }
+/** In front of the app the person is in. Focus alone leaves the window behind it. */
+function raise(win: BrowserWindow): void {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.moveTop();
+  if (MAC) app.focus({ steal: true });
+  win.focus();
+}
 function openWelcome(step: WelcomeView["step"]): void {
   welcomeStep = step;
   if (welcome) {
     drawWelcome();
-    return void welcome.focus();
+    return raise(welcome);
   }
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   // Room around the window for its shadow, which the page draws.
@@ -1367,7 +1419,7 @@ function openWelcome(step: WelcomeView["step"]): void {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("did-finish-load", () => {
     drawWelcome();
-    win.show();
+    raise(win);
   });
   win.on("closed", () => {
     clearInterval(looking);
@@ -1435,6 +1487,7 @@ async function afterSetup(): Promise<void> {
   if (who === null) return openWelcome("sign");
   closeWelcome();
   void openDesk();
+  if (who !== "away") startWithComputer();
 }
 
 // ── Signing in through the browser ─────────────────────────────────────────
@@ -1525,6 +1578,7 @@ async function redeem(code: string): Promise<void> {
     setTimeout(() => {
       closeWelcome();
       void openDesk();
+      startWithComputer();
     }, 1500);
   } catch {
     toDoor({ step: "failed", message: "Recall did not answer. Check your connection and try again." });
@@ -1684,7 +1738,11 @@ else {
     const { behind } = kept;
     if (behind) keep({ behind: false });
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
-    if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) return;
+    if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) {
+      // Asked now, so the card is there at the first press.
+      void refreshDesk();
+      return;
+    }
     const { mic, sound } = allowed();
     if (kept.ready || (MAC && mic && sound)) void afterSetup();
     else openWelcome("sound");

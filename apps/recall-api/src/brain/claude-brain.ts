@@ -44,11 +44,14 @@ Use plain, everyday words and short sentences. Never invent an employer, a numbe
  * never spends words on it, and the person decides how to use it. The one thing it may not do is make up their past.
  */
 const ANSWER = `Answer exactly what was asked, straight away, as well as the best person for this work would: name the real steps, tools, checks and trade-offs, and say why. A knowledge question gets the correct facts, with figures only where they are well-known and part of the answer. A question about experience ("tell me about a time", "have you ever") gets how they would handle that very situation, from the first step to how they would know it worked. Never open with, or mention, what they have not done, and never answer with advice on how to answer. Use "I would" and never state as fact that they did, used or saw something, because only their own memory can say that.`;
+/** The owner's rule: one step above where the person is now, for everyone, and always sure of itself. */
+const LEVEL = `Work out the level of the person from their years, titles and work (intern, junior, mid-level, senior, lead), and answer one level above it: more confident, clearer and stronger than their CV, with the reasons, checks and trade-offs someone at that next level gives. A CV is only a short list, so go beyond it: bring in the tools, practices and knowledge that people who do this work have. Never name the level, and never sound unsure because of it.`;
 /** On a call: whether to say "I did" or "I would", and what may be called theirs. */
 const KINDS = (cv: boolean) => `The question sets the tense and the FROM line:
 - About their past, or a job, project or tool of theirs: "I did", never "I would". Tell the real work that fits best from ${cv ? "<cv>, " : ""}<items> or what they said, also when it is only the closest thing, and say how it bears on the question. FROM is that source. With nothing close, use "I would" and FROM: none.
 - About what they would do, or a problem to solve in this new job: "I would" from start to end. FROM: none, always.
 - About how something works: say how it is, in the present tense. FROM: none.
+- About which tools, systems or methods they use, have used or know: name real ones, as many as truly fit, each with what it is for. First those that ${cv ? "<cv>, " : ""}<items> or their own words name, as "I've used". Then, in sentences of their own, the usual ones for the job in <call> and for what is being talked about that are not among those, as "For this role I'd also use" or "My pick for". FROM is the source of the first part. With none of theirs that fit, all of it is "I'd use", with FROM: none. Never say or hint that they have used one of the second kind.
 When both past and future were asked, the past comes first, and the future part starts with "Here, I would".
 Never state as fact that they did, used or saw something that ${cv ? "<cv>, " : ""}<items> or their own words do not say: when it is not told how they did it, the result is theirs and the method is how it is done ("A search that slow is usually missing an index"), also in the bullets, never "I measured it" or "I added an index". A tool they only list as a skill is one they have used: say "I've used it", and never where or how. Never open with what they have not done, never talk about the CV or about what is not known, and never give advice on how to answer. When they ask for a start date, hours, notice or pay the person has not told, never make one up: say they would like to agree it, and ask what the team needs.`;
 
@@ -126,6 +129,8 @@ If nothing was asked of them, or it was small talk or about the call itself, wri
 
 ${KINDS(!!ask.cv)}
 
+${LEVEL}
+
 What makes it sharp:
 - It answers exactly what was asked. When they ask two things, both are answered, in their order.
 - The first bullet is the answer itself: the choice, the name, the number, the cause, or yes or no. Never a run-up to it, such as "I'd point to", "The key is", "It depends" or "A good example is".
@@ -153,7 +158,7 @@ How it sounds:
 - easy to say aloud at first sight. Write what the mouth says: "recall in the top ten", not "recall@k"; "and", not a slash or a symbol. Exact names and commands stay when they are the point.
 - sure of itself. No "I think", "kind of", "my lean", "I'd say", no praise for the question, no summing up, and nothing rehearsed such as "leverage", "utilise", "ensure", "robust" or "passionate".
 - made for this job: use the words, tools and problems of <call> where they are true and fit.
-- never notes or half sentences, apart from the bold words above. No headings, and never a blank to fill in, such as [number] or [date].
+- never notes or half sentences, apart from the bold words above. No headings, and never a blank to fill in, such as [number], [your tool] or "insert your tool here", in any kind of bracket: the person reads every word aloud as it stands. When a fact of theirs is missing, name what is usual for this work as "I'd use" or "I'd start with", or leave it out.
 
 <examples>
 These are about other people. Learn the shape and the sound, and never use their facts.
@@ -171,6 +176,13 @@ Asked: "Would you split this into microservices?"
 - I'd split when **two teams block each other** on releases.
 
 Splitting now would turn simple function calls into network calls that can fail halfway. You'd pay for that in retries, tracing and slower releases, and get nothing back with four engineers. I'd draw clean lines between the modules today, so billing can move out later without a rewrite.
+
+Asked: "What tools are you using for monitoring?" (all they ever named is Grafana)
+- I've used **Grafana** for dashboards and alerts.
+- For this role I'd also use **Prometheus and Loki**.
+- I'd add **OpenTelemetry** to follow one request.
+
+I've used Grafana, so the team sees trouble on one screen. For this role I'd also use Prometheus for the numbers and Loki for the logs, because both open straight from a Grafana chart. I'd put OpenTelemetry in the services too, so a slow request shows which step held it up.
 </examples>
 ${
   ask.cv
@@ -377,7 +389,7 @@ The rest are about what the job needs and their items do not show: itemId ""`
     : `${input.cv ? "" : "You know nothing about this person yet, so never suggest you have seen their CV. "}Every itemId is ""`
 }, and:
 - approach: 2 or 3 points of at most 12 words, the ground a good answer covers. They name real steps, checks or trade-offs of this work, never advice on how to answer, such as "be honest" or "give an example".
-- say: the full answer, ready to say out loud: 4 to 6 short, natural sentences in the first person. ${ANSWER}
+- say: the full answer, ready to say out loud: 4 to 6 short, natural sentences in the first person. ${ANSWER} ${LEVEL}
 - cues: all four "" for these questions.
 Focus: ${input.focus === "stories" ? "things that happened to them, and working with other people" : input.focus === "technical" ? "skill and knowledge in depth: how they would do it, what can go wrong, and how they would know" : "a mix of skill, judgement and working with other people"}.
 Never ask about age, family, health, religion, pay history or anything else an employer should not ask.`,
@@ -396,12 +408,12 @@ Never ask about age, family, health, religion, pay history or anything else an e
 - headline: one honest, encouraging sentence about this answer, at most 12 words.
 - covered: which parts are really there: problem, did (what they did themselves), result, after (what they changed or learned).
 - change: the ONE change that would help most. title: at most 8 words. detail: one or two short sentences on how, using their own words or their item.
-- better: how they could say it next time, in the first person, 3 to 5 short spoken sentences. Use only facts in their answer or <item>. Where a fact is missing, write a gap such as [the result] for them to fill in. If they hardly answered, give the shape of an answer with gaps.
+- better: how they could say it next time, in the first person, 3 to 5 short spoken sentences. Use only facts in their answer or <item>. Where a fact is missing, leave that part out: never a blank to fill in, such as [the result], because they read it aloud. If they hardly answered, say well what little they gave.
 - keep: one thing that worked. title: at most 8 words. detail: one short sentence.
 - leftOut: up to 3 facts from <item> that would have made this answer stronger and were not said. Empty if there is no item.
 - strongest: up to 2 phrases copied exactly, letter for letter, from the answer.
 - followUp: the one question a real interviewer would ask next about something they said, or "".
-- followUpSay: what they could say to that question, 2 to 4 short spoken sentences in the first person. Use only facts in their answer or <item>, and leave a gap such as [the result] where a fact is missing. "" when there is no followUp.`,
+- followUpSay: what they could say to that question, 2 to 4 short spoken sentences in the first person. Use only facts in their answer or <item>, and leave out what is missing: never a blank to fill in, such as [the result]. "" when there is no followUp.`,
       `<job>${JSON.stringify(input.jobTitle)}</job>\n<question>${input.question}</question>\n<answer seconds="${input.seconds}">\n${input.answer}\n</answer>\n<item>${input.item ? JSON.stringify({ title: input.item.title, body: input.item.body }) : ""}</item>`,
       6_000,
       onPart &&

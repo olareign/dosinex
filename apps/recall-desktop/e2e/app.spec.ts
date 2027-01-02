@@ -40,8 +40,11 @@ const args = (data: string) => [
   "--mute-audio",
   ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
 ];
-async function launch(data: string): Promise<ElectronApplication> {
-  const app = await electron.launch({ args: args(data) });
+async function launch(data: string, more: string[] = [], env: Record<string, string> = {}) {
+  const app = await electron.launch({
+    args: [...args(data), ...more],
+    env: { ...process.env, ...env } as Record<string, string>,
+  });
   await app.evaluate(({ systemPreferences, dialog, shell }) => {
     systemPreferences.askForMediaAccess = () => Promise.resolve(true);
     dialog.showMessageBoxSync = () => 1;
@@ -445,6 +448,50 @@ test("close asks first: Hide it keeps Recall and its shortcut, and minimize leav
     .click()
     .catch(() => undefined);
   await gone;
+});
+
+test("started with the computer, the shortcut shows the card at once, even when Recall's server is slow", async ({
+  desk,
+}) => {
+  await desk.app.close();
+  const app = await launch(desk.data, ["--waiting"], { RECALL_SLOW: "1" });
+  try {
+    const now = { ...desk, app };
+    await expect
+      .poll(() => app.evaluate(() => "Alt+X" in (globalThis as unknown as { pressed: object }).pressed))
+      .toBe(true);
+    expect(await shown(now)).toEqual([]);
+    await app.evaluate(() => (globalThis as unknown as { pressed: Record<string, () => void> }).pressed["Alt+X"]!());
+    await expect.poll(() => shown(now), { timeout: 5_000 }).toEqual(["Recall answers"]);
+  } finally {
+    await app.close();
+  }
+});
+
+test("the installed app starts with the computer by itself, and says so once", async ({ desk }) => {
+  await desk.app.close();
+  const did = (app: ElectronApplication) =>
+    app.evaluate(() => {
+      const g = globalThis as unknown as { logins: object[]; notes: string[] };
+      return { logins: g.logins, notes: g.notes };
+    });
+  const first = await launch(desk.data, [], { RECALL_INSTALLED: "1" });
+  try {
+    await expect
+      .poll(() => did(first), { timeout: 20_000 })
+      .toEqual({ logins: [{ openAtLogin: true, args: ["--waiting"] }], notes: [`${ALT} X now works in any app`] });
+  } finally {
+    await first.close();
+  }
+  // Switched off by the person since then: it is never switched on again.
+  const again = await launch(desk.data, [], { RECALL_INSTALLED: "1" });
+  try {
+    await expect.poll(() => shown({ ...desk, app: again }), { timeout: 20_000 }).toEqual(["Recall answers"]);
+    await new Promise((r) => setTimeout(r, 1_000));
+    expect(await did(again)).toEqual({ logins: [], notes: [] });
+  } finally {
+    await again.close();
+  }
 });
 
 test("close during a call asks, saves the call, then closes the app", async ({ desk }) => {

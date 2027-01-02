@@ -14,3 +14,23 @@ const { systemPreferences } = require("electron");
 if (systemPreferences.getMediaAccessStatus || process.platform === "linux")
   systemPreferences.getMediaAccessStatus = () =>
     globalThis.allowed ?? (process.env.RECALL_FIRST ? "not-determined" : "granted");
+// Whether Recall opens with the computer is kept here, so a test never changes this computer's own settings.
+// Windows only finds the setting again when it is asked for with the same words, so this does too.
+const { app, Notification, session } = require("electron");
+globalThis.logins = [];
+globalThis.notes = [];
+app.setLoginItemSettings = (s) => void globalThis.logins.push(s);
+app.getLoginItemSettings = (asked) => {
+  const last = globalThis.logins.at(-1);
+  const same = JSON.stringify(last?.args ?? []) === JSON.stringify(asked?.args ?? []);
+  return { openAtLogin: !!last?.openAtLogin && same, wasOpenedAtLogin: false };
+};
+Notification.prototype.show = function () {
+  globalThis.notes.push(this.title);
+};
+// RECALL_INSTALLED: it takes itself for the installed app. RECALL_SLOW: Recall's server never answers.
+if (process.env.RECALL_INSTALLED) Object.defineProperty(app, "isPackaged", { value: true });
+if (process.env.RECALL_SLOW)
+  void app.whenReady().then(() => {
+    session.defaultSession.fetch = () => new Promise(() => undefined);
+  });

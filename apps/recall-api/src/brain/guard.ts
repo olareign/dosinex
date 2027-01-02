@@ -46,6 +46,9 @@ const CLAIMS =
   /\bI(?:['’]ve| have)\s+(?:(?:also|often|always|already|recently|previously)\s+)?(?:[a-z]+ed|built|done|led|run|made|written|been|seen|set|taught)\b|\b(?:in|at|on|from) my (?:last|previous|current|old|first) (?:job|role|company|team|project|work)\b|\bwhen I (?:was|worked)\b/i;
 /** True when words for something outside the person's memory would have them say they did it. */
 const claims = (text: string) => DID.test(text) || CLAIMS.test(text);
+/** A blank to fill in, in any shape: "[your tool]", "<company>", "(insert your tools)", "____". Nobody can read one aloud. Code such as "<div>" is no blank. */
+const BLANK =
+  /[[\]]|[<{]\s*(?:insert|input|enter|add|fill in|your|the|an?|company|tool|name|number|date|result|role|team)\b[^<>{}]*[>}]|_{3,}|\((?:insert|input|enter|add|fill in|your)\b[^)]*\)|\b(?:insert|input|fill in) your\b/i;
 const cut = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 /** A new sentence starts after a space, so "Node.js" and "99.9%" stay whole. */
 const spoken = (text: string) =>
@@ -105,7 +108,14 @@ export function checkQuestions(list: NewQuestion[], input: QuestionInput): NewQu
       .map((a) => cut(a, 240))
       .filter((a) => a && !claims(a))
       .slice(0, 3);
-    return [{ text, itemId: null, approach, say: keep(q.say, 1200, (s) => !claims(s)) || fromPoints(approach) }];
+    return [
+      {
+        text,
+        itemId: null,
+        approach,
+        say: keep(q.say, 1200, (s) => !claims(s) && !BLANK.test(s)) || fromPoints(approach),
+      },
+    ];
   });
 }
 
@@ -123,7 +133,7 @@ export function checkFeedback(f: FeedbackResult, input: FeedbackInput): Feedback
       covered: PARTS.filter((p) => f.covered.includes(p)),
       keep: safe(f.keep),
       change: safe(f.change),
-      better: onlyFrom(f.better, source) ? cut(f.better, 900) : "",
+      better: onlyFrom(f.better, source) ? keep(f.better, 900, (s) => !BLANK.test(s)) : "",
       leftOut: memory
         ? f.leftOut
             .map((l) => cut(l, 240))
@@ -136,7 +146,7 @@ export function checkFeedback(f: FeedbackResult, input: FeedbackInput): Feedback
         .slice(0, 3),
     }),
     followUp: f.followUp ? cut(f.followUp, 300) || null : null,
-    followUpSay: keep(f.followUpSay, 900, (s) => onlyFrom(s, `${source} ${f.followUp ?? ""}`)),
+    followUpSay: keep(f.followUpSay, 900, (s) => !BLANK.test(s) && onlyFrom(s, `${source} ${f.followUp ?? ""}`)),
   };
 }
 
@@ -171,10 +181,15 @@ const PLACES = /\b(?:at|for|joined|left)\s+([A-Z][A-Za-z0-9&]+)/g;
 /** Words that make a figure one about the person or their results, and not about how a tool works. */
 const ABOUT_THEM =
   /\b(?:I|my|me|we|our|us|team|clients?|customers?|users?|company|saved?|cut|grew|dropped|fell|rose|reduced|increased|improved)\b/i;
+const CHOICE = /\bmy (?:pick|choice)\b/i;
 const theirOwn = (sentence: string, facts: string, own: string) => {
   if (newFigures(sentence, facts).length && ABOUT_THEM.test(sentence)) return false;
   const low = facts.toLowerCase();
-  if ([...sentence.matchAll(PLACES)].some((m) => !low.includes(m[1]!.toLowerCase()))) return false;
+  // In a plan, "for Kubernetes" says what a tool is for, and is no employer.
+  const places = [...sentence.matchAll(PLACES)].filter(
+    (m) => !(/^for\b/i.test(m[0]) && (planned(sentence) || CHOICE.test(sentence))),
+  );
+  if (places.some((m) => !low.includes(m[1]!.toLowerCase()))) return false;
   if (!claims(sentence)) return true;
   // What the job advert or the other side names is not something the person has used. Short forms such as API are.
   return !newNames(sentence, facts).length && !newNames(sentence, own).some((n) => /[a-z]/.test(n));
@@ -183,9 +198,9 @@ const theirOwn = (sentence: string, facts: string, own: string) => {
 const evenly = (s: string) => ((s.match(/\*\*/g) ?? []).length % 2 ? s.replace(/\*\*/g, "") : s);
 /** The card takes 2,000 letters, with the marks. */
 const SAY_MOST = 1950;
-/** Said aloud, "the code below" makes no sense, and neither does a blank to fill in. */
+/** Said aloud, "the code below" makes no sense. */
 const NOT_ALOUD =
-  /\bmy (?:CV|résumé|resume) (?:does|did|is|has)|\[[^\]]{1,30}\]|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
+  /\bmy (?:CV|résumé|resume) (?:does|did|is|has)|\b(?:code|snippet|example|query|handler|sketch|component|test)\s+(?:is\s+)?(?:below|above|attached)\b|^(?:this|the|here(?:'s| is))\s+(?:(?:is|a|the|short|small|following)\s+)*(?:code|snippet|example|handler|sketch|component|query|test|script)?\s*shows?\b|^here(?:'s| is) (?:the|a|some) (?:\w+ )?(?:code|snippet|query|sketch)\b/i;
 /** When they could start, for how many hours, and for how much: only the person knows, so it is never guessed. */
 const ASKS_TERMS =
   /\b(?:hours|notice period|how soon|start date|salary|day rate|hourly rate|pay expectations?|availab(?:le|ility))\b|\bwhen (?:can|could|would|will) you (?:be able to )?(?:start|join)\b/i;
@@ -194,6 +209,11 @@ const TERMS =
 const TO_AGREE = "I'd like to agree that with you, so it works for both of us. What would suit the team best?";
 /** An answer that is all "I would" is a plan, and a plan is never "from your CV". */
 const planned = (say: string) => /\bI(?:['’]d| would)\b/i.test(say) && !claims(say);
+/** An answer of their own that goes on to name what they never told, such as another tool. It is tagged as not on the CV. */
+const beyond = (say: string, own: string) =>
+  sayLines(say).some(({ text }) =>
+    spoken(text.replace(/\*\*/g, "")).some((s) => /\b(?:I|my)\b/i.test(s) && newNames(s, own).length > 0),
+  );
 export type Written = { question: string; itemId: string; say: string; language?: string; code?: string };
 /** Help on a call. From memory or the CV: only facts of the person's own. Without: never something they "did". */
 export function checkHelp(
@@ -223,7 +243,8 @@ export function checkHelp(
     return sayLines(h.say.replaceAll("`", ""))
       .flatMap(({ text, bullet }) => {
         const good = spoken(text).filter(
-          (s) => s && !NOT_ALOUD.test(s.replace(/\*\*/g, "")) && !guessed(s) && ok(s.replace(/\*\*/g, "")),
+          (s) =>
+            s && !BLANK.test(s) && !NOT_ALOUD.test(s.replace(/\*\*/g, "")) && !guessed(s) && ok(s.replace(/\*\*/g, "")),
         );
         const line = cut(good.map(evenly).join(" "), room);
         room -= line.length;
@@ -232,7 +253,11 @@ export function checkHelp(
       .join("\n");
   };
   const base = { question, points: [], ...(code && { code }) };
-  const own = said((s) => theirOwn(s, facts, `${mine} ${ask.title} ${ask.company}`));
+  const known = `${mine} ${ask.title} ${ask.company}`;
+  const own = said((s) => theirOwn(s, facts, known));
+  // Part of it is not theirs, so they have to know before they say it. The words stay: each was checked above.
+  if (own && (item || (ask.cv && h.itemId === FROM_CV)) && beyond(own, known))
+    return { ...base, basis: ask.picture ? "screen" : "none", item: null, say: own };
   if (item && !planned(own)) {
     const say = own;
     const body = whole ? cut(spoken(item.body).slice(0, 3).join(" "), 700) : "";

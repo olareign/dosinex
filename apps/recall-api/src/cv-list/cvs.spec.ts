@@ -313,6 +313,35 @@ describe("what the AI may say from a CV", () => {
     expect(checkHelp(said("I moved forty services. The page shows success."), ask).say).toContain("The page shows");
     expect(checkHelp(said(fine), ask).say).toContain("moved");
   });
+  it("never lets a blank to fill in through, whatever it looks like", () => {
+    for (const bad of [
+      "I've used [input the tool or tools you have used in this role].",
+      "I'd use <your tool> for that.",
+      "I'd use {tool name} for that.",
+      "I'd use (insert your tools) for that.",
+      "I'd use ____ for that.",
+      "Input your tools here.",
+    ])
+      for (const itemId of ["cv", "none"])
+        expect(checkHelp({ ...said(`I'd watch it closely. ${bad}`), itemId }, ask).say, bad).toBe(
+          "I'd watch it closely.",
+        );
+    const code = "I'd put the button in a <button>, not a <div>.";
+    expect(checkHelp({ ...said(code), itemId: "none" }, ask).say).toBe(code);
+  });
+  it("names the usual tools of the job beside their own, and tags that answer as not on the CV", () => {
+    const mixed =
+      "- I've used **Terraform** and PostgreSQL.\n- For this role I'd also use **Argo CD** for Kubernetes releases.";
+    expect(checkHelp(said(mixed), ask)).toMatchObject({ basis: "none", say: mixed });
+    const pick = "I've used Terraform. My pick for Kubernetes releases is Argo CD.";
+    expect(checkHelp(said(pick), ask)).toMatchObject({ basis: "none", say: pick });
+    const theirs = "I've used Terraform and PostgreSQL.";
+    expect(checkHelp(said(theirs), ask)).toMatchObject({ basis: "cv", say: theirs });
+    const usual = "I'd use Prometheus for the numbers and Grafana to show them.";
+    expect(checkHelp({ ...said(usual), itemId: "none" }, ask)).toMatchObject({ basis: "none", say: usual });
+    // One they never named is still never something they used.
+    expect(checkHelp(said("I've used Terraform. I've used Argo CD."), ask).say).toBe("I've used Terraform.");
+  });
   it("never says they used a tool that only the advert or the other side named", () => {
     const about = { ...ask, about: "We run Redis and Kafka." };
     const got = checkHelp(said("I moved forty services. I cached the searches in Redis."), about);
