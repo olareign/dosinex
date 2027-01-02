@@ -99,7 +99,7 @@ describe("what is kept on this computer", () => {
     told: false,
     behind: false,
     ready: false,
-    toast: null,
+    toast: null, theme: null,
   };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {
@@ -188,5 +188,13 @@ describe("what the app keeps in its own window", () => {
   it("sends the rest of Recall to the browser", () => {
     for (const p of ["/", "/home", "/cues", "/memory", "/past/1", "/plan", "/account", "/get", "/lively"])
       expect(inApp(p)).toBe(false);
+  });
+});
+
+describe("light or dark", () => {
+  it("keeps the person's choice and drops anything else", () => {
+    expect(readKept({ theme: "dark" }).theme).toBe("dark");
+    expect(readKept({ theme: "light" }).theme).toBe("light");
+    expect(readKept({ theme: "blue" }).theme).toBeNull();
   });
 });

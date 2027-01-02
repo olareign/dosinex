@@ -88,6 +88,8 @@ export type Kept = {
   ready: boolean;
   /** Where they dragged the corner alert, from the card's lower right corner. Null: the usual place. */
   toast: { dx: number; dy: number } | null;
+  /** Light or dark, as the person last chose on a window of the app. Null: as the computer is set. */
+  theme: "light" | "dark" | null;
 };
 /** Reads what an older version or a damaged file left, piece by piece. */
 export function readKept(found: unknown): Kept {
@@ -104,6 +106,7 @@ export function readKept(found: unknown): Kept {
     behind: k.behind === true,
     ready: k.ready === true,
     toast: all(k.toast?.dx, k.toast?.dy) ? (k.toast as { dx: number; dy: number }) : null,
+    theme: (k.theme as unknown) === "light" || (k.theme as unknown) === "dark" ? (k.theme as unknown as "light" | "dark") : null,
   };
 }
 

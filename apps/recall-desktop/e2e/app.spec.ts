@@ -713,7 +713,7 @@ test("a call starts from the shortcut while the window is closed, with nothing e
   await home.waitForURL(/start/);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find((w) => !w.webContents.getURL().endsWith("door.html"))!
+      .find((w) => !w.webContents.getURL().endsWith("welcome.html"))!
       .close(),
   );
   // It says once that it stays ready, and the app is still there.
@@ -769,7 +769,7 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
       app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()
           .map((w) => w.webContents.getURL())
-          .filter((u) => !u.endsWith("door.html")),
+          .filter((u) => !u.endsWith("welcome.html")),
       ),
     )
     .toEqual([expect.stringContaining("/sign-in")]);
@@ -780,7 +780,7 @@ test("the shortcut leads someone who is not signed in to the sign-in page, and E
   const quick = await quickOf(desk);
   await expect(quick.getByRole("heading", { name: "Start a call" })).toBeVisible();
   await quick.keyboard.press("Escape").catch(() => undefined);
-  await expect.poll(() => app.windows().filter((w) => !w.url().endsWith("door.html")).length).toBe(1);
+  await expect.poll(() => app.windows().filter((w) => !w.url().endsWith("welcome.html")).length).toBe(1);
 });
 
 test("the app has no Back and Forward bar: each card has its own way back", async ({ desk }) => {
@@ -838,7 +838,7 @@ test("the first time on a Mac, both permissions are asked for on one page before
       app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()
           .map((w) => w.webContents.getURL())
-          .filter((u) => !u.endsWith("door.html")),
+          .filter((u) => !u.endsWith("welcome.html")),
       ),
     )
     .toEqual([expect.stringContaining("/sign-in")]);
@@ -883,7 +883,7 @@ test("the first time on Windows, one page says what Recall hears and sends them 
     .poll(async () =>
       (
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()))
-      ).filter((u) => !u.endsWith("door.html")),
+      ).filter((u) => !u.endsWith("welcome.html")),
     )
     .toEqual([expect.stringContaining("/sign-in")]);
   await app.close();

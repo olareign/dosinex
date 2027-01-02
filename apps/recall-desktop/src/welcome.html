@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'"
+    />
+    <title>Set up Dosinex Recall</title>
+    <style>
+      @font-face{font-family:"Schibsted Grotesk";src:url(schibsted-grotesk.woff2) format("woff2");font-weight:400 700;font-display:swap}
+      :root{--bg:#fff;--ink:#111118;--sub:#45475a;--line:#dedee6;--soft:#f7f7f9;--tint:#efebfe;--acc:#5a31f4;--onacc:#fff;--ok:#157a45;--oksoft:#e3f5ea;--okline:#9fd8b5;--bad:#b3261e;--iblue:#1d5fd0;--bluesoft:#e6effd;--side:#1d1836;color-scheme:light}
+      :root[data-theme=dark]{--bg:#26272d;--ink:#f1f1f4;--sub:#cfd0da;--line:#44454e;--soft:#2e2f36;--tint:#35304f;--acc:#9c85ff;--onacc:#1e1f24;--ok:#6ad8a2;--oksoft:#173a27;--okline:#2f6e4c;--bad:#ff9b8f;--iblue:#8ab8ff;--bluesoft:#23324a;--side:#17141f;color-scheme:dark}
+      html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+      body{font-family:"Schibsted Grotesk",system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+      [hidden]{display:none!important}
+      button{font:inherit;color:inherit;cursor:pointer}
+      svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+      button:focus-visible,input:focus-visible{outline:3px solid rgb(124 92 255 / 50%);outline-offset:2px}
+      .win{width:860px;height:470px;box-sizing:border-box;display:grid;grid-template-columns:330px minmax(0,1fr);border-radius:20px;overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 12px 30px rgb(20 16 50 / 22%)}
+      .side{display:flex;flex-direction:column;padding:28px 28px 24px;background:var(--side);color:#f4f2fb;app-region:drag}
+      .side .logo{height:34px;width:auto;display:block;align-self:flex-start}
+      .side h1{margin:26px 0 0;font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+      .side p{margin:10px 0 0;font-size:14px;line-height:1.5;color:#c9c4dd}
+      .main{position:relative;display:flex;flex-direction:column;padding:28px 32px 24px}
+      .main h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+      .row{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+      .row.on{border-color:var(--okline)}
+      .ti{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+      .ti svg{width:22px;height:22px}
+      .go{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;border:0;border-radius:13px;background:var(--acc);color:var(--onacc);font-size:15px;font-weight:600}
+      .go[disabled]{background:var(--soft);color:var(--sub);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+      .sm{height:40px;flex:none;padding:0 16px;border:0;border-radius:11px;background:var(--acc);color:var(--onacc);font-size:14px;font-weight:600;white-space:nowrap}
+      .sm[disabled]{opacity:.6;cursor:default}
+      .plain{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:48px;border:1px solid var(--line);border-radius:13px;background:transparent;font-size:14px;font-weight:600}
+      .link{display:flex;align-items:center;gap:7px;white-space:nowrap;height:36px;padding:0;border:0;background:transparent;color:var(--acc);font-size:13px;font-weight:600}
+      .ok{display:flex;align-items:center;gap:6px;flex:none;color:var(--ok);font-size:14px;font-weight:600}
+      .t{display:block;font-size:15px;font-weight:600}.d{display:block;margin-top:2px;font-size:13px;line-height:1.45;color:var(--sub)}
+      .flip{position:absolute;top:22px;right:22px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:var(--sub)}
+      .lanes{display:flex;flex-direction:column;gap:8px;margin-top:30px}
+      .lane{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;background:#2a2348;font-size:12px;font-weight:600;color:#c9c4dd}
+      .lane>span:first-child{width:38px}
+      .lane .w{flex:1;display:flex;align-items:center;gap:3px;height:22px}
+      .lane i{flex:1;max-width:4px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.2);animation:wv 1s ease-in-out infinite alternate}
+      .lane i:nth-child(2n){animation-duration:.7s;animation-delay:-.3s}.lane i:nth-child(3n){animation-duration:.85s;animation-delay:-.6s}.lane i:nth-child(5n){animation-duration:.6s;animation-delay:-.15s}
+      @keyframes wv{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+      .off i{animation:none}
+      .brings{display:flex;flex-direction:column;gap:8px;margin-top:26px}
+      .brings span{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:12px;background:#2a2348;font-size:13px;font-weight:500;color:#f4f2fb}
+      .steps{display:flex;gap:18px;margin-top:auto}
+      .steps>span{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#c9c4dd}
+      .steps>span.now{color:#fff}
+      .steps b{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:#332c52;color:#fff}
+      .steps .now b{background:#7c5cff}.steps .did b{background:#1f6b45}.steps b svg{width:12px;height:12px;stroke-width:3}
+      .spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+      .sw{width:34px;height:20px;border-radius:999px;background:var(--ok);position:relative;flex:none;animation:swb 1.6s ease-in-out infinite alternate}
+      .sw:after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+      @keyframes swb{from{opacity:.45}}
+      .hint{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px;color:var(--ink)}
+      .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+      .codebox{margin:auto 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+      .codebox input{flex:1;min-width:0;height:48px;box-sizing:border-box;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 18px ui-monospace,monospace;letter-spacing:.14em}
+      .codebox input[aria-invalid=true]{border-color:var(--bad)}
+      .done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;text-align:center}
+      .done p{margin:0;font-size:14px;color:var(--sub)}
+      .bigok{width:64px;height:64px;border-radius:50%;background:var(--oksoft);color:var(--ok);display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+      .bigok svg{width:30px;height:30px;stroke-width:2.6}
+      @media (prefers-reduced-motion:reduce){.lane i,.spin,.sw{animation:none}.lane i{transform:scaleY(.6)}}
+    </style>
+    <script src="welcome-page.cjs" defer></script>
+  </head>
+  <body>
+    <section class="win" id="win" aria-label="Set up Dosinex Recall">
+      <div class="side">
+        <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 36 418 184" role="img" aria-label="Dosinex Recall"><title>Dosinex Recall</title><defs><linearGradient id="dxr-a" gradientUnits="userSpaceOnUse" x1="280" y1="90" x2="340" y2="364"><stop offset="0" stop-color="#7249f4"/><stop offset="1" stop-color="#4b20f0"/></linearGradient><linearGradient id="dxr-b" gradientUnits="userSpaceOnUse" x1="150" y1="160" x2="165" y2="295"><stop offset="0" stop-color="#a481f4"/><stop offset="1" stop-color="#7244f4"/></linearGradient><linearGradient id="dxr-xb" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#7249f4"/><stop offset="1" stop-color="#4b20f0"/></linearGradient><linearGradient id="dxr-xa" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#a481f4"/><stop offset="1" stop-color="#7244f4"/></linearGradient></defs><g transform="translate(-85.96 -24.44) scale(0.6715)"><path stroke="none" d="M173.5 90H309A137 137 0 0 1 309 364H248.5Q241.5 364 245.3 358L284 301.5Q288 296 298 296H303.5A69.5 69.5 0 0 0 303.5 157H232Q217.5 157 207 144.3L169 96Q165 90 173.5 90Z" fill="url(#dxr-a)"/><path stroke="none" d="M147.5 159.5H209C222 159.5 228 171 221 182L144.5 292.5Q138.5 298 138.5 289V168.5Q138.5 159.5 147.5 159.5Z" fill="url(#dxr-b)"/><path stroke="none" d="M224 230H250C276 230 288 254 275.5 274L217.5 357Q213.5 363.5 206 363.5H134Q125.5 363.5 131 354.5L207.5 243.5Q214 230 224 230Z" fill="#d3c8ff"/></g><g transform="translate(222 54) scale(1.0)"><path d="M0.00 0.00L36.00 0.00L67.68 45.58L49.68 71.47Z" fill="url(#dxr-xa)" stroke="url(#dxr-xa)" stroke-width="5" stroke-linejoin="round"/><path fill-rule="evenodd" d="M0 164L114 0H146A48 48 0 0 1 146 96H83.27L36 164ZM130.54 28L102.73 68H146A20 20 0 0 0 146 28Z" fill="url(#dxr-xb)" stroke="url(#dxr-xb)" stroke-width="5" stroke-linejoin="round"/><path d="M89.56 108.00L132.56 108.00L171.49 164.00L128.49 164.00Z" fill="#d3c8ff" stroke="#d3c8ff" stroke-width="5" stroke-linejoin="round"/></g></svg>
+        <div id="side-sound">
+          <h1>Let Recall hear your calls</h1>
+          <p>You do this once. After that, calls start straight away.</p>
+          <div class="lanes" aria-hidden="true">
+            <div class="lane" id="lane-you"><span>You</span><span class="w" style="color:#8ab8ff"></span></div>
+            <div class="lane" id="lane-them"><span>Them</span><span class="w" style="color:#a58bff"></span></div>
+          </div>
+        </div>
+        <div id="side-sign" hidden>
+          <h1>Welcome to Recall</h1>
+          <p>Your account brings everything with you.</p>
+          <div class="brings" aria-hidden="true">
+            <span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 7v5l3 2"></path></svg>Your pass and hours left</span>
+            <span><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"></path></svg>Your saved CVs</span>
+            <span><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"></path></svg>Your past calls</span>
+          </div>
+        </div>
+        <div class="steps">
+          <span id="step1" class="now"><b>1</b>Sound</span>
+          <span id="step2"><b>2</b>Sign in</span>
+        </div>
+      </div>
+      <div class="main">
+        <button type="button" class="flip" id="flip" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="flip-icon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button>
+
+        <div id="sound" style="display:flex;flex-direction:column;height:100%">
+          <h2>Two things to allow</h2>
+          <p role="status" id="done-count" style="margin:6px 0 20px;font-size:14px;color:var(--sub)">0 of 2 done</p>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="row" id="mic-row">
+              <span class="ti" style="background:var(--bluesoft);color:var(--iblue)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></span>
+              <span style="flex:1;min-width:0"><span class="t">Your microphone</span><span class="d" id="mic-why">So Recall knows when you are speaking.</span></span>
+              <button type="button" class="sm" id="mic">Allow</button>
+              <span class="ok" id="mic-ok" hidden><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.6"><path d="M20 6 9 17l-5-5"></path></svg>Allowed</span>
+            </div>
+            <div class="row" id="snd-row" style="flex-wrap:wrap">
+              <span class="ti" style="background:var(--tint);color:var(--acc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></svg></span>
+              <span style="flex:1;min-width:0"><span class="t">The sound of your call</span><span class="d" id="snd-why">So Recall hears the other person in Zoom, Teams, Meet or any app.</span></span>
+              <button type="button" class="sm" id="snd">Open Settings</button>
+              <span class="ok" id="snd-ok" hidden><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.6"><path d="M20 6 9 17l-5-5"></path></svg>Allowed</span>
+              <span class="ok" id="snd-wait" style="color:var(--sub)" hidden><svg viewBox="0 0 24 24" aria-hidden="true" class="spin"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"></path></svg>Waiting</span>
+              <span class="hint" id="snd-hint" hidden><span style="flex:1" id="snd-hint-text">In the Settings window, switch on <b>Recall</b></span><span class="sw" aria-hidden="true"></span></span>
+            </div>
+          </div>
+          <div style="margin-top:auto">
+            <button type="button" class="go" id="go" disabled>Continue</button>
+            <div class="foot">
+              <span style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub)" id="say"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;color:var(--ok)"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"></path></svg><span id="say-text">Sound is turned into words, and never kept.</span></span>
+              <button type="button" class="link" id="again" hidden>Open Recall again</button>
+              <button type="button" class="link" id="later">Set up later</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sign" style="display:flex;flex-direction:column;height:100%" hidden>
+          <div id="sign-start" style="display:flex;flex-direction:column;height:100%">
+            <h2 id="sign-title">Sign in to Recall</h2>
+            <p style="margin:8px 0 0;max-width:400px;font-size:14px;line-height:1.55;color:var(--sub)" id="sign-text">Your browser opens so you can sign in or create an account. Then you come straight back here.</p>
+            <div style="display:flex;flex-direction:column;gap:10px;margin:auto 0">
+              <button type="button" class="go" id="browser">Sign in with your browser<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></button>
+              <button type="button" class="plain" id="new">New to Recall? Create an account</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <button type="button" class="link" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="copy-icon" d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg><span role="status" id="copy-name">Copy the sign-in link instead</span></button>
+            </div>
+          </div>
+          <div id="sign-wait" style="display:flex;flex-direction:column;height:100%" hidden>
+            <div role="status" style="display:flex;align-items:center;gap:12px">
+              <span class="ti" style="background:var(--tint);color:var(--acc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></span>
+              <div><h2>Finish in your browser</h2><p style="margin:3px 0 0;font-size:14px;color:var(--sub)">Press <b>Open Recall</b> there when you are done.</p></div>
+            </div>
+            <form class="codebox" id="form">
+              <label for="code" style="display:block;font-size:14px;font-weight:600">App did not open? Paste the code from the browser</label>
+              <span style="display:flex;gap:8px;margin-top:10px"><input id="code" placeholder="XXXX-XXXX" maxlength="9" autocomplete="off" spellcheck="false" aria-invalid="false" aria-describedby="code-note" /><button type="submit" class="sm" style="height:48px" id="use">Use code</button></span>
+              <p role="status" id="code-note" style="margin:9px 0 0;font-size:12px;color:var(--sub)">The code works once, for 5 minutes.</p>
+            </form>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <button type="button" class="link" id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>Back</button>
+              <button type="button" class="link" id="reopen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>Open the browser again</button>
+            </div>
+          </div>
+          <div id="sign-done" class="done" role="status" hidden>
+            <span class="bigok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+            <h2>You are signed in</h2>
+            <p id="who"></p>
+            <p style="margin-top:10px">Opening your cue card…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

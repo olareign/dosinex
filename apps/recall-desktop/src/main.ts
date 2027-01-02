@@ -43,9 +43,8 @@ import {
   toastFor,
   whereTo,
 } from "./rules";
-import type { DoorAsk, DoorState } from "./door-bridge";
 import { type Asking, isDoor, newAsk, signInAddress } from "./door";
-import type { Allowed, SetupAsk } from "./setup";
+import type { Allowed, DoorAsk, DoorState, SetupAsk, WelcomeView } from "./welcome-bridge";
 import { inTheMiddle, readRelease, saveChecked } from "./update";
 
 /*
@@ -487,8 +486,8 @@ function stands(call: "ready" | "stuck" | "ended"): void {
 /** Works in every app, for as long as Recall is open or waiting in the background. */
 const QUICK_KEY = "Alt+X";
 function quickPress(): void {
-  // The first time, the two permissions come before a call.
-  if (setup) return toFront();
+  // The first time, the two permissions and signing in come before a call.
+  if (welcome) return toFront();
   if (!view) return openQuick();
   askOnCard("end");
 }
@@ -680,7 +679,7 @@ function hideHome(): void {
 const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin === __RECALL_URL__ && !frame.parent;
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
-  if (setup) return setup.focus();
+  if (welcome) return welcome.focus();
   if (!home) return openHome(START);
   if (home.isMinimized()) home.restore();
   home.show();
@@ -814,32 +813,84 @@ const allowed = (): Allowed => ({
   sound: !MAC || systemPreferences.getMediaAccessStatus("screen") === "granted",
   asked: sentToSettings,
 });
+/*
+ * The first window: the two permissions, then signing in through the browser when the person is not signed in. One
+ * floating window without a frame, so moving from one step to the other never opens anything new.
+ */
+let welcome: BrowserWindow | null = null;
+let welcomeStep: WelcomeView["step"] = "sound";
+let signedOut = false;
+/** Set while the first window shows the permissions. */
 let setup: BrowserWindow | null = null;
-/** The first time: what Recall needs to hear on one page, so nothing is in the way when a call starts. */
-function openSetup(): void {
+/** Set while it shows signing in. */
+let door: BrowserWindow | null = null;
+let looking: NodeJS.Timeout | undefined;
+const dark = () => (kept.theme ? kept.theme === "dark" : nativeTheme.shouldUseDarkColors);
+const toDoor = (s: DoorState) => door?.webContents.send("door", s);
+function drawWelcome(): void {
+  if (!welcome) return;
+  setup = welcomeStep === "sound" ? welcome : null;
+  door = welcomeStep === "sign" ? welcome : null;
+  welcome.setTitle(welcomeStep === "sound" ? "Set up Dosinex Recall" : "Sign in to Dosinex Recall");
+  welcome.webContents.send("welcome", { step: welcomeStep, dark: dark(), signedOut } satisfies WelcomeView);
+  // The computer does not say when a switch in its settings was pressed, so it is looked at while this is open.
+  clearInterval(looking);
+  if (welcomeStep === "sound") {
+    const look = () => welcome?.webContents.send("setup", allowed());
+    look();
+    looking = setInterval(look, 1000);
+  } else toDoor({ step: signingIn ? "waiting" : "start" });
+}
+function openWelcome(step: WelcomeView["step"]): void {
+  welcomeStep = step;
+  if (welcome) {
+    drawWelcome();
+    return void welcome.focus();
+  }
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  // Room around the window for its shadow, which the page draws.
+  const size = { width: 900, height: 510 };
   const win = new BrowserWindow({
-    width: 1080,
-    height: 680,
-    minWidth: 380,
-    minHeight: 560,
+    ...size,
+    x: Math.round(area.x + (area.width - size.width) / 2),
+    y: Math.round(area.y + (area.height - size.height) / 2),
     title: "Set up Dosinex Recall",
     icon: file("icon.png"),
-    backgroundColor: ground(),
-    webPreferences: { ...safe, preload: file("setup.cjs") },
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    webPreferences: { ...safe, preload: file("welcome.cjs") },
   });
-  setup = win;
+  welcome = win;
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  // The computer does not say when a switch in its settings was pressed, so it is looked at while this is open.
-  const look = () => win.webContents.send("setup", allowed());
-  const looking = setInterval(look, 1000);
-  win.webContents.on("did-finish-load", look);
+  win.webContents.on("did-finish-load", () => {
+    drawWelcome();
+    win.show();
+  });
   win.on("closed", () => {
     clearInterval(looking);
-    setup = null;
+    if (welcome !== win) return;
+    welcome = setup = door = null;
   });
-  void win.loadFile(file("setup.html"));
+  void win.loadFile(file("welcome.html"));
 }
+function closeWelcome(): void {
+  clearInterval(looking);
+  const was = welcome;
+  welcome = setup = door = null;
+  was?.destroy();
+}
+ipcMain.on("welcome", (e, m: unknown) => {
+  if (!welcome || e.sender !== welcome.webContents || typeof m !== "object" || m === null) return;
+  const w = m as { dark?: unknown; close?: unknown };
+  if (typeof w.dark === "boolean") keep({ theme: w.dark ? "dark" : "light" });
+  if (w.close === true) welcome.close();
+});
 const settingsFor = (what: string) =>
   shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${what}`);
 ipcMain.on("setup", (e, what: SetupAsk) => {
@@ -861,44 +912,46 @@ ipcMain.on("setup", (e, what: SetupAsk) => {
     app.quit();
   } else if (what === "go") {
     keep({ ready: true });
-    const was = setup;
-    openHome(START);
-    was.destroy();
+    void afterSetup();
   }
 });
+
+/** Who is signed in, asked of Recall with this app's own cookie. Null: nobody. "away": Recall did not answer. */
+async function whoIsIn(): Promise<{ name: string; email: string } | null | "away"> {
+  try {
+    const answer = await session.defaultSession.fetch(`${__RECALL_URL__}/api/desk/me`, {
+      headers: { "X-Recall-Desktop": "1" },
+      credentials: "include",
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (answer.status === 401) return null;
+    if (!answer.ok) return "away";
+    const me = (await answer.json()) as { name?: unknown; email?: unknown };
+    return { name: String(me.name ?? ""), email: String(me.email ?? "") };
+  } catch {
+    return "away";
+  }
+}
+/** The permissions are done: sign in only when nobody is, then straight to the card. */
+async function afterSetup(): Promise<void> {
+  const who = await whoIsIn();
+  if (who === null) return openWelcome("sign");
+  closeWelcome();
+  openHome(START);
+}
 
 // ── Signing in through the browser ─────────────────────────────────────────
 
 /*
- * When the session has ended, the app shows its own small window instead of the website's sign-in page. The person
- * signs in in their browser, which hands back a one-use code at dosinex-recall://. The code is only good together with
- * the secret this app made for that sign-in, which never leaves this computer.
+ * When nobody is signed in, the first window's second step signs in through the browser instead of the website's
+ * sign-in page. The browser hands back a one-use code at dosinex-recall://. The code is only good together with the
+ * secret this app made for that sign-in, which never leaves this computer.
  */
-let door: BrowserWindow | null = null;
 /** The sign-in this app is waiting for. Only in memory: a restart starts afresh. */
 let signingIn: Asking | null = null;
-const toDoor = (s: DoorState) => door?.webContents.send("door", s);
-
 function openDoor(): void {
-  if (door) return void door.focus();
-  const win = new BrowserWindow({
-    width: 480,
-    height: 600,
-    minWidth: 380,
-    minHeight: 520,
-    title: "Sign in to Dosinex Recall",
-    icon: file("icon.png"),
-    backgroundColor: "#f1f1f5",
-    webPreferences: { ...safe, preload: file("door.cjs") },
-  });
-  door = win;
-  win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.once("did-finish-load", () => toDoor({ step: signingIn ? "waiting" : "start" }));
-  win.on("closed", () => {
-    if (door === win) door = null;
-  });
-  void win.loadFile(file("door.html"));
+  signedOut = true;
+  openWelcome("sign");
 }
 /** A fresh secret each time, so an older link or code can never finish this one. */
 function startAsking(): string {
@@ -933,7 +986,7 @@ ipcMain.on("door", (e, m: unknown) => {
 function fromBrowser(url: string): void {
   const back = readDesktopReturn(url);
   if (!back) return;
-  openDoor();
+  openWelcome("sign");
   if (!signingIn || back.state !== signingIn.state)
     return toDoor({
       step: "failed",
@@ -968,10 +1021,12 @@ async function redeem(code: string): Promise<void> {
       });
     }
     signingIn = null;
-    toDoor({ step: "done", name: "" });
+    signedOut = false;
+    const who = await whoIsIn();
+    toDoor({ step: "done", name: who && who !== "away" ? who.email : "" });
     // A moment to read the message, then straight to work.
     setTimeout(() => {
-      door?.destroy();
+      closeWelcome();
       if (home) void home.loadURL(__RECALL_URL__ + START);
       else openHome(START);
     }, 1500);
@@ -1048,7 +1103,7 @@ function openHome(path: string, shown = true): void {
     }
     // Signed in by now, so the sign-in window is done and the app's own window is back.
     if (door) {
-      door.destroy();
+      closeWelcome();
       if (!win.isVisible()) win.show();
     }
   });
@@ -1138,8 +1193,8 @@ else {
     // Opened by the computer itself, or after an update nobody was looking at, it waits without a window.
     if (behind || process.argv.includes("--waiting") || app.getLoginItemSettings().wasOpenedAtLogin) return;
     const { mic, sound } = allowed();
-    if (kept.ready || (MAC && mic && sound)) openHome(START);
-    else openSetup();
+    if (kept.ready || (MAC && mic && sound)) void afterSetup();
+    else openWelcome("sound");
     // Opened by the browser with a sign-in code, when it was not running yet.
     const link = linkIn(process.argv);
     if (link) fromBrowser(link);

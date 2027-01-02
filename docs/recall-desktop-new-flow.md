@@ -20,7 +20,7 @@ below is built screen for screen from its boards. Board names are given so the c
 
 | # | Flow | Boards | State |
 | - | ---- | ------ | ----- |
-| 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | not started |
+| 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | done |
 | 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | not started |
 | 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | not started |
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | not started |
@@ -53,8 +53,17 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
 ## Progress log
 
 - Branch made and pushed. This file added.
+- Flow 1 done. One floating window without a frame (`welcome.html`, `welcome-page.ts`, `welcome-bridge.ts`) replaces
+  `setup.html` and `door.html`: step 1 sound, step 2 sign in, with its waiting, code and done states, light and dark
+  (the choice is kept in `card.json` as `theme`). After the permissions the app asks Recall who is signed in
+  (`GET /api/desk/me`, a new route on the website for the app only) and shows step 2 only when nobody is. Schibsted
+  Grotesk is now bundled with the app (`assets/`, SIL Open Font License). Until Flow 2, signing in still leads to the
+  old start page.
+- Not on the board, so added quietly: the window has no frame or close button, so Esc or Ctrl/Cmd+W closes it.
+- Not run yet: the Electron e2e tests. They still look for the old windows' texts in places and are updated in Flow 8.
 
 ## Next step
 
-Flow 1: the redesigned permissions window (`setup.html`) and sign-in window (`door.html`) as one floating 860px window
-with a dark violet side, in light and dark.
+Flow 2: the card opens straight away after Flow 1, with the new layout (V2Ready, V2Bottom), no window behind it,
+the ready screen and Start. Practice and the start page leave the app. The hidden website window then only loads a
+call's page once Start is pressed.

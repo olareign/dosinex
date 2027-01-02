@@ -26,10 +26,8 @@ export default defineConfig({
         main: "src/main.ts",
         page: "src/page.ts",
         overlay: "src/overlay.ts",
-        setup: "src/setup.ts",
-        ready: "src/ready.ts",
-        door: "src/door-bridge.ts",
-        "door-page": "src/door-page.ts",
+        welcome: "src/welcome-bridge.ts",
+        "welcome-page": "src/welcome-page.ts",
         "toast-bridge": "src/toast-bridge.ts",
         "toast-page": "src/toast-page.ts",
         // The desktop app's own card. It speaks the same messages the extension's card did.
@@ -51,8 +49,9 @@ export default defineConfig({
         emit("quick.html", "src/quick.html");
         emit("offline.html", "src/offline.html");
         emit("opening.html", "src/opening.html");
-        emit("setup.html", "src/setup.html");
-        emit("door.html", "src/door.html");
+        emit("welcome.html", "src/welcome.html");
+        // Schibsted Grotesk, Recall's typeface (SIL Open Font License, assets/OFL-schibsted-grotesk.txt).
+        emit("schibsted-grotesk.woff2", "assets/schibsted-grotesk.woff2");
         // Recall's DXR logo: the Dosinex D joined to the XR. The owner's choice (Dec 23, again on Dec 31).
         emit("logo.svg", "../recall-web/public/brand/recall.svg");
         emit("logo-dark.svg", "../recall-web/public/brand/recall-dark.svg");
