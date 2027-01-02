@@ -5,6 +5,7 @@ import {
   cornerOf,
   keepsOut,
   onScreen,
+  panelAt,
   quickAt,
   readKept,
   shaped,
@@ -44,8 +45,9 @@ describe("the card's place", () => {
     expect(sized(box, 5000, { ...area, height: 300 })).toMatchObject({ y: 25, height: 300 });
   });
   it("takes the size it is dragged to, within reason and on the screen", () => {
-    expect(shaped(box, { w: 600, h: 420 }, area)).toMatchObject({ width: 600, height: 420 });
-    expect(shaped(box, { w: 10, h: 10 }, area)).toMatchObject({ width: 300, height: 300 });
+    expect(shaped(box, { w: 900, h: 420 }, area)).toMatchObject({ width: 900, height: 420 });
+    // Never so narrow that the buttons in its bottom row are cut off.
+    expect(shaped(box, { w: 10, h: 10 }, area)).toMatchObject({ width: 784, height: 320 });
     const most = shaped(box, { w: 9000, h: 9000 }, area);
     expect(most.x + most.width).toBeLessThanOrEqual(area.x + area.width);
     expect(most.y + most.height).toBeLessThanOrEqual(area.y + area.height);
@@ -55,6 +57,52 @@ describe("the card's place", () => {
   it("goes to each corner", () => {
     expect(cornerOf(box, { x: 0, y: 0 }, area)).toMatchObject({ x: 0, y: 25 });
     expect(cornerOf(box, { x: 1, y: 1 }, area)).toMatchObject({ x: 1440 - CARD_WIDTH, y: 700 });
+  });
+});
+describe("where a form opens beside the card", () => {
+  const card = { x: 300, y: 40, width: CARD_WIDTH, height: 423 };
+  const form = { x: 53, w: 586, h: 340 };
+  /** What is drawn sits 12 inside each window. */
+  const drawn = (b: { y: number; height: number }) => ({ top: b.y + 12, end: b.y + b.height - 12 });
+  it("goes below the card with a gap, and never touches the card's size", () => {
+    const r = panelAt(card, form, area);
+    expect(r.side).toBe("below");
+    expect(r.card).toEqual(card);
+    expect(drawn(r.box).top - drawn(card).end).toBe(10);
+    expect(r.box).toMatchObject({ x: 353, width: 610, height: 364 });
+  });
+  it("goes above when only that side has room", () => {
+    const low = { ...card, y: 460 };
+    const r = panelAt(low, form, area);
+    expect(r.side).toBe("above");
+    expect(r.card).toEqual(low);
+    expect(drawn(low).top - drawn(r.box).end).toBe(10);
+  });
+  it("keeps the side it is on while there is room, so it does not jump about", () => {
+    const tall = { ...area, height: 1400 };
+    expect(panelAt({ ...card, y: 480 }, form, tall, "above").side).toBe("above");
+    expect(panelAt({ ...card, y: 480 }, form, tall, "below").side).toBe("below");
+  });
+  it("slides the card just enough when neither side has room, and keeps its size", () => {
+    const mid = { ...card, y: 220 };
+    const r = panelAt(mid, form, area);
+    expect(r.card).toMatchObject({ x: mid.x, width: mid.width, height: mid.height });
+    expect(r.card.y).toBeLessThan(mid.y);
+    expect(r.box.height).toBe(364);
+    expect(r.box.y + r.box.height).toBeLessThanOrEqual(area.y + area.height);
+    // While the person is dragging the card, it stays under their hand.
+    expect(panelAt(mid, form, area, "below", false).card).toEqual(mid);
+  });
+  it("is shorter, and scrolls, only on a screen too low for both", () => {
+    const small = { x: 0, y: 0, width: 1024, height: 640 };
+    const r = panelAt({ ...card, y: 100 }, { ...form, h: 500 }, small);
+    expect(r.card.y).toBe(0);
+    expect(r.most).toBeLessThan(500);
+    expect(r.box.y + r.box.height).toBeLessThanOrEqual(640);
+  });
+  it("stays on the screen sideways", () => {
+    const r = panelAt({ ...card, x: 900 }, { x: 509, w: 338, h: 200 }, area);
+    expect(r.box.x + r.box.width).toBeLessThanOrEqual(1440);
   });
 });
 describe("whether the card stays out of a shared screen", () => {
@@ -99,7 +147,8 @@ describe("what is kept on this computer", () => {
     told: false,
     behind: false,
     ready: false,
-    toast: null, theme: null,
+    toast: null,
+    theme: null,
   };
   it("starts with the shortcut on", () => expect(readKept(null)).toEqual(usual));
   it("keeps the card's place from an older version", () => {

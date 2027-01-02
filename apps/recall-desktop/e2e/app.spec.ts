@@ -15,6 +15,8 @@ const STORY = {
   title: "Moved payouts to a queue",
   body: "Payouts failed every day at Harbour Pay. I moved them to a queue with retries. Failures stopped within a week.",
 };
+/** A Mac calls the Alt key Option, and the card says it as this computer does. */
+const ALT = process.platform === "darwin" ? "Option" : "Alt";
 const LINUX = process.platform === "linux";
 
 async function turnDesktop(on: boolean) {
@@ -22,7 +24,9 @@ async function turnDesktop(on: boolean) {
     "Content-Type": "application/json",
     Authorization: `Bearer ${signToken({ aud: "dosinex-admin", sub: "owner@example.com", secret: "x".repeat(40) })}`,
   };
-  const now = (await (await fetch(SETTINGS, { headers })).json()) as { settings: { features: Record<string, boolean> } };
+  const now = (await (await fetch(SETTINGS, { headers })).json()) as {
+    settings: { features: Record<string, boolean> };
+  };
   now.settings.features.desktop = on;
   expect((await fetch(SETTINGS, { method: "PUT", headers, body: JSON.stringify(now) })).status).toBe(200);
 }
@@ -49,115 +53,290 @@ async function launch(data: string): Promise<ElectronApplication> {
   await app.context().addInitScript(() => {
     localStorage.setItem("recall-consent", "25 December 2026|no");
     if ("speechSynthesis" in globalThis) speechSynthesis.speak = () => undefined;
-    MediaDevices.prototype.getDisplayMedia = () => {
-      const sound = new AudioContext();
-      const out = sound.createMediaStreamDestination();
-      const tone = sound.createOscillator();
-      tone.connect(out);
-      tone.start();
+    // The made-up microphone beeps once a second, and can be copied and stopped like a real one.
+    MediaDevices.prototype.getDisplayMedia = async () => {
+      const sound = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false },
+      });
       const canvas = document.createElement("canvas");
       canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
-      return Promise.resolve(new MediaStream([...out.stream.getTracks(), ...canvas.captureStream(3).getTracks()]));
+      return new MediaStream([...sound.getTracks(), ...canvas.captureStream(3).getTracks()]);
     };
   });
   return app;
 }
-type Desk = { app: ElectronApplication; card: Page; data: string };
+type Desk = { app: ElectronApplication; card: Page; panel: Page; data: string };
+const CV = `Ada Obi
+Platform engineer, Copper Lane, 2019 to 2026
+Moved forty services to a new network without stopping sales.
+Skills: Terraform, PostgreSQL`;
+/** What the app would send itself, as the signed-in person. */
+async function asPerson(token: string, method: string, path: string, body: object) {
+  const r = await fetch(`${WEB}/api/desk/${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", "x-recall-desktop": "1", Cookie: `recall_session=${token}` },
+    body: JSON.stringify(body),
+  });
+  expect(r.ok, `${method} ${path}: ${r.status}`).toBe(true);
+  return r.status === 204 ? null : r.json();
+}
 /** Signed in with a cookie, which the sign-in form would stop after a few tries across a whole suite. */
-const test = base.extend<{ desk: Desk }>({
-  desk: async ({}, use) => {
+const test = base.extend<{ has: { cv: string; role: string }; desk: Desk }>({
+  /** What the person already has. Without a CV or a role, the card must ask before a call. */
+  has: [{ cv: CV, role: "Platform engineer" }, { option: true }],
+  desk: async ({ has }, use) => {
     const data = mkdtempSync(join(tmpdir(), "recall-desktop-"));
     writeFileSync(join(data, "card.json"), JSON.stringify({ ready: true }));
-    const { token } = await person("hana@example.com", [STORY]);
+    const { token } = await person(`hana-${crypto.randomUUID().slice(0, 8)}@example.com`, [STORY]);
+    if (has.cv) {
+      const made = await asPerson(token, "POST", "cvs", {
+        name: "Ada-Obi-CV.txt",
+        data: Buffer.from(has.cv).toString("base64"),
+      });
+      if (has.role) await asPerson(token, "PUT", "cvs/details", { cvId: made.cv.id, role: has.role });
+    }
     const first = await launch(data);
     await first.firstWindow();
     await first.evaluate(async ({ session }, value) => {
-      await session.defaultSession.cookies.set({ url: "http://localhost:3110", name: "recall_session", value, httpOnly: true, expirationDate: Date.now() / 1000 + 86_400 });
+      await session.defaultSession.cookies.set({
+        url: "http://localhost:3110",
+        name: "recall_session",
+        value,
+        httpOnly: true,
+        expirationDate: Date.now() / 1000 + 86_400,
+      });
       await session.defaultSession.cookies.flushStore();
     }, token);
     await first.close();
     const app = await launch(data);
     const find = () => app.windows().find((w) => w.url().endsWith("card.html"));
     await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true);
-    await use({ app, card: find()!, data });
+    const side = () => app.windows().find((w) => w.url() === "about:blank");
+    await expect.poll(() => !!side()).toBe(true);
+    const panel = side()!;
+    await use({ app, card: find()!, panel, data });
+    // A call that a failed test left on holds the app open, and would hold up every test after it.
+    const stuck = setTimeout(() => app.process().kill("SIGKILL"), 8_000);
     await app.close();
+    clearTimeout(stuck);
     rmSync(data, { recursive: true, force: true });
   },
 });
 /** The windows a person can see, by title. */
 const shown = ({ app }: Desk) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.getTitle()));
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => w.isVisible())
+      .map((w) => w.getTitle()),
+  );
 
 test.beforeEach(async () => {
   await turnDesktop(true);
 });
 
+const boxes = ({ app }: Desk) =>
+  app.evaluate(({ BrowserWindow }) => {
+    const of = (t: string) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.isVisible() && w.getTitle() === t)
+        ?.getBounds() ?? null;
+    return { card: of("Recall answers"), panel: of("Recall panel") };
+  });
+const listens = (card: Page) =>
+  expect(card.getByText(/Listening to the call|Recall is listening/).first()).toBeVisible({ timeout: 30_000 });
+async function end({ card, panel }: Desk) {
+  await card.getByRole("button", { name: `End call (${ALT} X)` }).click();
+  await panel.getByRole("button", { name: "End call", exact: true }).click();
+  await expect(card.getByRole("heading", { name: "Call ended" })).toBeVisible({ timeout: 30_000 });
+}
+
 test("after sign-in the cue card opens straight away, with nothing behind it", async ({ desk }) => {
   const { card } = desk;
   await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await expect(card.getByText(/Platform engineer, with Ada-Obi-CV\.txt/)).toBeVisible();
+  await expect(card.getByText(`or press ${ALT} X from any app`)).toBeVisible();
   await expect(card.locator("button.start")).toBeVisible();
   await expect.poll(() => shown(desk)).toEqual(["Recall answers"]);
   await card.screenshot({ path: "test-results/shots/ready.png" });
 });
 
-test("Start listens on the card, End says the call ended, and how it went opens below the card", async ({ desk }) => {
-  const { card } = desk;
-  await card.locator("button.start").click();
-  await expect(card.getByText(/Listening to the call|Recall is listening/).first()).toBeVisible({ timeout: 30_000 });
-  // The page that listens stays hidden: the card is still the only window.
-  await expect.poll(() => shown(desk)).toEqual(expect.arrayContaining(["Recall answers"]));
-  expect((await shown(desk)).filter((t) => t !== "Recall answers" && t !== "AI notes on")).toEqual([]);
-  await card.screenshot({ path: "test-results/shots/listening.png" });
-  await card.getByRole("button", { name: "End call (Alt X)" }).click();
-  await card.getByRole("button", { name: "End call", exact: true }).click();
-  await expect(card.getByRole("heading", { name: "Call ended" })).toBeVisible({ timeout: 30_000 });
-  await card.screenshot({ path: "test-results/shots/ended.png" });
-  await card.getByRole("button", { name: "See how it went" }).click();
-  await expect(card.getByText("Past calls", { exact: true }).first()).toBeVisible();
-  await expect(card.getByRole("tab", { name: "How it went" })).toBeVisible();
-  await card.screenshot({ path: "test-results/shots/past.png" });
+test("every form opens outside the card, and the card never changes size", async ({ desk }) => {
+  const { card, panel, app } = desk;
+  await expect(card.locator("button.start")).toBeVisible();
+  const before = (await boxes(desk)).card!;
+  const apart = async () => {
+    await expect.poll(async () => (await boxes(desk)).panel).not.toBeNull();
+    const b = await boxes(desk);
+    expect([b.card!.width, b.card!.height]).toEqual([before.width, before.height]);
+    // Both windows have a clear edge of 12 around what is drawn.
+    const below = b.panel!.y + 12 >= b.card!.y + b.card!.height - 12;
+    const above = b.panel!.y + b.panel!.height - 12 <= b.card!.y + 12;
+    expect(below || above).toBe(true);
+  };
+  for (const name of [/^(Cloud and DevOps|General)/, /^Answer speed/, /^Opacity/, /^Past calls/, "More"]) {
+    const b = card.getByRole("button", { name }).first();
+    await b.click();
+    await apart();
+    await b.click();
+    await expect.poll(async () => (await boxes(desk)).panel).toBeNull();
+  }
+  // It went back to where it stood, and both windows are kept out of a shared screen alike.
+  await expect.poll(async () => (await boxes(desk)).card).toEqual(before);
+  await card.getByRole("button", { name: /^Past calls/ }).click();
+  await apart();
+  const kept = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => /^Recall (answers|panel)$/.test(w.getTitle()))
+      .map((w) => w.isContentProtected()),
+  );
+  expect(new Set(kept).size).toBe(1);
+  await expect(panel.getByText("Your calls show here once they end")).toBeVisible();
 });
 
-test("call details saved on the card go into the call, and a call can be deleted", async ({ desk }) => {
+test("the card moves by any part that is not a control", async ({ desk }) => {
   const { card } = desk;
-  await card.getByRole("button", { name: "General" }).click();
-  await expect(card.getByText("Before your meeting")).toBeVisible();
-  await card.getByRole("tab", { name: "Target job & role" }).click();
-  await card.getByLabel("Role").fill("Platform engineer");
-  await card.getByLabel("Company").fill("Harbour Pay");
-  // Cancel puts back what was saved.
-  await card.getByRole("button", { name: "Cancel" }).click();
-  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
-  await card.getByRole("button", { name: "General" }).click();
-  await card.getByRole("tab", { name: "Target job & role" }).click();
-  await expect(card.getByLabel("Company")).toHaveValue("");
-  await card.getByLabel("Role").fill("Platform engineer");
-  await card.getByLabel("Company").fill("Harbour Pay");
-  await card.screenshot({ path: "test-results/shots/details.png" });
-  await card.getByRole("button", { name: "Save" }).click();
-  await expect(card.getByRole("heading", { name: "Ready for Harbour Pay" })).toBeVisible();
-  await expect(card.getByText(/Details saved\. Platform engineer/)).toBeVisible();
+  await expect(card.locator("button.start")).toBeVisible();
+  const held = (pick: string) =>
+    card.evaluate((p) => getComputedStyle(document.querySelector(p)!).getPropertyValue("app-region"), pick);
+  for (const part of [".c", ".body", ".ready h2", ".row", ".drag button"]) expect(await held(part), part).toBe("drag");
+  for (const part of ["button.start", ".ask input", ".cam", ".go"])
+    expect(await held(part), part).toBe("no-drag");
+});
+
+test("Start listens on the card, End says the call ended, and how it went opens beside the card", async ({ desk }) => {
+  const { card, panel } = desk;
   await card.locator("button.start").click();
-  await expect(card.getByText(/Listening to the call|Recall is listening/).first()).toBeVisible({ timeout: 30_000 });
-  await card.getByRole("button", { name: "End call (Alt X)" }).click();
-  await card.getByRole("button", { name: "End call", exact: true }).click();
+  await listens(card);
+  // The page that listens stays hidden: the card is still the only window.
+  expect((await shown(desk)).filter((t) => t !== "Recall answers" && t !== "AI notes on")).toEqual([]);
+  // The bars follow the sound that is heard.
+  // The beeps are short, so the highest the bar got is kept.
+  await card.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>(".wrap")!;
+    const g = globalThis as unknown as { loudest: number };
+    g.loudest = 0;
+    new MutationObserver(() => (g.loudest = Math.max(g.loudest, Number(wrap.style.getPropertyValue("--u3"))))).observe(
+      wrap,
+      {
+        attributeFilter: ["style"],
+      },
+    );
+  });
+  await expect
+    .poll(() => card.evaluate(() => (globalThis as unknown as { loudest: number }).loudest), { timeout: 20_000 })
+    .toBeGreaterThan(0.3);
+  await card.screenshot({ path: "test-results/shots/listening.png" });
+  // What the typing key does. The key itself is taken only while a real listener is connected, which there is not here.
+  await desk.app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === "Recall answers")!;
+    win.focus();
+    win.webContents.send("card", { press: "type" });
+  });
+  await expect(card.getByLabel("Ask a question")).toBeFocused();
+  await end(desk);
+  await card.screenshot({ path: "test-results/shots/ended.png" });
   await card.getByRole("button", { name: "See how it went" }).click();
-  await expect(card.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeVisible();
+  await expect(panel.getByText("Past calls", { exact: true }).first()).toBeVisible();
+  await expect(panel.getByRole("tab", { name: "How it went" })).toBeVisible();
+  await panel.screenshot({ path: "test-results/shots/past.png" });
+});
+
+test("call details go into the call, come back for the next one without the company, and a call can be deleted", async ({
+  desk,
+}) => {
+  const { card, panel } = desk;
+  const field = card.getByRole("button", { name: /^(Cloud and DevOps|General)/ });
+  await expect(card.getByText(/Platform engineer, with/)).toBeVisible();
+  await field.click();
+  await expect(panel.getByText("Before your meeting")).toBeVisible();
+  await expect(panel.getByLabel("Your full name")).toHaveValue("Ada Obi");
+  await expect(panel.getByText("No CV, only my memory")).toHaveCount(0);
+  await panel.getByRole("tab", { name: /Target job & role/ }).click();
+  await panel.getByLabel("Company").fill("Harbour Pay");
+  // Cancel puts back what was saved.
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await field.click();
+  await panel.getByRole("tab", { name: /Target job & role/ }).click();
+  await expect(panel.getByLabel("Company")).toHaveValue("");
+  await panel.getByLabel("Company").fill("Harbour Pay");
+  await panel.getByLabel(/Job responsibilities/).fill("Skills: PostgreSQL, Kubernetes");
+  await panel.screenshot({ path: "test-results/shots/details.png" });
+  // The topics come from the CV and the job.
+  await panel.getByRole("tab", { name: /Interview focus area/ }).click();
+  await expect(panel.getByRole("button", { name: "Kubernetes" })).toBeVisible();
+  await panel.getByRole("button", { name: "Kubernetes" }).click();
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("heading", { name: "Ready for Harbour Pay" })).toBeVisible();
+  await card.locator("button.start").click();
+  await listens(card);
+  await end(desk);
+  await card.getByRole("button", { name: "See how it went" }).click();
+  await expect(panel.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeVisible();
+  await panel.getByRole("button", { name: "Delete this call" }).click();
+  await panel.getByRole("button", { name: "Delete call" }).click();
+  await expect(panel.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeHidden();
+  await card.getByRole("button", { name: /^Past calls/ }).click();
   // A new call keeps the role, never the company.
-  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeHidden();
-  await card.getByRole("button", { name: "Delete this call" }).click();
-  await card.getByRole("button", { name: "Delete call" }).click();
-  await expect(card.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeHidden();
+  await card.getByRole("button", { name: "Start a new call" }).click();
+  await listens(card);
+  // The same window all along. It used to be replaced at the start of every call after the first.
+  await new Promise((r) => setTimeout(r, 1500));
+  expect(card.isClosed()).toBe(false);
+  await end(desk);
+  await card.getByRole("button", { name: "See how it went" }).click();
+  await expect(panel.getByRole("heading", { name: "Platform engineer", exact: true })).toBeVisible();
+});
+
+test.describe("with no CV yet", () => {
+  test.use({ has: { cv: "", role: "" } });
+  test("Start and Alt X ask for a CV, and the call starts once the CV and role are there", async ({ desk }) => {
+    const { card, panel, app } = desk;
+    await expect(card.locator("button.start")).toBeVisible();
+    await app.evaluate(() => (globalThis as unknown as { pressed: Record<string, () => void> }).pressed["Alt+X"]!());
+    await expect(panel.getByText("Add your CV to start. Every answer comes from it.")).toBeVisible();
+    await panel.screenshot({ path: "test-results/shots/need-cv.png" });
+    const choose = panel.waitForEvent("filechooser");
+    await panel
+      .getByText(/^Upload/)
+      .first()
+      .click();
+    await (await choose).setFiles({ name: "Ada-Obi-CV.txt", mimeType: "text/plain", buffer: Buffer.from(CV) });
+    await expect(panel.getByText("Ada-Obi-CV.txt").first()).toBeVisible();
+    // The role came from the CV, so nothing else is asked.
+    await panel.getByRole("button", { name: "Save and start" }).click();
+    await listens(card);
+    await end(desk);
+  });
+});
+
+test.describe("with a CV that names no role", () => {
+  test.use({ has: { cv: "Ada Obi. I like long walks, good bread and the sea. I read a lot of books.", role: "" } });
+  test("Start asks only for the role, then starts", async ({ desk }) => {
+    const { card, panel } = desk;
+    await card.locator("button.start").click();
+    await expect(panel.getByText("Add the role to start")).toBeVisible();
+    await panel.screenshot({ path: "test-results/shots/need-role.png" });
+    // Not without it.
+    await panel.getByRole("button", { name: "Save and start" }).click();
+    await expect(panel.getByText("Add the role to start")).toBeVisible();
+    await panel.getByLabel("Role").first().fill("Baker");
+    await panel.getByRole("button", { name: "Save and start" }).click();
+    await listens(card);
+    await end(desk);
+  });
 });
 
 test("the pass page opens in the browser, never in the app", async ({ desk }) => {
-  const { card, app } = desk;
+  const { card, panel, app } = desk;
   const chip = card.locator("button.pass");
   test.skip(!(await chip.isVisible()), "This test person's time is not counted, so there is no pass bar");
   await chip.click();
-  await card.getByRole("button", { name: /Buy more pass|Buy a pass/ }).click();
-  await card.getByRole("button", { name: "Open the pass page" }).click();
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual([`${WEB}/plan`]);
+  await panel.getByRole("button", { name: /Buy more pass|Buy a pass/ }).click();
+  await panel.getByRole("button", { name: "Open the pass page" }).click();
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+    .toEqual([`${WEB}/plan`]);
   expect(await shown(desk)).toEqual(["Recall answers"]);
 });
 
@@ -259,4 +438,3 @@ test("the first time on Windows, one page says what Recall hears and sends them 
   await again.close();
   rmSync(data, { recursive: true, force: true });
 });
-

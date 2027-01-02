@@ -69,6 +69,8 @@ export type ToDesk =
   | { ended: { seconds: number; id: string } }
   | { said: Said }
   | { clear: boolean }
+  /** How loud the microphone or the call is now, 0 to 1. */
+  | { heard: number }
   | { ask: "end" | "others" }
   | { gone: true }
   /** Null: Recall did not answer. */
@@ -87,7 +89,9 @@ export type ToDesk =
   /** Topics from the CV and the job together. Null: they could not be read now. */
   | { topics: { key: string; list: string[] | null } }
   /** Alt X was pressed: start, or ask for what is missing first. */
-  | { press: "start" };
+  | { press: "start" }
+  /** The key for typing a question from any app: the card has the keyboard now, and the cursor goes to the question. */
+  | { press: "type" };
 
 export type FromDesk =
   | FromCard

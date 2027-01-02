@@ -45,7 +45,8 @@ import type { Allowed, DoorState, WelcomeBridge, WelcomeView } from "./welcome-b
       of("mic-why").textContent = mic
         ? "So Recall knows when you are speaking."
         : "Turn on “Let desktop apps access your microphone” in the Settings window that opens.";
-      of("snd-why").textContent = "So Recall hears the other person in Zoom, Teams, Meet or any app. Nothing to turn on.";
+      of("snd-why").textContent =
+        "So Recall hears the other person in Zoom, Teams, Meet or any app. Nothing to turn on.";
     }
     const waiting = asked && !sound;
     of("mic").hidden = mic;
@@ -61,7 +62,6 @@ import type { Allowed, DoorState, WelcomeBridge, WelcomeView } from "./welcome-b
     const n = Number(mic) + Number(sound);
     of("done-count").textContent = n === 2 ? "All set. Recall can hear your calls." : `${n} of 2 done`;
     of<HTMLButtonElement>("go").disabled = n < 2;
-    of("later").hidden = n === 2;
     of("again").hidden = !waiting;
     of("say-text").textContent = waiting
       ? "Turned it on already? Your Mac may need Recall to open again first."
@@ -118,8 +118,6 @@ import type { Allowed, DoorState, WelcomeBridge, WelcomeView } from "./welcome-b
     } else if (s.step === "done") {
       of("who").textContent = s.name;
       part("done");
-      of("step2").className = "did";
-      of("step2").querySelector("b")!.innerHTML = TICK;
     } else if (s.step === "failed") {
       if (of("sign-wait").hidden) part("wait");
       note(true, s.message);

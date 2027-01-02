@@ -80,6 +80,16 @@ export function useEars(desktop: boolean, hears: Hears) {
     },
     [say],
   );
+  /** How loud it is, so the card's bars move with the real sound. Silence is said once. */
+  const wasLoud = useRef(false);
+  const sound = useCallback(
+    (heard: number) => {
+      if (!heard && !wasLoud.current) return;
+      wasLoud.current = heard > 0;
+      say({ heard });
+    },
+    [say],
+  );
   const clear = useCallback((on: boolean) => say({ clear: on }), [say]);
   const front = useCallback(() => say({ front: true }), [say]);
   const keys = useCallback((on: boolean) => say({ keys: on }), [say]);
@@ -88,5 +98,5 @@ export function useEars(desktop: boolean, hears: Hears) {
   /** Asks the app for the computer's sound again, without a press. */
   const listen = useCallback(() => say({ listen: true }), [say]);
   const workspaceReply = useCallback((workspace: WorkspaceReply) => say({ workspace }), [say]);
-  return { app, again, show, clear, front, keys, tell, listen, workspaceReply };
+  return { app, again, show, sound, clear, front, keys, tell, listen, workspaceReply };
 }

@@ -140,6 +140,8 @@ export type CardPress = (typeof CARD_PRESSES)[number];
 export const FromPage = z.union([
   z.object({ show: CardView.nullable() }),
   z.object({ clear: z.boolean() }),
+  // How loud the microphone or the call is now, 0 to 1. Only for the bars on the card.
+  z.object({ heard: z.number().min(0).max(1) }),
   z.object({ front: z.literal(true) }),
   z.object({ workspaceReady: z.literal(true) }),
   z.object({ listen: z.literal(true) }),

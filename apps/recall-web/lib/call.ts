@@ -2,6 +2,7 @@
 
 import type { CallLine, Speaker } from "@dosinex/recall";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Meter, meter } from "./level";
 import { type Heard, type Listener, listenOnline, microphone, NotOnline, WHOLE_ROOM } from "./listen";
 import { playSample, type Sample } from "./sample";
 import { listenHere, speechProblem } from "./speech";
@@ -98,6 +99,8 @@ export function useCallListener(
   onLine: (line: HeardLine, all: HeardLine[]) => void,
   /** The screen shared for the sound. */
   onScreen: (s: MediaStream) => void,
+  /** How loud the call and the microphone are, as they are heard. Must not change between renders. */
+  onSound?: (level: number) => void,
 ) {
   const [state, setState] = useState<CallState>("off");
   const [raw, setRaw] = useState<Line[]>([]);
@@ -137,10 +140,10 @@ export function useCallListener(
   const silent = useRef(false);
   const [quiet, setQuiet] = useState(false);
   const turn = useRef(0);
-  const tell = useRef({ onLine, onScreen });
+  const tell = useRef({ onLine, onScreen, onSound });
   useEffect(() => {
-    tell.current = { onLine, onScreen };
-  }, [onLine, onScreen]);
+    tell.current = { onLine, onScreen, onSound };
+  }, [onLine, onScreen, onSound]);
   const setAll = useCallback((next: Line[]) => {
     all.current = next;
     setRaw(next);
@@ -281,6 +284,20 @@ export function useCallListener(
           setState("off");
         },
       });
+      /** Measures how loud a side is beside whoever listens to it. One measure a side: a new microphone replaces the old. */
+      const meters = new Map<Speaker, Meter>();
+      const measured = (who: Speaker, open: () => Promise<MediaStream>) => async () => {
+        const media = await open();
+        if (!tell.current.onSound || !current()) return media;
+        meters.get(who)?.close();
+        meters.set(
+          who,
+          meter(media, (level) => current() && tell.current.onSound?.(level)),
+        );
+        return media;
+      };
+      ends.current.push(() => meters.forEach((m) => m.close()));
+      mutes.current.push((on) => meters.forEach((m) => m.mute(on)));
       const hold = (l: Listener) => {
         ends.current.push(l.close);
         mutes.current.push(l.mute);
@@ -290,7 +307,7 @@ export function useCallListener(
       };
       /** The person's own device, which costs nothing and needs nobody else. The first time it downloads a listener. */
       const throughDevice = async (who: Speaker, open: () => Promise<MediaStream>) =>
-        hold(await listenHere(hints, (f) => current() && setProgress(f), hooks(who), open));
+        hold(await listenHere(hints, (f) => current() && setProgress(f), hooks(who), measured(who, open)));
       /** The device is taking over and hears nothing yet, so the page must not say that it listens. */
       let moving = false;
       /** Online listening stopped being on offer in the middle of the call. */
@@ -334,7 +351,13 @@ export function useCallListener(
           device();
         };
         try {
-          hold(await listenOnline(hints, { ...hooks("them"), onAway }, () => Promise.resolve(new MediaStream(sound))));
+          hold(
+            await listenOnline(
+              hints,
+              { ...hooks("them"), onAway },
+              measured("them", () => Promise.resolve(new MediaStream(sound))),
+            ),
+          );
         } catch (err) {
           if (!(err instanceof NotOnline)) throw err;
           if (!current()) return true;
@@ -355,10 +378,11 @@ export function useCallListener(
         // One device cannot follow two people at once, and the other side is what the answers need.
         if (here) return true;
         // The other side matters most. Without a microphone the call still gets help, only no remarks on answers.
-        await listenOnline(hints, {
-          ...hooks("me"),
-          onAway: () => current() && setCut((all) => all.filter((w) => w !== "me")),
-        }).then(hold, (err: unknown) => {
+        await listenOnline(
+          hints,
+          { ...hooks("me"), onAway: () => current() && setCut((all) => all.filter((w) => w !== "me")) },
+          measured("me", () => microphone()),
+        ).then(hold, (err: unknown) => {
           console.error("[call] without the microphone:", err instanceof Error ? err.name : "unknown");
           if (current()) setProblem("Your own voice is not heard, so the remarks cannot cover your answers.");
         });
@@ -367,13 +391,15 @@ export function useCallListener(
       const throughMicrophone = async () => {
         if (!current()) return;
         const room = () => microphone(WHOLE_ROOM);
-        await listenOnline(hints, { ...hooks("room"), onAway: carryOn("room", room) }, room, true).then(
-          hold,
-          (err: unknown) => {
-            if (!(err instanceof NotOnline)) throw err;
-            return throughDevice("room", room);
-          },
-        );
+        await listenOnline(
+          hints,
+          { ...hooks("room"), onAway: carryOn("room", room) },
+          measured("room", room),
+          true,
+        ).then(hold, (err: unknown) => {
+          if (!(err instanceof NotOnline)) throw err;
+          return throughDevice("room", room);
+        });
         if (!current()) return;
         setVia("mic");
       };

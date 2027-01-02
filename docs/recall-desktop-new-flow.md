@@ -1,7 +1,6 @@
 # Recall desktop: the new flow (work in progress)
 
-Branch `feat/recall-desktop-new-flow`, off `main` at 5377046 (Recall 0.2.0). Nothing here is on `main`, in production or in
-an installer yet. Merging, deploying and releasing wait for the owner's yes.
+Built on `feat/recall-desktop-card`. Going live and a new installer wait for the owner's yes.
 
 The approved design is the "New flow (draft)" page of the Recall mockup canvas (version 1798764845-44b6). Each flow
 below is built screen for screen from its boards. Board names are given so the canvas can be checked side by side.
@@ -27,7 +26,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | done |
 | 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | done |
 | 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | done |
-| 8 | Light and dark on every screen, then a full run on staging | every board | not started |
+| 8 | Every screen set beside its board in light and dark, forms outside the card, a CV and a role needed | every board | done; a real call on staging still to check |
 
 ## The owner's decisions on the five open points (Jan 1, 02:03 Lagos)
 
@@ -137,7 +136,9 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   back what was saved, a new call drops the company), and a call can be deleted. 3 pass on Linux; the Mac and Windows
   permission tests and the pass-page test only run where they can (no pass for the test person here).
 
-## Next step
-
-Flow 8, part 2: the walkthrough video of the whole flow with captions that explain each step, from the local test
-stack (staging needs the owner's yes to deploy this branch there).
+- Jan 2, later: every form moved out of the card into its own window (`panelAt` in `rules.ts`, `placePanel` in
+  `main.ts`), so the card stays 860 by 399. This replaces "below the card" in the notes above. A call needs a CV and a
+  role; "No CV, only my memory" is gone (V2FocusNoCV shows only until there is a CV). Last time's details are kept on
+  Recall (migration `0027_call_details.sql`, `GET/PUT /v1/cvs/details`), and topics come from the CV and the job
+  (`POST /v1/cvs/:id/topics`). Measured against 34 boards. Two things differ on purpose: "Optional" reads "CV and
+  role needed", and the shadows are smaller, because a window's clear edge would block clicks on what is under it.

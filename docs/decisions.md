@@ -488,7 +488,7 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Decision | Choice | Why |
 | --- | --- | --- |
 | Who sees the card | The person does. Others do not, unless "Show card to others" is turned on. Desktop app only | Owner: keeps the focus on the interview when the whole screen is shared. Replaces "nothing hides Recall from a shared screen" for the card's answers |
-| An "AI notes on" tag | Removed. Screen protection and the card visibility controls remain available | Owner: redundant because consent is given and checked before the call starts |
+| An "AI notes on" tag | Kept. It shows while the card asks to stay out of a shared screen | It was removed in 0.2.1 and is back with the approved card flow (2 January 2027): others can see that notes are on |
 | Turning it on | Asks first, starts on Cancel. Off for every new call | Owner: nobody shows their answers by accident |
 | Where it may not work | The card says others may see it, on every computer not tried yet | Newer Macs let apps capture such a window. Nobody is told it is hidden before that is known |
 | Admin | "Hidden cue card", on when missing, needs "Desktop app" | Everything is managed from the admin |
@@ -726,3 +726,25 @@ the website.
 | Field of work | Picked from the admin's list or typed, kept on the computer, and sent beside the job | Owner: the list is managed in admin |
 | Logo | DXR | Owner, again on 31 December |
 | Installers | Tested and made on GitHub's Mac machines from the tested commit, free for a public repository | Only a Mac can seal a Mac app |
+
+## The desktop card's new flow (2 January 2027, owner approved the canvas)
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Windows | The card is the only window. The 0.2.1 workspace window is not used by the app | Owner: the canvas wins |
+| Forms and the card's size | Every form, list and question opens in a floating window of its own, outside the card. The card never changes size | Owner |
+| Which side | Below. Above when only that side has room. With room on neither, the card slides up just enough and goes back after. On a very low screen the form scrolls inside | Default, as on the canvas |
+| What a call needs | A CV and a role. Asked only when missing, on the step that lacks it, with "Save and start". The server refuses a call from the card without them | Owner |
+| "No CV, only my memory" | Removed from the app | Owner |
+| Filled in for them | Name from the account or the CV. CV, role, field, job and topics from last time, else from the last call and the CV | Owner |
+| Where last time's details live | On Recall (`call_details`), not on the computer, so they follow the person. They go when memory is deleted | Default |
+| Company | Optional and never carried over, so an answer cannot name the last one | Default |
+| Focus topics | From the CV and the job description together: shared ones first, then the job's, then the CV's | Owner |
+| Ask bar before Start | Drawn as always. Pressed early, it says to press Start first | The canvas |
+| Pass time | Counts from Start only, and stops while the connection is lost | Owner |
+| "Not on your CV" and "From your CV" | A tag at the top right of the answer, below the pass bar. Amber when not, green when it is | Owner: at the foot the answer covers it |
+| The listening bars | Follow the real sound of the microphone and the call, and lie flat in silence. Only a loudness number reaches the card, never the sound | Owner |
+| Names of the shortcuts | The card says Option X on a Mac and Alt X on Windows, for every shortcut | Owner |
+| Moving the card | Press and hold any part that is not a control. On Windows the scrolling answer is left out, so the mouse wheel keeps working | Owner; the Windows part is a default |
+| Typing from any app | Option T (Alt T) brings the card up with the cursor in the question. The card already promised it | Found while testing |
+| A second call in a row | The card keeps its window while the "AI notes on" tag comes up. It used to be replaced, which flickered and could lose a press | Found while testing |

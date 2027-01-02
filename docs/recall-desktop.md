@@ -76,7 +76,7 @@ Once Apple and Microsoft have checked the app, set it to true in `PUBLISHED`: th
 
 An admin can switch this off: "Hidden cue card" in Plans & features. While it is on:
 
-- The app asks the computer to leave the card out of a shared screen. The separate “AI notes on” tag was removed because consent is checked before the call starts.
+- The app asks the computer to leave the card out of a shared screen. While it is asked to, a small “AI notes on” tag stays where everyone can see it. Forms open in a window of their own beside the card, which is kept out in the same way.
 - "Show card to others" is on the card. Turning it on asks first and starts on Cancel. Every call starts with it off.
 - **It may not work.** From macOS 15 many meeting apps capture such a window anyway. The card says so on every computer that is not
   in `TRIED` (`rules.ts`), and that list is empty until somebody has tried it.

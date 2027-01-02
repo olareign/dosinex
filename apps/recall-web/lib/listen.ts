@@ -91,7 +91,7 @@ const MOST_START = 8000;
 const MOST_QUIET = 3000;
 const REWIRES = 4;
 // Nothing is played, so no speaker is asked for: one that fails or is unplugged must not stop the listening.
-const NO_SPEAKER = { sinkId: { type: "none" } } as AudioContextOptions;
+export const NO_SPEAKER = { sinkId: { type: "none" } } as AudioContextOptions;
 
 /** This many connections in a row that end before they hear anything: the service is no use right now. */
 const NO_USE = 4;

@@ -114,6 +114,78 @@ describe("the card's summary of a CV", () => {
     expect((await eve.get(`/v1/cvs/${id}/brief`)).body).toEqual(first.body);
     expect((await ben.get(`/v1/cvs/${id}/brief`)).status).toBe(404);
   });
+  it("names the person, says where a field came from, and counts a call made since", async () => {
+    const fay = await h.signIn("fay@example.com");
+    const id = await saved(fay);
+    const first = (await fay.get(`/v1/cvs/${id}/brief`)).body;
+    expect(first.name).toBe("Ada Obi");
+    expect(first.why["Cloud and DevOps"]).toMatch(/platform engineer/i);
+    expect(first.fields).not.toContain("Mobile");
+    await fay.post("/v1/calls", call({ title: "Mobile developer" }));
+    const then = (await fay.get(`/v1/cvs/${id}/brief`)).body;
+    expect(then.fields).toContain("Mobile");
+    expect(then.why.Mobile).toBe("Your role on a past call");
+    expect(then.roles).toContain("Mobile developer");
+  });
+  it("joins the job's topics to the CV's, for its owner only", async () => {
+    const gil = await h.signIn("gil@example.com");
+    const id = await saved(gil);
+    const topics = async (job: string) => gil.post(`/v1/cvs/${id}/topics`, { job });
+    const alone = (await topics("")).body.topics;
+    expect(alone).toEqual((await gil.get(`/v1/cvs/${id}/brief`)).body.topics);
+    const both = (await topics("Skills: PostgreSQL, Kubernetes")).body.topics;
+    expect(both.indexOf("PostgreSQL")).toBeLessThan(both.indexOf("Kubernetes"));
+    expect(both).toEqual(expect.arrayContaining(alone));
+    expect((await topics("x".repeat(8001))).status).toBe(400);
+    expect((await gil.post(`/v1/cvs/${id}/topics`, {})).status).toBe(400);
+    expect((await ben.post(`/v1/cvs/${id}/topics`, { job: "Kubernetes" })).status).toBe(404);
+  });
+});
+
+describe("the details kept for the next call", () => {
+  const details = (cvId: string | null, over: object = {}) => ({
+    name: "Ada Obi",
+    cvId,
+    summary: "Moved services.",
+    field: "Cloud and DevOps",
+    role: "Platform engineer",
+    job: "Keep it running.",
+    topics: ["Terraform"],
+    more: "",
+    ...over,
+  });
+  it("starts from the last call's role, then keeps what they saved, never the company", async () => {
+    const ian = await h.signIn("ian@example.com");
+    expect((await ian.get("/v1/cvs/details")).body).toMatchObject({ role: "", cvId: null });
+    await ian.post("/v1/calls", call({ title: "Site reliability engineer" }));
+    expect((await ian.get("/v1/cvs/details")).body.role).toBe("Site reliability engineer");
+    const id = await saved(ian);
+    expect((await ian.put("/v1/cvs/details", { ...details(id), company: "Harbour Pay" })).status).toBe(204);
+    expect((await ian.get("/v1/cvs/details")).body).toEqual(details(id));
+    expect((await ian.put("/v1/cvs/details", details(id, { role: "Cloud engineer" }))).status).toBe(204);
+    expect((await ian.get("/v1/cvs/details")).body.role).toBe("Cloud engineer");
+    // A deleted CV takes its summary and topics with it. The role is the person's own.
+    await ian.del(`/v1/cvs/${id}`);
+    expect((await ian.get("/v1/cvs/details")).body).toEqual(
+      details(null, { role: "Cloud engineer", summary: "", topics: [] }),
+    );
+  });
+  it("is seen by nobody else, refuses another person's CV, and goes with memory", async () => {
+    const jan = await h.signIn("jan@example.com");
+    const mine = await saved(jan);
+    await jan.put("/v1/cvs/details", details(mine));
+    expect((await ben.get("/v1/cvs/details")).body.summary).toBe("");
+    expect((await ben.put("/v1/cvs/details", details(mine))).status).toBe(400);
+    expect((await jan.put("/v1/cvs/details", details(mine, { job: "x".repeat(8001) }))).status).toBe(400);
+    await jan.del("/v1/memory");
+    expect((await jan.get("/v1/cvs/details")).body).toMatchObject({ cvId: null, summary: "", job: "", topics: [] });
+  });
+  it("needs someone signed in", async () => {
+    for (const method of ["GET", "PUT"])
+      expect(
+        (await fetch(`${h.base}/v1/cvs/details`, { method, headers: { "x-recall-web": SECRETS.web } })).status,
+      ).toBe(401);
+  });
 });
 
 describe("a call with a CV", () => {

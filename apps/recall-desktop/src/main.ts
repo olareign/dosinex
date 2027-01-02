@@ -128,6 +128,8 @@ function locked(win: BrowserWindow): void {
 function guard(): void {
   if (!card || !view) return;
   const out = view.hide && (!othersSee || asking) && tagShows;
+  // Still out from the call before, and the tag is on its way: a new window now would only flicker.
+  if (card.isContentProtected() && view.hide && !othersSee && tag && !tagShows) return;
   card.setContentProtection(out);
   panel?.setContentProtection(out);
   if (out || !card.isContentProtected()) return;
@@ -173,6 +175,8 @@ function openTag(): void {
     guard();
     drawToast();
   });
+  // Without a tag the card is not left out either: closing it says so.
+  win.webContents.once("did-fail-load", () => win.destroy());
   void win.loadFile(file("tag.html"));
 }
 function closeTag(): void {
@@ -514,7 +518,10 @@ ipcMain.on("tall", (e, height: unknown, width: unknown) => {
   // The person chose the size. A report from before their last change would put the card back.
   if (kept.size && !folded) return;
   const now = card.getBounds();
-  const wide = typeof width === "number" && Number.isFinite(width) ? Math.round(Math.min(Math.max(width + 24, 200), CARD_WIDTH)) : now.width;
+  const wide =
+    typeof width === "number" && Number.isFinite(width)
+      ? Math.round(Math.min(Math.max(width + 24, 200), CARD_WIDTH))
+      : now.width;
   card.setBounds(sized({ ...now, width: wide }, height, areaOf(now)));
 });
 
@@ -545,7 +552,12 @@ function cleanDetails(d: Partial<Details>): Details {
     role: line(d.role, 160),
     company: line(d.company, 160),
     job: block(d.job, 8000),
-    topics: Array.isArray(d.topics) ? d.topics.map((t) => line(t, 80)).filter(Boolean).slice(0, 20) : [],
+    topics: Array.isArray(d.topics)
+      ? d.topics
+          .map((t) => line(t, 80))
+          .filter(Boolean)
+          .slice(0, 20)
+      : [],
     more: block(d.more, 1000),
   };
 }
@@ -577,7 +589,9 @@ async function pastOpen(id: string): Promise<void> {
   try {
     const answer = await askDesk(`calls/${id}`);
     if (answer.ok) return toCard({ pastCall: (await answer.json()) as never });
-    toCard({ pastFailed: answer.status === 404 ? "That call is no longer here." : "That call could not be opened. Try again." });
+    toCard({
+      pastFailed: answer.status === 404 ? "That call is no longer here." : "That call could not be opened. Try again.",
+    });
   } catch {
     toCard({ pastFailed: OFFLINE });
   }
@@ -586,7 +600,11 @@ async function pastDelete(id: string): Promise<void> {
   try {
     const answer = await askDesk(`calls/${id}`, { method: "DELETE" });
     if (answer.ok || answer.status === 404) return toCard({ deleted: id });
-    tellCard({ good: false, title: "The call wasn't deleted", text: "Recall couldn't delete it just now. Try again in a moment." });
+    tellCard({
+      good: false,
+      title: "The call wasn't deleted",
+      text: "Recall couldn't delete it just now. Try again in a moment.",
+    });
   } catch {
     tellCard({ good: false, title: "The call wasn't deleted", text: OFFLINE });
   }
@@ -617,7 +635,8 @@ async function readTopics(t: { key: string; id: string; job: string }): Promise<
   try {
     const answer = await askDesk(`cvs/${t.id}/topics`, { method: "POST", body: { job: block(t.job, 8000) } });
     const said = (await answer.json().catch(() => null)) as { topics?: unknown } | null;
-    const list = answer.ok && Array.isArray(said?.topics) ? said.topics.filter((x): x is string => typeof x === "string") : null;
+    const list =
+      answer.ok && Array.isArray(said?.topics) ? said.topics.filter((x): x is string => typeof x === "string") : null;
     toCard({ topics: { key, list } });
   } catch {
     toCard({ topics: { key, list: null } });
@@ -640,7 +659,8 @@ async function cvBrief(id: string): Promise<void> {
     toCard({
       brief: {
         id,
-        failed: typeof said?.message === "string" ? said.message : "This CV could not be read. It may be a scanned picture.",
+        failed:
+          typeof said?.message === "string" ? said.message : "This CV could not be read. It may be a scanned picture.",
       },
     });
   } catch {
@@ -649,7 +669,9 @@ async function cvBrief(id: string): Promise<void> {
 }
 async function uploadCv(file: { name: string; data: string; replaces?: string }): Promise<void> {
   try {
-    const answer = await askDesk("cvs", { method: "POST", body: {
+    const answer = await askDesk("cvs", {
+      method: "POST",
+      body: {
         name: file.name.slice(0, 200),
         data: file.data,
         ...(typeof file.replaces === "string" && UUID.test(file.replaces) && { replaces: file.replaces }),
@@ -732,7 +754,10 @@ function readDesk(me: Record<string, unknown>): Desk {
       endsAt: typeof pass?.endsAt === "string" ? pass.endsAt : "",
       selling: plan.selling === true,
     },
-    speed: speeds && typeof speeds.start === "string" && SPEEDS.includes(speeds.start as Speed) ? (speeds.start as Speed) : null,
+    speed:
+      speeds && typeof speeds.start === "string" && SPEEDS.includes(speeds.start as Speed)
+        ? (speeds.start as Speed)
+        : null,
     fields: Array.isArray(me.fields) ? me.fields.filter((f): f is string => typeof f === "string").slice(0, 40) : [],
     shots: features.screenshots === true,
   };
@@ -788,7 +813,12 @@ async function startCall(): Promise<void> {
     });
   } catch {
     toCard({ phase: "ready" });
-    return tellCard({ good: false, title: "Couldn't start the call", text: "Recall did not answer. Check your connection and try again.", act: "again" });
+    return tellCard({
+      good: false,
+      title: "Couldn't start the call",
+      text: "Recall did not answer. Check your connection and try again.",
+      act: "again",
+    });
   }
   if (answer.status === 401) {
     toCard({ phase: "ready" });
@@ -801,7 +831,10 @@ async function startCall(): Promise<void> {
     return tellCard({
       good: false,
       title: noPass ? "No pass time left" : "Couldn't start the call",
-      text: typeof said?.message === "string" ? said.message : "Something went wrong on Recall's side. Try again in a moment.",
+      text:
+        typeof said?.message === "string"
+          ? said.message
+          : "Something went wrong on Recall's side. Try again in a moment.",
       act: noPass ? "buy" : "again",
     });
   }
@@ -812,7 +845,12 @@ async function startCall(): Promise<void> {
   startLate = setTimeout(() => {
     stopStarting();
     toCard({ phase: "ready" });
-    tellCard({ good: false, title: "Recall couldn't start listening", text: "Check your connection, then press Start again.", act: "again" });
+    tellCard({
+      good: false,
+      title: "Recall couldn't start listening",
+      text: "Check your connection, then press Start again.",
+      act: "again",
+    });
   }, 30_000);
   const path = `/live/${said.id}`;
   if (home) home.loadURL(__RECALL_URL__ + path).catch(() => undefined);
@@ -856,8 +894,17 @@ function stands(call: "ready" | "stuck" | "ended"): void {
     if (!during) toCard({ phase: "ready" });
     return tellCard(
       during
-        ? { good: false, title: "The call didn't end", text: "Recall couldn't save it just now. Check your connection, then press End again. Your words are kept." }
-        : { good: false, title: "Recall couldn't start listening", text: "Check that Recall may use your microphone and the sound of calls, then press Start again.", act: "again" },
+        ? {
+            good: false,
+            title: "The call didn't end",
+            text: "Recall couldn't save it just now. Check your connection, then press End again. Your words are kept.",
+          }
+        : {
+            good: false,
+            title: "Recall couldn't start listening",
+            text: "Check that Recall may use your microphone and the sound of calls, then press Start again.",
+            act: "again",
+          },
     );
   }
   // The card shows its short "Call ended" message, which leads to how it went and to a new call.
@@ -1105,6 +1152,12 @@ const KEYS: Record<string, () => void> = {
   "Alt+A": () => press("help"),
   "Alt+P": () => press("pause"),
   "Alt+W": () => putAway(!away),
+  "Alt+T": () => {
+    if (!card) return;
+    if (away) putAway(false);
+    card.focus();
+    toCard({ press: "type" });
+  },
   // Showing it asks first, on the card. Hiding it again never needs a question.
   "Alt+V": () => {
     if (view?.hide) othersSee ? letOthers(false) : askOnCard("others");
@@ -1129,6 +1182,7 @@ ipcMain.on("page", (e, message: unknown) => {
   if (e.sender !== home?.webContents) return;
   if ("show" in m) show(m.show);
   else if ("clear" in m) toCard({ clear: m.clear });
+  else if ("heard" in m) toCard({ heard: m.heard });
   // The sound stopped, such as after a sleep or with other headphones. The page asks for it again by itself.
   else if ("listen" in m) reconnect();
   // Out of the way, so the call is what the person sees.

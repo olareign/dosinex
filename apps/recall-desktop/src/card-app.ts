@@ -65,9 +65,9 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .pass .of{font-weight:500;color:var(--sub)}
 .pass.low{border-color:var(--iamb);color:var(--iamb)}.pass.low .bar span{background:var(--iamb)}
 .pass.out{border-color:var(--bad);color:var(--bad)}
-.body{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;padding-bottom:10px}
+.body{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;padding-bottom:10px}.body:has(.center){padding-bottom:0}
 .center{height:100%;min-height:264px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ready{gap:7px;padding:0 60px 10px}
+.ready{gap:7px;padding:0 60px}
 .ready h2{margin:0;font-size:17px;font-weight:600}
 .ready p{margin:0;max-width:456px;font-size:13px;line-height:1.5;color:var(--sub)}
 .start{display:flex;align-items:center;gap:8px;height:38px;padding:0 17px;margin-top:5px;border-radius:999px;background:var(--acc);color:var(--onacc);font-size:13px;font-weight:600}
@@ -76,6 +76,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .pill{display:flex;align-items:center;gap:10px;height:42px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;font-weight:500}
 .wv{display:inline-flex;align-items:center;gap:2px;flex:none;height:14px}
 .wv i{width:3px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.22);animation:wv 1s ease-in-out infinite alternate}
+.heard .wv i{animation:none;transform:scaleY(var(--up,.2));transition:transform .11s ease-out}.wv i:nth-child(1){--up:var(--u1,.2)}.wv i:nth-child(2){--up:var(--u2,.2)}.wv i:nth-child(3){--up:var(--u3,.2)}.wv i:nth-child(4){--up:var(--u4,.2)}.wv i:nth-child(5){--up:var(--u5,.2)}.wv i:nth-child(6){--up:var(--u6,.2)}.wv i:nth-child(7){--up:var(--u7,.2)}.wv i:nth-child(8){--up:var(--u8,.2)}.wv i:nth-child(9){--up:var(--u9,.2)}
 .wv.still i{animation-play-state:paused}
 .wv i:nth-child(2n){animation-duration:.7s;animation-delay:-.3s}.wv i:nth-child(3n){animation-duration:.85s;animation-delay:-.6s}.wv i:nth-child(5n){animation-duration:.6s;animation-delay:-.15s}
 @keyframes wv{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
@@ -87,11 +88,12 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .say{margin:0 0 10px;font-size:18px;line-height:1.5;color:var(--say)}.say b,li b{color:var(--strong);font-weight:650}
 ul{margin:0 0 10px;padding-left:20px;font-size:15px;line-height:1.5}li{color:var(--ink)}
 pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);border:1px solid var(--line2);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow:auto;white-space:pre}
-.m{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}.m.own{color:var(--ok)}.m svg{width:14px;height:14px}
+.qline{display:flex;align-items:flex-start;gap:12px;margin:0 0 8px}.qline .q{flex:1;min-width:0;margin:0}
+.from{display:flex;align-items:center;gap:5px;flex:none;height:22px;margin:-3px 0 -3px auto;padding:0 9px;border:1px solid var(--iamb);border-radius:999px;color:var(--iamb);font-size:12px;font-weight:600;white-space:nowrap}.from.mine{border-color:var(--okline);color:var(--ok)}.from svg{width:13px;height:13px}
 .langs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.langs .chip{height:28px}.langs .chip[aria-pressed=true]{background:var(--ink);color:var(--onink);border-color:var(--ink)}
 .wait{display:block;height:14px;margin:4px 0 10px;border-radius:6px;background:var(--line);animation:sk 1.2s ease-in-out infinite alternate}
 .wait:nth-of-type(2){width:90%}.wait:nth-of-type(3){width:58%}@keyframes sk{from{opacity:.45}to{opacity:1}}
-.ended{gap:10px;padding-bottom:16px}
+.ended{gap:10px}
 .ended .ok{width:44px;height:44px;border-radius:50%;background:var(--oksoft);color:var(--ok);display:flex;align-items:center;justify-content:center}
 .ended .ok svg{width:22px;height:22px;stroke-width:2.4}.ended h2{margin:0;font-size:20px;font-weight:600}.ended p{margin:0;font-size:14px;color:var(--sub)}
 .two{display:flex;gap:8px;margin-top:4px}
@@ -116,7 +118,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .go:hover{background:#7a56ff}.go.send{width:38px;padding:0}
 .row{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--tint);border-top:1px solid var(--barline)}
 .chip[aria-expanded] svg:last-child{color:var(--sub)}.ib[aria-expanded=true],.ib[aria-expanded=true]:hover{background:var(--bg)}.ib.bold svg,.drag svg{stroke-width:3}.drag svg{width:22px}.pass .nm{color:var(--ink)}
-.row .drag{flex:1;display:flex;justify-content:center;app-region:drag}
+.row .drag{flex:1;display:flex;justify-content:center}
 .row .drag button{width:64px;height:30px;border-radius:999px;color:var(--sub);cursor:grab;display:flex;align-items:center;justify-content:center;app-region:drag}
 .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .endb{width:40px;height:34px;border-radius:999px;background:var(--bad);color:#fff;display:flex;align-items:center;justify-content:center}
@@ -137,13 +139,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 .ph b{font-weight:600}.ph>span{font-size:13px;color:var(--sub)}
 .plan .ph.back{justify-content:flex-start}.plan .ph.back .ib{width:28px;height:28px;margin-left:-6px}
-.big-h{display:flex;align-items:baseline;gap:8px;margin:8px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums}.big-h span{font-size:15px;color:var(--sub)}
+.big-h{display:flex;align-items:baseline;gap:8px;margin:8px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:normal;font-variant-numeric:tabular-nums}.big-h span{font-size:15px;color:var(--sub)}
 .pbar{height:12px;border-radius:6px;background:var(--used);overflow:hidden}.pbar span{display:block;height:100%;background:var(--ok)}
-.legend{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;font-weight:600}
+.legend{display:flex;justify-content:space-between;margin-top:8px;font-size:13px;font-weight:600}
 .legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
 .legend .l{color:var(--ok)}.legend .l i{background:var(--ok)}.legend .u{color:var(--sub)}.legend .u i{background:var(--used)}
-.facts{display:flex;flex-direction:column;margin-top:8px;font-size:13px;color:var(--sub)}
-.txt0{margin:12px 0;font-size:13px;line-height:1.45;color:var(--sub)}
+.facts{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:13px;color:var(--sub)}
+.txt0{margin:12px 0 8px;font-size:13px;line-height:1.45;color:var(--sub)}
 .big.wide{width:100%;justify-content:center;border-radius:11px}
 .lab0{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:12px 0 6px}
 .added{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--oksoft);color:var(--ok);font-size:13px;font-weight:600}
@@ -172,7 +174,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .fail{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:13px;font-weight:400;line-height:1.4}
 .dh.mid{align-items:center;padding:0 4px 2px 10px!important}.lnk.plain{height:32px;padding:0 6px;text-decoration:none}
 .tchip[aria-disabled=true]{opacity:1;cursor:default}
-.lnk{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap;text-decoration:underline}
+.lnk{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap}
 .bad0{margin:0;font-size:13px;color:var(--bad)}
 .fh{font-size:13px;font-weight:500}.fs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:-8px}.fs svg{width:14px;height:14px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -187,7 +189,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .ci{display:flex;gap:8px;width:100%;padding:10px;border-radius:10px;text-align:left;align-items:flex-start}
 .ci:hover{background:var(--hover)}.ci[aria-current=true]{background:var(--tint)}
 .cit{flex:1;min-width:0}.cit b{display:block;font-size:13px;font-weight:600}.cit b{line-height:1.35}.cit small{display:block;font-size:12px;color:var(--sub);margin-top:3px;line-height:1.35}
-.ciw{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.45;color:var(--sub);white-space:nowrap}
+.ciw{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.45;color:var(--sub);white-space:nowrap}.ciw small{font-size:inherit}
 .pad{padding:8px}
 .calls .cr{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 20px 0;min-height:0}
 .crh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.crh h3{margin:0;font-size:16px;font-weight:600}.crh p{margin:3px 0 0;font-size:13px;color:var(--sub)}
@@ -210,12 +212,16 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .a .two{justify-content:flex-end}.a .big{height:40px}.a .big.e{background:var(--bad);color:#fff}
 .fold{display:flex;align-items:center;gap:8px;height:52px;padding:0 8px;background:rgb(var(--bgrgb) / var(--a));border:1px solid var(--line);border-radius:999px;box-shadow:var(--glow);app-region:drag}
 .fold button{app-region:no-drag}
+.c{app-region:drag;user-select:none}.c *{app-region:drag}.c :is(button,input,pre,a,.ask),.c :is(button,pre,a,.ask) *,.z{app-region:no-drag}.c .drag button,.c .drag button *{app-region:drag}.c pre{user-select:text}
+.wrap.wheel .body,.wrap.wheel .body *{app-region:no-drag}
 .fold .nm{font-size:13px;font-weight:600}.fold .clk{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-right:6px}
-.fold .again{background:var(--bad);color:#fff}.fold .again:hover{background:var(--bad)}.fold .pass{height:34px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
+.fold .again{background:var(--bad);color:#fff}.fold .again:hover{background:var(--bad)}.fold .pass{height:34px;padding:0 11px;font-variant-numeric:normal}.fold .logo{height:26px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
 .z{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none}
 .z::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border:solid var(--faint);border-width:0 2px 2px 0;border-radius:0 0 4px}
-@media(prefers-reduced-motion:reduce){.wv i{animation:none;transform:scaleY(.6)}.wait,.note,.sk{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.wv i,.heard .wv i{animation:none;transform:scaleY(.6);transition:none}.wait,.note,.sk{animation:none}}`;
 
+  /** The same key has another name on a Mac. */
+  const ALT = /mac/i.test(navigator.platform) ? "Option" : "Alt";
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -377,6 +383,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 
   const open0 = () => window.open("about:blank", "recall-panel");
   const wrap = make("div", "wrap");
+  // On Windows a part that moves the window may not pass the mouse wheel on, and a long answer has to scroll.
+  wrap.classList.toggle("wheel", ALT === "Alt");
   const card = make("section", "c");
   card.setAttribute("aria-label", "Recall cue card");
   wrap.append(card);
@@ -487,16 +495,21 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const startFirst = () => note("Press Start listening first. Then Recall can answer.", "warn", 3000);
   const askw = make("div", "askw");
   const ask = make("form", "ask");
-  const cam = icon("Take a screenshot (Alt S)", "shot", () => (live() ? send({ card: "shot" }) : startFirst()), "cam");
+  const cam = icon(
+    `Take a screenshot (${ALT} S)`,
+    "shot",
+    () => (live() ? send({ card: "shot" }) : startFirst()),
+    "cam",
+  );
   const typed = make("input");
   typed.placeholder = "Ask a question";
   typed.setAttribute("aria-label", "Ask a question");
   typed.maxLength = 500;
-  const altT = make("kbd", "", "Alt T");
-  altT.title = "Press Alt T to type here from any app";
+  const altT = make("kbd", "", `${ALT} T`);
+  altT.title = `Press ${ALT} T to type here from any app`;
   const help = make("button", "go");
   help.type = "submit";
-  help.title = "Get an answer to what was just said (Alt A)";
+  help.title = `Get an answer to what was just said (${ALT} A)`;
   help.append(picture("sparkle"), "Help me now");
   const sendQ = make("button", "go send");
   sendQ.type = "submit";
@@ -515,8 +528,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       if (!can) b.title = "Press Start listening first";
     }
     if (can) {
-      cam.title = "Take a screenshot (Alt S)";
-      help.title = "Get an answer to what was just said (Alt A)";
+      cam.title = `Take a screenshot (${ALT} S)`;
+      help.title = `Get an answer to what was just said (${ALT} A)`;
       sendQ.title = "Send (Enter)";
     }
     cam.hidden = can && newest ? !newest.shots : !desk?.shots;
@@ -593,11 +606,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const sep = make("span", "sep");
   sep.setAttribute("aria-hidden", "true");
   const pp = icon("Start listening", "play", () => (live() ? send({ card: "pause" }) : startCall()));
-  const foldButton = icon("Fold the card to a small bar (Alt W)", "less", () => setSmall(true));
+  const foldButton = icon(`Fold the card to a small bar (${ALT} W)`, "less", () => setSmall(true));
   const moreButton = icon("More", "dots", () => unfold(open === "more" ? null : "more"));
   moreButton.classList.add("bold");
   moreButton.setAttribute("aria-expanded", "false");
-  const endButton = icon("End call (Alt X)", "end", () => question("end"), "endb");
+  const endButton = icon(`End call (${ALT} X)`, "end", () => question("end"), "endb");
   endButton.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
   const rowLogo = logo();
   row.append(rowLogo, fieldChip, speedChip, callsButton, drag, fadeChip, sep, pp, foldButton, moreButton, endButton);
@@ -630,7 +643,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       : "Interview details: resume, job and focus area";
     fieldChip.classList.toggle("locked", on);
     const paused = on && newest!.state === "paused";
-    named(pp, !on ? "Start listening" : paused ? "Carry on (Alt P)" : "Pause (Alt P)", on && !paused ? "pause" : "play");
+    named(
+      pp,
+      !on ? "Start listening" : paused ? `Carry on (${ALT} P)` : `Pause (${ALT} P)`,
+      on && !paused ? "pause" : "play",
+    );
     pp.style.color = on && !paused ? "var(--iamb)" : "var(--ok)";
     pp.disabled = phase === "starting";
     endButton.hidden = !on;
@@ -646,7 +663,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   solid.style.cssText = "flex:1;accent-color:var(--acc)";
   solid.setAttribute("aria-label", "Opacity");
   const solidNow = make("span");
-  solidNow.style.cssText = "width:40px;text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums";
+  solidNow.style.cssText =
+    "width:40px;text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums";
   solid.addEventListener("input", () => {
     at = { ...at, solid: Number(solid.value) };
     solidNow.textContent = `${at.solid}%`;
@@ -707,7 +725,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   }
   function buyPanel(): HTMLElement[] {
     const head = make("div", "ph back");
-    head.append(icon("Back to your pass", "left", () => unfold("pass")), make("b", "", "Buy more pass"));
+    head.append(
+      icon("Back to your pass", "left", () => unfold("pass")),
+      make("b", "", "Buy more pass"),
+    );
     const out: HTMLElement[] = [
       head,
       make("p", "txt0", "You pay on the Recall website, the same as today. This opens its pass page in your browser."),
@@ -723,7 +744,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
     return out;
   }
-  const COMMON = ["Tell me about yourself", "Strengths and weaknesses", "Teamwork", "Handling conflict", "Why this company"];
+  const COMMON = [
+    "Tell me about yourself",
+    "Strengths and weaknesses",
+    "Teamwork",
+    "Handling conflict",
+    "Why this company",
+  ];
   const briefOf = (d: Details) => {
     const b = d.cvId ? briefs.get(d.cvId) : undefined;
     return b && b !== "reading" && !("failed" in b) ? b : null;
@@ -748,7 +775,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     return l;
   };
   const when = (c: SavedCv) =>
-    c.next ? "Used on your last call" : `Added ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+    c.next
+      ? "Used on your last call"
+      : `Added ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
   /** Asks for a CV's summary once. One that failed is only asked for again when the person picks that CV again. */
   const readBrief = (id: string, again = false) => {
     const b = briefs.get(id);
@@ -798,14 +827,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   function detailsPanel(): HTMLElement[] {
     const head = make("div", "ph");
     const locked = live();
-    head.append(make("b", "", locked ? "This meeting" : "Before your meeting"), make("span", "", locked ? "" : "CV and role needed"));
+    head.append(
+      make("b", "", locked ? "This meeting" : "Before your meeting"),
+      make("span", "", locked ? "" : "CV and role needed"),
+    );
     const tabs = make("div", "tabs");
     tabs.setAttribute("role", "tablist");
-    const done = [
-      !!draft.cvId,
-      !!draft.role.trim(),
-      !!(draft.topics.length || draft.more),
-    ];
+    const done = [!!draft.cvId, !!draft.role.trim(), !!(draft.topics.length || draft.more)];
     (
       [
         [1, "Resume & projects", "page"],
@@ -839,7 +867,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const tile = make("span", "tile");
       tile.append(picture("page"));
       const words = make("span", "sw2");
-      words.append(make("b", "", cur ? cur.name : "Choose your CV"), make("small", "", cur ? when(cur) : "Pick a saved CV or upload a new one"));
+      words.append(
+        make("b", "", cur ? cur.name : "Choose your CV"),
+        make("small", "", cur ? when(cur) : "Pick a saved CV or upload a new one"),
+      );
       pick.append(tile, words, picture(locked ? "lock" : "chev"));
       pick.setAttribute("aria-disabled", String(locked));
       press(pick, () => {
@@ -856,7 +887,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         const top = make("div", "dh");
         top.append(make("span", "", "Your saved CVs"), make("span", "", cvs ? `${cvs.length} of 5` : ""));
         list.append(top);
-        if (cvs === null) list.append(make("p", "txt0 pad", cvsFailed ? "Your CVs could not be shown. Check your connection." : "Loading your CVs…"));
+        if (cvs === null)
+          list.append(
+            make(
+              "p",
+              "txt0 pad",
+              cvsFailed ? "Your CVs could not be shown. Check your connection." : "Loading your CVs…",
+            ),
+          );
         const choice = (id: string, name: string, about: string, on: boolean) => {
           const o = make("button", "opt");
           o.type = "button";
@@ -876,7 +914,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         const oldest = full ? cvs!.reduce((a, c) => (c.createdAt < a.createdAt ? c : a)) : null;
         const file = make("input");
         file.type = "file";
-        file.accept = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        file.accept =
+          ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         file.hidden = true;
         file.addEventListener("change", () => {
           const f = file.files?.[0];
@@ -912,8 +951,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         }
         lab.append(list);
       }
-      body.append(lab);
       if (needing && !draft.cvId && !uploadSaid) body.append(need("Add your CV to start. Every answer comes from it."));
+      body.append(lab);
       if (uploadSaid) body.append(make("p", "bad0", uploadSaid));
       const state = draft.cvId ? briefs.get(draft.cvId) : undefined;
       const sumLab = make("div", "fld");
@@ -962,7 +1001,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const fl = make("div", "fld");
       const fh = make("span", "row2");
       fh.append("Field of work");
-      if (b?.fields.includes(draft.field)) fh.append(make("small", "", /past call$/.test(b.why?.[draft.field] ?? "") ? "From a past call" : "From your CV"));
+      if (b?.fields.includes(draft.field))
+        fh.append(
+          make("small", "", /past call$/.test(b.why?.[draft.field] ?? "") ? "From a past call" : "From your CV"),
+        );
       fl.append(fh);
       const fp = make("button", "sel one");
       fp.type = "button";
@@ -1101,11 +1143,24 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const list = Array.isArray(both) && both.length ? both : (b?.topics ?? []);
       const topics = [...new Set([...(list.length ? list : COMMON), ...draft.topics])];
       const withJob = Array.isArray(both) && both.length > 0;
-      body.append(make("div", "fh", withJob ? "Topics from your CV and the job" : list.length ? "Topics from your CV" : "What may they ask about?"));
+      body.append(
+        make(
+          "div",
+          "fh",
+          withJob
+            ? "Topics from your CV and the job"
+            : list.length
+              ? "Topics from your CV"
+              : "What may they ask about?",
+        ),
+      );
       const sub = make("div", "fs");
       if (reading) sub.append("Reading the job description…");
       else if (list.length) {
-        sub.append(picture("page"), `Found in ${cvName(draft) || "your CV"}${withJob ? " and the job description" : ""}. Tap the ones they may ask about`);
+        sub.append(
+          picture("page"),
+          `Found in ${cvName(draft) || "your CV"}${withJob ? " and the job description" : ""}. Tap the ones they may ask about`,
+        );
       } else {
         sub.append("Common topics for any interview. ");
         const add = make("button", "lnk", "Add your CV");
@@ -1125,22 +1180,39 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
           n.style.width = `${w}px`;
           chips.append(n);
         }
-      } else for (const t of topics) {
-        const c = make("button", "tchip", t);
-        c.type = "button";
-        const on = draft.topics.includes(t);
-        c.setAttribute("aria-pressed", String(on));
-        c.setAttribute("aria-disabled", String(locked));
-        press(c, () => {
-          if (locked) return;
-          draft.topics = on ? draft.topics.filter((x) => x !== t) : [...draft.topics, t];
-          unfold("details");
-        });
-        chips.append(c);
-      }
-      body.append(sub, chips, input("Anything else", draft.more, (v) => (draft.more = v), "Topics not in the list. For example: Node.js, PostgreSQL, payments", 2));
+      } else
+        for (const t of topics) {
+          const c = make("button", "tchip", t);
+          c.type = "button";
+          const on = draft.topics.includes(t);
+          c.setAttribute("aria-pressed", String(on));
+          c.setAttribute("aria-disabled", String(locked));
+          press(c, () => {
+            if (locked) return;
+            draft.topics = on ? draft.topics.filter((x) => x !== t) : [...draft.topics, t];
+            unfold("details");
+          });
+          chips.append(c);
+        }
+      body.append(
+        sub,
+        chips,
+        input(
+          "Anything else",
+          draft.more,
+          (v) => (draft.more = v),
+          "Topics not in the list. For example: Node.js, PostgreSQL, payments",
+          2,
+        ),
+      );
     }
-    if (locked) return [head, tabs, body, make("p", "foot", "Shown, not changed, while the call runs. End the call to change it.")];
+    if (locked)
+      return [
+        head,
+        tabs,
+        body,
+        make("p", "foot", "Shown, not changed, while the call runs. End the call to change it."),
+      ];
     const actions = make("div", "acts");
     const cancel = make("button", "big s", "Cancel");
     cancel.type = "button";
@@ -1182,7 +1254,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const dayOf = (iso: string) => {
     const d = new Date(iso);
     const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
-    return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    return days === 0
+      ? "Today"
+      : days === 1
+        ? "Yesterday"
+        : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   };
   /** The package's HELP_BASIS, copied: a value shared with the app would split the card's bundle (see talk.ts). */
   const HELP_BASIS: Record<HelpBasis, string> = {
@@ -1208,7 +1284,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     top.append(make("b", "", "Past calls"));
     if (callSaid) top.append(make("p", "", callSaid));
     else if (past && past.total)
-      top.append(make("p", "", `${past.total} ${past.total === 1 ? "call" : "calls"}. Open one to see how it went and what was said.`));
+      top.append(
+        make(
+          "p",
+          "",
+          `${past.total} ${past.total === 1 ? "call" : "calls"}. Open one to see how it went and what was said.`,
+        ),
+      );
     left.append(top);
     const list = make("div", "cll");
     list.setAttribute("role", "list");
@@ -1220,9 +1302,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       b.setAttribute("role", "listitem");
       b.setAttribute("aria-current", String(c.id === openId));
       const t = make("span", "cit");
-      t.append(make("b", "", `${c.title}${c.company ? `, ${c.company}` : ""}`), make("small", "", c.ended ? c.headline || "Too little was heard to say how it went" : "Not ended yet"));
+      t.append(
+        make("b", "", `${c.title}${c.company ? `, ${c.company}` : ""}`),
+        make("small", "", c.ended ? c.headline || "Too little was heard to say how it went" : "Not ended yet"),
+      );
       const w = make("span", "ciw");
-      w.append(make("small", "", dayOf(c.createdAt)), make("small", "", c.ended ? `${Math.max(1, Math.round(c.seconds / 60))} min` : ""));
+      w.append(
+        make("small", "", dayOf(c.createdAt)),
+        make("small", "", c.ended ? `${Math.max(1, Math.round(c.seconds / 60))} min` : ""),
+      );
       b.append(t, w);
       press(b, () => openPast(c.id));
       list.append(b);
@@ -1242,7 +1330,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const none = make("div", "nocalls");
       const tile = make("span", "tile");
       tile.append(picture("calls"));
-      none.append(tile, make("b", "", "Past calls"), make("p", "", "Your calls show here once they end, with how they went and what was said."));
+      none.append(
+        tile,
+        make("b", "", "Past calls"),
+        make("p", "", "Your calls show here once they end, with how they went and what was said."),
+      );
       if (callSaid) none.append(make("p", "done", callSaid));
       return [none];
     }
@@ -1266,11 +1358,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         `${dayOf(call.createdAt)}. ${minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "Under a minute"}, ${call.helped} ${call.helped === 1 ? "question" : "questions"} answered.`,
       ),
     );
-    head.append(words, icon("Delete this call", "bin", () => {
-      deleting = !deleting;
-      callSaid = "";
-      unfold("calls");
-    }));
+    head.append(
+      words,
+      icon("Delete this call", "bin", () => {
+        deleting = !deleting;
+        callSaid = "";
+        unfold("calls");
+      }),
+    );
     right.append(head);
     if (deleting) {
       const ask = make("div", "delask");
@@ -1330,11 +1425,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
           body.append(make("div", "st", "What you were asked"));
           for (const q of r.questions) {
             const row = make("div", "qa");
-            row.append(make("b", "", q.question), make("p", "", `${q.note}${q.again ? " Worth practising again." : ""}`));
+            row.append(
+              make("b", "", q.question),
+              make("p", "", `${q.note}${q.again ? " Worth practising again." : ""}`),
+            );
             body.append(row);
           }
         }
-        if (call.remarksBy === "rules") body.append(make("p", "txt0", "These remarks come from simple built-in checks, not from an AI."));
+        if (call.remarksBy === "rules")
+          body.append(make("p", "txt0", "These remarks come from simple built-in checks, not from an AI."));
       }
     } else {
       const talk = call.talk;
@@ -1355,11 +1454,17 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
           if ("moment" in e) {
             const m = e.moment;
             const box = make("div", "bub rc");
-            box.append(make("small", "", `What Recall suggested. ${HELP_BASIS[m.basis]}`), make("p", "", m.say.replaceAll("**", "") || m.points.join(". ")));
+            box.append(
+              make("small", "", `What Recall suggested. ${HELP_BASIS[m.basis]}`),
+              make("p", "", m.say.replaceAll("**", "") || m.points.join(". ")),
+            );
             body.append(box);
           } else {
             const box = make("div", `bub ${e.line.who}`);
-            box.append(make("small", "", `${names[e.line.who]}${e.line.at !== undefined ? `, ${clockOf(e.line.at)}` : ""}`), make("p", "", e.line.text));
+            box.append(
+              make("small", "", `${names[e.line.who]}${e.line.at !== undefined ? `, ${clockOf(e.line.at)}` : ""}`),
+              make("p", "", e.line.text),
+            );
             body.append(box);
           }
         }
@@ -1511,16 +1616,22 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       others.append(words, sw);
       const keys = make("div", "keys");
       for (const [k, what] of [
-        ["Alt X", "Start or end a call"],
-        ["Alt A", "Help me now"],
-        ["Alt S", "Screenshot"],
-        ["Alt P", "Pause or carry on"],
-        ["Alt W", "Fold or open the card"],
+        [`${ALT} X`, "Start or end a call"],
+        [`${ALT} A`, "Help me now"],
+        [`${ALT} S`, "Screenshot"],
+        [`${ALT} P`, "Pause or carry on"],
+        [`${ALT} W`, "Fold or open the card"],
       ] as const)
         keys.append(make("kbd", "", k), make("span", "", what));
       const rule = make("div");
       rule.style.cssText = "border-top:1px solid var(--line2);margin:4px 6px";
-      pop.append(make("div", "lab", "Moved here from the top bar"), others, rule, make("div", "lab", "Shortcuts, in any app"), keys);
+      pop.append(
+        make("div", "lab", "Moved here from the top bar"),
+        others,
+        rule,
+        make("div", "lab", "Shortcuts, in any app"),
+        keys,
+      );
     }
     fill(pop, to === "speed" ? { left: 251 } : { right: to === "opacity" ? 151 : 13 });
   };
@@ -1640,8 +1751,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const foldPp = icon("Pause", "pause", () => (live() ? send({ card: "pause" }) : startCall()));
   const foldAgain = icon("Refresh the connection", "again", () => send({ card: "again" }), "again");
   foldAgain.hidden = true;
-  const foldOpen = icon("Open the card (Alt W)", "open", () => setSmall(false));
-  const foldEnd = icon("End call (Alt X)", "end", () => question("end"), "endb");
+  const foldOpen = icon(`Open the card (${ALT} W)`, "open", () => setSmall(false));
+  const foldEnd = icon(`End call (${ALT} X)`, "end", () => question("end"), "endb");
   foldEnd.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
   fold.append(logo(), foldWaves, foldName, foldClock, foldPass, foldPp, foldAgain, foldOpen, foldEnd);
   let small = false;
@@ -1727,7 +1838,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       foldName.style.color = s.tone;
       foldName.textContent = s.fold;
       foldClock.textContent = v.clock;
-      named(foldPp, v.state === "paused" ? "Carry on (Alt P)" : "Pause (Alt P)", v.state === "paused" ? "play" : "pause");
+      named(
+        foldPp,
+        v.state === "paused" ? `Carry on (${ALT} P)` : `Pause (${ALT} P)`,
+        v.state === "paused" ? "play" : "pause",
+      );
       foldPp.style.color = v.state === "paused" ? "var(--ok)" : "var(--iamb)";
     } else {
       foldWaves.classList.add("still");
@@ -1821,7 +1936,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       start.disabled = phase === "starting";
       press(start, startCall);
       const alt = make("span", "small-note");
-      alt.append("or press ", make("kbd", "", "Alt X"), " from any app");
+      alt.append("or press ", make("kbd", "", `${ALT} X`), " from any app");
       box.append(
         make("h2", "", filled() && saved.company ? `Ready for ${saved.company}` : "Ready when you are"),
         make("p", "", readyText()),
@@ -1925,7 +2040,16 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       head.append(before, make("span", "", `${now + 1} of ${all.length}`), after);
     }
     const parts: HTMLElement[] = [head];
-    if (answer.asked) parts.push(make("p", "q", `Asked: ${answer.asked}`));
+    // Where the answer came from sits at the top right, on the question's line, so the answer has all the room below.
+    const top = make("div", "qline");
+    if (answer.asked) top.append(make("p", "q", `Asked: ${answer.asked}`));
+    if (answer.basis) {
+      const own = /^From your (CV|memory)/.test(answer.basis);
+      const from = make("span", own ? "from mine" : "from");
+      from.append(...(own ? [picture("page")] : []), answer.basis);
+      top.append(from);
+    }
+    if (top.childElementCount) parts.push(top);
     const listed = answer.marked.includes("\n");
     if (listed) parts.push(...lines(answer.marked));
     else if (answer.say) parts.push(words(answer.marked || answer.say));
@@ -1937,13 +2061,6 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     if (answer.code) {
       if (answer.langs.length > 1) parts.push(languages(answer));
       parts.push(make("pre", "", answer.code));
-    }
-    if (answer.basis) {
-      const from = make("p", "m");
-      const own = /^From your (CV|memory)/.test(answer.basis);
-      if (own) from.classList.add("own");
-      from.append(...(own ? [picture("page")] : []), make("span", "", answer.basis));
-      parts.push(from);
     }
     if (answer.writing && !answer.say && !answer.points.length) parts.push(...[1, 2, 3].map(() => make("i", "wait")));
     body.replaceChildren(...parts);
@@ -1972,7 +2089,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     const hasAnswer = !!(v.say || v.points.length || v.code || keptAnswers.length);
     if (!first && !wasLost && v.lost && hasAnswer)
       note("Connection lost. This answer stays here. New ones wait until you are back online.", "bad");
-    else if (wasLost && !nowLost) note(v.state === "paused" ? "Back online. Still paused." : "Back online. Recall is listening again.", "ok", 3000);
+    else if (wasLost && !nowLost)
+      note(v.state === "paused" ? "Back online. Still paused." : "Back online. Recall is listening again.", "ok", 3000);
     newest = v;
     if (v.id) {
       const old = keptAnswers.findIndex((k) => k.id === v.id);
@@ -2013,7 +2131,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       draft = { ...saved, topics: [...saved.topics] };
       needing = true;
       step = lacks;
-      cvsOpen = lacks === 1 && cvs.length > 0;
+      cvsOpen = lacks === 1;
       fieldsOpen = allFields = rolesOpen = false;
       uploadSaid = "";
       return unfold("details");
@@ -2026,7 +2144,32 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   // The window is never larger than what can be seen, so nothing under it is blocked.
   new ResizeObserver(() => tall(Math.ceil(wrap.offsetHeight), Math.ceil(wrap.offsetWidth))).observe(wrap);
 
+  /*
+   * The listening bars follow the real sound: the microphone and the call, whichever is louder just now. They are flat in
+   * silence. Until the first word about the sound comes, such as from an older Recall, they move by themselves.
+   */
+  /** Never two bars alike, as a voice looks. */
+  const SHAPE = [0.6, 0.85, 1, 0.75, 0.95, 0.7, 1, 0.8, 0.6];
+  let loud = 0;
+  let quietAt = 0;
+  const hearSound = (now: number) => {
+    wrap.classList.add("heard");
+    // Both sides report ten times a second. The louder one holds for a moment, so a quiet side does not flatten it.
+    if (now < loud && performance.now() < quietAt) return;
+    loud = now;
+    quietAt = performance.now() + 130;
+    // On the card itself, so bars that are drawn again a moment later stand at the same height.
+    SHAPE.forEach((tall, i) => {
+      const up = now ? 0.2 + 0.8 * now * tall * (0.65 + 0.35 * Math.random()) : 0.2;
+      wrap.style.setProperty(`--u${i + 1}`, up.toFixed(2));
+    });
+    clearTimeout(soundGone);
+    if (now) soundGone = window.setTimeout(() => ((quietAt = 0), hearSound(0)), 350);
+  };
+  let soundGone: number | undefined;
+
   on((m: ToDesk) => {
+    if ("heard" in m) return hearSound(m.heard);
     if ("desk" in m) {
       const before = desk?.pass;
       if (before && (m.desk.pass.leftSeconds ?? 0) > (before.leftSeconds ?? 0) + 60) {
@@ -2084,7 +2227,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       cvsFailed = m.cvs === null;
       if (cvsFailed && startSoon) {
         startSoon = false;
-        say({ good: false, title: "Couldn't start the call", text: "Recall did not answer. Check your connection and try again.", act: "again" });
+        say({
+          good: false,
+          title: "Couldn't start the call",
+          text: "Recall did not answer. Check your connection and try again.",
+          act: "again",
+        });
       }
       if (m.cvs) cvs = m.cvs;
       prepare();
@@ -2106,8 +2254,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     } else if ("topics" in m) {
       jobTopics.set(m.topics.key, m.topics.list);
       if (open === "details" && step === 3) unfold("details");
-    } else if ("press" in m) startCall();
-    else if ("uploaded" in m) {
+    } else if ("press" in m) {
+      if (m.press === "start") return startCall();
+      if (small) setSmall(false);
+      typed.focus();
+    } else if ("uploaded" in m) {
       uploading = false;
       uploadSaid = "";
       cvs = [m.uploaded, ...(cvs ?? []).filter((c) => c.id !== m.uploaded.id)];

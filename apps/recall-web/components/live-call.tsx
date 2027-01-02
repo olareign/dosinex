@@ -317,7 +317,7 @@ function OnCall({
     field: (to) => pressed.current?.field(to),
     workspace: (r) => pressed.current?.workspace(r),
   });
-  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt);
+  const ear = useCallListener(call.id, hints, voice, see, onLine, screen.adopt, ears.app ? ears.sound : undefined);
   useEffect(() => {
     said.current = ear.lines;
   }, [ear.lines]);
