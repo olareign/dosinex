@@ -43,6 +43,9 @@ describe("what past calls add", () => {
     expect(isRole("")).toBe(false);
     expect(isRole("Interview")).toBe(false);
     expect(isRole("Platform engineer")).toBe(true);
+    expect(isRole("Planning call with the support team")).toBe(false);
+    expect(isRole("Weekly stand-up")).toBe(false);
+    expect(isRole("Call centre agent")).toBe(true);
   });
   it("says which job a field came from, or which field it is close to", () => {
     const why = whyFields(

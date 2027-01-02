@@ -78,8 +78,11 @@ export function whyFields(fields: readonly string[], found: readonly { text: str
   }
   return why;
 }
+/** "Planning call with the support team" names a talk, not a role. "Call centre agent" is a role. */
+const A_TALK = /\b(call|meeting|chat|sync|catch[- ]?up|stand-?up)(\s+(with|about|for|on)\b|\s*$)/i;
 /** Whether a call was named after a role, and not by the word Recall uses when there was none. */
-export const isRole = (title: string) => title.trim() !== "" && !NO_ROLE.has(title.trim().toLowerCase());
+export const isRole = (title: string) =>
+  title.trim() !== "" && !NO_ROLE.has(title.trim().toLowerCase()) && !A_TALK.test(title);
 /** Adds what past calls say to what a CV says. Read fresh each time, so the latest call always counts. */
 export function withCalls(brief: CvBrief, calls: readonly string[], fields: readonly string[]): CvBrief {
   const titles = [...new Set(calls.map((c) => c.trim()))].filter(isRole);
