@@ -89,7 +89,7 @@ export class DemoService implements OnApplicationBootstrap, OnApplicationShutdow
   async reset(me: Account): Promise<{ ok: true }> {
     if (!this.env.DEMO_ENABLED || !me.isDemo) throw notFound();
     await this.db.as(me.id, async (q) => {
-      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "cvs", "usage_days", "connections"])
+      for (const t of ["imports", "cues", "calls", "practices", "items", "shares", "cvs", "call_details", "usage_days", "connections"])
         await q.query(`delete from ${t} where account_id = $1`, [me.id]);
     });
     await this.fill(me);

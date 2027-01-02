@@ -96,7 +96,7 @@ export interface Brain {
   readonly model?: string;
   /** The same brain, telling `meter` what each call used. Only a brain that costs money has this. */
   metered?(meter: Meter): Brain;
-  sort(text: string, as: "history" | "cv"): Promise<SortedItem[]>;
+  sort(text: string, as: "history" | "cv" | "job"): Promise<SortedItem[]>;
   questions(input: QuestionInput): Promise<NewQuestion[]>;
   /** `onPart` is told each piece as soon as it is finished and checked. The result always holds everything. */
   feedback(input: FeedbackInput, onPart?: (part: Partial<Feedback>) => void): Promise<FeedbackResult>;

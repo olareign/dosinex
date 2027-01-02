@@ -295,7 +295,9 @@ export function cuesOf(i: KnownItem): Partial<Record<Part, string>> {
 export class RulesBrain implements Brain {
   readonly writer = "rules" as const;
 
-  async sort(text: string, as: "history" | "cv"): Promise<SortedItem[]> {
+  async sort(text: string, as: "history" | "cv" | "job"): Promise<SortedItem[]> {
+    // A job's topics are read by jobTopics in packages/recall when there is no AI.
+    if (as === "job") return [];
     if (as === "cv") return sortCv(text);
     return sortHistory(text);
   }

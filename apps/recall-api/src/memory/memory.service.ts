@@ -233,7 +233,7 @@ export class MemoryService {
   /** Forgets everything Recall knows. Imports go first, so one being sorted right now cannot add anything after. */
   async forget(me: Account): Promise<void> {
     await this.db.as(me.id, async (q) => {
-      for (const table of ["imports", "items", "shares", "cvs"])
+      for (const table of ["imports", "items", "shares", "cvs", "call_details"])
         await q.query(`delete from ${table} where account_id = $1`, [me.id]);
     });
   }

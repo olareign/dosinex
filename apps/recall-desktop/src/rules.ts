@@ -6,6 +6,10 @@ export type Box = { x: number; y: number; width: number; height: number };
 export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
 export const CARD_WIDTH = 884;
+/** As tall as it opens: the part for answers is always 280, as drawn, and longer answers scroll inside it. */
+export const CARD_HEIGHT = 423;
+/** The narrowest its row of buttons still fits. */
+const NARROWEST = 784;
 /** The small window that starts a call. */
 export const QUICK_WIDTH = 400;
 const MOST = 960;
@@ -62,11 +66,57 @@ export function sized(b: Box, cardHeight: number, area: Box): Box {
 /** The size the person dragged it to, within reason and on the screen. */
 export const shaped = (b: Box, { w, h }: Size, area: Box): Box =>
   onScreen(
-    { ...b, width: within(w, 300, Math.min(1400, area.width)), height: within(h, 300, Math.min(900, area.height)) },
+    { ...b, width: within(w, NARROWEST, Math.min(1400, area.width)), height: within(h, 320, Math.min(900, area.height)) },
     area,
   );
 export const cornerOf = (b: Box, { x, y }: Pick<CardPlace, "x" | "y">, area: Box): Box =>
   onScreen({ ...b, x: area.x + (area.width - b.width) * x, y: area.y + (area.height - b.height) * y }, area);
+/** What a panel needs: how far in from the card's left edge it starts, and its size. */
+export type PanelSize = { x: number; w: number; h: number };
+export type PanelSide = "below" | "above";
+/** The clear edge both windows have around what is drawn, and the space between the card and a panel. */
+const EDGE = 12;
+const GAP = 10;
+/**
+ * Where a panel goes: in a window of its own, below the card, or above it when there is no room below. The card's size
+ * never changes. When neither side has room, the card slides just far enough (`card`), and goes back when the panel
+ * closes. Only on a screen too low for both is the panel shorter than it asked for (`most`), and it scrolls inside.
+ * `slide`: false while the person is moving the card, which must stay under their hand.
+ */
+export function panelAt(
+  card: Box,
+  p: PanelSize,
+  area: Box,
+  now: PanelSide = "below",
+  slide = true,
+): { box: Box; card: Box; side: PanelSide; most: number } {
+  const bottom = area.y + area.height;
+  const under = (c: Box) => bottom - (c.y + c.height - EDGE + GAP) - EDGE;
+  const over = (c: Box) => c.y + EDGE - GAP - area.y - EDGE;
+  const room = { below: under(card), above: over(card) };
+  const other: PanelSide = now === "below" ? "above" : "below";
+  let side: PanelSide = room[now] >= p.h ? now : room[other] >= p.h ? other : room.below >= room.above ? "below" : "above";
+  let at = card;
+  if (slide && room[side] < p.h) {
+    side = "below";
+    at = { ...card, y: Math.round(Math.max(area.y, card.y - (p.h - room.below))) };
+  }
+  const most = Math.max(120, Math.floor(side === "below" ? under(at) : over(at)));
+  const h = Math.min(p.h, most);
+  const y = side === "below" ? at.y + at.height - EDGE + GAP - EDGE : at.y + EDGE - GAP - h - EDGE;
+  const width = Math.round(p.w + 2 * EDGE);
+  return {
+    side,
+    card: at,
+    most,
+    box: {
+      x: within(at.x + p.x, area.x, area.x + area.width - width),
+      y: Math.round(y),
+      width,
+      height: Math.round(h + 2 * EDGE),
+    },
+  };
+}
 /** In the middle near the top, and it keeps the place it was moved to when it grows. */
 export function quickAt(tall: number, area: Box, now?: Box): Box {
   const height = within(tall, LEAST, area.height - 24);

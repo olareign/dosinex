@@ -10,14 +10,13 @@ import type { CardBridge } from "./overlay";
 
 /*
  * The desktop app's cue card, the only thing Recall shows on the screen. Before a call it is ready, with Start. During a
- * call it shows what Recall answered and never what was said. Panels open below the card, outside it, so they never
+ * call it shows what Recall answered and never what was said. Panels open in a window of their own beside the card, so they never
  * cover an answer. Action buttons are icons; their names show when pointed at and are read out.
  */
 (() => {
   const NO_DETAILS: Details = {
     name: "",
     cvId: null,
-    noCv: false,
     summary: "",
     field: "",
     role: "",
@@ -26,23 +25,23 @@ import type { CardBridge } from "./overlay";
     topics: [],
     more: "",
   };
-  const { send: post, tall, on } = (window as unknown as { recallCardApp: CardBridge }).recallCardApp;
+  const { send: post, tall, panel, on } = (window as unknown as { recallCardApp: CardBridge }).recallCardApp;
   const send = (m: FromDesk) => post(m);
 
   const LIGHT =
-    "--bg:#fff;--bgrgb:255 255 255;--ink:#111118;--onink:#fff;--sub:#45475a;--line:#dedee6;--line2:#ececf1;--soft:#f1f1f5;--hover:#f4f4f7;--field:#f7f7f9;--muted:#2f3142;--faint:#6b6d7e;--strong:#000;--say:#2b2c3b;--ok:#157a45;--oksoft:#e3f6ea;--okline:#9fd8b5;--logo:#21128e;--lost:#b3261e;--iamb:#ad5700;--iblue:#1d5fd0;--iteal:#0b7a75;--barline:#d6ccff;--askbg:#1d1836;--askline:#1d1836;--used:#c9cad6;--bad:#c0241b;--acc:#5a31f4;--tint:#efebfe;--onacc:#fff;--warn:#8a4a00;--glow:0 18px 48px rgb(20 20 40 / 18%)";
+    "--bg:#fff;--bgrgb:255 255 255;--ink:#111118;--onink:#fff;--sub:#45475a;--line:#dedee6;--line2:#ececf1;--soft:#f1f1f5;--hover:#f4f4f7;--field:#f7f7f9;--muted:#2f3142;--faint:#6b6d7e;--strong:#000;--say:#2b2c3b;--ok:#157a45;--oksoft:#e3f6ea;--okline:#9fd8b5;--logo:#21128e;--lost:#b3261e;--iamb:#ad5700;--iblue:#1d5fd0;--iteal:#0b7a75;--barline:#d6ccff;--askbg:#1d1836;--askline:#1d1836;--used:#c9cad6;--bad:#c0241b;--acc:#5a31f4;--tint:#efebfe;--onacc:#fff;--warn:#8a4a00;--glow:0 2px 11px rgb(20 20 40 / 20%)";
   const DARK =
-    "--bg:#26272d;--bgrgb:38 39 45;--ink:#f1f1f4;--onink:#1e1f24;--sub:#cfd0da;--line:#44454e;--line2:#3a3b43;--soft:#34353d;--hover:#30313a;--field:#2e2f36;--muted:#e0e1e8;--faint:#a8a9b6;--strong:#fff;--say:#e6e6ec;--ok:#6ad8a2;--oksoft:#173a27;--okline:#2f6e4c;--logo:#d3c8ff;--lost:#ff9b8f;--iamb:#ffc76b;--iblue:#8ab8ff;--iteal:#6fdcd0;--barline:#4d4572;--askbg:#17141f;--askline:#4d4572;--used:#565865;--bad:#c9372c;--acc:#9c85ff;--tint:#35304f;--onacc:#1e1f24;--warn:#ffc76b;--glow:0 0 0 1px rgb(156 133 255 / 14%),0 0 24px rgb(124 92 255 / 12%),0 16px 40px rgb(0 0 0 / 30%),inset 0 1px 0 rgb(255 255 255 / 6%)";
+    "--bg:#26272d;--bgrgb:38 39 45;--ink:#f1f1f4;--onink:#1e1f24;--sub:#cfd0da;--line:#44454e;--line2:#3a3b43;--soft:#34353d;--hover:#30313a;--field:#2e2f36;--muted:#e0e1e8;--faint:#a8a9b6;--strong:#fff;--say:#e6e6ec;--ok:#6ad8a2;--oksoft:#173a27;--okline:#2f6e4c;--logo:#d3c8ff;--lost:#ff9b8f;--iamb:#ffc76b;--iblue:#8ab8ff;--iteal:#6fdcd0;--barline:#4d4572;--askbg:#17141f;--askline:#4d4572;--used:#565865;--bad:#c9372c;--acc:#9c85ff;--tint:#35304f;--onacc:#1e1f24;--warn:#ffc76b;--glow:0 0 0 1px rgb(156 133 255 / 14%),0 0 10px rgb(124 92 255 / 16%),0 2px 11px rgb(0 0 0 / 34%),inset 0 1px 0 rgb(255 255 255 / 6%)";
   const CSS = `
 @font-face{font-family:"Schibsted Grotesk";src:url(schibsted-grotesk.woff2) format("woff2");font-weight:400 700;font-display:swap}
 *{box-sizing:border-box}
 html,body{margin:0;background:transparent;overflow:hidden}
-body{padding:12px;font:400 14px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding:12px;font:400 14px/normal "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
 [hidden]{display:none!important}
 .wrap{display:flex;flex-direction:column;gap:10px;width:860px;color:var(--ink)}
 .wrap.small{width:auto;display:inline-flex}
 .c{--a:1;position:relative;display:flex;flex-direction:column;background:rgb(var(--bgrgb) / var(--a));border:1px solid var(--line);border-radius:18px;box-shadow:var(--glow);overflow:hidden}
-.c.sized{height:calc(100vh - 24px - var(--below,0px))}
+.wrap.sized{width:calc(100vw - 24px)}.c.sized{height:calc(100vh - 24px)}
 button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgb(124 92 255 / 45%);outline-offset:1px}
 button[aria-disabled=true],button:disabled{opacity:.45;cursor:default}
@@ -54,8 +53,8 @@ svg:not(.logo){display:block;width:16px;height:16px;fill:none;stroke:currentColo
 .ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:999px;color:var(--muted)}
 .ib:hover:not(:disabled){background:var(--soft)}
 kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink)}
-.top{position:relative;padding:16px 20px 0;min-height:280px;max-height:min(60vh,520px);display:flex;flex-direction:column}
-.c.sized .top{max-height:none;flex:1;min-height:0}
+.top{position:relative;padding:16px 20px 0;height:280px;display:flex;flex-direction:column}
+.c.sized .top{height:auto;flex:1;min-height:0}
 .tr{position:absolute;top:11px;right:14px;z-index:2;display:flex;align-items:center;gap:8px}
 .net{display:flex;align-items:center;gap:8px;height:34px;padding:0 4px;color:var(--ok)}
 .net svg{width:19px;height:19px}
@@ -67,14 +66,14 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .pass.low{border-color:var(--iamb);color:var(--iamb)}.pass.low .bar span{background:var(--iamb)}
 .pass.out{border-color:var(--bad);color:var(--bad)}
 .body{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;padding-bottom:10px}
-.center{height:100%;min-height:248px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.center{height:100%;min-height:264px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .ready{gap:7px;padding:0 60px 10px}
 .ready h2{margin:0;font-size:17px;font-weight:600}
 .ready p{margin:0;max-width:456px;font-size:13px;line-height:1.5;color:var(--sub)}
 .start{display:flex;align-items:center;gap:8px;height:38px;padding:0 17px;margin-top:5px;border-radius:999px;background:var(--acc);color:var(--onacc);font-size:13px;font-weight:600}
 .start svg{width:14px;height:14px}
 .small-note{font-size:11.5px;line-height:1.4;color:var(--sub);max-width:520px}
-.pill{display:flex;align-items:center;gap:10px;height:40px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;font-weight:500}
+.pill{display:flex;align-items:center;gap:10px;height:42px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:14px;font-weight:500}
 .wv{display:inline-flex;align-items:center;gap:2px;flex:none;height:14px}
 .wv i{width:3px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.22);animation:wv 1s ease-in-out infinite alternate}
 .wv.still i{animation-play-state:paused}
@@ -86,7 +85,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .status .ib{width:28px;height:28px}
 .q{margin:0 0 8px;font-size:13px;color:var(--sub)}
 .say{margin:0 0 10px;font-size:18px;line-height:1.5;color:var(--say)}.say b,li b{color:var(--strong);font-weight:650}
-ul{margin:0 0 10px;padding-left:20px;font-size:15px;line-height:1.5}li{margin-bottom:2px;color:var(--say)}
+ul{margin:0 0 10px;padding-left:20px;font-size:15px;line-height:1.5}li{color:var(--ink)}
 pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);border:1px solid var(--line2);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow:auto;white-space:pre}
 .m{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}.m.own{color:var(--ok)}.m svg{width:14px;height:14px}
 .langs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.langs .chip{height:28px}.langs .chip[aria-pressed=true]{background:var(--ink);color:var(--onink);border-color:var(--ink)}
@@ -94,15 +93,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .wait:nth-of-type(2){width:90%}.wait:nth-of-type(3){width:58%}@keyframes sk{from{opacity:.45}to{opacity:1}}
 .ended{gap:10px;padding-bottom:16px}
 .ended .ok{width:44px;height:44px;border-radius:50%;background:var(--oksoft);color:var(--ok);display:flex;align-items:center;justify-content:center}
-.ended h2{margin:0;font-size:20px;font-weight:600}.ended p{margin:0;font-size:14px;color:var(--sub)}
+.ended .ok svg{width:22px;height:22px;stroke-width:2.4}.ended h2{margin:0;font-size:20px;font-weight:600}.ended p{margin:0;font-size:14px;color:var(--sub)}
 .two{display:flex;gap:8px;margin-top:4px}
 .big{display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-size:14px;font-weight:600}
 .big.p{background:var(--acc);color:var(--onacc)}.big.s{border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .notes{position:relative;height:0}
 .notes>div{position:absolute;left:10px;right:10px;bottom:4px;display:flex;justify-content:center}
 .note{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border:1px solid var(--okline);border-radius:12px;background:var(--bg);box-shadow:0 6px 20px rgb(0 0 0 / 14%);font-size:13px;font-weight:500;color:var(--ink);animation:note .25s ease-out}
-.note.bad{border-color:var(--bad)}.note.warn{border-color:var(--iamb)}
-.note svg{color:var(--ok)}.note.bad svg{color:var(--bad)}.note.warn svg{color:var(--iamb)}
+.note.bad{border-color:var(--lost)}.note.warn{border-color:var(--iamb)}
+.note svg{color:var(--ok)}.note.bad svg{color:var(--lost)}.note.warn svg{color:var(--iamb)}
 @keyframes note{from{opacity:0;transform:translateY(6px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .askw{padding:4px 10px 8px}
@@ -116,17 +115,19 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .go{display:flex;align-items:center;justify-content:center;gap:7px;height:38px;flex:none;padding:0 16px 0 12px;border-radius:999px;background:#6a42fb;color:#fff;font-size:14px;font-weight:600;white-space:nowrap}
 .go:hover{background:#7a56ff}.go.send{width:38px;padding:0}
 .row{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--tint);border-top:1px solid var(--barline)}
+.chip[aria-expanded] svg:last-child{color:var(--sub)}.ib[aria-expanded=true],.ib[aria-expanded=true]:hover{background:var(--bg)}.ib.bold svg,.drag svg{stroke-width:3}.drag svg{width:22px}.pass .nm{color:var(--ink)}
 .row .drag{flex:1;display:flex;justify-content:center;app-region:drag}
-.row .drag button{width:64px;height:30px;border-radius:999px;color:var(--sub);cursor:grab;display:flex;align-items:center;justify-content:center;app-region:no-drag}
+.row .drag button{width:64px;height:30px;border-radius:999px;color:var(--sub);cursor:grab;display:flex;align-items:center;justify-content:center;app-region:drag}
 .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .endb{width:40px;height:34px;border-radius:999px;background:var(--bad);color:#fff;display:flex;align-items:center;justify-content:center}
 .endb:hover{filter:brightness(1.08)}
-.pop{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--glow);padding:8px;color:var(--ink)}
-.pop.right{align-self:flex-end}
+.panels{display:block;width:max-content;color:var(--ink)}
+.pop{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--glow);padding:8px;color:var(--ink)}
+.pop.cut{overflow:hidden auto!important;scrollbar-width:thin}
 .lab{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);padding:6px 10px 4px}
 .txt{margin:0;padding:4px 10px 8px;font-size:13px;line-height:1.45;color:var(--sub)}
 .opt{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:6px 10px;border-radius:9px;text-align:left;font-size:14px;color:var(--ink)}
-.opt:hover{background:var(--hover)}.opt[aria-selected=true]{background:var(--tint)}
+.opt:hover{background:var(--hover)}.opt[aria-selected=true]{background:var(--soft)}.drop2.wide .opt{padding:6px 8px}.sel>svg{color:var(--sub)}
 .opt b{display:block;font-weight:600}.opt small{display:block;font-size:12px;color:var(--sub)}.opt .tick{margin-left:auto;color:var(--ok);font-weight:700}
 .tile{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--tint);color:var(--acc)}
 .sw{width:40px;height:24px;border-radius:12px;padding:2px;display:flex;flex:none;background:var(--line);justify-content:flex-start}
@@ -136,75 +137,84 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 .ph b{font-weight:600}.ph>span{font-size:13px;color:var(--sub)}
 .plan .ph.back{justify-content:flex-start}.plan .ph.back .ib{width:28px;height:28px;margin-left:-6px}
-.big-h{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:1.1}.big-h span{font-size:15px;color:var(--sub)}
+.big-h{display:flex;align-items:baseline;gap:8px;margin:8px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums}.big-h span{font-size:15px;color:var(--sub)}
 .pbar{height:12px;border-radius:6px;background:var(--used);overflow:hidden}.pbar span{display:block;height:100%;background:var(--ok)}
 .legend{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;font-weight:600}
-.legend span{display:flex;align-items:center;gap:6px}.legend i{width:9px;height:9px;border-radius:2px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
 .legend .l{color:var(--ok)}.legend .l i{background:var(--ok)}.legend .u{color:var(--sub)}.legend .u i{background:var(--used)}
 .facts{display:flex;flex-direction:column;margin-top:8px;font-size:13px;color:var(--sub)}
 .txt0{margin:12px 0;font-size:13px;line-height:1.45;color:var(--sub)}
-.big.wide{width:100%;justify-content:center;border-radius:10px}
+.big.wide{width:100%;justify-content:center;border-radius:11px}
 .lab0{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:12px 0 6px}
 .added{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--oksoft);color:var(--ok);font-size:13px;font-weight:600}
-.det .tabs{display:flex;border-bottom:1px solid var(--line);margin:10px 0 12px}
-.det .tab{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;font-size:14px;font-weight:500;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
+.det .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--line);margin:8px 0 14px}
+.det .tab{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 4px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
 .det .tab[aria-selected=true]{color:var(--acc);border-color:var(--acc);font-weight:600}.det .tab .tk{color:var(--ok);font-weight:700}
-.det .dbody{display:flex;flex-direction:column;gap:12px}
-.fld{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;position:relative;min-width:0}
-.fld input,.fld textarea,.own input{font:inherit;font-size:14px;font-weight:400;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:none;outline:none}
+.det .dbody{display:flex;flex-direction:column;gap:10px}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;position:relative;min-width:0}
+.fld input,.fld textarea,.own input{font:inherit;font-size:14px;font-weight:400;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.45;resize:none;outline:none}
 .fld input{height:40px;padding:0 12px}.fld input:focus,.fld textarea:focus{border-color:var(--acc)}
 .row2{display:flex;justify-content:space-between;align-items:baseline}.row2 small{font-size:12px;font-weight:400;color:var(--sub)}
-.sel{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);text-align:left;font-size:14px}
+.sel{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 10px 7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--field);text-align:left;font-size:14px}
+.sel.one{min-height:40px;height:40px;gap:8px;padding:0 10px 0 6px}.sel.one .sw2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel[aria-disabled=true]{opacity:1;cursor:default}
 .sel .sw2{flex:1;min-width:0;font-weight:500}.sel .sw2 b{display:block;font-weight:500}.sel .sw2 small{display:block;font-size:12px;color:var(--sub);font-weight:400}
-.tile.sm{width:30px;height:30px}
-.drop2{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--glow);padding:6px;max-height:300px;overflow:auto}
+.tile.sm{width:28px;height:28px}
+.drop2{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / 22%);padding:6px}
+.drop2.wide{left:0;right:0;top:calc(100% + 6px)}.drop2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:2px}.drop2 .opt b{font-weight:500}
+.drop2 .fullup{margin-top:4px;padding:10px;border-radius:9px;background:var(--soft);font-size:13px;line-height:1.4}.drop2 .fullup .big{height:36px;margin-top:8px;padding:0 14px;border-radius:9px;background:var(--ink);color:var(--onink);font-size:13px}
 .drop2 .dh{display:flex;justify-content:space-between;padding:4px 10px;font-size:12px;font-weight:600;color:var(--sub)}
 .drop2 .opt small{display:block;font-size:12px;color:var(--sub)}.drop2 .up{color:var(--acc);font-weight:600}
-.own{display:flex;gap:6px;padding:8px 4px 4px;margin-top:6px;border-top:1px solid var(--line2)}.own input{flex:1;min-width:0;height:40px;padding:0 12px}.own .big{height:40px}
-.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.own{display:flex;gap:6px;padding:8px 4px 4px;margin-top:6px;border-top:1px solid var(--line2)}.own input{flex:1;min-width:0;height:40px;padding:0 12px}.own .big{height:40px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:var(--onink)}
+.two2{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.reads{display:flex;flex-direction:column;gap:11px;height:122px;padding:14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}.sk{height:12px;border-radius:6px;background:var(--line);animation:sk 1.2s ease-in-out infinite alternate}
+@keyframes sk{from{opacity:.45}to{opacity:1}}
 .fail{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:13px;font-weight:400;line-height:1.4}
+.dh.mid{align-items:center;padding:0 4px 2px 10px!important}.lnk.plain{height:32px;padding:0 6px;text-decoration:none}
+.tchip[aria-disabled=true]{opacity:1;cursor:default}
 .lnk{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap;text-decoration:underline}
 .bad0{margin:0;font-size:13px;color:var(--bad)}
-.fh{font-size:14px;font-weight:500}.fs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:-8px}.fs svg{width:14px;height:14px}
+.fh{font-size:13px;font-weight:500}.fs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:-8px}.fs svg{width:14px;height:14px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
-.tchip{height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:500;color:var(--ink);background:var(--bg)}
+.tchip{height:34px;padding:0 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:500;color:var(--ink);background:var(--bg)}
+.tchip.sk{height:34px;border:0;border-radius:999px;background:var(--line)}.need{font-weight:500}
 .tchip[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--tint)}
-.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.acts .big{width:110px;justify-content:center;border-radius:10px}.acts .big.k{width:150px;background:var(--ink);color:var(--onink)}
-.foot{margin:10px 0 0;font-size:13px;color:var(--sub)}
-.calls .cl{width:272px;flex:none;background:var(--soft);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.clh{padding:14px 16px 8px}.clh b{font-size:15px;font-weight:600}.clh p{margin:4px 0 0;font-size:13px;color:var(--sub);line-height:1.4}
-.cll{flex:1;overflow:auto;padding:4px 8px 8px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.acts .big{width:110px;justify-content:center;border-radius:11px}.acts .big.s{background:transparent}.acts .big.k{width:150px;background:var(--ink);color:var(--onink)}
+.foot{margin:8px 0 0;line-height:1.45;font-size:13px;color:var(--sub)}
+.calls .cl{width:272px;flex:none;background:var(--field);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.clh{padding:14px 16px 10px}.clh b{font-size:15px;font-weight:600}.clh p{margin:3px 0 0;font-size:12px;color:var(--sub);line-height:1.4}
+.cll{flex:1;min-height:0;overflow:auto;padding:0 8px 8px}
 .ci{display:flex;gap:8px;width:100%;padding:10px;border-radius:10px;text-align:left;align-items:flex-start}
 .ci:hover{background:var(--hover)}.ci[aria-current=true]{background:var(--tint)}
-.cit{flex:1;min-width:0}.cit b{display:block;font-size:13px;font-weight:600}.cit small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px;line-height:1.4}
-.ciw{display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;color:var(--sub);white-space:nowrap}
+.cit{flex:1;min-width:0}.cit b{display:block;font-size:13px;font-weight:600}.cit b{line-height:1.35}.cit small{display:block;font-size:12px;color:var(--sub);margin-top:3px;line-height:1.35}
+.ciw{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.45;color:var(--sub);white-space:nowrap}
 .pad{padding:8px}
 .calls .cr{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 20px 0;min-height:0}
-.crh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.crh h3{margin:0;font-size:17px;font-weight:600}.crh p{margin:2px 0 0;font-size:13px;color:var(--sub)}
-.cr .tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:10px 0 0}.cr .tab{display:flex;align-items:center;gap:7px;height:38px;font-size:14px;font-weight:500;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
+.crh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.crh h3{margin:0;font-size:16px;font-weight:600}.crh p{margin:3px 0 0;font-size:13px;color:var(--sub)}
+.cr .tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:8px 0 0}.cr .tab{display:flex;align-items:center;gap:7px;height:40px;font-size:13px;font-weight:600;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
 .cr .tab[aria-selected=true]{color:var(--acc);border-color:var(--acc);font-weight:600}
-.crb{flex:1;overflow:auto;padding:12px 0 14px;scrollbar-width:thin}.cll{scrollbar-width:thin}
-.hl{margin:4px 0 12px;font-size:18px;font-weight:600}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px}
-.st{font-size:13px;font-weight:600;color:var(--sub);margin:6px 0 8px}.pt{display:block;font-size:14px;font-weight:600}.pd{margin:2px 0 12px;font-size:13.5px;color:var(--sub);line-height:1.45}
-.qa{border-top:1px solid var(--line2);padding:10px 0}.qa b{display:block;font-size:14px;font-weight:600}.qa p{margin:2px 0 0;font-size:13.5px;color:var(--sub)}
-.bub{max-width:86%;padding:10px 12px;border-radius:12px;background:var(--field);margin-bottom:10px}.bub small{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:3px}.bub p{margin:0;font-size:14px;line-height:1.45}
-.bub.me{margin-left:auto;background:var(--soft)}.bub.rc{max-width:100%;background:var(--tint)}.bub.rc small{color:var(--acc)}
-.delask{margin:16px 0;padding:14px 16px;border:1px solid var(--bad);border-radius:12px}.delask b{font-size:15px}.delask p{margin:4px 0 12px;font-size:13.5px;color:var(--sub)}
-.delask .big{height:38px;font-size:13px}.delask .big.e{background:var(--bad);color:#fff}
+.crb{flex:1;min-height:0;overflow:auto;margin:0 -20px;padding:16px 20px;scrollbar-width:thin}.cll{scrollbar-width:thin}
+.hl{margin:0 0 14px;font-size:17px;font-weight:600;line-height:1.4}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.st{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 8px}.cols+.st{margin:8px 0 2px}.pt{display:block;font-size:14px;font-weight:600;line-height:1.45}.pd{margin:0 0 10px;font-size:13px;color:var(--sub);line-height:1.45}
+.qa{border-top:1px solid var(--line2);padding:10px 0}.qa b{display:block;font-size:14px;font-weight:500;line-height:1.45}.qa p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
+.bub{margin:0 60px 12px 0;padding:10px 12px;border-radius:12px;background:var(--field)}.bub small{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:2px}.bub p{margin:0;font-size:14px;line-height:1.5}
+.bub.me{margin:0 0 12px 60px;background:var(--soft)}.bub.rc{margin-right:0;background:var(--tint)}.bub.rc small{color:var(--acc)}
+.delask{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px;line-height:1.4}.delask span{flex:1}.delask b{display:block;font-weight:600}
+.delask .big{height:36px;padding:0 12px;border-radius:9px;font-size:13px;white-space:nowrap}.delask .big.e{background:var(--bad);color:#fff}
+.nocalls{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:44px 40px;text-align:center}.nocalls .tile{width:44px;height:44px}.nocalls .tile svg{width:22px;height:22px}.nocalls b{margin-top:4px;font-size:16px;font-weight:600}.nocalls p{margin:0;max-width:380px;font-size:14px;line-height:1.5;color:var(--sub)}.nocalls .done{font-size:13px;font-weight:600;color:var(--ok)}
 .said{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
 .said h3{margin:0;font-size:15px;font-weight:600}.said p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
 .said .two{justify-content:flex-end}.said .big{height:38px;font-size:13px;padding:0 16px}
-.a{padding:16px 20px 18px}.a h2{margin:0 0 6px;font-size:16px;font-weight:650}.a p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.a{width:420px;padding:16px 20px 18px}.a h2{margin:0 0 6px;font-size:16px;font-weight:650}.a p{margin:0 0 12px;color:var(--sub);font-size:14px}
 .a .two{justify-content:flex-end}.a .big{height:40px}.a .big.e{background:var(--bad);color:#fff}
-.asking .top,.asking .askw,.asking .row,.asking .notes{display:none}
 .fold{display:flex;align-items:center;gap:8px;height:52px;padding:0 8px;background:rgb(var(--bgrgb) / var(--a));border:1px solid var(--line);border-radius:999px;box-shadow:var(--glow);app-region:drag}
 .fold button{app-region:no-drag}
 .fold .nm{font-size:13px;font-weight:600}.fold .clk{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-right:6px}
-.fold .pass{height:34px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
+.fold .again{background:var(--bad);color:#fff}.fold .again:hover{background:var(--bad)}.fold .pass{height:34px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
 .z{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none}
 .z::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border:solid var(--faint);border-width:0 2px 2px 0;border-radius:0 0 4px}
-@media(prefers-reduced-motion:reduce){.wv i{animation:none;transform:scaleY(.6)}.wait,.note{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.wv i{animation:none;transform:scaleY(.6)}.wait,.note,.sk{animation:none}}`;
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
     const n = document.createElement(tag);
@@ -221,7 +231,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     right: "m9 18 6-6-6-6",
     less: "M5 12h14",
     open: "M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3",
-    page: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8",
+    page: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
     up: "M12 19V5M5 12l7-7 7 7",
     sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
     sun: "M12 4V2M12 22v-2M4.9 4.9 3.5 3.5M20.5 20.5l-1.4-1.4M4 12H2M22 12h-2M4.9 19.1l-1.4 1.4M20.5 3.5l-1.4 1.4M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10",
@@ -242,12 +252,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       "M2 2l20 20M5 12.600a10.500 10.500 0 0 1 5-2.400M14.500 10.400A10.500 10.500 0 0 1 19 12.600M2 8.800a15 15 0 0 1 4.500-2.900M10.500 5.100A15 15 0 0 1 22 8.800M8.500 16.300a5.500 5.500 0 0 1 7 0M12 20h.01",
     again: "M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5",
     tick: "M20 6 9 17l-5-5",
-    out: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
-    focus: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
-    upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
-    bin: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6",
-    chart: "M3 3v18h18M7 16v-4M12 16V8M17 16v-7",
-    talk: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+    out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+    focus: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 12h.01",
+    upload: "M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
+    bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    chart: "M4 20V11M10 20V4M16 20v-7M2 20h20",
+    talk: "M4 5h16v11H9l-5 4z",
     ai: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
     front: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
     back: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
@@ -256,7 +266,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     data: "M4 20V11M10 20V4M16 20v-7M2 20h20",
     mobile: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
     design: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
-    warn: "M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+    warn: "M12 9v4M12 17h.01M10.300 3.900 2 18a2 2 0 0 0 1.700 3h16.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z",
   };
   type Picture = keyof typeof PICTURES;
   /** Each field of work has its own picture. A field typed by the person gets the bag. */
@@ -344,22 +354,49 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const briefs = new Map<string, CvBrief | { failed: string } | "reading">();
   let cvsOpen = false;
   let fieldsOpen = false;
+  /** The field list shows every field, and not only what fits the CV and past calls. */
+  let allFields = false;
+  let rolesOpen = false;
+  /** Last time's details have arrived, or could not be read. */
+  let lastSeen = false;
+  let cvsFailed = false;
+  /** Start was pressed with something missing: the form says what, and its button saves and starts. */
+  let needing = false;
+  /** Start was pressed while the CVs or the CV's summary were still on their way. */
+  let startSoon = false;
+  /** Topics from the CV and the job together, by both. */
+  const jobTopics = new Map<string, string[] | "reading" | null>();
   let uploading = false;
   let uploadSaid = "";
   /** New hours came in after the pass page was opened. */
   let passAdded = false;
   let open: Open = null;
+  /** How tall the app says a panel may be where it stands now. */
+  let most = Infinity;
   const live = () => phase === "call" && newest !== null;
 
+  const open0 = () => window.open("about:blank", "recall-panel");
   const wrap = make("div", "wrap");
   const card = make("section", "c");
   card.setAttribute("aria-label", "Recall cue card");
-  const panels = make("div");
-  panels.style.display = "contents";
-  wrap.append(card, panels);
+  wrap.append(card);
+
+  // The panels' own window. This page opens it once and draws into it, so a panel can never change the card.
+  const beside = open0();
+  const panels = make("div", "panels");
+  if (beside) {
+    const style = beside.document.createElement("style");
+    style.textContent = `${CSS}body{width:max-content}`;
+    beside.document.head.append(style);
+    beside.document.documentElement.lang = "en";
+    beside.document.title = "Recall panel";
+    beside.document.body.append(panels);
+  }
 
   const paint = () => {
-    wrap.style.cssText = `${dark ? DARK : LIGHT}`;
+    wrap.style.cssText = dark ? DARK : LIGHT;
+    panels.style.cssText = dark ? DARK : LIGHT;
+    if (beside) beside.document.documentElement.style.colorScheme = dark ? "dark" : "light";
     card.style.setProperty("--a", String(at.solid / 100));
     fold.style.setProperty("--a", String(at.solid / 100));
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
@@ -388,7 +425,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   passBar.append(passFill);
   const passPct = make("span");
   const passOf = make("span", "of");
-  passChip.append(make("span", "", "Pass"), passBar, passPct, passOf);
+  passChip.append(make("span", "nm", "Pass"), passBar, passPct, passOf);
   passChip.setAttribute("aria-expanded", "false");
   press(passChip, () => unfold(open === "pass" || open === "buy" ? null : "pass"));
   tr.append(net, theme, passChip);
@@ -447,9 +484,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   };
 
   // ── The ask bar ─────────────────────────────────────────────────────────
+  const startFirst = () => note("Press Start listening first. Then Recall can answer.", "warn", 3000);
   const askw = make("div", "askw");
   const ask = make("form", "ask");
-  const cam = icon("Take a screenshot (Alt S)", "shot", () => live() && send({ card: "shot" }), "cam");
+  const cam = icon("Take a screenshot (Alt S)", "shot", () => (live() ? send({ card: "shot" }) : startFirst()), "cam");
   const typed = make("input");
   typed.placeholder = "Ask a question";
   typed.setAttribute("aria-label", "Ask a question");
@@ -473,8 +511,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     sendQ.hidden = !words;
     const can = live();
     for (const b of [cam, help, sendQ]) {
-      b.setAttribute("aria-disabled", String(!can));
-      if (!can) b.title = "Start listening first";
+      // Drawn as always, since they work as soon as the call starts. Pressed before that, they say so.
+      if (!can) b.title = "Press Start listening first";
     }
     if (can) {
       cam.title = "Take a screenshot (Alt S)";
@@ -486,7 +524,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   typed.addEventListener("input", drawAsk);
   ask.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (!(e as SubmitEvent).isTrusted || !live()) return;
+    if (!(e as SubmitEvent).isTrusted) return;
+    if (!live()) return startFirst();
     const text = typed.value.trim();
     // An empty bar asks for help with what was just said.
     if (text) send({ typed: text });
@@ -506,19 +545,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const fieldEnd = make("span");
   fieldChip.append(fieldLead, fieldName, fieldEnd);
   press(fieldChip, () => {
-    if (live()) return;
     if (open === "details") return unfold(null);
     // The form opens on what was saved. Whatever was typed and not saved is gone, as after Cancel.
     draft = { ...saved, topics: [...saved.topics] };
-    if (!draft.cvId && !draft.noCv) draft.cvId = cvs?.find((c) => c.next)?.id ?? null;
-    if (draft.cvId && !briefs.has(draft.cvId)) {
-      briefs.set(draft.cvId, "reading");
-      send({ brief: draft.cvId });
-    }
-    const b = draft.cvId ? briefs.get(draft.cvId) : undefined;
-    if (b && b !== "reading" && !("failed" in b)) fillFrom(b);
-    cvsOpen = fieldsOpen = false;
+    needing = false;
+    cvsOpen = fieldsOpen = allFields = rolesOpen = false;
     uploadSaid = "";
+    if (cvs === null) send({ list: "cvs" });
+    else if (draft.cvId) readBrief(draft.cvId);
     unfold("details");
   });
   const speedChip = make("button", "chip");
@@ -561,6 +595,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const pp = icon("Start listening", "play", () => (live() ? send({ card: "pause" }) : startCall()));
   const foldButton = icon("Fold the card to a small bar (Alt W)", "less", () => setSmall(true));
   const moreButton = icon("More", "dots", () => unfold(open === "more" ? null : "more"));
+  moreButton.classList.add("bold");
   moreButton.setAttribute("aria-expanded", "false");
   const endButton = icon("End call (Alt X)", "end", () => question("end"), "endb");
   endButton.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
@@ -589,10 +624,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     fieldLead.replaceChildren(picture(FIELD_PICTURES[fieldNow()] ?? "bag"));
     fieldLead.firstElementChild!.setAttribute("style", "color:var(--acc)");
     fieldEnd.replaceChildren(picture(on ? "lock" : "chev"));
+    fieldEnd.style.color = "var(--sub)";
     fieldChip.title = on
-      ? "Your field for this call. Change it after the call."
+      ? "Your details for this call. Change them after the call."
       : "Interview details: resume, job and focus area";
-    fieldChip.setAttribute("aria-disabled", String(on));
     fieldChip.classList.toggle("locked", on);
     const paused = on && newest!.state === "paused";
     named(pp, !on ? "Start listening" : paused ? "Carry on (Alt P)" : "Pause (Alt P)", on && !paused ? "pause" : "play");
@@ -603,7 +638,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     fadeChip.setAttribute("aria-label", `Opacity ${at.solid} percent`);
   };
 
-  // ── Panels below the card ───────────────────────────────────────────────
+  // ── Panels beside the card ───────────────────────────────────────────────
   const solid = make("input");
   solid.type = "range";
   solid.min = "40";
@@ -690,47 +725,85 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   }
   const COMMON = ["Tell me about yourself", "Strengths and weaknesses", "Teamwork", "Handling conflict", "Why this company"];
   const briefOf = (d: Details) => {
-    const b = !d.noCv && d.cvId ? briefs.get(d.cvId) : undefined;
+    const b = d.cvId ? briefs.get(d.cvId) : undefined;
     return b && b !== "reading" && !("failed" in b) ? b : null;
   };
-  const input = (label: string, value: string, set: (v: string) => void, hint = "", rows = 0) => {
+  const need = (text: string) => {
+    const n = make("p", "bad0 need", text);
+    n.setAttribute("role", "alert");
+    return n;
+  };
+  const input = (label: string, value: string, set: (v: string) => void, hint = "", rows = 0, optional = false) => {
     const l = make("label", "fld");
-    l.append(make("span", "", label));
+    const name = make("span", "row2", label);
+    if (optional) name.append(make("small", "", "Optional"));
+    l.append(name);
     const box = rows ? make("textarea") : make("input");
     if (box instanceof HTMLTextAreaElement) box.rows = rows;
     box.value = value;
     box.placeholder = hint;
+    box.readOnly = live();
     box.addEventListener("input", () => set(box.value));
     l.append(box);
     return l;
   };
   const when = (c: SavedCv) =>
     c.next ? "Used on your last call" : `Added ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
-  const pickCv = (id: string | null) => {
-    const was = draft.cvId;
-    draft = { ...draft, cvId: id, noCv: id === null };
-    cvsOpen = false;
-    if (id && id !== was) {
-      const b = briefs.get(id);
-      if (!b || (b !== "reading" && "failed" in b)) {
-        briefs.set(id, "reading");
-        send({ brief: id });
-      } else if (b !== "reading") fillFrom(b);
+  /** Asks for a CV's summary once. One that failed is only asked for again when the person picks that CV again. */
+  const readBrief = (id: string, again = false) => {
+    const b = briefs.get(id);
+    if (b && !(again && b !== "reading" && "failed" in b)) return;
+    briefs.set(id, "reading");
+    send({ brief: id });
+  };
+  const ownName = () => (desk?.name && !desk.name.includes("@") ? desk.name : "");
+  /** Puts in what is still empty, and never touches what the person wrote. */
+  const filledFrom = (d: Details, b: CvBrief | null): Details => ({
+    ...d,
+    name: d.name || ownName() || b?.name || "",
+    summary: d.summary || b?.summary || "",
+    field: d.field && d.field !== "General" ? d.field : (b?.fields[0] ?? d.field),
+    role: d.role || b?.roles[0] || "",
+  });
+  const pickCv = (id: string) => {
+    if (id !== draft.cvId) {
+      // The summary and topics belong to the CV they came from. The role stays: it is about the job.
+      draft = { ...draft, cvId: id, summary: "", field: "", topics: [] };
+      draft = filledFrom(draft, briefOf(draft));
     }
+    readBrief(id, true);
+    needing = needing && missing(draft) !== 0;
+    cvsOpen = false;
     unfold("details");
   };
-  const fillFrom = (b: CvBrief) => {
-    if (!draft.summary) draft.summary = b.summary;
-    if ((!draft.field || draft.field === "General") && b.fields[0]) draft.field = b.fields[0];
+  /** The step that still lacks something a call cannot start without: 1 the CV, 2 the role, 0 nothing. */
+  const missing = (d: Details): 0 | 1 | 2 => (!d.cvId ? 1 : !d.role.trim() ? 2 : 0);
+  /**
+   * What the next call starts with, without opening the form: last time's details, the CV they used or added last, and
+   * the name, role, field and summary from that CV where nothing was filled in before.
+   */
+  const prepare = () => {
+    if (!lastSeen || cvs === null || live()) return;
+    if (saved.cvId && !cvs.some((c) => c.id === saved.cvId)) saved = { ...saved, cvId: null, summary: "", topics: [] };
+    if (!saved.cvId) saved = { ...saved, cvId: (cvs.find((c) => c.next) ?? cvs[0])?.id ?? null };
+    if (saved.cvId) readBrief(saved.cvId);
+    saved = filledFrom(saved, briefOf(saved));
+    send({ details: saved });
+    if (phase === "ready") {
+      drawRow();
+      drawBody();
+    }
   };
+  const jobKey = (d: Details) => `${d.cvId}|${d.job.trim()}`;
   function detailsPanel(): HTMLElement[] {
     const head = make("div", "ph");
-    head.append(make("b", "", "Before your meeting"), make("span", "", "Optional"));
+    const locked = live();
+    head.append(make("b", "", locked ? "This meeting" : "Before your meeting"), make("span", "", locked ? "" : "CV and role needed"));
     const tabs = make("div", "tabs");
     tabs.setAttribute("role", "tablist");
     const done = [
-      !!(draft.cvId || draft.summary || draft.name),
-      !!((draft.field && draft.field !== "General") || draft.role || draft.company || draft.job),
+      !!draft.cvId,
+      !!draft.role.trim(),
       !!(draft.topics.length || draft.more),
     ];
     (
@@ -745,10 +818,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       t.setAttribute("role", "tab");
       t.setAttribute("aria-selected", String(step === n));
       t.append(picture(pic), name);
-      if (done[n - 1] && step !== n) t.append(make("span", "tk", "✓"));
+      if (done[n - 1]) t.append(make("span", "tk", "✓"));
       press(t, () => {
         step = n;
-        cvsOpen = fieldsOpen = false;
+        cvsOpen = fieldsOpen = allFields = rolesOpen = false;
         unfold("details");
       });
       tabs.append(t);
@@ -762,13 +835,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const pick = make("button", "sel");
       pick.type = "button";
       pick.setAttribute("aria-expanded", String(cvsOpen));
-      const cur = cvs?.find((c) => c.id === draft.cvId && !draft.noCv);
-      const tile = make("span", "tile sm");
+      const cur = cvs?.find((c) => c.id === draft.cvId);
+      const tile = make("span", "tile");
       tile.append(picture("page"));
       const words = make("span", "sw2");
-      words.append(make("b", "", cur ? cur.name : "No CV, only my memory"), make("small", "", cur ? when(cur) : "Pick a saved CV or upload a new one"));
-      pick.append(tile, words, picture("chev"));
+      words.append(make("b", "", cur ? cur.name : "Choose your CV"), make("small", "", cur ? when(cur) : "Pick a saved CV or upload a new one"));
+      pick.append(tile, words, picture(locked ? "lock" : "chev"));
+      pick.setAttribute("aria-disabled", String(locked));
       press(pick, () => {
+        if (locked) return;
         cvsOpen = !cvsOpen;
         if (cvsOpen && cvs === null) send({ list: "cvs" });
         unfold("details");
@@ -781,24 +856,24 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         const top = make("div", "dh");
         top.append(make("span", "", "Your saved CVs"), make("span", "", cvs ? `${cvs.length} of 5` : ""));
         list.append(top);
-        if (cvs === null) list.append(make("p", "txt0", "Loading your CVs…"));
-        for (const c of cvs ?? []) {
+        if (cvs === null) list.append(make("p", "txt0 pad", cvsFailed ? "Your CVs could not be shown. Check your connection." : "Loading your CVs…"));
+        const choice = (id: string, name: string, about: string, on: boolean) => {
           const o = make("button", "opt");
           o.type = "button";
           o.setAttribute("role", "option");
-          o.setAttribute("aria-selected", String(c.id === draft.cvId && !draft.noCv));
+          o.setAttribute("aria-selected", String(on));
           const t2 = make("span", "tile sm");
           t2.append(picture("page"));
-          const w = make("span");
-          w.append(make("b", "", c.name), make("small", "", when(c)));
-          o.append(t2, w, make("span", "tick", c.id === draft.cvId && !draft.noCv ? "✓" : ""));
-          press(o, () => pickCv(c.id));
+          const w = make("span", "sw2");
+          w.append(make("b", "", name), make("small", "", about));
+          o.append(t2, w, make("span", "tick", on ? "✓" : ""));
+          press(o, () => pickCv(id));
           list.append(o);
-        }
-        const none = make("button", "opt");
-        none.type = "button";
-        none.append(make("span", "", "No CV, only my memory"), make("span", "tick", draft.noCv ? "✓" : ""));
-        press(none, () => pickCv(null));
+        };
+        for (const c of cvs ?? []) choice(c.id, c.name, when(c), c.id === draft.cvId);
+        const full = (cvs?.length ?? 0) >= 5;
+        /** All five places are taken: a new CV goes in place of the one added first, and the list says so. */
+        const oldest = full ? cvs!.reduce((a, c) => (c.createdAt < a.createdAt ? c : a)) : null;
         const file = make("input");
         file.type = "file";
         file.accept = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -815,25 +890,35 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
             const data = String(r.result).split(",")[1] ?? "";
             uploading = true;
             uploadSaid = "";
-            send({ upload: { name: f.name, data } });
+            send({ upload: { name: f.name, data, ...(oldest && { replaces: oldest.id }) } });
             unfold("details");
           };
           r.readAsDataURL(f);
         });
-        const up = make("button", "opt up");
+        const up = make("button", full ? "big" : "opt up");
         up.type = "button";
-        up.append(picture("upload"), uploading ? "Uploading…" : "Upload a new CV");
-        up.disabled = uploading || (cvs?.length ?? 0) >= 5;
-        if ((cvs?.length ?? 0) >= 5) up.title = "You have 5 CVs saved. Delete one on the Recall website first.";
+        up.disabled = uploading;
         press(up, () => file.click());
-        list.append(none, up, file);
+        if (oldest) {
+          up.textContent = uploading ? "Uploading…" : "Replace the oldest";
+          const box = make("div", "fullup", `All 5 places are used. A new CV replaces the oldest, ${oldest.name}.`);
+          box.append(up);
+          list.append(box, file);
+        } else {
+          const t3 = make("span", "tile sm");
+          t3.append(picture("upload"));
+          up.append(t3, uploading ? "Uploading…" : "Upload a new CV");
+          list.append(up, file);
+        }
         lab.append(list);
       }
       body.append(lab);
+      if (needing && !draft.cvId && !uploadSaid) body.append(need("Add your CV to start. Every answer comes from it."));
       if (uploadSaid) body.append(make("p", "bad0", uploadSaid));
-      const state = !draft.noCv && draft.cvId ? briefs.get(draft.cvId) : undefined;
+      const state = draft.cvId ? briefs.get(draft.cvId) : undefined;
       const sumLab = make("div", "fld");
       const sh = make("span", "row2");
+      const locks = live();
       sh.append("Summary of your CV");
       const pulled = b && draft.summary === b.summary;
       if (state === "reading") sh.append(make("small", "", "Reading your CV…"));
@@ -858,51 +943,83 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         state && state !== "reading" && "failed" in state
           ? "Type a short summary of your work instead"
           : "Add a CV above and its summary shows here, or write your own";
+      ta.readOnly = locks;
       ta.setAttribute("aria-label", "Summary of your CV");
       ta.addEventListener("input", () => (draft.summary = ta.value));
-      sumLab.append(ta);
+      if (state === "reading") {
+        const wait = make("div", "reads");
+        wait.setAttribute("aria-hidden", "true");
+        for (const width of ["92%", "78%", "85%", "54%"]) {
+          const l = make("i", "sk");
+          l.style.width = width;
+          wait.append(l);
+        }
+        sumLab.append(wait);
+      } else sumLab.append(ta);
       body.append(sumLab);
     } else if (step === 2) {
       const two = make("div", "two2");
       const fl = make("div", "fld");
       const fh = make("span", "row2");
       fh.append("Field of work");
-      if (b?.fields.includes(draft.field)) fh.append(make("small", "", "From your CV"));
+      if (b?.fields.includes(draft.field)) fh.append(make("small", "", /past call$/.test(b.why?.[draft.field] ?? "") ? "From a past call" : "From your CV"));
       fl.append(fh);
-      const fp = make("button", "sel");
+      const fp = make("button", "sel one");
       fp.type = "button";
       fp.setAttribute("aria-expanded", String(fieldsOpen));
       const ft = make("span", "tile sm");
       const fieldName = draft.field || "General";
       ft.append(picture(FIELD_PICTURES[fieldName] ?? "bag"));
-      fp.append(ft, make("span", "sw2", fieldName), picture("chev"));
+      fp.append(ft, make("span", "sw2", fieldName), picture(locked ? "lock" : "chev"));
+      fp.setAttribute("aria-disabled", String(locked));
       press(fp, () => {
+        if (locked) return;
+        allFields = rolesOpen = false;
         fieldsOpen = !fieldsOpen;
         unfold("details");
       });
       fl.append(fp);
+      let list: HTMLElement | null = null;
       if (fieldsOpen) {
-        const list = make("div", "drop2");
+        list = make("div", "drop2 wide");
         list.setAttribute("role", "listbox");
         list.setAttribute("aria-label", "Field of work");
-        const all = [...new Set([...(b?.fields ?? []), ...(desk?.fields.length ? desk.fields : ["General"])])];
-        for (const f of all) {
+        const fits = b?.fields ?? [];
+        const option = (f: string, why = "") => {
           const o = make("button", "opt");
           o.type = "button";
           o.setAttribute("role", "option");
           o.setAttribute("aria-selected", String(f === fieldName));
           const t2 = make("span", "tile sm");
           t2.append(picture(FIELD_PICTURES[f] ?? "bag"));
-          const w = make("span");
+          const w = make("span", "sw2");
           w.append(make("b", "", f));
-          if (b?.fields.includes(f)) w.append(make("small", "", "Fits your CV"));
+          if (why) w.append(make("small", "", why));
           o.append(t2, w, make("span", "tick", f === fieldName ? "✓" : ""));
           press(o, () => {
             draft.field = f;
             fieldsOpen = false;
             unfold("details");
           });
-          list.append(o);
+          return o;
+        };
+        if (fits.length) {
+          const top = make("div", "dh mid");
+          const more = make("button", "lnk plain", allFields ? "From my CV" : "Other fields");
+          more.type = "button";
+          more.setAttribute("aria-expanded", String(allFields));
+          press(more, () => {
+            allFields = !allFields;
+            unfold("details");
+          });
+          top.append(make("span", "", allFields ? "All fields" : "From your CV and past roles"), more);
+          list.append(top);
+        }
+        if (fits.length && !allFields) list.append(...fits.map((f) => option(f, b?.why?.[f] ?? "Fits your CV")));
+        else {
+          const grid = make("div", "g2");
+          grid.append(...(desk?.fields.length ? desk.fields : ["General"]).map((f) => option(f)));
+          list.append(grid);
         }
         const own = make("div", "own");
         const ti = make("input");
@@ -920,32 +1037,81 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         });
         own.append(ti, use);
         list.append(own);
-        fl.append(list);
       }
-      two.append(fl, input("Role", draft.role, (v) => (draft.role = v), b?.roles[0] || "For example: Senior Backend Engineer"));
+      const role = input("Role", draft.role, (v) => (draft.role = v), "Senior Backend Engineer");
+      const roleBox = role.querySelector("input")!;
+      const offers = b?.roles ?? [];
+      // Roles from the CV and past calls, offered while the box is in use and hidden as soon as they type their own.
+      roleBox.addEventListener("pointerdown", () => {
+        if (locked || rolesOpen || !offers.some((r) => r !== draft.role)) return;
+        fieldsOpen = false;
+        rolesOpen = true;
+        unfold("details");
+        panels.querySelector<HTMLInputElement>(".two2 input")?.focus();
+      });
+      roleBox.addEventListener("input", () => {
+        rolesOpen = false;
+        role.querySelector(".need")?.remove();
+        panels.querySelector(".roles")?.remove();
+      });
+      if (rolesOpen && offers.length) {
+        list = make("div", "drop2 wide roles");
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", "Roles from your CV and past calls");
+        const top = make("div", "dh");
+        top.append(make("span", "", "From your CV and past calls"));
+        list.append(top);
+        for (const r of offers) {
+          const o = make("button", "opt");
+          o.type = "button";
+          o.setAttribute("role", "option");
+          o.append(make("b", "", r));
+          press(o, () => {
+            draft.role = r;
+            rolesOpen = false;
+            unfold("details");
+          });
+          list.append(o);
+        }
+      }
+      two.append(fl, role);
+      if (needing && !draft.role.trim()) role.append(need("Add the role to start"));
+      if (list) two.append(list);
       body.append(
         two,
-        input("Company", draft.company, (v) => (draft.company = v), "Who the meeting is with"),
+        input("Company", draft.company, (v) => (draft.company = v), "Harbour Pay", 0, true),
         input(
           "Job responsibilities and description",
           draft.job,
           (v) => (draft.job = v),
           "Paste or type what the job involves: duties, requirements and tools",
           5,
+          true,
         ),
       );
     } else {
-      const okCv = b !== null;
-      const topics = okCv && b.topics.length ? b.topics : COMMON;
-      body.append(make("div", "fh", okCv && b.topics.length ? "Topics from your CV" : "What may they ask about?"));
+      const job = draft.job.trim();
+      const key = jobKey(draft);
+      if (job && draft.cvId && !locked && !jobTopics.has(key)) {
+        jobTopics.set(key, "reading");
+        send({ topics: { key, id: draft.cvId, job } });
+      }
+      const both = job ? jobTopics.get(key) : undefined;
+      const reading = both === "reading";
+      const list = Array.isArray(both) && both.length ? both : (b?.topics ?? []);
+      const topics = [...new Set([...(list.length ? list : COMMON), ...draft.topics])];
+      const withJob = Array.isArray(both) && both.length > 0;
+      body.append(make("div", "fh", withJob ? "Topics from your CV and the job" : list.length ? "Topics from your CV" : "What may they ask about?"));
       const sub = make("div", "fs");
-      if (okCv && b.topics.length) {
-        sub.append(picture("page"), `Found in ${cvName(draft) || "your CV"}. Tap the ones they may ask about`);
+      if (reading) sub.append("Reading the job description…");
+      else if (list.length) {
+        sub.append(picture("page"), `Found in ${cvName(draft) || "your CV"}${withJob ? " and the job description" : ""}. Tap the ones they may ask about`);
       } else {
         sub.append("Common topics for any interview. ");
         const add = make("button", "lnk", "Add your CV");
         add.type = "button";
         press(add, () => {
+          if (locked) return;
           step = 1;
           cvsOpen = true;
           unfold("details");
@@ -953,12 +1119,20 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         sub.append(add, " to get topics from your own work");
       }
       const chips = make("div", "chips");
-      for (const t of topics) {
+      if (reading) {
+        for (const w of [128, 156, 104, 140, 168, 116]) {
+          const n = make("i", "tchip sk");
+          n.style.width = `${w}px`;
+          chips.append(n);
+        }
+      } else for (const t of topics) {
         const c = make("button", "tchip", t);
         c.type = "button";
         const on = draft.topics.includes(t);
         c.setAttribute("aria-pressed", String(on));
+        c.setAttribute("aria-disabled", String(locked));
         press(c, () => {
+          if (locked) return;
           draft.topics = on ? draft.topics.filter((x) => x !== t) : [...draft.topics, t];
           unfold("details");
         });
@@ -966,31 +1140,42 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       }
       body.append(sub, chips, input("Anything else", draft.more, (v) => (draft.more = v), "Topics not in the list. For example: Node.js, PostgreSQL, payments", 2));
     }
+    if (locked) return [head, tabs, body, make("p", "foot", "Shown, not changed, while the call runs. End the call to change it.")];
     const actions = make("div", "acts");
     const cancel = make("button", "big s", "Cancel");
     cancel.type = "button";
     press(cancel, () => {
       draft = { ...saved, topics: [...saved.topics] };
-      cvsOpen = fieldsOpen = false;
+      needing = false;
+      cvsOpen = fieldsOpen = allFields = rolesOpen = false;
       uploadSaid = "";
       unfold(null);
     });
-    const save = make("button", "big k", "Save");
+    const save = make("button", "big k", needing ? "Save and start" : "Save");
     save.type = "button";
     press(save, () => {
-      saved = { ...draft, topics: [...draft.topics] };
+      const lacks = missing(draft);
+      if (needing && lacks) {
+        step = lacks;
+        cvsOpen = lacks === 1;
+        return unfold("details");
+      }
+      const go = needing;
+      needing = false;
+      saved = { ...draft, role: draft.role.trim(), topics: [...draft.topics] };
       justSaved = true;
-      cvsOpen = fieldsOpen = false;
-      send({ details: saved });
+      cvsOpen = fieldsOpen = allFields = rolesOpen = false;
+      send({ details: saved, keep: true });
       unfold(null);
       drawRow();
       drawBody();
+      if (go) startCall();
     });
     actions.append(cancel, save);
     const foot = make(
       "p",
       "foot",
-      `Step ${step} of 3. Save keeps all three steps. All optional.${step === 1 ? " PDF or Word CVs, up to 3 MB." : ""}`,
+      `Step ${step} of 3. Save keeps all three steps.${step === 1 ? " PDF or Word CVs, up to 3 MB." : ""}`,
     );
     return [head, tabs, body, actions, foot];
   }
@@ -1007,7 +1192,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     cv: "From your CV",
   };
   const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  const openPast = (id: string) => {
+  /** What just happened to a call, in place of the count, until another one is opened. */
+  let callSaid = "";
+  const openPast = (id: string, after = false) => {
+    if (!after) callSaid = "";
     openId = id;
     openCall = null;
     deleting = false;
@@ -1018,7 +1206,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     const left = make("div", "cl");
     const top = make("div", "clh");
     top.append(make("b", "", "Past calls"));
-    if (past && past.total)
+    if (callSaid) top.append(make("p", "", callSaid));
+    else if (past && past.total)
       top.append(make("p", "", `${past.total} ${past.total === 1 ? "call" : "calls"}. Open one to see how it went and what was said.`));
     left.append(top);
     const list = make("div", "cll");
@@ -1050,10 +1239,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     left.append(list);
     const right = make("div", "cr");
     if (past && !past.total) {
-      const none = make("div", "center");
-      none.append(make("b", "", "Past calls"), make("p", "txt0", "Your calls show here once they end, with how they went and what was said."));
-      right.append(none);
-      return [left, right];
+      const none = make("div", "nocalls");
+      const tile = make("span", "tile");
+      tile.append(picture("calls"));
+      none.append(tile, make("b", "", "Past calls"), make("p", "", "Your calls show here once they end, with how they went and what was said."));
+      if (callSaid) none.append(make("p", "done", callSaid));
+      return [none];
     }
     if (!openId) {
       right.append(make("p", "txt0 pad", pastList.length ? "Open a call to see how it went and what was said." : ""));
@@ -1076,15 +1267,16 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       ),
     );
     head.append(words, icon("Delete this call", "bin", () => {
-      deleting = true;
+      deleting = !deleting;
+      callSaid = "";
       unfold("calls");
     }));
     right.append(head);
     if (deleting) {
       const ask = make("div", "delask");
       ask.setAttribute("role", "alertdialog");
-      ask.append(make("b", "", "Delete this call?"), make("p", "", "The conversation, the answers and the remarks go for good."));
-      const two = make("div", "two");
+      const words = make("span");
+      words.append(make("b", "", "Delete this call?"), "The conversation, the answers and the remarks go for good.");
       const no = make("button", "big s", "Cancel");
       no.type = "button";
       press(no, () => {
@@ -1094,11 +1286,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const yes = make("button", "big e", "Delete call");
       yes.type = "button";
       press(yes, () => send({ pastDelete: call.id }));
-      two.append(no, yes);
-      ask.append(two);
+      ask.append(words, no, yes);
       right.append(ask);
-      no.focus();
-      return [left, right];
     }
     const tabs = make("div", "tabs");
     tabs.setAttribute("role", "tablist");
@@ -1181,40 +1370,91 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     return [left, right];
   }
   let othersNow: Others | undefined;
+  /** Where the open panel starts from the card's left edge, or from its right edge when it is under a button there. */
+  type Spot = { left: number } | { right: number } | "middle";
+  let spot: Spot = { left: 0 };
+  /**
+   * Measures what is open, asks the app for a place beside the card, and lets it scroll when the screen is too low for
+   * all of it. A list that hangs out of its form counts, so it is never cut off.
+   */
+  const place = (ask = false) => {
+    const pop = panels.firstElementChild as HTMLElement | null;
+    if (!pop) return panel(null);
+    const at = pop.scrollTop;
+    pop.classList.remove("cut");
+    pop.style.maxHeight = "";
+    const top = pop.getBoundingClientRect().top;
+    const tallest = Math.max(
+      ...[pop, ...pop.querySelectorAll<HTMLElement>(".drop2")].map((n) => n.getBoundingClientRect().bottom - top),
+    );
+    const w = pop.offsetWidth;
+    const wide = card.offsetWidth;
+    const x = spot === "middle" ? (wide - w) / 2 : "left" in spot ? spot.left : wide - w - spot.right;
+    const h = Math.ceil(tallest);
+    if (h > most) {
+      pop.classList.add("cut");
+      pop.style.maxHeight = `${most}px`;
+      pop.scrollTop = at;
+    }
+    panel({ x: Math.max(0, x), w, h }, ask);
+  };
+  const fill = (pop: HTMLElement, where: Spot, ask = false) => {
+    spot = where;
+    const was = panels.firstElementChild;
+    const at = was && was.className.split(" ")[1] === pop.className.split(" ")[1] ? was.scrollTop : 0;
+    panels.replaceChildren(pop);
+    place(ask);
+    pop.scrollTop = at;
+  };
+  const empty = () => {
+    most = Infinity;
+    panels.replaceChildren();
+    place();
+  };
   const unfold = (to: Open) => {
+    // A question that was waiting is taken back when something else opens.
+    if (to && asked) question(null);
+    if (to) saidNow = null;
     open = to;
+    fieldChip.setAttribute("aria-expanded", String(to === "details"));
     speedChip.setAttribute("aria-expanded", String(to === "speed"));
     fadeChip.setAttribute("aria-expanded", String(to === "opacity"));
     moreButton.setAttribute("aria-expanded", String(to === "more"));
-    passChip.setAttribute("aria-expanded", String(to === "pass" || to === "buy"));
-    if (!to) return panels.replaceChildren();
-    const pop = make("div", "pop");
     callsButton.setAttribute("aria-expanded", String(to === "calls"));
+    passChip.setAttribute("aria-expanded", String(to === "pass" || to === "buy"));
+    if (!to) return empty();
+    const pop = make("div", "pop");
     if (to === "calls") {
       pop.classList.add("calls");
-      pop.style.cssText = "width:860px;height:470px;padding:0;display:flex;overflow:hidden";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Past calls");
+      const none = past !== null && !past.total;
+      pop.style.cssText = `width:${card.offsetWidth}px;${none ? "" : "height:472px;"}padding:0;display:flex;overflow:hidden`;
       pop.append(...callsPanel());
-      panels.replaceChildren(pop);
-      return;
+      // Its two lists scroll by themselves, so on a low screen it is made shorter and not cut.
+      if (!none && most < 472) pop.style.height = `${most}px`;
+      return fill(pop, { left: 0 });
     }
     if (to === "details") {
       pop.classList.add("det");
-      pop.style.cssText = "width:584px;margin-left:52px;padding:14px 18px 14px";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Interview details");
+      pop.style.cssText = "width:586px;padding:12px 16px";
       pop.append(...detailsPanel());
-      panels.replaceChildren(pop);
-      return;
+      return fill(pop, { left: 53 });
     }
     if (to === "pass" || to === "buy") {
-      pop.classList.add("right", "plan");
-      pop.style.cssText = "width:338px;padding:14px 18px 16px";
+      pop.classList.add("plan");
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", to === "pass" ? "Your pass" : "Buy more pass");
+      pop.style.cssText = "width:338px;padding:14px 18px 14px";
       pop.append(...(to === "pass" ? passPanel() : buyPanel()));
-      panels.replaceChildren(pop);
-      return;
+      return fill(pop, { right: 13 });
     }
     if (to === "speed") {
       pop.setAttribute("role", "listbox");
       pop.setAttribute("aria-label", "Answer speed");
-      pop.style.cssText = "width:300px;margin-left:230px";
+      pop.style.cssText = "width:318px";
       pop.append(
         make("div", "lab", "Answer speed"),
         ...SPEEDS.map((s) => {
@@ -1241,8 +1481,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         }),
       );
     } else if (to === "opacity") {
-      pop.classList.add("right");
-      pop.style.cssText = "width:280px;margin-right:130px";
+      pop.style.cssText = "width:298px";
       solid.value = String(at.solid);
       solidNow.textContent = `${at.solid}%`;
       const line = make("label");
@@ -1250,8 +1489,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       line.append(solid, solidNow);
       pop.append(make("div", "lab", "Opacity"), line, make("p", "txt", "Lower it to see your call through the card."));
     } else {
-      pop.classList.add("right");
-      pop.style.cssText = "width:320px";
+      pop.style.cssText = "width:338px";
       const others = make("div", "opt");
       others.style.cssText = "cursor:default;align-items:flex-start";
       const words = make("span");
@@ -1284,26 +1522,31 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       rule.style.cssText = "border-top:1px solid var(--line2);margin:4px 6px";
       pop.append(make("div", "lab", "Moved here from the top bar"), others, rule, make("div", "lab", "Shortcuts, in any app"), keys);
     }
-    panels.replaceChildren(pop);
+    fill(pop, to === "speed" ? { left: 251 } : { right: to === "opacity" ? 151 : 13 });
   };
-  addEventListener("keydown", (e) => {
+  const escape = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
-    if (open) unfold(null);
+    if (asked) question(null);
+    else if (open) unfold(null);
     else if (saidNow) shut();
-  });
+  };
+  addEventListener("keydown", escape);
+  beside?.addEventListener("keydown", escape);
+  // The typeface can arrive after the first panel was measured.
+  void beside?.document.fonts.ready.then(() => panels.firstElementChild && place());
 
-  // ── A message that ends an action, below the card ───────────────────────
+  // ── A message that ends an action, beside the card ──────────────────────
   let saidNow: Said | null = null;
   const shut = () => {
     saidNow = null;
-    panels.replaceChildren();
+    empty();
   };
   const say = (s: Said) => {
-    open = null;
+    unfold(null);
     saidNow = s;
     const pop = make("div", "pop said");
     pop.setAttribute("role", s.good ? "status" : "alertdialog");
-    pop.style.cssText = `width:420px;margin-left:auto;margin-right:auto;border-color:${s.good ? "var(--okline)" : "var(--bad)"}`;
+    pop.style.cssText = `width:420px;border-color:${s.good ? "var(--okline)" : "var(--bad)"}`;
     const h = make("h3");
     h.append(s.good ? "" : "", s.title);
     const buttons = make("div", "two");
@@ -1322,13 +1565,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       buttons.append(act);
     }
     pop.append(h, make("p", "", s.text), buttons);
-    panels.replaceChildren(pop);
+    fill(pop, "middle");
     ok.focus();
   };
 
   // ── Asking before something only this person sees ───────────────────────
-  const dialog = make("div", "a");
-  dialog.hidden = true;
+  const dialog = make("div", "pop a");
   dialog.setAttribute("role", "alertdialog");
   const title = make("h2");
   const why = make("p");
@@ -1368,8 +1610,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       yes.textContent = q.yes;
       yes.classList.toggle("e", what === "end");
     }
-    dialog.hidden = !q;
-    card.classList.toggle("asking", !!q);
+    if (q) fill(dialog, "middle", true);
+    else if (dialog.isConnected) empty();
     // While it asks, the app keeps this window out of a shared screen even when others may see the card.
     if ((what ?? was) === "end") send({ asking: what === "end" });
     (q ? no : endButton).focus();
@@ -1381,7 +1623,6 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     if (asked === "others") question(null);
     else yes.textContent = "Ending…";
   });
-  dialog.addEventListener("keydown", (e) => e.key === "Escape" && question(null));
 
   // ── Folded to a small bar ───────────────────────────────────────────────
   const fold = make("section", "fold");
@@ -1397,12 +1638,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const foldPassText = make("span");
   foldPass.append(foldBar, foldPassText);
   const foldPp = icon("Pause", "pause", () => (live() ? send({ card: "pause" }) : startCall()));
+  const foldAgain = icon("Refresh the connection", "again", () => send({ card: "again" }), "again");
+  foldAgain.hidden = true;
   const foldOpen = icon("Open the card (Alt W)", "open", () => setSmall(false));
   const foldEnd = icon("End call (Alt X)", "end", () => question("end"), "endb");
   foldEnd.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
-  fold.append(logo(), foldWaves, foldName, foldClock, foldPass, foldPp, foldOpen, foldEnd);
+  fold.append(logo(), foldWaves, foldName, foldClock, foldPass, foldPp, foldAgain, foldOpen, foldEnd);
   let small = false;
   const setSmall = (to: boolean) => {
+    if (to) question(null);
     small = to;
     if (to) unfold(null);
     card.hidden = to;
@@ -1417,8 +1661,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   corner.type = "button";
   corner.title = "Drag to change the size. Press twice to fit the answer again";
   corner.setAttribute("aria-label", "Change the size of the card. Use the arrow keys");
+  const asSized = (on: boolean) => {
+    card.classList.toggle("sized", on);
+    wrap.classList.toggle("sized", on);
+  };
   const shape = (size: { w: number; h: number } | null) => {
-    card.classList.toggle("sized", size !== null);
+    asSized(size !== null);
     send({ size });
   };
   let held: { x: number; y: number; w: number; h: number } | null = null;
@@ -1442,7 +1690,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     shape({ w: innerWidth + by[0]!, h: innerHeight + by[1]! });
   });
 
-  card.append(top, dialog, notes, askw, row, corner);
+  card.append(top, notes, askw, row, corner);
   wrap.prepend(fold);
 
   // ── What the card says ──────────────────────────────────────────────────
@@ -1491,6 +1739,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       foldPp.style.color = "var(--ok)";
     }
     foldEnd.hidden = !v;
+    foldAgain.hidden = !v?.lost;
   };
 
   // Answers, earlier and later.
@@ -1557,11 +1806,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
     return list;
   };
-  const filled = () => saved.field !== "" || saved.role !== "" || saved.company !== "" || saved.cvId !== null || saved.summary !== "";
-  const cvName = (d: Details) => (d.noCv ? "" : (cvs?.find((c) => c.id === d.cvId)?.name ?? ""));
+  const filled = () => saved.cvId !== null && saved.role !== "";
+  const cvName = (d: Details) => cvs?.find((c) => c.id === d.cvId)?.name ?? "";
   const readyText = () =>
     filled()
-      ? `${justSaved ? "Details saved. " : ""}${saved.role || fieldNow()}${cvName(saved) ? `, with ${cvName(saved)}` : ", from your memory only"}. Recall starts listening when you press Start, and your pass time only runs while it listens.`
+      ? `${justSaved ? "Details saved. " : ""}${saved.role}${cvName(saved) ? `, with ${cvName(saved)}` : ""}. Recall starts listening when you press Start, and your pass time only runs while it listens.`
       : "Add your CV and the job below, and every answer comes from your own work and fits the role.";
   const drawBody = () => {
     if (phase === "ready" || phase === "starting") {
@@ -1714,7 +1963,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     if (first) {
       keptAnswers = [];
       shown = null;
-      if (open === "speed") unfold(null);
+      if (open === "speed" || open === "details") unfold(null);
       note("Recall is listening. Your pass time is counting now.", "ok", 2600);
     }
     if (v.asked !== newest?.asked) shown = null;
@@ -1747,6 +1996,28 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   function startCall(): void {
     if (phase === "starting" || live()) return;
     if (saidNow) shut();
+    startSoon = false;
+    // Everything that fills itself in comes first, so nobody is asked for what Recall already knows.
+    if (cvs === null || !lastSeen || (saved.cvId && !saved.role && briefs.get(saved.cvId) === "reading")) {
+      startSoon = true;
+      if (cvs === null && cvsFailed) {
+        cvsFailed = false;
+        send({ list: "cvs" });
+      }
+      note("Getting your CV ready…", "ok", 4000);
+      return;
+    }
+    const lacks = missing(saved);
+    if (lacks) {
+      if (small) setSmall(false);
+      draft = { ...saved, topics: [...saved.topics] };
+      needing = true;
+      step = lacks;
+      cvsOpen = lacks === 1 && cvs.length > 0;
+      fieldsOpen = allFields = rolesOpen = false;
+      uploadSaid = "";
+      return unfold("details");
+    }
     phase = "starting";
     drawAll();
     send({ start: true });
@@ -1767,7 +2038,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       at = { ...m.place, solid: Math.max(40, m.place.solid) };
       nextField = m.field;
       nextSpeed = m.speed;
-      card.classList.toggle("sized", m.sized);
+      asSized(m.sized);
       if (!wrap.isConnected) {
         document.body.append(wrap);
         send({ list: "cvs" });
@@ -1776,7 +2047,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       drawAll();
       if (open === "pass" || open === "buy") unfold(open);
     } else if ("view" in m) {
-      if (m.sized !== undefined) card.classList.toggle("sized", m.sized);
+      if (m.sized !== undefined) asSized(m.sized);
       othersNow = m.others;
       drawView(m.view);
       if (open === "more") unfold("more");
@@ -1803,20 +2074,43 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       say(m.said);
     } else if ("ask" in m) {
       if (m.ask === "end" || othersNow) question(m.ask);
-    } else if ("clear" in m) wrap.style.visibility = m.clear ? "hidden" : "visible";
+    } else if ("most" in m) {
+      if (m.most === most) return;
+      most = m.most;
+      if (open === "calls") unfold("calls");
+      else if (panels.firstElementChild) place();
+    } else if ("clear" in m) wrap.style.visibility = panels.style.visibility = m.clear ? "hidden" : "visible";
     else if ("cvs" in m) {
-      cvs = m.cvs;
+      cvsFailed = m.cvs === null;
+      if (cvsFailed && startSoon) {
+        startSoon = false;
+        say({ good: false, title: "Couldn't start the call", text: "Recall did not answer. Check your connection and try again.", act: "again" });
+      }
+      if (m.cvs) cvs = m.cvs;
+      prepare();
       if (open === "details") unfold("details");
-      else drawBody();
+      if (startSoon) startCall();
     } else if ("brief" in m) {
       const { id, brief, failed } = m.brief;
       briefs.set(id, brief ?? { failed: failed ?? "This CV could not be read." });
-      if (brief && draft.cvId === id) fillFrom(brief);
+      if (brief && draft.cvId === id && open === "details") draft = filledFrom(draft, brief);
+      prepare();
       if (open === "details") unfold("details");
-    } else if ("uploaded" in m) {
+      if (startSoon) startCall();
+    } else if ("last" in m) {
+      // What they have saved since the card opened is newer.
+      if (m.last && !lastSeen && !justSaved) saved = { ...m.last, company: saved.company };
+      lastSeen = true;
+      prepare();
+      if (startSoon) startCall();
+    } else if ("topics" in m) {
+      jobTopics.set(m.topics.key, m.topics.list);
+      if (open === "details" && step === 3) unfold("details");
+    } else if ("press" in m) startCall();
+    else if ("uploaded" in m) {
       uploading = false;
       uploadSaid = "";
-      cvs = null;
+      cvs = [m.uploaded, ...(cvs ?? []).filter((c) => c.id !== m.uploaded.id)];
       pickCv(m.uploaded.id);
     } else if ("past" in m) {
       past = m.past;
@@ -1839,8 +2133,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       openId = null;
       openCall = null;
       deleting = false;
-      note("Call deleted", "ok", 2400);
-      if (pastList[0]) openPast(pastList[0].id);
+      callSaid = "Call deleted";
+      if (pastList[0]) openPast(pastList[0].id, true);
       else if (open === "calls") unfold("calls");
     } else if ("uploadFailed" in m) {
       uploading = false;

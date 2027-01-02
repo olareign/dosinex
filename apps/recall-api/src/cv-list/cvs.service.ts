@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { CV_MOST, CvInput, type CvBrief, type CvSaved, guessFields, type SavedCv } from "@dosinex/recall";
+import { CV_MOST, CvInput, type CvBrief, type CvSaved, CardDetails, guessFields, isRole, JobText, jobTopics, joinTopics, nameOn, whyFields, withCalls, type SavedCv } from "@dosinex/recall";
 import { checkSorted } from "../brain/guard.js";
 import { RulesBrain } from "../brain/rules-brain.js";
 import { Providers } from "../providers.js";
@@ -34,7 +34,17 @@ export class CvsService {
       q.query<{ words: string; brief: CvBrief | null }>("select words, brief from cvs where id = $1 and account_id = $2", [id, me.id]),
     );
     if (!cv) throw notFound("That CV");
-    if (cv.brief) return cv.brief;
+    const now = (brief: CvBrief) =>
+      this.db.as(me.id, async (q) => {
+        const { settings } = await readSettings(q);
+        const calls = await q.query<{ title: string }>(
+          "select title from calls where account_id = $1 and not sample order by created_at desc limit 20",
+          [me.id],
+        );
+        const list = me.isDemo ? DEFAULT_RECALL_SETTINGS.fields : settings.fields;
+        return withCalls(brief, calls.map((c) => c.title), list);
+      });
+    if (cv.brief) return now(cv.brief);
     const brain = await this.providers.brain(me);
     const sorted = await brain.sort(cv.words, "cv").catch(() => new RulesBrain().sort(cv.words, "cv"));
     const checked = checkSorted(sorted, cv.words).filter((i) => !i.invented.length);
@@ -61,21 +71,75 @@ export class CvsService {
       .slice(0, 2000);
     const made = await this.db.as(me.id, async (q) => {
       const { settings } = await readSettings(q);
-      const calls = await q.query<{ title: string }>(
-        "select title from calls where account_id = $1 and not sample order by created_at desc limit 20",
-        [me.id],
-      );
       const fields = guessFields(
         roles,
         items.map((i) => `${i.title} ${i.body}`),
-        calls.map((c) => c.title),
+        [],
         me.isDemo ? DEFAULT_RECALL_SETTINGS.fields : settings.fields,
       );
-      const brief: CvBrief = { summary, topics, fields, roles };
+      const jobs = items.filter((i) => i.kind === "role");
+      const why = whyFields(fields, [
+        ...jobs.map((i) => ({
+          text: i.title,
+          label: [`${i.title}${i.organisation ? ` at ${i.organisation}` : ""}`, i.period].filter(Boolean).join(", "),
+        })),
+        ...items.map((i) => ({ text: `${i.title} ${i.body}`, label: i.title })),
+      ]);
+      const brief: CvBrief = { name: nameOn(cv.words), summary, topics, fields, roles, why };
       await q.query("update cvs set brief = $1 where id = $2 and account_id = $3", [JSON.stringify(brief), id, me.id]);
       return brief;
     });
-    return made;
+    return now(made);
+  }
+
+  /** What they may be asked about: the CV and the job together. The CV's own topics alone when there is no job yet. */
+  async topics(me: Account, id: string, body: unknown): Promise<{ topics: string[] }> {
+    const parsed = JobText.safeParse(body);
+    if (!parsed.success) throw new ApiProblem(400, "CHECK_JOB", "That job description is too long. Keep it under 8,000 characters.");
+    const { job } = parsed.data;
+    const { topics } = await this.brief(me, id);
+    if (!job) return { topics };
+    const brain = await this.providers.brain(me);
+    const source = job.toLowerCase();
+    const found = (await brain.sort(job, "job").catch(() => []))
+      .map((i) => i.title.trim())
+      // Only what the job says itself: every topic shares a real word with it.
+      .filter((t) => t.length <= 60 && t.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).some((w) => w.length > 2 && source.includes(w)));
+    return { topics: joinTopics(topics, found.length ? found : jobTopics(job)) };
+  }
+
+  /** What they filled in last time. The first time: the role of their last call, if it had one. */
+  lastDetails(me: Account): Promise<CardDetails> {
+    return this.db.as(me.id, async (q) => {
+      const [row] = await q.query<{ details: unknown }>("select details from call_details where account_id = $1", [me.id]);
+      const kept = CardDetails.safeParse(row?.details ?? {});
+      const details = kept.success ? kept.data : CardDetails.parse({});
+      if (!row) {
+        const calls = await q.query<{ title: string }>(
+          "select title from calls where account_id = $1 and not sample order by created_at desc limit 20",
+          [me.id],
+        );
+        details.role = calls.map((c) => c.title).find(isRole) ?? "";
+      }
+      if (details.cvId) {
+        const [cv] = await q.query("select id from cvs where id = $1 and account_id = $2", [details.cvId, me.id]);
+        // The words and topics came from a CV that is gone.
+        if (!cv) return { ...details, cvId: null, summary: "", topics: [] };
+      }
+      return details;
+    });
+  }
+  async keepDetails(me: Account, body: unknown): Promise<void> {
+    const parsed = CardDetails.safeParse(body);
+    if (!parsed.success) throw new ApiProblem(400, "CHECK_DETAILS", "Those details could not be kept. Shorten them and try again.");
+    await this.db.as(me.id, async (q) => {
+      await checkCv(q, me, parsed.data.cvId);
+      await q.query(
+        `insert into call_details (account_id, details) values ($1, $2)
+          on conflict (account_id) do update set details = excluded.details, updated_at = now()`,
+        [me.id, JSON.stringify(parsed.data)],
+      );
+    });
   }
 
   list(me: Account): Promise<SavedCv[]> {

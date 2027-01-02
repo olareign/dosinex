@@ -28,6 +28,7 @@ import type { CardPlace } from "../../recall-extension/src/store";
 import {
   type Box,
   APP_MARK,
+  CARD_HEIGHT,
   CARD_WIDTH,
   inApp,
   START,
@@ -37,6 +38,9 @@ import {
   quickAt,
   readKept,
   shaped,
+  panelAt,
+  type PanelSide,
+  type PanelSize,
   sized,
   type Toast,
   toastAt,
@@ -125,6 +129,7 @@ function guard(): void {
   if (!card || !view) return;
   const out = view.hide && (!othersSee || asking) && tagShows;
   card.setContentProtection(out);
+  panel?.setContentProtection(out);
   if (out || !card.isContentProtected()) return;
   // macOS 26 does not let a window back in once it was left out, so a new one takes its place.
   const was = card;
@@ -248,12 +253,58 @@ ipcMain.on("toast-wide", (e, width: unknown) => {
   placeToast();
 });
 
+// ── The panel beside the card: a window of its own, so opening a form never changes the card ──
+
+/** The card's page opens it once and draws into it. It waits, hidden, until something is open. */
+let panel: BrowserWindow | null = null;
+let panelSize: PanelSize | null = null;
+let panelSide: PanelSide = "below";
+/** Where the card stood before it slid to make room, and where it slid to. */
+let stood: { x: number; y: number } | null = null;
+let slid: { x: number; y: number } | null = null;
+
+function placePanel(slide: boolean): void {
+  if (!card || !panel || !panelSize) return;
+  const now = card.getBounds();
+  const to = panelAt(now, panelSize, areaOf(now), panelSide, slide);
+  panelSide = to.side;
+  if (to.card.y !== now.y) {
+    stood ??= { x: now.x, y: now.y };
+    slid = { x: to.card.x, y: to.card.y };
+    card.setBounds(to.card);
+  }
+  toCard({ most: to.most });
+  panel.setBounds(to.box);
+}
+function closePanel(): void {
+  panelSize = null;
+  panelSide = "below";
+  panel?.hide();
+  if (stood && card) card.setBounds({ ...card.getBounds(), ...stood });
+  stood = slid = null;
+}
+ipcMain.on("panel", (e, size: unknown, ask: unknown) => {
+  if (!card || !panel || e.sender !== card.webContents) return;
+  if (size === null) return closePanel();
+  const s = size as Partial<PanelSize>;
+  const all = [s.x, s.w, s.h];
+  if (!all.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n < 4000)) return;
+  panelSize = { x: s.x!, w: s.w!, h: s.h! };
+  placePanel(true);
+  panel.setContentProtection(card.isContentProtected());
+  if (away) return;
+  if (ask === true) {
+    panel.show();
+    panel.focus();
+  } else if (!panel.isVisible()) panel.showInactive();
+});
+
 /** Folded down to its bar. A new card always opens whole. */
 let folded = false;
 const fitted = (b: Box): Box => (kept.size ? shaped(b, kept.size, areaOf(b)) : b);
 function openCard(place?: Box): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const size = { x: 0, y: 0, width: CARD_WIDTH, height: 200 };
+  const size = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
   const from = kept.at ? { ...size, ...kept.at } : cornerOf(size, kept.place, area);
   const win = new BrowserWindow({
     ...fitted(place ?? onScreen(from, kept.at ? areaOf(from) : area)),
@@ -264,18 +315,48 @@ function openCard(place?: Box): void {
   card = win;
   folded = false;
   locked(win);
+  win.webContents.setWindowOpenHandler(({ url, frameName }) =>
+    url === "about:blank" && frameName === "recall-panel"
+      ? {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            ...FLOATS,
+            title: "Recall panel",
+            webPreferences: { ...safe, backgroundThrottling: false },
+          },
+        }
+      : { action: "deny" },
+  );
+  win.webContents.on("did-create-window", (made) => {
+    panel = made;
+    panelSize = null;
+    stood = slid = null;
+    locked(made);
+    made.setContentProtection(win.isContentProtected());
+    made.on("closed", () => {
+      if (panel === made) panel = null;
+    });
+    win.once("closed", () => made.isDestroyed() || made.destroy());
+  });
   win.webContents.once("did-finish-load", () => {
     if (win.isDestroyed()) return;
     if (desk) toCard(deskNote(desk));
+    void lastDetails();
     if (view) toCard({ view, place: kept.place, app: true, others: others(), sized: kept.size !== null });
     else if (endedCall) toCard({ ended: endedCall });
     guard();
     // Without taking the keyboard from the call.
     if (!away) win.showInactive();
   });
+  // On Windows "moved" comes once, when the card is let go. The panel follows it all the way.
+  win.on("move", () => placePanel(false));
   win.on("moved", () => {
     const { x, y } = win.getBounds();
-    keep({ at: { x, y } });
+    // Sliding to make room for a panel is not the person choosing a place.
+    if (!slid || slid.x !== x || slid.y !== y) {
+      stood = slid = null;
+      keep({ at: { x, y } });
+    }
     keepTagNear();
     placeToast();
   });
@@ -330,8 +411,13 @@ function letOthers(see: boolean): void {
 function putAway(to: boolean): void {
   if (!view || !card) return;
   away = to;
-  if (away) card.hide();
-  else card.showInactive();
+  if (away) {
+    panel?.hide();
+    card.hide();
+  } else {
+    card.showInactive();
+    if (panelSize) panel?.showInactive();
+  }
   drawToast();
   drawTray();
 }
@@ -363,8 +449,10 @@ ipcMain.on("card", (e, m: unknown) => {
     theme: "light" | "dark";
     list: "cvs";
     brief: string;
-    upload: { name: string; data: string };
+    upload: { name: string; data: string; replaces?: string };
     details: Details;
+    keep: boolean;
+    topics: { key: string; id: string; job: string };
     pastPage: number;
     pastOpen: string;
     pastDelete: string;
@@ -376,7 +464,11 @@ ipcMain.on("card", (e, m: unknown) => {
   if (c.list === "cvs") void listCvs();
   if (typeof c.brief === "string" && UUID.test(c.brief)) void cvBrief(c.brief);
   if (c.upload && typeof c.upload.name === "string" && typeof c.upload.data === "string") void uploadCv(c.upload);
-  if (c.details && typeof c.details === "object" && !view) details = cleanDetails(c.details);
+  if (c.details && typeof c.details === "object" && !view) {
+    details = cleanDetails(c.details);
+    if (c.keep === true) void keepDetails();
+  }
+  if (c.topics && typeof c.topics.id === "string" && UUID.test(c.topics.id)) void readTopics(c.topics);
   if (c.start === true) void startCall();
   if (c.theme === "light" || c.theme === "dark") keep({ theme: c.theme });
   if (c.open === "call" && typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id))
@@ -432,7 +524,6 @@ const UUID = /^[0-9a-f-]{36}$/;
 const NO_DETAILS: Details = {
   name: "",
   cvId: null,
-  noCv: false,
   summary: "",
   field: "",
   role: "",
@@ -441,7 +532,7 @@ const NO_DETAILS: Details = {
   topics: [],
   more: "",
 };
-/** What the card's three steps saved. Only in memory: a CV summary and a job stay on Recall's side, not on disk. */
+/** What the card's three steps hold. Only in memory here: Recall keeps them for the next call, never this computer. */
 let details: Details = NO_DETAILS;
 const line = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, most) : "");
 const block = (v: unknown, most: number) => (typeof v === "string" ? v.trim().slice(0, most) : "");
@@ -449,7 +540,6 @@ function cleanDetails(d: Partial<Details>): Details {
   return {
     name: line(d.name, 120),
     cvId: typeof d.cvId === "string" && UUID.test(d.cvId) ? d.cvId : null,
-    noCv: d.noCv === true,
     summary: block(d.summary, 4000),
     field: line(d.field, 40),
     role: line(d.role, 160),
@@ -501,13 +591,45 @@ async function pastDelete(id: string): Promise<void> {
     tellCard({ good: false, title: "The call wasn't deleted", text: OFFLINE });
   }
 }
+async function lastDetails(): Promise<void> {
+  try {
+    const answer = await askDesk("cvs/details");
+    if (!answer.ok) return toCard({ last: null });
+    details = cleanDetails((await answer.json()) as Partial<Details>);
+    toCard({ last: details });
+  } catch {
+    // Offline for now. The card fills in from the CV, or asks.
+    toCard({ last: null });
+  }
+}
+/** For the next call. A failure here never stops this one. */
+async function keepDetails(): Promise<void> {
+  const { company: _, ...rest } = details;
+  try {
+    const answer = await askDesk("cvs/details", { method: "PUT", body: rest });
+    if (!answer.ok) console.warn("[recall] the call details were not kept:", answer.status);
+  } catch {
+    console.warn("[recall] the call details were not kept: no answer");
+  }
+}
+async function readTopics(t: { key: string; id: string; job: string }): Promise<void> {
+  const key = String(t.key);
+  try {
+    const answer = await askDesk(`cvs/${t.id}/topics`, { method: "POST", body: { job: block(t.job, 8000) } });
+    const said = (await answer.json().catch(() => null)) as { topics?: unknown } | null;
+    const list = answer.ok && Array.isArray(said?.topics) ? said.topics.filter((x): x is string => typeof x === "string") : null;
+    toCard({ topics: { key, list } });
+  } catch {
+    toCard({ topics: { key, list: null } });
+  }
+}
 async function listCvs(): Promise<void> {
   try {
     const answer = await askDesk("cvs");
     if (answer.ok) toCard({ cvs: (await answer.json()) as never });
-    else toCard({ cvs: [] });
+    else toCard({ cvs: null });
   } catch {
-    toCard({ cvs: [] });
+    toCard({ cvs: null });
   }
 }
 async function cvBrief(id: string): Promise<void> {
@@ -525,9 +647,14 @@ async function cvBrief(id: string): Promise<void> {
     toCard({ brief: { id, failed: "Recall did not answer. Check your connection and try again." } });
   }
 }
-async function uploadCv(file: { name: string; data: string }): Promise<void> {
+async function uploadCv(file: { name: string; data: string; replaces?: string }): Promise<void> {
   try {
-    const answer = await askDesk("cvs", { method: "POST", body: { name: file.name.slice(0, 200), data: file.data } });
+    const answer = await askDesk("cvs", { method: "POST", body: {
+        name: file.name.slice(0, 200),
+        data: file.data,
+        ...(typeof file.replaces === "string" && UUID.test(file.replaces) && { replaces: file.replaces }),
+      },
+    });
     const said = (await answer.json().catch(() => null)) as { cv?: unknown; message?: unknown } | null;
     if (answer.ok && said?.cv) {
       toCard({ uploaded: said.cv as never });
@@ -655,10 +782,9 @@ async function startCall(): Promise<void> {
   let answer: Response;
   try {
     const d = details;
-    const title = d.role || (d.field && d.field !== "General" ? d.field : "");
     answer = await askDesk("calls", {
       method: "POST",
-      body: { key: crypto.randomUUID(), title, company: d.company, about: aboutOf(d), cvId: d.cvId, noCv: d.noCv },
+      body: { key: crypto.randomUUID(), title: d.role, company: d.company, about: aboutOf(d), cvId: d.cvId },
     });
   } catch {
     toCard({ phase: "ready" });
@@ -679,6 +805,7 @@ async function startCall(): Promise<void> {
       act: noPass ? "buy" : "again",
     });
   }
+  void keepDetails();
   callId = said.id;
   starting = { id: said.id, late: setTimeout(() => undefined, 0) };
   // If listening has not begun by then, the card says so instead of waiting for ever.
@@ -760,7 +887,12 @@ const QUICK_KEY = "Alt+X";
 function quickPress(): void {
   // The first time, the two permissions and signing in come before a call.
   if (welcome) return toFront();
-  if (!view) return void startCall();
+  if (!view) {
+    if (!card) return void openDesk();
+    // The card starts the call, since it knows whether a CV or a role is still missing.
+    if (!card.isVisible()) card.showInactive();
+    return toCard({ press: "start" });
+  }
   askOnCard("end");
 }
 let quickTaken = false;

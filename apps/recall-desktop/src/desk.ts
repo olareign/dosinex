@@ -36,12 +36,14 @@ export type Desk = {
 /** A message that ends an action, said on the card in plain words. */
 export type Said = { good: boolean; title: string; text: string; act?: "buy" | "again" };
 
-/** The call details from the card's three steps. All optional. Kept by the app until it closes, never on disk. */
+/**
+ * The call details from the card's three steps. A CV and a role are needed to start; the rest is optional. Recall keeps
+ * them for the next call, without the company. Nothing of them is written to this computer.
+ */
 export type Details = {
   name: string;
-  /** The saved CV answers follow. Null with `noCv` false: the one Recall marks for the next call. */
+  /** The saved CV answers follow. */
   cvId: string | null;
-  noCv: boolean;
   summary: string;
   field: string;
   role: string;
@@ -69,14 +71,23 @@ export type ToDesk =
   | { clear: boolean }
   | { ask: "end" | "others" }
   | { gone: true }
-  | { cvs: SavedCv[] }
+  /** Null: Recall did not answer. */
+  | { cvs: SavedCv[] | null }
   | { brief: { id: string; brief?: CvBrief; failed?: string } }
   | { uploaded: SavedCv }
   | { uploadFailed: string }
   | { past: Page<CallSummary> }
   | { pastCall: Call }
   | { pastFailed: string }
-  | { deleted: string };
+  | { deleted: string }
+  /** How tall the open panel may be where it stands. */
+  | { most: number }
+  /** What they filled in last time, read once when the card opens. */
+  | { last: Details | null }
+  /** Topics from the CV and the job together. Null: they could not be read now. */
+  | { topics: { key: string; list: string[] | null } }
+  /** Alt X was pressed: start, or ask for what is missing first. */
+  | { press: "start" };
 
 export type FromDesk =
   | FromCard
@@ -86,8 +97,10 @@ export type FromDesk =
   | { open: "call"; id: string }
   | { list: "cvs" }
   | { brief: string }
-  | { upload: { name: string; data: string } }
-  | { details: Details }
+  | { upload: { name: string; data: string; replaces?: string } }
+  /** `keep`: also for the next call. */
+  | { details: Details; keep?: boolean }
+  | { topics: { key: string; id: string; job: string } }
   | { pastPage: number }
   | { pastOpen: string }
   | { pastDelete: string };
