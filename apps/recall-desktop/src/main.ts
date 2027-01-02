@@ -365,14 +365,20 @@ ipcMain.on("card", (e, m: unknown) => {
     brief: string;
     upload: { name: string; data: string };
     details: Details;
+    pastPage: number;
+    pastOpen: string;
+    pastDelete: string;
   }>;
+  if (typeof c.pastPage === "number" && Number.isInteger(c.pastPage) && c.pastPage >= 1 && c.pastPage <= 1000)
+    void pastPage(c.pastPage);
+  if (typeof c.pastOpen === "string" && UUID.test(c.pastOpen)) void pastOpen(c.pastOpen);
+  if (typeof c.pastDelete === "string" && UUID.test(c.pastDelete)) void pastDelete(c.pastDelete);
   if (c.list === "cvs") void listCvs();
   if (typeof c.brief === "string" && UUID.test(c.brief)) void cvBrief(c.brief);
   if (c.upload && typeof c.upload.name === "string" && typeof c.upload.data === "string") void uploadCv(c.upload);
   if (c.details && typeof c.details === "object" && !view) details = cleanDetails(c.details);
   if (c.start === true) void startCall();
   if (c.theme === "light" || c.theme === "dark") keep({ theme: c.theme });
-  if (c.open === "calls") void shell.openExternal(`${__RECALL_URL__}/past`);
   if (c.open === "call" && typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id))
     void shell.openExternal(`${__RECALL_URL__}/past/${c.id}`);
   if (typeof c.speed === "string" && !view && SPEEDS.includes(c.speed)) nextSpeed = c.speed;
@@ -465,6 +471,35 @@ function aboutOf(d: Details): string {
     .filter(Boolean)
     .join("\n\n")
     .slice(0, 20_000);
+}
+/** Past calls, read through the app's own route. Recall checks that each one is theirs. */
+const OFFLINE = "Recall did not answer. Check your connection and try again.";
+async function pastPage(page: number): Promise<void> {
+  try {
+    const answer = await askDesk(`calls?page=${page}`);
+    if (answer.ok) return toCard({ past: (await answer.json()) as never });
+    toCard({ pastFailed: "Your past calls could not be shown. Try again in a moment." });
+  } catch {
+    toCard({ pastFailed: OFFLINE });
+  }
+}
+async function pastOpen(id: string): Promise<void> {
+  try {
+    const answer = await askDesk(`calls/${id}`);
+    if (answer.ok) return toCard({ pastCall: (await answer.json()) as never });
+    toCard({ pastFailed: answer.status === 404 ? "That call is no longer here." : "That call could not be opened. Try again." });
+  } catch {
+    toCard({ pastFailed: OFFLINE });
+  }
+}
+async function pastDelete(id: string): Promise<void> {
+  try {
+    const answer = await askDesk(`calls/${id}`, { method: "DELETE" });
+    if (answer.ok || answer.status === 404) return toCard({ deleted: id });
+    tellCard({ good: false, title: "The call wasn't deleted", text: "Recall couldn't delete it just now. Try again in a moment." });
+  } catch {
+    tellCard({ good: false, title: "The call wasn't deleted", text: OFFLINE });
+  }
 }
 async function listCvs(): Promise<void> {
   try {

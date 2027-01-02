@@ -2,7 +2,8 @@ import type { Speed } from "@dosinex/recall";
 import type { CardView } from "@dosinex/recall/extension";
 import type { Others } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import type { CvBrief, SavedCv } from "@dosinex/recall";
+import type { Call, CallSummary, CvBrief, HelpBasis, Page, SavedCv } from "@dosinex/recall";
+import { woven } from "./talk";
 import type { Desk, Details, FromDesk, Said, ToDesk } from "./desk";
 import { LOGO } from "./logo";
 import type { CardBridge } from "./overlay";
@@ -170,6 +171,27 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .tchip[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--tint)}
 .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.acts .big{width:110px;justify-content:center;border-radius:10px}.acts .big.k{width:150px;background:var(--ink);color:var(--onink)}
 .foot{margin:10px 0 0;font-size:13px;color:var(--sub)}
+.calls .cl{width:272px;flex:none;background:var(--soft);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.clh{padding:14px 16px 8px}.clh b{font-size:15px;font-weight:600}.clh p{margin:4px 0 0;font-size:13px;color:var(--sub);line-height:1.4}
+.cll{flex:1;overflow:auto;padding:4px 8px 8px}
+.ci{display:flex;gap:8px;width:100%;padding:10px;border-radius:10px;text-align:left;align-items:flex-start}
+.ci:hover{background:var(--hover)}.ci[aria-current=true]{background:var(--tint)}
+.cit{flex:1;min-width:0}.cit b{display:block;font-size:13px;font-weight:600}.cit small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px;line-height:1.4}
+.ciw{display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;color:var(--sub);white-space:nowrap}
+.pad{padding:8px}
+.calls .cr{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 20px 0;min-height:0}
+.crh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.crh h3{margin:0;font-size:17px;font-weight:600}.crh p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+.cr .tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:10px 0 0}.cr .tab{display:flex;align-items:center;gap:7px;height:38px;font-size:14px;font-weight:500;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
+.cr .tab[aria-selected=true]{color:var(--acc);border-color:var(--acc);font-weight:600}
+.crb{flex:1;overflow:auto;padding:12px 0 14px;scrollbar-width:thin}.cll{scrollbar-width:thin}
+.hl{margin:4px 0 12px;font-size:18px;font-weight:600}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px}
+.st{font-size:13px;font-weight:600;color:var(--sub);margin:6px 0 8px}.pt{display:block;font-size:14px;font-weight:600}.pd{margin:2px 0 12px;font-size:13.5px;color:var(--sub);line-height:1.45}
+.qa{border-top:1px solid var(--line2);padding:10px 0}.qa b{display:block;font-size:14px;font-weight:600}.qa p{margin:2px 0 0;font-size:13.5px;color:var(--sub)}
+.bub{max-width:86%;padding:10px 12px;border-radius:12px;background:var(--field);margin-bottom:10px}.bub small{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:3px}.bub p{margin:0;font-size:14px;line-height:1.45}
+.bub.me{margin-left:auto;background:var(--soft)}.bub.rc{max-width:100%;background:var(--tint)}.bub.rc small{color:var(--acc)}
+.delask{margin:16px 0;padding:14px 16px;border:1px solid var(--bad);border-radius:12px}.delask b{font-size:15px}.delask p{margin:4px 0 12px;font-size:13.5px;color:var(--sub)}
+.delask .big{height:38px;font-size:13px}.delask .big.e{background:var(--bad);color:#fff}
 .said{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
 .said h3{margin:0;font-size:15px;font-weight:600}.said p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
 .said .two{justify-content:flex-end}.said .big{height:38px;font-size:13px;padding:0 16px}
@@ -223,6 +245,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     out: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     focus: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
     upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
+    bin: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6",
+    chart: "M3 3v18h18M7 16v-4M12 16V8M17 16v-7",
+    talk: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
     ai: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
     front: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
     back: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
@@ -301,7 +326,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   let newest: CardView | null = null;
   let endedCall: { seconds: number; id: string } | null = null;
   let at: CardPlace = { x: 1, y: 1, solid: 90 };
-  type Open = "speed" | "opacity" | "more" | "pass" | "buy" | "details" | null;
+  type Open = "speed" | "opacity" | "more" | "pass" | "buy" | "details" | "calls" | null;
+  /** Past calls: the pages read so far, the call open on the right, and which tab it shows. */
+  let past: Page<CallSummary> | null = null;
+  let pastList: CallSummary[] = [];
+  let pastSaid = "";
+  let openCall: Call | null = null;
+  let openId: string | null = null;
+  let callTab: "how" | "talk" = "how";
+  let deleting = false;
   /** The call details: what Save kept, and what the form holds until Save or Cancel. */
   let saved: Details = { ...NO_DETAILS };
   let draft: Details = { ...NO_DETAILS };
@@ -495,7 +528,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const speedName = make("span");
   speedChip.append(speedLead, speedName, picture("chev"));
   press(speedChip, () => unfold(open === "speed" ? null : "speed"));
-  const callsButton = icon("Past calls and summaries", "calls", () => send({ open: "calls" } as never));
+  const callsButton = icon("Past calls and summaries", "calls", () => {
+    if (open === "calls") return unfold(null);
+    past = null;
+    pastList = [];
+    pastSaid = "";
+    send({ pastPage: 1 });
+    unfold("calls");
+  });
   callsButton.style.color = "var(--iblue)";
   const drag = make("div", "drag");
   const grip = named(make("button"), "Drag to move the card", "grip");
@@ -954,6 +994,192 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     );
     return [head, tabs, body, actions, foot];
   }
+  const dayOf = (iso: string) => {
+    const d = new Date(iso);
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+    return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  };
+  /** The package's HELP_BASIS, copied: a value shared with the app would split the card's bundle (see talk.ts). */
+  const HELP_BASIS: Record<HelpBasis, string> = {
+    memory: "From your memory",
+    none: "Not on your CV",
+    screen: "From your screenshot",
+    cv: "From your CV",
+  };
+  const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const openPast = (id: string) => {
+    openId = id;
+    openCall = null;
+    deleting = false;
+    send({ pastOpen: id });
+    unfold("calls");
+  };
+  function callsPanel(): HTMLElement[] {
+    const left = make("div", "cl");
+    const top = make("div", "clh");
+    top.append(make("b", "", "Past calls"));
+    if (past && past.total)
+      top.append(make("p", "", `${past.total} ${past.total === 1 ? "call" : "calls"}. Open one to see how it went and what was said.`));
+    left.append(top);
+    const list = make("div", "cll");
+    list.setAttribute("role", "list");
+    if (!past && !pastSaid) list.append(make("p", "txt0 pad", "Loading your calls…"));
+    if (pastSaid && !pastList.length) list.append(make("p", "bad0 pad", pastSaid));
+    for (const c of pastList) {
+      const b = make("button", "ci");
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      b.setAttribute("aria-current", String(c.id === openId));
+      const t = make("span", "cit");
+      t.append(make("b", "", `${c.title}${c.company ? `, ${c.company}` : ""}`), make("small", "", c.ended ? c.headline || "Too little was heard to say how it went" : "Not ended yet"));
+      const w = make("span", "ciw");
+      w.append(make("small", "", dayOf(c.createdAt)), make("small", "", c.ended ? `${Math.max(1, Math.round(c.seconds / 60))} min` : ""));
+      b.append(t, w);
+      press(b, () => openPast(c.id));
+      list.append(b);
+    }
+    // More calls come in as the list is scrolled to its end, ten at a time, as on the website.
+    list.addEventListener("scroll", () => {
+      if (!past || past.page >= past.totalPages) return;
+      if (list.scrollTop + list.clientHeight >= list.scrollHeight - 40) {
+        const next = past.page + 1;
+        past = { ...past, page: next };
+        send({ pastPage: next });
+      }
+    });
+    left.append(list);
+    const right = make("div", "cr");
+    if (past && !past.total) {
+      const none = make("div", "center");
+      none.append(make("b", "", "Past calls"), make("p", "txt0", "Your calls show here once they end, with how they went and what was said."));
+      right.append(none);
+      return [left, right];
+    }
+    if (!openId) {
+      right.append(make("p", "txt0 pad", pastList.length ? "Open a call to see how it went and what was said." : ""));
+      return [left, right];
+    }
+    const call = openCall;
+    if (!call) {
+      right.append(make("p", "txt0 pad", pastSaid || "Opening the call…"));
+      return [left, right];
+    }
+    const head = make("div", "crh");
+    const words = make("div");
+    const minutes = Math.round(call.seconds / 60);
+    words.append(
+      make("h3", "", `${call.title}${call.company ? `, ${call.company}` : ""}`),
+      make(
+        "p",
+        "",
+        `${dayOf(call.createdAt)}. ${minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "Under a minute"}, ${call.helped} ${call.helped === 1 ? "question" : "questions"} answered.`,
+      ),
+    );
+    head.append(words, icon("Delete this call", "bin", () => {
+      deleting = true;
+      unfold("calls");
+    }));
+    right.append(head);
+    if (deleting) {
+      const ask = make("div", "delask");
+      ask.setAttribute("role", "alertdialog");
+      ask.append(make("b", "", "Delete this call?"), make("p", "", "The conversation, the answers and the remarks go for good."));
+      const two = make("div", "two");
+      const no = make("button", "big s", "Cancel");
+      no.type = "button";
+      press(no, () => {
+        deleting = false;
+        unfold("calls");
+      });
+      const yes = make("button", "big e", "Delete call");
+      yes.type = "button";
+      press(yes, () => send({ pastDelete: call.id }));
+      two.append(no, yes);
+      ask.append(two);
+      right.append(ask);
+      no.focus();
+      return [left, right];
+    }
+    const tabs = make("div", "tabs");
+    tabs.setAttribute("role", "tablist");
+    for (const [id, name, pic] of [
+      ["how", "How it went", "chart"],
+      ["talk", "Conversation", "talk"],
+    ] as const) {
+      const t = make("button", "tab");
+      t.type = "button";
+      t.setAttribute("role", "tab");
+      t.setAttribute("aria-selected", String(callTab === id));
+      t.append(picture(pic), name);
+      press(t, () => {
+        callTab = id;
+        unfold("calls");
+      });
+      tabs.append(t);
+    }
+    right.append(tabs);
+    const body = make("div", "crb");
+    if (callTab === "how") {
+      const r = call.remarks;
+      if (!r) body.append(make("p", "txt0", "Too little was heard to say how it went."));
+      else {
+        body.append(make("h4", "hl", r.headline));
+        const cols = make("div", "cols");
+        const side = (title: string, empty: string, points: { title: string; detail: string }[]) => {
+          const c = make("div");
+          c.append(make("div", "st", title));
+          if (!points.length) c.append(make("p", "txt0", empty));
+          for (const p of points) c.append(make("b", "pt", p.title), make("p", "pd", p.detail));
+          return c;
+        };
+        cols.append(
+          side("What went well", "Nothing stood out from what was heard.", r.well),
+          side("Work on this", "Nothing to change from what was heard.", r.improve),
+        );
+        body.append(cols);
+        if (r.questions.length) {
+          body.append(make("div", "st", "What you were asked"));
+          for (const q of r.questions) {
+            const row = make("div", "qa");
+            row.append(make("b", "", q.question), make("p", "", `${q.note}${q.again ? " Worth practising again." : ""}`));
+            body.append(row);
+          }
+        }
+        if (call.remarksBy === "rules") body.append(make("p", "txt0", "These remarks come from simple built-in checks, not from an AI."));
+      }
+    } else {
+      const talk = call.talk;
+      if (!talk?.lines.length) {
+        body.append(
+          make(
+            "p",
+            "txt0",
+            !talk
+              ? "Nothing was kept from this call. Calls from before the conversation was kept have only their remarks."
+              : "Nothing was heard on this call.",
+          ),
+        );
+      } else {
+        const other = call.sample || call.kind === "interview" ? "Interviewer" : "Other side";
+        const names = { them: other, me: "You", room: "Someone" } as const;
+        for (const e of woven(talk, call.moments, call.createdAt)) {
+          if ("moment" in e) {
+            const m = e.moment;
+            const box = make("div", "bub rc");
+            box.append(make("small", "", `What Recall suggested. ${HELP_BASIS[m.basis]}`), make("p", "", m.say.replaceAll("**", "") || m.points.join(". ")));
+            body.append(box);
+          } else {
+            const box = make("div", `bub ${e.line.who}`);
+            box.append(make("small", "", `${names[e.line.who]}${e.line.at !== undefined ? `, ${clockOf(e.line.at)}` : ""}`), make("p", "", e.line.text));
+            body.append(box);
+          }
+        }
+        body.append(make("p", "txt0", "Only you can see this. It is kept until you delete the call."));
+      }
+    }
+    right.append(body);
+    return [left, right];
+  }
   let othersNow: Others | undefined;
   const unfold = (to: Open) => {
     open = to;
@@ -963,6 +1189,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     passChip.setAttribute("aria-expanded", String(to === "pass" || to === "buy"));
     if (!to) return panels.replaceChildren();
     const pop = make("div", "pop");
+    callsButton.setAttribute("aria-expanded", String(to === "calls"));
+    if (to === "calls") {
+      pop.classList.add("calls");
+      pop.style.cssText = "width:860px;height:470px;padding:0;display:flex;overflow:hidden";
+      pop.append(...callsPanel());
+      panels.replaceChildren(pop);
+      return;
+    }
     if (to === "details") {
       pop.classList.add("det");
       pop.style.cssText = "width:584px;margin-left:52px;padding:14px 18px 14px";
@@ -1364,7 +1598,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const see = make("button", "big p");
       see.type = "button";
       see.append(picture("calls"), "See how it went");
-      press(see, () => endedCall && send({ open: "call", id: endedCall.id }));
+      press(see, () => {
+        if (!endedCall) return;
+        past = null;
+        pastList = [];
+        pastSaid = "";
+        callTab = "how";
+        send({ pastPage: 1 });
+        openPast(endedCall.id);
+      });
       const again = make("button", "big s");
       again.type = "button";
       again.append(picture("play"), "Start a new call");
@@ -1576,6 +1818,30 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       uploadSaid = "";
       cvs = null;
       pickCv(m.uploaded.id);
+    } else if ("past" in m) {
+      past = m.past;
+      pastSaid = "";
+      const seen = new Set(pastList.map((c) => c.id));
+      pastList = [...pastList, ...m.past.items.filter((c) => !seen.has(c.id))];
+      if (!openId && pastList[0]) openPast(pastList[0].id);
+      else if (open === "calls") unfold("calls");
+    } else if ("pastCall" in m) {
+      if (m.pastCall.id !== openId) return;
+      openCall = m.pastCall;
+      callTab = callTab ?? "how";
+      if (open === "calls") unfold("calls");
+    } else if ("pastFailed" in m) {
+      pastSaid = m.pastFailed;
+      if (open === "calls") unfold("calls");
+    } else if ("deleted" in m) {
+      pastList = pastList.filter((c) => c.id !== m.deleted);
+      if (past) past = { ...past, total: Math.max(0, past.total - 1) };
+      openId = null;
+      openCall = null;
+      deleting = false;
+      note("Call deleted", "ok", 2400);
+      if (pastList[0]) openPast(pastList[0].id);
+      else if (open === "calls") unfold("calls");
     } else if ("uploadFailed" in m) {
       uploading = false;
       uploadSaid = m.uploadFailed;

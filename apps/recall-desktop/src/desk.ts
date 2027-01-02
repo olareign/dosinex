@@ -1,4 +1,4 @@
-import type { CvBrief, SavedCv, Speed } from "@dosinex/recall";
+import type { Call, CallSummary, CvBrief, Page, SavedCv, Speed } from "@dosinex/recall";
 import type { CardView } from "@dosinex/recall/extension";
 import type { FromCard, Others } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
@@ -72,7 +72,11 @@ export type ToDesk =
   | { cvs: SavedCv[] }
   | { brief: { id: string; brief?: CvBrief; failed?: string } }
   | { uploaded: SavedCv }
-  | { uploadFailed: string };
+  | { uploadFailed: string }
+  | { past: Page<CallSummary> }
+  | { pastCall: Call }
+  | { pastFailed: string }
+  | { deleted: string };
 
 export type FromDesk =
   | FromCard
@@ -83,4 +87,7 @@ export type FromDesk =
   | { list: "cvs" }
   | { brief: string }
   | { upload: { name: string; data: string } }
-  | { details: Details };
+  | { details: Details }
+  | { pastPage: number }
+  | { pastOpen: string }
+  | { pastDelete: string };

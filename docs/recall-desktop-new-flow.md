@@ -26,7 +26,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | done |
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | done |
 | 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | done |
-| 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
+| 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | done |
 | 8 | Light and dark on every screen, then a full run on staging | every board | not started |
 
 ## The owner's decisions on the five open points (Jan 1, 02:03 Lagos)
@@ -115,7 +115,16 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   the same in a word. Pass time now stops while the connection is lost (`apps/recall-web/lib/call.ts`: the call's
   clock, which the page reports to Recall, does not run while lost), as the owner decided.
 
+- Flow 7 done. The clock icon opens "Past calls" below the card, in the web app's words: the list on the left
+  (title and company, the headline or "Too little was heard to say how it went", day and minutes; more load as it is
+  scrolled, ten at a time), and the open call on the right with "How it went" (headline, What went well, Work on this,
+  What you were asked) and "Conversation" (what was said, with what Recall suggested under each question). The bin asks
+  "Delete this call?" in the panel and deletes through Recall, which checks the call is theirs. "See how it went" on
+  "Call ended" opens the same panel on that call. With no calls: "Your calls show here once they end, with how they
+  went and what was said." The conversation weaving (`woven`) moved to `packages/recall` so the website and the card
+  share it (the card keeps a copy, `src/talk.ts`, because it is bundled on its own).
+
 ## Next step
 
-Flow 7: past calls below the card (V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark): list, How it went,
-Conversation and delete, in the web app's words.
+Flow 8: light and dark on every screen, a full run on staging, the walkthrough video from staging, and the e2e tests
+brought up to the new windows.
