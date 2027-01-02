@@ -9,6 +9,8 @@ const QUESTIONS = [
   "How would you design a system that stops the same payment from being taken twice?",
   "So you're saying the page might show success before the server has confirmed it?",
   "How soon could you start, and how many hours a week could you give?",
+  "What tools do you use for monitoring and for releases?",
+  "How would you type a list of numbers that arrives later in TypeScript, and how would a React form read it?",
 ];
 const SAID =
   "At Copper Lane I also connected Stripe and PayPal to the shop, that was Copper Lane and not Larkfield Pay.";

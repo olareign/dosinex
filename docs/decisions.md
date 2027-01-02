@@ -787,3 +787,4 @@ Owner asked for it: a screenshot takes more work than a spoken question, and a p
 | "Which tools do you use?" | Names the real ones from the CV as "I've used", then the usual ones for the role as "I'd also use" or "My pick for". It never says they used a tool that they did not name | Owner asked for more tools than the CV has; the wording keeps the rule that Recall never makes up experience |
 | The tag on a mixed answer | "Not on your CV" as soon as one thing in it is not there. No new tag | Owner: the two tags are enough |
 | Blanks to fill in | Never, in answers or in practice. A sentence with one, such as "[your tool]", is taken out | Owner: every word is read aloud |
+| Words about code | `<input>`, `Array<number>`, `items[0]` and `{ name, age }` are no blanks and stay | Found in review: a broad filter took whole answers away in coding interviews |

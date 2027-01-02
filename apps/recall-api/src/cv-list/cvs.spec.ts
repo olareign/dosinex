@@ -329,6 +329,28 @@ describe("what the AI may say from a CV", () => {
     const code = "I'd put the button in a <button>, not a <div>.";
     expect(checkHelp({ ...said(code), itemId: "none" }, ask).say).toBe(code);
   });
+  it("keeps words about code that only look like a blank", () => {
+    for (const fine of [
+      "I'd link the label to its <input> with an id.",
+      "I'd wrap the row in an <a> so it opens in a new tab.",
+      "I'd type it as Array<number> and return a Promise<string[]>.",
+      "I'd read items[0] first.",
+      "I'd take { name, age } out of the props.",
+      "I'd check the input your users send before saving it.",
+      "I'd fix the slow query (add an index first).",
+    ])
+      expect(checkHelp({ ...said(fine), itemId: "none" }, ask).say, fine).toBe(fine);
+    for (const bad of [
+      "I'd use **[tool]** for that.",
+      "I'd use [your tool for that.",
+      "I'd use <company> for that.",
+      "I'd use insert your tool here for that.",
+      "I'd use (your tool) for that.",
+    ])
+      expect(checkHelp({ ...said(`I'd watch it closely. ${bad}`), itemId: "none" }, ask).say, bad).toBe(
+        "I'd watch it closely.",
+      );
+  });
   it("names the usual tools of the job beside their own, and tags that answer as not on the CV", () => {
     const mixed =
       "- I've used **Terraform** and PostgreSQL.\n- For this role I'd also use **Argo CD** for Kubernetes releases.";

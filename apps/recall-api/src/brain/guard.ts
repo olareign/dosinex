@@ -46,9 +46,25 @@ const CLAIMS =
   /\bI(?:['’]ve| have)\s+(?:(?:also|often|always|already|recently|previously)\s+)?(?:[a-z]+ed|built|done|led|run|made|written|been|seen|set|taught)\b|\b(?:in|at|on|from) my (?:last|previous|current|old|first) (?:job|role|company|team|project|work)\b|\bwhen I (?:was|worked)\b/i;
 /** True when words for something outside the person's memory would have them say they did it. */
 const claims = (text: string) => DID.test(text) || CLAIMS.test(text);
-/** A blank to fill in, in any shape: "[your tool]", "<company>", "(insert your tools)", "____". Nobody can read one aloud. Code such as "<div>" is no blank. */
-const BLANK =
-  /[[\]]|[<{]\s*(?:insert|input|enter|add|fill in|your|the|an?|company|tool|name|number|date|result|role|team)\b[^<>{}]*[>}]|_{3,}|\((?:insert|input|enter|add|fill in|your)\b[^)]*\)|\b(?:insert|input|fill in) your\b/i;
+/**
+ * A blank to fill in, in any shape: "[your tool]", "<company>", "(insert your tools)", "____". Nobody can read one aloud.
+ * Words about code are no blank: "<input>", "Array<number>", "items[0]" and "{ name, age }" stay.
+ */
+const FILL = "(?:insert|input|enter|add|fill in)";
+const GAP = "(?:tool|company|name|number|date|result|role|team)s?";
+const BLANK = new RegExp(
+  [
+    String.raw`(?<![\w\])])\[[^\]]*[a-z]{2}`,
+    String.raw`^[^[\]]*\]`,
+    String.raw`(?<!\w)<\s*(?:${FILL} (?:your|the|an?|${GAP})\b[a-z ]*|(?:your|the|an?) [a-z ]+|${GAP}(?: [a-z ]+)?)>`,
+    String.raw`\{\s*(?:${FILL}|your|the|an?|${GAP}) [a-z ]*[a-z]\s*\}`,
+    String.raw`\((?:${FILL} (?:your|${GAP})\b[^)]*|your ${GAP})\)`,
+    "_{3,}",
+    String.raw`^\W*(?:insert|input|fill in) your\b`,
+    String.raw`\b(?:insert|input|fill in) your \w+(?: \w+)? here\b`,
+  ].join("|"),
+  "i",
+);
 const cut = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 /** A new sentence starts after a space, so "Node.js" and "99.9%" stay whole. */
 const spoken = (text: string) =>
