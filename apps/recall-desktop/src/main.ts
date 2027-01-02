@@ -379,7 +379,10 @@ function openCard(place?: Box): void {
 }
 function show(next: CardView | null): void {
   const first = !view;
+  // A new answer may have used a free screenshot, so the pass on the card is asked for again.
+  const answered = !!next?.id && !!view && next.id !== view.id;
   view = next;
+  if (answered) void refreshDesk();
   const trouble = !!next && (next.broken || next.lost);
   if (wasTrouble && next && !trouble) {
     backUntil = Date.now() + 3000;
@@ -754,6 +757,7 @@ function readDesk(me: Record<string, unknown>): Desk {
   const of = num(pass?.liveSeconds);
   const left = pass ? num(pass.liveSecondsLeft) : 0;
   const used = Math.max(0, of - left);
+  const free = (pass?.screenshots ?? null) as Record<string, unknown> | null;
   const days = typeof pass?.tier === "string" ? (TIER_DAYS[pass.tier] ?? 0) : 0;
   const state: DeskPass["state"] = unlimited
     ? "unlimited"
@@ -779,6 +783,7 @@ function readDesk(me: Record<string, unknown>): Desk {
       name: pass ? (days ? `${days}-day pass` : "Pass") : "",
       endsAt: typeof pass?.endsAt === "string" ? pass.endsAt : "",
       selling: plan.selling === true,
+      shots: !unlimited && free ? { left: num(free.left), of: num(free.of), minutes: num(free.minutes) } : null,
     },
     speed:
       speeds && typeof speeds.start === "string" && SPEEDS.includes(speeds.start as Speed)

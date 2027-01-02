@@ -22,6 +22,8 @@ export type DeskPass = {
   endsAt: string;
   /** Passes can be bought now. */
   selling: boolean;
+  /** Free screenshots, and the minutes each one takes after that. Null: not counted. */
+  shots: { left: number; of: number; minutes: number } | null;
 };
 /** The signed-in person and what the card offers them before a call. */
 export type Desk = {

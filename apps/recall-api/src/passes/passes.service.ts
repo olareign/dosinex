@@ -67,7 +67,7 @@ type Active = {
 async function active(q: Q, accountId: string, callId?: string): Promise<Active[]> {
   const rows = await q.query<Active & { given: number }>(
     `select p.id, null as share, p.days, p.given as given_by_admin, p.ends_at, p.practices, p.live_seconds as live, ${GIVEN},
-            (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds), 0)::int as talked
+            (count(u.id) filter (where u.what = 'practice'))::int as did, coalesce(sum(u.seconds + u.extra_seconds), 0)::int as talked
        from passes p left join pass_uses u on u.pass_id = p.id and u.share_id is null
       where p.account_id = $1 and p.status = 'paid' and p.starts_at <= now()
         and (p.ends_at > now() or p.id = (select c.pass_id from pass_uses c where c.account_id = $1 and c.what = 'call'
@@ -77,7 +77,7 @@ async function active(q: Q, accountId: string, callId?: string): Promise<Active[
   );
   const got = await q.query<Active>(
     `select s.pass_id as id, s.id as share, null::int as days, false as given_by_admin, s.ends_at, 0 as practices, s.seconds as live, 0 as did,
-            coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int as talked
+            coalesce((select sum(u.seconds + u.extra_seconds) from pass_uses u where u.share_id = s.id), 0)::int as talked
        from shared_hours s
       where s.guest_id = $1 and s.stopped_at is null
         and (s.ends_at > now() or s.id = (select c.share_id from pass_uses c where c.account_id = $1 and c.what = 'call'
@@ -108,6 +108,13 @@ function together(list: Active[]): PassNow | null {
     liveSecondsLeft: Math.max(0, live - sum((a) => a.talked)),
   };
 }
+/** Free screenshots left, on every pass that gives them together. Null when a pass from before they were counted runs. */
+async function screenshotsNow(q: Q, minutes: number): Promise<PassNow["screenshots"]> {
+  const rows = await q.query<{ free: number | null; used: number }>("select free, used from my_screenshots()");
+  if (!rows.length || rows.some((r) => r.free === null)) return null;
+  const of = rows.reduce((n, r) => n + Number(r.free), 0);
+  return { left: rows.reduce((n, r) => n + Math.max(0, Number(r.free) - Number(r.used)), 0), of, minutes };
+}
 /** Free practices for everyone. An admin sets how many. */
 async function freeLeft(q: Q, accountId: string): Promise<number> {
   const { freePractices } = (await readSettings(q)).settings;
@@ -120,8 +127,10 @@ async function freeLeft(q: Q, accountId: string): Promise<number> {
 
 /** What this person has now, in the few words every page shows. */
 export async function planNow(q: Q, me: Who): Promise<PlanNow> {
-  const on = (await readSettings(q)).settings.features.passes;
-  const pass = together(await active(q, me.id));
+  const { settings } = await readSettings(q);
+  const on = settings.features.passes;
+  const now = together(await active(q, me.id));
+  const pass = now && { ...now, screenshots: await screenshotsNow(q, settings.screenshotMinutes) };
   const access: PlanAccess = me.isDemo ? "pass" : me.tester ? "tester" : !on ? "open" : pass ? "pass" : "free";
   const [total] = await q.query<{ used: number }>(
     "select coalesce(sum(seconds), 0)::int as used from calls where account_id = $1 and not sample",
@@ -246,6 +255,27 @@ export async function countTime(q: Q, me: Who, callId: string, seconds: number):
   return together(await active(q, me.id, callId))?.liveSecondsLeft ?? 0;
 }
 
+/**
+ * One screenshot answered: a free one while there are any, then live time, and never more than is left. Call it once for
+ * each answer that was kept, in the same transaction.
+ */
+export async function countScreenshot(q: Q, me: Who, callId: string): Promise<void> {
+  if (!(await counted(q, me))) return;
+  await oneAtATime(q, me.id);
+  const mine = [me.id, callId];
+  const use = await q.query("select 1 from pass_uses where account_id = $1 and what = 'call' and ref = $2", mine);
+  // It began before passes were on sale, so nobody was told it would be counted.
+  if (!use.length) return;
+  const [took] = await q.query<{ free: boolean }>("select take_screenshot($1) as free", [callId]);
+  if (took!.free) return;
+  const { screenshotMinutes } = (await readSettings(q)).settings;
+  const left = together(await active(q, me.id, callId))?.liveSecondsLeft ?? 0;
+  await q.query(
+    "update pass_uses set extra_seconds = extra_seconds + $3 where account_id = $1 and what = 'call' and ref = $2",
+    [...mine, Math.min(left, screenshotMinutes * 60)],
+  );
+}
+
 const toPayment = (r: Row): PassPayment => ({
   reference: r.reference as string,
   days: r.days as PassDays,
@@ -286,6 +316,7 @@ export class PassesService {
         freePracticesLeft: await freeLeft(q, me.id),
         passes: passesOnSale(settings.passes),
         sharing: me.isDemo || settings.features.sharing,
+        screenshotMinutes: settings.screenshotMinutes,
         payments: payments.map(toPayment),
       };
     });
@@ -367,8 +398,8 @@ export class PassesService {
         );
       await q.query(
         `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds,
-                             video_minutes, video_downloads, video_space_mb)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (account_id, request_key) do nothing`,
+                             video_minutes, video_downloads, video_space_mb, screenshots)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (account_id, request_key) do nothing`,
         [
           me.id,
           input.key,
@@ -381,6 +412,7 @@ export class PassesService {
           pass.videoMinutes,
           pass.videoDownloads,
           pass.videoSpaceMb,
+          pass.freeScreenshots,
         ],
       );
       const [r] = await q.query("select * from passes where account_id = $1 and request_key = $2", [me.id, input.key]);
@@ -516,8 +548,8 @@ export class PassesService {
       await q.query("delete from video_downloads where account_id = $1", [me.id]);
       await q.query("delete from passes where account_id = $1", [me.id]);
       const [made] = await q.query(
-        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, video_minutes, video_downloads, video_space_mb, status, starts_at, ends_at, settled_at, created_at)
-         values ($1, 'demo', $2, 30, $5, $3, $4, $6, $7, $8, 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days') returning id`,
+        `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds, video_minutes, video_downloads, video_space_mb, screenshots, screenshots_used, status, starts_at, ends_at, settled_at, created_at)
+         values ($1, 'demo', $2, 30, $5, $3, $4, $6, $7, $8, $9, least($9, 12), 'paid', now() - interval '20 days', now() + interval '10 days', now() - interval '20 days', now() - interval '20 days') returning id`,
         [
           me.id,
           `demo_${randomUUID()}`,
@@ -527,6 +559,7 @@ export class PassesService {
           month.videoMinutes,
           month.videoDownloads,
           month.videoSpaceMb,
+          month.freeScreenshots,
         ],
       );
       // One that was not finished, so the list of payments shows more than one kind.
@@ -555,9 +588,9 @@ export class PassesService {
       await q.query(
         `insert into passes (account_id, request_key, reference, days, amount_kobo, practices, live_seconds,
                              video_minutes, video_downloads, video_space_mb, status, starts_at, ends_at, settled_at,
-                             told_at, given, given_note)
+                             told_at, given, given_note, screenshots)
          values ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9, 'paid', now(), now() + make_interval(days => $10), now(),
-                 now(), true, $11)
+                 now(), true, $11, $12)
          on conflict (account_id, request_key) do nothing`,
         [
           accountId,
@@ -571,6 +604,7 @@ export class PassesService {
           like.videoSpaceMb,
           input.lasts,
           input.note,
+          like.freeScreenshots,
         ],
       );
     });
@@ -587,7 +621,7 @@ export class PassesService {
       if (!ended) return false;
       const shares = await q.query<{ id: string }>(
         `update shared_hours s set stopped_at = now(), stopped_by = 'admin',
-                seconds = coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)
+                seconds = coalesce((select sum(u.seconds + u.extra_seconds) from pass_uses u where u.share_id = s.id), 0)
           where s.pass_id = $1 and s.stopped_at is null returning s.id`,
         [passId],
       );

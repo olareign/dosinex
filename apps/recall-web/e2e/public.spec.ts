@@ -35,8 +35,8 @@ test("prices switch to naira, quotes move, and the way in is one tap away", asyn
   await page.goto("/pricing");
   const gold = page.getByRole("article", { name: "Gold, 30 days" });
   await expect(gold).toContainText("$35");
-  await expect(page.getByRole("article").filter({ hasText: "Share your hours with up to 4 people" })).toHaveCount(1);
-  await expect(gold).toContainText("Share your hours with up to 4 people");
+  await expect(page.getByRole("article").filter({ hasText: "Share your hours with up to 3 people" })).toHaveCount(1);
+  await expect(gold).toContainText("Share your hours with up to 3 people");
   // One card says more, and the buttons of a row still stand on one line.
   const at = page.viewportSize()!;
   for (const width of [360, 768, 1280]) {
@@ -54,7 +54,8 @@ test("prices switch to naira, quotes move, and the way in is one tap away", asyn
   }
   await page.setViewportSize(at);
   await page.getByRole("button", { name: "Naira" }).click();
-  await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("₦50,000");
+  await expect(page.getByRole("article", { name: "Gold, 30 days" })).toContainText("₦55,000");
+  await expect(page.getByText(/free screenshots/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Hire from real work" })).toHaveAttribute("href", /\/hiring$/);
   // Nothing is for sale yet, and the button says so.
   for (const b of await page.getByRole("button", { name: "On sale soon" }).all()) await expect(b).toBeDisabled();

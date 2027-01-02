@@ -10,14 +10,43 @@ export type PassDays = (typeof PASS_DAYS)[number];
  * What a pass gives, and whether it can be bought, until an admin says otherwise. A pass already sold keeps what it was
  * sold with.
  */
-export const PASS_SHIPPED: Record<PassDays, { onSale: boolean; liveHours: number; practices: number } & VideoPlan> = {
-  1: { onSale: true, liveHours: 3, practices: 3, videoMinutes: 10, videoDownloads: 3, videoSpaceMb: 200 },
-  7: { onSale: true, liveHours: 10, practices: 8, videoMinutes: 15, videoDownloads: 8, videoSpaceMb: 500 },
-  30: { onSale: true, liveHours: 40, practices: 25, videoMinutes: 20, videoDownloads: 20, videoSpaceMb: 1000 },
+export const PASS_SHIPPED: Record<
+  PassDays,
+  { onSale: boolean; liveHours: number; practices: number; freeScreenshots: number } & VideoPlan
+> = {
+  1: {
+    onSale: true,
+    liveHours: 3,
+    practices: 3,
+    freeScreenshots: 10,
+    videoMinutes: 10,
+    videoDownloads: 3,
+    videoSpaceMb: 200,
+  },
+  7: {
+    onSale: true,
+    liveHours: 10,
+    practices: 8,
+    freeScreenshots: 20,
+    videoMinutes: 15,
+    videoDownloads: 8,
+    videoSpaceMb: 500,
+  },
+  30: {
+    onSale: true,
+    liveHours: 38,
+    practices: 25,
+    freeScreenshots: 30,
+    videoMinutes: 20,
+    videoDownloads: 20,
+    videoSpaceMb: 1000,
+  },
 };
 /** What everyone gets without a pass. */
 export const FREE_VIDEO: VideoPlan = { videoMinutes: 3, videoDownloads: 1, videoSpaceMb: 100 };
 export const FREE_PRACTICES = 2;
+/** Live time one screenshot takes once the free ones are used, until an admin says otherwise. */
+export const SCREENSHOT_MINUTES = 3;
 /** The name and colour of a pass. */
 export const PASS_TIER = { 1: "Bronze", 7: "Silver", 30: "Gold" } as const;
 export type PassTier = (typeof PASS_TIER)[keyof typeof PASS_TIER];
@@ -83,6 +112,11 @@ export type PassNow = {
   practices: number;
   liveSecondsLeft: number;
   liveSeconds: number;
+  /**
+   * Free screenshots, for everyone on the pass together, and the live time each one takes after that. Null when they are
+   * not counted, as on a pass from before they were. Missing from an older API.
+   */
+  screenshots?: { left: number; of: number; minutes: number } | null;
   /** The best pass of their own, for the tag on the account. Null for hours that someone shared. */
   tier?: PassTier | null;
   /** That pass came from an admin, not from a payment. Both are missing from an older API. */
@@ -107,6 +141,8 @@ export type Plan = PlanNow & {
   passes: Pass[];
   /** The hours of a 30-day pass can be shared. Missing from an API older than saying so. */
   sharing?: boolean;
+  /** Live time a screenshot takes past the free ones. Missing from an older API. */
+  screenshotMinutes?: number;
   payments: PassPayment[];
 };
 export type SettleState = { state: PaymentStatus; days: PassDays };
@@ -145,3 +181,7 @@ export function sayTime(seconds: number): string {
   const h = Math.floor(m / 60);
   return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
 }
+
+/** What a screenshot past the free ones takes. The one line people read about it. */
+export const sayExtraScreenshots = (minutes: number) =>
+  `Extra screenshots use ${minutes} ${minutes === 1 ? "minute" : "minutes"} each.`;

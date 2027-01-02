@@ -31,7 +31,8 @@ import { shareHash, shareToken } from "./link.js";
 const HOUR = 3600;
 /** The page says every half minute that a call goes on. Two missed words still count as talking. */
 const TALKING = "90 seconds";
-const USED = "coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int as used";
+const USED =
+  "coalesce((select sum(u.seconds + u.extra_seconds) from pass_uses u where u.share_id = s.id), 0)::int as used";
 const BUSY = `exists (select 1 from pass_uses u where u.share_id = s.id and u.what = 'call'
   and coalesce(u.seen_at, u.created_at) > now() - interval '${TALKING}'
   and exists (select 1 from calls c where c.id::text = u.ref and c.ended_at is null)) as busy`;
@@ -131,7 +132,7 @@ export class HoursService {
   private async passes(q: Q, ownerId: string) {
     const rows = await q.query<{ id: string; ends_at: unknown; live: number; own: number; given: number }>(
       `select p.id, p.ends_at, p.live_seconds as live, ${GIVEN},
-              coalesce((select sum(u.seconds) from pass_uses u where u.pass_id = p.id and u.share_id is null), 0)::int as own
+              coalesce((select sum(u.seconds + u.extra_seconds) from pass_uses u where u.pass_id = p.id and u.share_id is null), 0)::int as own
          from passes p where p.account_id = $1 and p.status = 'paid' and p.days = $2
           and p.starts_at <= now() and p.ends_at > now() order by p.ends_at, p.id`,
       [ownerId, SHARE_DAYS],
@@ -165,9 +166,9 @@ export class HoursService {
     );
     if (!rows.length) return [];
     const calls = await q.query<{ share_id: string; id: string; title: string; seconds: number; at: unknown }>(
-      `select u.share_id, c.id, c.title, u.seconds, coalesce(c.started_at, c.created_at) as at
+      `select u.share_id, c.id, c.title, u.seconds + u.extra_seconds as seconds, coalesce(c.started_at, c.created_at) as at
          from pass_uses u join calls c on c.id::text = u.ref and c.account_id = u.account_id
-        where u.account_id = $1 and u.what = 'call' and u.share_id = any($2::uuid[]) and u.seconds > 0
+        where u.account_id = $1 and u.what = 'call' and u.share_id = any($2::uuid[]) and u.seconds + u.extra_seconds > 0
         order by at desc limit 50`,
       [me.id, rows.map((r) => r.id)],
     );

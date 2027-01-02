@@ -191,8 +191,8 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await page.goto("/plan");
     // Before paying, the one pass that can be shared says so.
     const cards = page.getByRole("region", { name: "Choose a pass" }).getByRole("article");
-    await expect(cards.filter({ hasText: "Share your hours with up to 4 people" })).toHaveCount(1);
-    await expect(cards.filter({ hasText: "Gold" })).toContainText("Share your hours with up to 4 people");
+    await expect(cards.filter({ hasText: "Share your hours with up to 3 people" })).toHaveCount(1);
+    await expect(cards.filter({ hasText: "Gold" })).toContainText("Share your hours with up to 3 people");
     for (const width of [360, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       await fits(page);
@@ -260,8 +260,12 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await shots(friend, "share-gone");
 
     await page.goto("/plan");
+    // How many screenshots are free is said here, to someone who has the pass.
+    const own = page.getByRole("region", { name: "Your pass" }).first();
+    await expect(own).toContainText("30 of 30");
+    await expect(own).toContainText("Extra screenshots use 3 minutes each.");
     await (await invite("Daniel")).made.getByRole("button", { name: "Done" }).click();
-    await expect(pass.getByText("2 of 4 places used")).toBeVisible();
+    await expect(pass.getByText("2 of 3 places used")).toBeVisible();
     await expect(pass.getByText("0 min used", { exact: true })).toHaveCount(2);
     await fits(page);
     await pass.getByRole("button", { name: "Change Amina" }).click();
@@ -273,8 +277,8 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await pass.getByRole("button", { name: "Stop sharing" }).click();
     await expect(pass.getByText("11 h come back to you.")).toBeVisible();
     await pass.getByRole("button", { name: "Yes, stop sharing" }).click();
-    await expect(pass.getByText("1 of 4 places used")).toBeVisible();
-    await expect(page.locator("a.hours")).toContainText("36 h left");
+    await expect(pass.getByText("1 of 3 places used")).toBeVisible();
+    await expect(page.locator("a.hours")).toContainText("34 h left");
     await friend.goto("/plan");
     await expect(friend.getByRole("heading", { name: "You are on the free plan" })).toBeVisible();
   } finally {
@@ -536,11 +540,11 @@ test("a pass is bought, received, kept as a receipt, and runs out", async ({ pag
     await expect(buy.getByRole("button", { name: "Dollars" })).toHaveAttribute("aria-pressed", "true");
     await expect(buy.locator(".price")).toHaveText(["$4", "$10", "$35"]);
     // What Paystack will take is on the ticket too.
-    await expect(buy.getByText("You pay ₦50,000")).toBeVisible();
+    await expect(buy.getByText("You pay ₦55,000")).toBeVisible();
     await fits();
     await shots(page, "buy-dollars");
     await buy.getByRole("button", { name: "Naira" }).click();
-    await expect(buy.locator(".price")).toHaveText(["₦5,000", "₦15,000", "₦50,000"]);
+    await expect(buy.locator(".price")).toHaveText(["₦5,000", "₦15,000", "₦55,000"]);
     await shots(page, "buy-naira");
     await buy.getByRole("button", { name: "Dollars" }).click();
 

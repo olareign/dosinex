@@ -152,7 +152,7 @@ export class AuthService implements OnApplicationBootstrap {
       // Hours used stay used, though who used them goes: the owner gets back only what is left.
       await q.query(
         `update shared_hours s set stopped_at = now(), stopped_by = 'guest', seconds = least(s.seconds,
-                coalesce((select sum(u.seconds) from pass_uses u where u.share_id = s.id), 0)::int)
+                coalesce((select sum(u.seconds + u.extra_seconds) from pass_uses u where u.share_id = s.id), 0)::int)
           where s.guest_id = $1 and s.stopped_at is null`,
         [accountId],
       );

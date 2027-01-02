@@ -1,4 +1,11 @@
-import { type PassNow, type SharedHours, saySpace, sayTime, type VideoAllowance } from "@dosinex/recall";
+import {
+  type PassNow,
+  type SharedHours,
+  sayExtraScreenshots,
+  saySpace,
+  sayTime,
+  type VideoAllowance,
+} from "@dosinex/recall";
 import { Radio, UserPlus } from "lucide-react";
 import Link from "next/link";
 import type { TimeLeft } from "@/lib/pass-time";
@@ -59,6 +66,14 @@ export function MyPass({
               <dt>Practices left</dt>
               <dd>{practices}</dd>
             </div>
+            {pass.screenshots && (
+              <div>
+                <dt>Free screenshots left</dt>
+                <dd>
+                  {pass.screenshots.left} of {pass.screenshots.of}
+                </dd>
+              </div>
+            )}
             {can && (
               <>
                 <div>
@@ -80,6 +95,7 @@ export function MyPass({
             Ends <Day at={pass.endsAt} />. {practices} practices left. Time you do not use is gone when it ends.
           </p>
         )}
+        {full && !!pass.screenshots?.minutes && <p className="mut">{sayExtraScreenshots(pass.screenshots.minutes)}</p>}
         <div className="btns">
           <Link className="btn primary" href="/live">
             <Radio size={18} aria-hidden /> Start a live call

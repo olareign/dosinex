@@ -6,8 +6,10 @@ import {
   type Call,
   type CallSummary,
   type HoursNow,
+  type PassNow,
   type SavedCv,
   type Speed,
+  sayExtraScreenshots,
   sayTime,
 } from "@dosinex/recall";
 import {
@@ -39,6 +41,8 @@ type Props = {
   last: Call | null;
   finished: Call | null;
   hours: HoursNow;
+  /** Free screenshots on the pass. Null: not counted. */
+  screenshots: PassNow["screenshots"] | null;
   fields: string[];
 };
 type Details = {
@@ -63,7 +67,7 @@ const topics = [
   "Handling conflict",
   "Why this company",
 ];
-export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished, hours, fields }: Props) {
+export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished, hours, screenshots, fields }: Props) {
   const [past, setPast] = useState(initialPast);
   const [deleting, setDeleting] = useState(false);
   const router = useRouter();
@@ -584,7 +588,16 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
               <p>
                 {sayTime(hours.usedSeconds)} used of {sayTime(hours.ofSeconds)}.
               </p>
-              <p>Time counts only while listening. It stops when the connection is lost.</p>
+              {screenshots && (
+                <p>
+                  Free screenshots: {screenshots.left} of {screenshots.of} left.
+                </p>
+              )}
+              <p>
+                {screenshots?.minutes
+                  ? `Time counts while listening. ${sayExtraScreenshots(screenshots.minutes)}`
+                  : "Time counts only while listening. It stops when the connection is lost."}
+              </p>
               <button className="dw-primary" onClick={() => window.open("/plan", "_blank")}>
                 Buy more pass
               </button>

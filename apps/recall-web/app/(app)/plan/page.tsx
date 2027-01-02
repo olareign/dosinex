@@ -101,6 +101,7 @@ export default async function PlanPage({
             first={passesOnSale(plan.passes).find((p) => p.days === Number(days))?.days}
             currency={currency}
             sharing={plan.sharing ?? false}
+            screenshotMinutes={plan.screenshotMinutes}
           />
         )}
         {shared.owner && own && <ShareOwner view={shared.owner} />}

@@ -4,8 +4,8 @@ import { z } from "zod";
 
 /** The only pass whose hours can be shared. The shorter ones have few to give away. */
 export const SHARE_DAYS = 30;
-/** People one owner can share with at a time. */
-export const SHARE_PLACES = 4;
+/** People one owner can share with at a time: four on one pass, with the owner. */
+export const SHARE_PLACES = 3;
 /** How long a link waits to be used. */
 export const SHARE_LINK_HOURS = 48;
 /** Invitations by email one owner can send in a day. */

@@ -3,6 +3,7 @@
 import {
   SHARE_DAYS,
   SHARE_PLACES,
+  sayExtraScreenshots,
   type PassPayment,
   type Plan,
   type PassDays,
@@ -58,6 +59,7 @@ export function Tickets({
   first,
   currency,
   sharing,
+  screenshotMinutes = 0,
   brief,
 }: {
   title: string;
@@ -69,6 +71,8 @@ export function Tickets({
   currency: Currency;
   /** Hours can be shared at the moment. */
   sharing: boolean;
+  /** Live time a screenshot takes past the free ones. How many are free is said once they have the pass. */
+  screenshotMinutes?: number | undefined;
   brief?: boolean;
 }) {
   const id = useId();
@@ -183,6 +187,7 @@ export function Tickets({
           {dollars
             ? "Paystack charges the naira price, and your bank turns it into your own money at its own rate. "
             : "You pay in naira on Paystack’s page. "}
+          {screenshotMinutes > 0 && `${sayExtraScreenshots(screenshotMinutes)} `}
           Nothing renews by itself. Hours you have not used are gone when the pass ends.
           {has && " Time left on a pass you bought is added to the new one."}
         </p>

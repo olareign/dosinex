@@ -546,7 +546,7 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| Who can share | The owner of a running 30-day pass, with up to 4 people at a time | Owner |
+| Who can share | The owner of a running 30-day pass, with up to 3 people at a time since 2 January 2027, four with the owner (it was 4) | Owner |
 | How hours are given | A set number for each person, in whole hours. No shared pool | Nobody can use up someone else's time |
 | The invitation | One link each: works once, for one person, for 48 hours. Copy it, or have it emailed once per link, 10 a day for one owner | Owner. A link costs no email |
 | Links are not stored | Worked out from the share, its version and a server secret; only a fingerprint is kept | A leaked table opens nothing, and the owner can still copy the link again |
@@ -596,7 +596,7 @@ speaker, a real screenshot answered by live Claude, and a real phone.
 | Receipt numbers for Recall | RCL-000001 and up, no gaps, given in the transaction that marks a pass paid (`receipt_counter`) | Apart from Dosinex's own RCT series, which lives in another database |
 | A payment that looked unfinished | "Not completed" is not the end. If Paystack later says the money arrived, the pass starts | Paystack calls a page that is still open "abandoned". Looking at My pass meanwhile closed the payment, and money paid after that gave no pass |
 | Install films on the download page | One for Mac and one for Windows, made by the owner, beside the written steps. They sit in `apps/recall-web/public/install`, under 4 MB each, and load only when played | Owner. Our pages accept media from our own address only, so they are not hosted elsewhere |
-| Saying which pass can be shared | "Share your hours with up to 4 people" on Gold only, in My pass and on the public prices. Gone while the admin's sharing switch is off | Owner asked which pass can be shared, and no page said |
+| Saying which pass can be shared | "Share your hours with up to 3 people" on Gold only, in My pass and on the public prices. Gone while the admin's sharing switch is off | Owner asked which pass can be shared, and no page said |
 | The look inside Recall | One top bar on every page (page name, hours, pass, colours, account menu), Home led by the next call, passes as tickets, one shimmer and one set of motion timings. The public pages are unchanged | Owner chose it from a clickable design, 2026-12-27 |
 | Buying a pass | Each ticket has its own button that goes straight to Paystack. No choosing first and paying second. A press repeated opens the same checkout | Fewer steps |
 | Walkthrough for new people | A welcome and up to five stops along the menu, once on each device, only while the account is empty. Anyone can ask for it again from the account menu. The admin switch is "Walkthrough for new people" (`welcome`, on by default) | Owner. Remembered in the browser, so no table is needed; a second device shows it again only if the account is still empty |
@@ -757,3 +757,21 @@ the website.
 | Past calls | Inside the card between calls, with the list beside the open call. Beside the card during a call, so they never cover an answer | Owner for the first; the second is a default he approved |
 | Pressing outside a question or a form | Closes it, on the empty part of the card too, where a press would otherwise move the card. For a question it means Cancel. The dotted handle still moves the card while something is open | Owner, 2 January |
 | Help | A question mark in place of the three dots, with the shortcuts and "Show the card to others" | Owner |
+
+## Screenshots in a pass (2 January 2027)
+
+Owner asked for it: a screenshot takes more work than a spoken question, and a paused call could take any number of them.
+
+| Decision | Choice | Why / who |
+| --- | --- | --- |
+| Free screenshots | Bronze 10, Silver 20, Gold 30. Each number is set in the admin, beside the hours | Owner |
+| After the free ones | Each takes 3 minutes of live time, on top of the time listened, on every pass, live or paused. The minutes are one admin setting | Owner |
+| What counts as one | A screenshot that was answered, once for each press. One that could not be read, a typed question and the sample call count nothing | Nobody pays for an answer they did not get |
+| More than is left | It takes what is left and no more; then the call stops helping, as it does without time | Time left never goes below nothing |
+| Passes from before | Not counted at all (`passes.screenshots` is null) | A pass keeps what it was sold with |
+| Several passes | The pass of the call gives first, then the others. No time is taken while any has a free one | The passes of one person already work as one |
+| A shared pass | One pot for the owner and the people they share with. The minutes come from the hours of whoever took the screenshot | Owner |
+| How many can share | The owner and 3 others, where it was 4 others. Anyone already sharing with 4 keeps them | Owner: four on one pass |
+| Where it is said | In the app only: how many are left on My pass and on the desktop card, and "Extra screenshots use 3 minutes each." there and beside the passes on My pass. Not on the public prices | Owner. The old line, "Time counts only while Recall listens", would no longer be true |
+| Gold | N55,000 for 38 live hours | Owner |
+| How the count is kept | `take_screenshot` and `my_screenshots` in the database, run with the owner's rights, tell a guest only the count of a pass they share | Row-level security hides an owner's pass from a guest, and the last free one must not be given twice |

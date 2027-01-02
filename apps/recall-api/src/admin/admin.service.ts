@@ -177,7 +177,7 @@ export class AdminService {
       [r.account_id ?? null],
     );
     const passes = await q.query(
-      `select x.*, coalesce(sum(u.seconds), 0)::int as used,
+      `select x.*, coalesce(sum(u.seconds + u.extra_seconds), 0)::int as used,
               (count(u.id) filter (where u.what = 'practice'))::int as did
          from passes x left join pass_uses u on u.pass_id = x.id
         where x.account_id = $1 and x.status = 'paid' and x.starts_at <= now() and x.ends_at > now()
@@ -197,6 +197,8 @@ export class AdminService {
         usedSeconds: Number(x.used),
         practices: Number(x.practices),
         practicesUsed: Number(x.did),
+        screenshots: x.screenshots as number | null,
+        screenshotsUsed: Number(x.screenshots_used),
       })),
       addedAt: iso(r.created_at),
       joined: r.account_id !== null,

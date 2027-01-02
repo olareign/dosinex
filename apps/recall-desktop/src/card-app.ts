@@ -758,6 +758,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     legend.append(l, u);
     const facts = make("div", "facts");
     facts.append(make("span", "", `Bought: ${hours(p.ofSeconds)} h`));
+    if (p.shots) facts.append(make("span", "", `Free screenshots: ${p.shots.left} of ${p.shots.of} left`));
     if (p.endsAt && endsOn(p.endsAt)) facts.append(make("span", "", `Ends ${endsOn(p.endsAt)}`));
     return [
       head,
@@ -765,7 +766,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       bar,
       legend,
       facts,
-      make("p", "txt0", "Time counts only while Recall listens. Pause when you don't need answers."),
+      make(
+        "p",
+        "txt0",
+        p.shots?.minutes
+          ? `Time counts while Recall listens. Extra screenshots use ${p.shots.minutes} ${p.shots.minutes === 1 ? "minute" : "minutes"} each.`
+          : "Time counts only while Recall listens. Pause when you don't need answers.",
+      ),
       ...(p.selling ? [buyButton("Buy more pass", () => unfold("buy"))] : []),
     ];
   }

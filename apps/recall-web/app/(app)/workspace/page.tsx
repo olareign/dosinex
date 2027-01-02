@@ -25,6 +25,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
       last={last}
       finished={finished}
       hours={hoursNow(me.plan)}
+      screenshots={me.plan.pass?.screenshots ?? null}
       fields={me.fields ?? []}
     />
   );

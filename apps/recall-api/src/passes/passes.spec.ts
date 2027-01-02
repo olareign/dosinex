@@ -17,7 +17,7 @@ const set = async (change: Partial<RecallSettings["features"]>) => {
 const plan = async (who = ada) => (await who.get<Plan>("/v1/plan")).body;
 const buy = (days = 7, over: object = {}, who = ada) =>
   who.post("/v1/plan/buy", { key: key(), days, site: "https://recall.test", ...over });
-const PRICE = { 1: 500_000, 7: 1_500_000, 30: 5_000_000 };
+const PRICE = { 1: 500_000, 7: 1_500_000, 30: 5_500_000 };
 const say = (reference: string, over: object = {}) => {
   const { amountKobo } = dosinex.opened.find((o) => o.reference === reference)!;
   dosinex.said[reference] = { status: "success", amountKobo, currency: "NGN", reference, providerId: "77", ...over };
@@ -225,7 +225,7 @@ describe("buying a pass", () => {
     await pay(7);
     await pay(30);
     const { pass } = await plan();
-    expect(pass).toMatchObject({ practices: 33, liveSeconds: 50 * 3600 });
+    expect(pass).toMatchObject({ practices: 33, liveSeconds: 48 * 3600 });
     expect(Math.round((Date.parse(pass!.endsAt) - Date.now()) / 86_400_000)).toBe(37);
   });
 });

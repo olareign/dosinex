@@ -61,6 +61,7 @@ export const toDraft = (s: RecallSettings): Draft => ({
         [`passes.${i}.ngnKobo`, String(p.ngnKobo / 100)],
         [`passes.${i}.liveHours`, String(p.liveHours)],
         [`passes.${i}.practices`, String(p.practices)],
+        [`passes.${i}.freeScreenshots`, String(p.freeScreenshots)],
         ...videoText(`passes.${i}`, p),
       ]),
     ),
@@ -68,6 +69,7 @@ export const toDraft = (s: RecallSettings): Draft => ({
     nairaPerDollar: String(s.nairaPerDollar),
     onlineVideos: String(s.onlineVideos),
     freePractices: String(s.freePractices),
+    screenshotMinutes: String(s.screenshotMinutes),
     ...Object.fromEntries(videoText("freeVideo", s.freeVideo)),
     monthlyCapCents: String(s.monthlyCapCents / 100),
   },
@@ -87,6 +89,7 @@ export const fromDraft = (saved: RecallSettings, d: Draft) =>
       ngnKobo: small(d.text[`passes.${i}.ngnKobo`]),
       liveHours: toNumber(d.text[`passes.${i}.liveHours`]),
       practices: toNumber(d.text[`passes.${i}.practices`]),
+      freeScreenshots: toNumber(d.text[`passes.${i}.freeScreenshots`]),
       ...videoFrom(`passes.${i}`, d.text),
       onSale: d.onSale[i],
     })),
@@ -94,10 +97,13 @@ export const fromDraft = (saved: RecallSettings, d: Draft) =>
     nairaPerDollar: toNumber(d.text.nairaPerDollar),
     onlineVideos: toNumber(d.text.onlineVideos),
     freePractices: toNumber(d.text.freePractices),
+    screenshotMinutes: toNumber(d.text.screenshotMinutes),
     freeVideo: videoFrom("freeVideo", d.text),
     monthlyCapCents: small(d.text.monthlyCapCents),
     // Chosen on a page of its own. Saving here must not put it back.
     answers: saved.answers,
+    speeds: saved.speeds,
+    fields: saved.fields,
   });
 
 const ICON: Record<RecallFeature, LucideIcon> = {
@@ -136,6 +142,7 @@ const SHORT: Record<string, string> = {
   ngnKobo: "Naira",
   liveHours: "Live hours",
   practices: "Practices",
+  freeScreenshots: "Free screenshots",
   videoMinutes: "Minutes",
   videoDownloads: "Downloads",
   videoSpaceMb: "Space, MB",
@@ -148,7 +155,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 /** Where a mistake is, so the tab that holds it can say so. */
 const tabOf = (path: string): Tab =>
-  /^(passes|nairaPerDollar|freePractices|freeVideo)/.test(path) ? "passes" : "limits";
+  /^(passes|nairaPerDollar|freePractices|screenshotMinutes|freeVideo)/.test(path) ? "passes" : "limits";
 const SHOW = ["all", "on", "off"] as const;
 
 export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; version: number }) {
@@ -399,6 +406,7 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
                 <span>Naira</span>
                 <span>Live hours</span>
                 <span>Practices</span>
+                <span>Free screenshots</span>
                 <span>On sale</span>
               </div>
               {saved.passes.map((p, i) => {
@@ -413,6 +421,12 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
                     {field(`passes.${i}.ngnKobo`, `${p.days}-day pass in naira`, "₦", true)}
                     {field(`passes.${i}.liveHours`, `Live hours in the ${p.days}-day pass`, undefined, true)}
                     {field(`passes.${i}.practices`, `Practices in the ${p.days}-day pass`, undefined, true)}
+                    {field(
+                      `passes.${i}.freeScreenshots`,
+                      `Free screenshots in the ${p.days}-day pass`,
+                      undefined,
+                      true,
+                    )}
                     <input
                       type="checkbox"
                       role="switch"
@@ -467,6 +481,11 @@ export function RecallSettingsForm({ saved, version }: { saved: RecallSettings; 
               "freePractices",
               "Free practices",
               "How many each person gets without a pass. Each pass adds its own.",
+            )}
+            {limit(
+              "screenshotMinutes",
+              "Minutes for an extra screenshot",
+              "Live time each one takes once the free ones in a pass are used. 0 takes nothing.",
             )}
             {limit("nairaPerDollar", "Naira to one dollar", "Only for adding up totals in this dashboard.", "₦")}
           </div>

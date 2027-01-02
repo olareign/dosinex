@@ -413,22 +413,30 @@ function OnCall({
   }, [ear.seconds]);
   const { stop } = ear;
   const used = left === 0;
+  // A lost beat is not a reason to stop: the next one says the whole time again.
+  const beat = useCallback(async () => {
+    const at = heard.current;
+    const r = await beatCall(call.id, at).catch(() => null);
+    if (!r?.ok) return;
+    const { secondsLeft } = r.data;
+    setTold(secondsLeft === null ? null : { left: secondsLeft, at });
+    if (secondsLeft === 0) stop();
+  }, [call.id, stop]);
   useEffect(() => {
     if (ear.state !== "on" || ear.broken || sample) return;
-    // A lost beat is not a reason to stop: the next one says the whole time again.
-    const beat = async () => {
-      const at = heard.current;
-      const r = await beatCall(call.id, at).catch(() => null);
-      if (!r?.ok) return;
-      const { secondsLeft } = r.data;
-      setTold(secondsLeft === null ? null : { left: secondsLeft, at });
-      if (secondsLeft === 0) stop();
-    };
     // Straight away, so the time left shows from the start, and again the moment it runs out.
     void beat();
     const t = setInterval(() => void beat(), BEAT);
     return () => clearInterval(t);
-  }, [call.id, ear.state, ear.broken, sample, stop, used]);
+  }, [beat, ear.state, ear.broken, sample, used]);
+  // A screenshot can take time too, also while paused, so the time left is asked for again after each one.
+  const shotsRead = moments.filter((m) => m.basis === "screen").length;
+  const shotsTold = useRef(shotsRead);
+  useEffect(() => {
+    if (shotsTold.current === shotsRead) return;
+    shotsTold.current = shotsRead;
+    if (!sample) void beat();
+  }, [beat, sample, shotsRead]);
   const counting = on && left !== null && left > 0 && left <= COUNTDOWN;
   const end = async (sure = false) => {
     if (!sample && !sure) {

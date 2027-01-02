@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { Call, CallSummary, Cue, Me, Practice, SessionStart, SharedHours, ShareLink } from "@dosinex/recall";
+import type { Plan, Call, CallSummary, Cue, Me, Practice, SessionStart, SharedHours, ShareLink } from "@dosinex/recall";
 import type { Brain } from "../brain/brain.js";
 import { STATE, startApp, StubDosinex, type Caller, type Harness } from "../testing/harness.js";
 
@@ -114,7 +114,6 @@ it("shares its pass with made-up friends, and never reaches anyone real", async 
   const { owner } = (await demo.get<SharedHours>("/v1/hours")).body;
   expect(owner!.people.map((p) => [p.name, p.state, p.usedSeconds])).toEqual([
     ["Amina", "on", 4320],
-    ["Daniel", "on", 19_800],
     ["Grace", "waiting", 0],
   ]);
   const made = await demo.post<ShareLink>("/v1/hours", { key: "demo-share-1", name: "Ada", hours: 1 });
@@ -131,9 +130,11 @@ it("shares its pass with made-up friends, and never reaches anyone real", async 
   expect((await h.admin().get("/v1/admin/shares")).body.total).toBe(0);
   // Starting again clears the friends too.
   const friends = async () =>
-    (await h.db.system((q) => q.query("select 1 from accounts where is_demo and name in ('Amina', 'Daniel')"))).length;
+    (await h.db.system((q) => q.query("select 1 from accounts where is_demo and name = 'Amina'"))).length;
   const before = await friends();
   await demo.post("/v1/demo/reset");
   expect(await friends()).toBe(before);
-  expect((await demo.get<SharedHours>("/v1/hours")).body.owner!.people).toHaveLength(3);
+  expect((await demo.get<SharedHours>("/v1/hours")).body.owner!.people).toHaveLength(2);
+  // Some free screenshots are used already, so the count has something to show.
+  expect((await demo.get<Plan>("/v1/plan")).body.pass!.screenshots).toEqual({ left: 18, of: 30, minutes: 3 });
 });

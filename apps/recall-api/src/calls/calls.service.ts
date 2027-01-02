@@ -39,7 +39,7 @@ import { checkCv } from "../cv-list/cvs.service.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { hintWords, PracticeService } from "../practice/practice.service.js";
-import { countTime, spend } from "../passes/passes.service.js";
+import { countScreenshot, countTime, spend } from "../passes/passes.service.js";
 import { ApiProblem, notFound, read } from "../problem.js";
 import { Once, Providers } from "../providers.js";
 import { need, readSettings } from "../settings.js";
@@ -624,10 +624,10 @@ export class CallsService {
           `[help]${input.picture ? " screenshot," : ""} ${writer.model}, ready ${began - asked} ms, question ${heard} ms, first words ${first || Date.now() - began} ms, all ${Date.now() - began} ms`,
         );
       const [saved] = await this.db.as(me.id, async (q) => {
-        await q.query(
+        const [kept] = await q.query(
           `insert into call_moments (account_id, call_id, request_key, question, item_id, basis, points, say, written_by, code)
            values ($1, $2, $3, $4, (select id from items where id = $5 and account_id = $1), $6, $7::jsonb, $8, $9, $10::jsonb)
-           on conflict (account_id, request_key) do nothing`,
+           on conflict (account_id, request_key) do nothing returning id`,
           [
             me.id,
             id,
@@ -641,6 +641,8 @@ export class CallsService {
             result.code ? JSON.stringify(result.code) : null,
           ],
         );
+        // Only one that was answered, and once, however often it was sent.
+        if (kept && input.picture && !call.sample) await countScreenshot(q, me, id);
         return moment(q);
       });
       return toMoment(saved!);

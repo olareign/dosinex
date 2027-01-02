@@ -93,6 +93,8 @@ export default async function RecallPerson({ params }: { params: Promise<{ id: s
               <p className="ad-hint">
                 Ends <LocalTime iso={x.endsAt} format="datetime" />. {sayTime(x.usedSeconds)} of{" "}
                 {sayTime(x.liveSeconds)} live time and {x.practicesUsed} of {x.practices} practices used.
+                {typeof x.screenshots === "number" &&
+                  ` ${x.screenshotsUsed ?? 0} of ${x.screenshots} free screenshots used.`}
               </p>
               {x.note && <p className="ad-hint">Why: {x.note}</p>}
               {x.given && gives && (

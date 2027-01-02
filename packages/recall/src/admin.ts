@@ -4,6 +4,7 @@ import type { InstallCount } from "./install.js";
 import { saySpace, VIDEO_LONGEST_MINUTES, type VideoPlan } from "./video.js";
 import {
   FREE_PRACTICES,
+  SCREENSHOT_MINUTES,
   FREE_VIDEO,
   type PassDays,
   type PassTier,
@@ -155,7 +156,7 @@ export const RECALL_FEATURE_LABEL: Record<
   },
   sharing: {
     label: "Sharing a 30-day pass",
-    on: "An owner gives hours to up to 4 people by link",
+    on: "An owner gives hours to up to 3 people by link",
     off: "Nobody can share more. What is shared goes on",
     needs: "passes",
   },
@@ -210,6 +211,7 @@ const pass = <D extends PassDays>(days: D) =>
     onSale: z.boolean().default(PASS_SHIPPED[days].onSale),
     liveHours: whole(1, 500).default(PASS_SHIPPED[days].liveHours),
     practices: whole(1, 500).default(PASS_SHIPPED[days].practices),
+    freeScreenshots: whole(0, 10_000).default(PASS_SHIPPED[days].freeScreenshots),
     ...video(PASS_SHIPPED[days]),
     usdCents: z
       .number({ error: "Use an amount from $1 to $1,000" })
@@ -483,6 +485,8 @@ export const RecallSettings = z.object({
   }),
   /** Practices everyone gets without a pass. */
   freePractices: z.number({ error: "Use a whole number from 0 to 50" }).int().min(0).max(50).default(FREE_PRACTICES),
+  /** Live time each screenshot takes once the free ones in a pass are used. */
+  screenshotMinutes: whole(0, 60).default(SCREENSHOT_MINUTES),
   /** Video for people without a pass. */
   freeVideo: z.object(video(FREE_VIDEO)).default(FREE_VIDEO),
   /** How many videos one person may keep online at a time, however small they are. */
@@ -506,7 +510,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
   passes: [
     { days: 1, ...PASS_SHIPPED[1], usdCents: 400, ngnKobo: 500_000 },
     { days: 7, ...PASS_SHIPPED[7], usdCents: 1000, ngnKobo: 1_500_000 },
-    { days: 30, ...PASS_SHIPPED[30], usdCents: 3500, ngnKobo: 5_000_000 },
+    { days: 30, ...PASS_SHIPPED[30], usdCents: 3500, ngnKobo: 5_500_000 },
   ],
   nairaPerDollar: 1150,
   limits: { sort: 20, practice: 15, answer: 120, cue: 60, call: 8 },
@@ -534,6 +538,7 @@ export const DEFAULT_RECALL_SETTINGS: RecallSettings = {
     shareEmails: true,
   },
   freePractices: FREE_PRACTICES,
+  screenshotMinutes: SCREENSHOT_MINUTES,
   freeVideo: FREE_VIDEO,
   onlineVideos: 20,
   answers: "mixed",
@@ -559,11 +564,13 @@ export function describeRecallChanges(a: RecallSettings, b: RecallSettings): str
     add(name, `₦${money(was.ngnKobo)}`, `₦${money(p.ngnKobo)}`);
     add(`${name}, live hours`, String(was.liveHours), String(p.liveHours));
     add(`${name}, practices`, String(was.practices), String(p.practices));
+    add(`${name}, free screenshots`, String(was.freeScreenshots), String(p.freeScreenshots));
     addVideo(name, was, p);
     add(name, was.onSale ? "on sale" : "not on sale", p.onSale ? "on sale" : "not on sale");
   });
   add("Naira to one dollar", a.nairaPerDollar.toLocaleString("en"), b.nairaPerDollar.toLocaleString("en"));
   for (const k of LIMIT_KEYS) add(`${LIMIT_LABEL[k]} a day`, String(a.limits[k]), String(b.limits[k]));
+  add("Minutes for an extra screenshot", String(a.screenshotMinutes), String(b.screenshotMinutes));
   add("Free practices", String(a.freePractices), String(b.freePractices));
   addVideo("Without a pass", a.freeVideo, b.freeVideo);
   add("Online videos for each person", String(a.onlineVideos), String(b.onlineVideos));
@@ -638,6 +645,9 @@ export type RunningPass = {
   usedSeconds: number;
   practices: number;
   practicesUsed: number;
+  /** Free screenshots, by everyone on the pass. Null or missing: not counted on this pass. */
+  screenshots?: number | null;
+  screenshotsUsed?: number;
 };
 /** A pass from an admin: the colour and video of a real one, with its own length, hours and practices. */
 export const GivePassInput = z.object({

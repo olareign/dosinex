@@ -262,6 +262,5 @@ BSc Computer Science, Northbridge University, 2014 to 2018`,
 /** Who the demo's pass is shared with, and the seconds each has used. */
 export const DEMO_FRIENDS = [
   { name: "Amina", hours: 10, used: 4320 },
-  { name: "Daniel", hours: 8, used: 19_800 },
   { name: "Grace", hours: 3, used: 0 },
 ];

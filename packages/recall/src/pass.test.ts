@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RECALL_SETTINGS, describeRecallChanges, passesOnSale, RecallSettings } from "./admin.js";
-import { hoursNow, passName, passTier, type PlanNow, returnedPass } from "./pass.js";
+import { hoursNow, passName, passTier, type PlanNow, returnedPass, sayExtraScreenshots } from "./pass.js";
 
 const REF = `rcl_${"a".repeat(32)}`;
 
@@ -22,7 +22,7 @@ describe("which passes are sold", () => {
     expect(passes.map((p) => [p.usdCents, p.liveHours, p.onSale])).toEqual([
       [500, 3, true],
       [500, 10, true],
-      [500, 40, true],
+      [500, 38, true],
     ]);
     expect(passesOnSale(old).map((p) => p.days)).toEqual([1, 7, 30]);
   });
@@ -73,4 +73,9 @@ describe("the name of a pass", () => {
     expect([1, 7, 30].map(passTier)).toEqual(["Bronze", "Silver", "Gold"]);
     expect([1, 30].map(passName)).toEqual(["Bronze pass (1 day)", "Gold pass (30 days)"]);
   });
+});
+
+it("says what an extra screenshot takes in one plain line", () => {
+  expect(sayExtraScreenshots(3)).toBe("Extra screenshots use 3 minutes each.");
+  expect(sayExtraScreenshots(1)).toBe("Extra screenshots use 1 minute each.");
 });

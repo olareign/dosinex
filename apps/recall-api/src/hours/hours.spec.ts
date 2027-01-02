@@ -118,11 +118,11 @@ describe("sharing hours of a pass", () => {
     expect(all.map((r) => r.status).sort()).toEqual([200, 410]);
   });
 
-  it("stops at four people, and a place is free again when one leaves", async () => {
+  it("stops at three people and the owner, and a place is free again when one leaves", async () => {
     const ids = [];
-    for (const name of ["Amina", "Ben", "Chi", "Dayo"]) ids.push((await share(2, name)).body.person.id);
+    for (const name of ["Amina", "Ben", "Chi"]) ids.push((await share(2, name)).body.person.id);
     expect((await share(2, "Efe")).body.code).toBe("FULL");
-    expect((await view()).owner).toMatchObject({ canGive: 0, places: 4 });
+    expect((await view()).owner).toMatchObject({ canGive: 0, places: 3 });
     await tobi.post(`/v1/hours/${ids[0]}/stop`);
     expect((await share(2, "Efe")).status).toBe(201);
   });
