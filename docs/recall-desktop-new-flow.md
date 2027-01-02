@@ -148,3 +148,4 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   board's "Writing how it went…" reads "Opening how it went…", because the remarks are already written when the card says
   the call ended, so the wait is only for opening them.
 - Jan 2, 0.4.1: the pass panel says how many free screenshots are left and what an extra one takes.
+- Jan 2, 0.4.2: the shortcut works without opening Recall first, because the app opens with the computer (set once, can be switched off).
