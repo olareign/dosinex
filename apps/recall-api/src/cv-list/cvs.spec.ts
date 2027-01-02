@@ -98,6 +98,22 @@ describe("CVs a person uploads", () => {
   });
 });
 
+describe("the card's summary of a CV", () => {
+  it("is worked out from the CV alone, kept, and only for its owner", async () => {
+    const eve = await h.signIn("eve@example.com");
+    const id = await saved(eve);
+    const first = await eve.get(`/v1/cvs/${id}/brief`);
+    expect(first.status).toBe(200);
+    expect(first.body.roles.join(" ")).toMatch(/platform engineer/i);
+    expect(first.body.summary).toMatch(/Copper Lane/);
+    expect(first.body.fields).not.toContain("General");
+    expect(first.body.fields[0]).toBe("Cloud and DevOps");
+    // The second time it comes from the CV's row, the same as before.
+    expect((await eve.get(`/v1/cvs/${id}/brief`)).body).toEqual(first.body);
+    expect((await ben.get(`/v1/cvs/${id}/brief`)).status).toBe(404);
+  });
+});
+
 describe("a call with a CV", () => {
   const question = "How did you move forty services to a new network?";
   const help = async (id: string) => {

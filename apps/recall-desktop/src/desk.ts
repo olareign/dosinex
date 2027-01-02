@@ -1,4 +1,4 @@
-import type { Speed } from "@dosinex/recall";
+import type { CvBrief, SavedCv, Speed } from "@dosinex/recall";
 import type { CardView } from "@dosinex/recall/extension";
 import type { FromCard, Others } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
@@ -36,6 +36,22 @@ export type Desk = {
 /** A message that ends an action, said on the card in plain words. */
 export type Said = { good: boolean; title: string; text: string; act?: "buy" | "again" };
 
+/** The call details from the card's three steps. All optional. Kept by the app until it closes, never on disk. */
+export type Details = {
+  name: string;
+  /** The saved CV answers follow. Null with `noCv` false: the one Recall marks for the next call. */
+  cvId: string | null;
+  noCv: boolean;
+  summary: string;
+  field: string;
+  role: string;
+  company: string;
+  job: string;
+  topics: string[];
+  more: string;
+};
+/* No value lives here: the card and the app are bundled apart, and a value shared by both would make a shared file. */
+
 export type ToDesk =
   | {
       desk: Desk;
@@ -52,11 +68,19 @@ export type ToDesk =
   | { said: Said }
   | { clear: boolean }
   | { ask: "end" | "others" }
-  | { gone: true };
+  | { gone: true }
+  | { cvs: SavedCv[] }
+  | { brief: { id: string; brief?: CvBrief; failed?: string } }
+  | { uploaded: SavedCv }
+  | { uploadFailed: string };
 
 export type FromDesk =
   | FromCard
   | { start: true }
   | { theme: "light" | "dark" }
   /** The browser page how a call went opens on. */
-  | { open: "call"; id: string };
+  | { open: "call"; id: string }
+  | { list: "cvs" }
+  | { brief: string }
+  | { upload: { name: string; data: string } }
+  | { details: Details };

@@ -24,7 +24,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | done (details form is Flow 5) |
 | 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | done, real call on staging still to check |
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | done |
-| 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | not started |
+| 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | done |
 | 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | not started |
 | 7 | Past calls: list, How it went, Conversation, delete | V2Calls, V2CallsTalk, V2CallsNone, V2CallsDark | not started |
 | 8 | Light and dark on every screen, then a full run on staging | every board | not started |
@@ -91,7 +91,23 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   new hours show here." With no pass the panel says so; for testers and open access the bar is hidden. The pass name
   reads as on the board ("7-day pass").
 
+- Flow 5 done. The field button opens "Before your meeting" below the card, with three steps and Save and Cancel on
+  each: (1) Resume & projects: full name, the CV answers follow (saved CVs, up to 5, "No CV, only my memory", or
+  upload a PDF or Word file up to 3 MB) and the CV's summary, pulled from the CV and editable; (2) Target job & role:
+  field of work (from the admin's list, with "From your CV" on the ones that fit, or typed), role, company, job
+  description; (3) Interview focus area: topics from the CV to tap, or common topics with no CV, and "Anything else".
+  Save keeps all three steps; Cancel puts back what was saved. The ready screen then says "Ready for {company}" and
+  "Details saved. {role or field}, with {CV}…". Start sends the role as the call's title, the company, the CV, and
+  the job, focus topics and summary as the call's notes. A new call keeps the job and CV, never the company.
+- Server side (additive): migration `0026_cv_briefs.sql` adds `cvs.brief`. `GET /v1/cvs/:id/brief` (owner only)
+  works out the summary, topics, roles and fields once per CV with the same sorting as memory (so the admin's AI
+  switch and monthly cap apply, nothing invented is kept), falls back to reading plain job and skills lines when the AI
+  is off, and keeps the result. Fields come from the CV's jobs, past call titles and nearby fields
+  (`guessFields` in `packages/recall`, tested). The desktop proxy gains `GET/DELETE cvs`, `POST cvs` (never sorted
+  into memory from the card) and `GET cvs/:id/brief`.
+- The call details are kept by the app in memory only, never written to disk.
+
 ## Next step
 
-Flow 5: call details in 3 steps below the card (V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job,
-V2Focus, V2FocusNoCV), with Save and Cancel on each step, and the server side for them.
+Flow 6: connection icon states, refresh and reconnect (V2Lost, V2Reconnect, V2Back, V2LostAnswer), including pass
+time stopping while offline.

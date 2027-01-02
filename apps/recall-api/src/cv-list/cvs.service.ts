@@ -1,12 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { CV_MOST, CvInput, type CvSaved, type SavedCv } from "@dosinex/recall";
+import { CV_MOST, CvInput, type CvBrief, type CvSaved, guessFields, type SavedCv } from "@dosinex/recall";
+import { checkSorted } from "../brain/guard.js";
+import { RulesBrain } from "../brain/rules-brain.js";
+import { Providers } from "../providers.js";
+import { DEFAULT_RECALL_SETTINGS } from "@dosinex/recall/admin";
 import type { Account } from "../auth/auth.js";
 import { Database, iso, type Q, type Row } from "../database/database.js";
 import { readFile } from "../memory/files.js";
 import { contentHash } from "../memory/items.js";
 import { MemoryService } from "../memory/memory.service.js";
 import { ApiProblem, notFound } from "../problem.js";
-import { need } from "../settings.js";
+import { need, readSettings } from "../settings.js";
 
 const COLUMNS = "id, name, created_at";
 const toCv = (r: Row): SavedCv => ({ id: r.id as string, name: r.name as string, createdAt: iso(r.created_at) });
@@ -17,7 +21,62 @@ export class CvsService {
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(MemoryService) private readonly memory: MemoryService,
+    @Inject(Providers) private readonly providers: Providers,
   ) {}
+
+  /**
+   * The summary, topics, fields and roles of one of their CVs, for the card's call details. Worked out from the CV
+   * alone, with the same sorting as memory (so the admin's AI switch and monthly cap apply), then kept with the CV.
+   * Nothing in it is invented: every item was checked against the CV's words.
+   */
+  async brief(me: Account, id: string): Promise<CvBrief> {
+    const [cv] = await this.db.as(me.id, (q) =>
+      q.query<{ words: string; brief: CvBrief | null }>("select words, brief from cvs where id = $1 and account_id = $2", [id, me.id]),
+    );
+    if (!cv) throw notFound("That CV");
+    if (cv.brief) return cv.brief;
+    const brain = await this.providers.brain(me);
+    const sorted = await brain.sort(cv.words, "cv").catch(() => new RulesBrain().sort(cv.words, "cv"));
+    const checked = checkSorted(sorted, cv.words).filter((i) => !i.invented.length);
+    // With the AI off or out of money, the built-in rules only read a CV with headings, so plain lines are read here.
+    const items = checked.length ? checked : plainItems(cv.words);
+    const roles = [...new Set(items.filter((i) => i.kind === "role").map((i) => i.title))].slice(0, 6);
+    if (!items.length) {
+      const message = "This CV could not be read. It may be a scanned picture.";
+      throw new ApiProblem(422, "CV_UNREADABLE", message);
+    }
+    const topics = [
+      ...new Set(items.filter((i) => i.kind === "project" || i.kind === "skill" || i.kind === "story").map((i) => i.title)),
+    ].slice(0, 12);
+    const jobLine = items
+      .filter((i) => i.kind === "role")
+      .slice(0, 3)
+      .map((i) => [i.title, i.organisation && `at ${i.organisation}`, i.period && `(${i.period})`].filter(Boolean).join(" "));
+    const summary = [
+      jobLine.length ? `${jobLine.join("; ")}.` : "",
+      topics.length ? `Worked on ${topics.slice(0, 6).join(", ")}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .slice(0, 2000);
+    const made = await this.db.as(me.id, async (q) => {
+      const { settings } = await readSettings(q);
+      const calls = await q.query<{ title: string }>(
+        "select title from calls where account_id = $1 and not sample order by created_at desc limit 20",
+        [me.id],
+      );
+      const fields = guessFields(
+        roles,
+        items.map((i) => `${i.title} ${i.body}`),
+        calls.map((c) => c.title),
+        me.isDemo ? DEFAULT_RECALL_SETTINGS.fields : settings.fields,
+      );
+      const brief: CvBrief = { summary, topics, fields, roles };
+      await q.query("update cvs set brief = $1 where id = $2 and account_id = $3", [JSON.stringify(brief), id, me.id]);
+      return brief;
+    });
+    return made;
+  }
 
   list(me: Account): Promise<SavedCv[]> {
     return this.db.as(me.id, async (q) => {
@@ -78,6 +137,25 @@ export class CvsService {
     );
     if (!rows.length) throw notFound("That CV");
   }
+}
+
+const JOB = /\b(engineer|developer|manager|designer|analyst|lead|scientist|architect|consultant|administrator|tutor|intern)\b/i;
+/** Job lines and a skills line, read straight from the CV's words, for when nothing sorted it. */
+export function plainItems(words: string): { kind: string; title: string; organisation: string; period: string; body: string }[] {
+  const lines = words.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l.length <= 160);
+  const out: { kind: string; title: string; organisation: string; period: string; body: string }[] = [];
+  for (const line of lines) {
+    const skills = line.match(/^(skills|tools|technologies|stack)\s*[:-]\s*(.+)$/i);
+    if (skills) {
+      for (const s of skills[2]!.split(/[,;|]/).map((x) => x.trim()).filter((x) => x.length > 1 && x.length <= 60))
+        out.push({ kind: "skill", title: s, organisation: "", period: "", body: "" });
+      continue;
+    }
+    if (!JOB.test(line) || line.split(" ").length > 14) continue;
+    const [title, organisation = "", ...rest] = line.split(/\s*[,|–—]\s*| at /).map((x) => x.trim());
+    out.push({ kind: "role", title: title!, organisation, period: rest.join(" "), body: "" });
+  }
+  return out.slice(0, 20);
 }
 
 /** The chosen CV must still be there, and must be theirs. */

@@ -2,7 +2,8 @@ import type { Speed } from "@dosinex/recall";
 import type { CardView } from "@dosinex/recall/extension";
 import type { Others } from "../../recall-extension/src/live";
 import type { CardPlace } from "../../recall-extension/src/store";
-import type { Desk, FromDesk, Said, ToDesk } from "./desk";
+import type { CvBrief, SavedCv } from "@dosinex/recall";
+import type { Desk, Details, FromDesk, Said, ToDesk } from "./desk";
 import { LOGO } from "./logo";
 import type { CardBridge } from "./overlay";
 
@@ -12,6 +13,18 @@ import type { CardBridge } from "./overlay";
  * cover an answer. Action buttons are icons; their names show when pointed at and are read out.
  */
 (() => {
+  const NO_DETAILS: Details = {
+    name: "",
+    cvId: null,
+    noCv: false,
+    summary: "",
+    field: "",
+    role: "",
+    company: "",
+    job: "",
+    topics: [],
+    more: "",
+  };
   const { send: post, tall, on } = (window as unknown as { recallCardApp: CardBridge }).recallCardApp;
   const send = (m: FromDesk) => post(m);
 
@@ -118,8 +131,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .sw[aria-checked=true]{background:var(--ok);justify-content:flex-end}
 .sw span{width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0 / 25%)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;padding:2px 10px 8px;font-size:13px;align-items:center}
-.plan .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
-.plan .ph b{font-weight:600}.plan .ph span{font-size:13px;color:var(--sub)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.ph b{font-weight:600}.ph>span{font-size:13px;color:var(--sub)}
 .plan .ph.back{justify-content:flex-start}.plan .ph.back .ib{width:28px;height:28px;margin-left:-6px}
 .big-h{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}.big-h strong{font-size:30px;font-weight:700;line-height:1.1}.big-h span{font-size:15px;color:var(--sub)}
 .pbar{height:12px;border-radius:6px;background:var(--used);overflow:hidden}.pbar span{display:block;height:100%;background:var(--ok)}
@@ -131,6 +144,31 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .big.wide{width:100%;justify-content:center;border-radius:10px}
 .lab0{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:12px 0 6px}
 .added{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--oksoft);color:var(--ok);font-size:13px;font-weight:600}
+.det .tabs{display:flex;border-bottom:1px solid var(--line);margin:10px 0 12px}
+.det .tab{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;font-size:14px;font-weight:500;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
+.det .tab[aria-selected=true]{color:var(--acc);border-color:var(--acc);font-weight:600}.det .tab .tk{color:var(--ok);font-weight:700}
+.det .dbody{display:flex;flex-direction:column;gap:12px}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;position:relative;min-width:0}
+.fld input,.fld textarea,.own input{font:inherit;font-size:14px;font-weight:400;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:none;outline:none}
+.fld input{height:40px;padding:0 12px}.fld input:focus,.fld textarea:focus{border-color:var(--acc)}
+.row2{display:flex;justify-content:space-between;align-items:baseline}.row2 small{font-size:12px;font-weight:400;color:var(--sub)}
+.sel{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);text-align:left;font-size:14px}
+.sel .sw2{flex:1;min-width:0;font-weight:500}.sel .sw2 b{display:block;font-weight:500}.sel .sw2 small{display:block;font-size:12px;color:var(--sub);font-weight:400}
+.tile.sm{width:30px;height:30px}
+.drop2{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--glow);padding:6px;max-height:300px;overflow:auto}
+.drop2 .dh{display:flex;justify-content:space-between;padding:4px 10px;font-size:12px;font-weight:600;color:var(--sub)}
+.drop2 .opt small{display:block;font-size:12px;color:var(--sub)}.drop2 .up{color:var(--acc);font-weight:600}
+.own{display:flex;gap:6px;padding:8px 4px 4px;margin-top:6px;border-top:1px solid var(--line2)}.own input{flex:1;min-width:0;height:40px;padding:0 12px}.own .big{height:40px}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fail{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:13px;font-weight:400;line-height:1.4}
+.lnk{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap;text-decoration:underline}
+.bad0{margin:0;font-size:13px;color:var(--bad)}
+.fh{font-size:14px;font-weight:500}.fs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:-8px}.fs svg{width:14px;height:14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.tchip{height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:500;color:var(--ink);background:var(--bg)}
+.tchip[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--tint)}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.acts .big{width:110px;justify-content:center;border-radius:10px}.acts .big.k{width:150px;background:var(--ink);color:var(--onink)}
+.foot{margin:10px 0 0;font-size:13px;color:var(--sub)}
 .said{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
 .said h3{margin:0;font-size:15px;font-weight:600}.said p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
 .said .two{justify-content:flex-end}.said .big{height:38px;font-size:13px;padding:0 16px}
@@ -182,6 +220,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     again: "M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5",
     tick: "M20 6 9 17l-5-5",
     out: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+    focus: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+    upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
     ai: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
     front: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
     back: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
@@ -260,7 +300,18 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   let newest: CardView | null = null;
   let endedCall: { seconds: number; id: string } | null = null;
   let at: CardPlace = { x: 1, y: 1, solid: 90 };
-  type Open = "speed" | "opacity" | "more" | "pass" | "buy" | null;
+  type Open = "speed" | "opacity" | "more" | "pass" | "buy" | "details" | null;
+  /** The call details: what Save kept, and what the form holds until Save or Cancel. */
+  let saved: Details = { ...NO_DETAILS };
+  let draft: Details = { ...NO_DETAILS };
+  let justSaved = false;
+  let step: 1 | 2 | 3 = 1;
+  let cvs: SavedCv[] | null = null;
+  const briefs = new Map<string, CvBrief | { failed: string } | "reading">();
+  let cvsOpen = false;
+  let fieldsOpen = false;
+  let uploading = false;
+  let uploadSaid = "";
   /** New hours came in after the pass page was opened. */
   let passAdded = false;
   let open: Open = null;
@@ -420,6 +471,22 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   fieldName.style.cssText = "max-width:180px;overflow:hidden;text-overflow:ellipsis";
   const fieldEnd = make("span");
   fieldChip.append(fieldLead, fieldName, fieldEnd);
+  press(fieldChip, () => {
+    if (live()) return;
+    if (open === "details") return unfold(null);
+    // The form opens on what was saved. Whatever was typed and not saved is gone, as after Cancel.
+    draft = { ...saved, topics: [...saved.topics] };
+    if (!draft.cvId && !draft.noCv) draft.cvId = cvs?.find((c) => c.next)?.id ?? null;
+    if (draft.cvId && !briefs.has(draft.cvId)) {
+      briefs.set(draft.cvId, "reading");
+      send({ brief: draft.cvId });
+    }
+    const b = draft.cvId ? briefs.get(draft.cvId) : undefined;
+    if (b && b !== "reading" && !("failed" in b)) fillFrom(b);
+    cvsOpen = fieldsOpen = false;
+    uploadSaid = "";
+    unfold("details");
+  });
   const speedChip = make("button", "chip");
   speedChip.type = "button";
   speedChip.setAttribute("aria-expanded", "false");
@@ -465,7 +532,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     { id: "deep", name: "Deep", about: "The most careful answers, for hard technical rounds." },
   ];
   const speedNow = () => (live() ? newest!.speed : nextSpeed);
-  const fieldNow = () => (live() ? newest!.field : nextField) || "General";
+  const fieldNow = () => (live() ? newest!.field : saved.field || nextField) || "General";
   const drawRow = () => {
     const on = live();
     const s = speedNow();
@@ -580,6 +647,312 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
     return out;
   }
+  const COMMON = ["Tell me about yourself", "Strengths and weaknesses", "Teamwork", "Handling conflict", "Why this company"];
+  const briefOf = (d: Details) => {
+    const b = !d.noCv && d.cvId ? briefs.get(d.cvId) : undefined;
+    return b && b !== "reading" && !("failed" in b) ? b : null;
+  };
+  const input = (label: string, value: string, set: (v: string) => void, hint = "", rows = 0) => {
+    const l = make("label", "fld");
+    l.append(make("span", "", label));
+    const box = rows ? make("textarea") : make("input");
+    if (box instanceof HTMLTextAreaElement) box.rows = rows;
+    box.value = value;
+    box.placeholder = hint;
+    box.addEventListener("input", () => set(box.value));
+    l.append(box);
+    return l;
+  };
+  const when = (c: SavedCv) =>
+    c.next ? "Used on your last call" : `Added ${new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  const pickCv = (id: string | null) => {
+    const was = draft.cvId;
+    draft = { ...draft, cvId: id, noCv: id === null };
+    cvsOpen = false;
+    if (id && id !== was) {
+      const b = briefs.get(id);
+      if (!b || (b !== "reading" && "failed" in b)) {
+        briefs.set(id, "reading");
+        send({ brief: id });
+      } else if (b !== "reading") fillFrom(b);
+    }
+    unfold("details");
+  };
+  const fillFrom = (b: CvBrief) => {
+    if (!draft.summary) draft.summary = b.summary;
+    if ((!draft.field || draft.field === "General") && b.fields[0]) draft.field = b.fields[0];
+  };
+  function detailsPanel(): HTMLElement[] {
+    const head = make("div", "ph");
+    head.append(make("b", "", "Before your meeting"), make("span", "", "Optional"));
+    const tabs = make("div", "tabs");
+    tabs.setAttribute("role", "tablist");
+    const done = [
+      !!(draft.cvId || draft.summary || draft.name),
+      !!((draft.field && draft.field !== "General") || draft.role || draft.company || draft.job),
+      !!(draft.topics.length || draft.more),
+    ];
+    (
+      [
+        [1, "Resume & projects", "page"],
+        [2, "Target job & role", "bag"],
+        [3, "Interview focus area", "focus"],
+      ] as const
+    ).forEach(([n, name, pic]) => {
+      const t = make("button", "tab");
+      t.type = "button";
+      t.setAttribute("role", "tab");
+      t.setAttribute("aria-selected", String(step === n));
+      t.append(picture(pic), name);
+      if (done[n - 1] && step !== n) t.append(make("span", "tk", "✓"));
+      press(t, () => {
+        step = n;
+        cvsOpen = fieldsOpen = false;
+        unfold("details");
+      });
+      tabs.append(t);
+    });
+    const body = make("div", "dbody");
+    const b = briefOf(draft);
+    if (step === 1) {
+      body.append(input("Your full name", draft.name, (v) => (draft.name = v), desk?.name || "Your name"));
+      const lab = make("div", "fld");
+      lab.append(make("span", "", "Answers follow this CV"));
+      const pick = make("button", "sel");
+      pick.type = "button";
+      pick.setAttribute("aria-expanded", String(cvsOpen));
+      const cur = cvs?.find((c) => c.id === draft.cvId && !draft.noCv);
+      const tile = make("span", "tile sm");
+      tile.append(picture("page"));
+      const words = make("span", "sw2");
+      words.append(make("b", "", cur ? cur.name : "No CV, only my memory"), make("small", "", cur ? when(cur) : "Pick a saved CV or upload a new one"));
+      pick.append(tile, words, picture("chev"));
+      press(pick, () => {
+        cvsOpen = !cvsOpen;
+        if (cvsOpen && cvs === null) send({ list: "cvs" });
+        unfold("details");
+      });
+      lab.append(pick);
+      if (cvsOpen) {
+        const list = make("div", "drop2");
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", "Your saved CVs");
+        const top = make("div", "dh");
+        top.append(make("span", "", "Your saved CVs"), make("span", "", cvs ? `${cvs.length} of 5` : ""));
+        list.append(top);
+        if (cvs === null) list.append(make("p", "txt0", "Loading your CVs…"));
+        for (const c of cvs ?? []) {
+          const o = make("button", "opt");
+          o.type = "button";
+          o.setAttribute("role", "option");
+          o.setAttribute("aria-selected", String(c.id === draft.cvId && !draft.noCv));
+          const t2 = make("span", "tile sm");
+          t2.append(picture("page"));
+          const w = make("span");
+          w.append(make("b", "", c.name), make("small", "", when(c)));
+          o.append(t2, w, make("span", "tick", c.id === draft.cvId && !draft.noCv ? "✓" : ""));
+          press(o, () => pickCv(c.id));
+          list.append(o);
+        }
+        const none = make("button", "opt");
+        none.type = "button";
+        none.append(make("span", "", "No CV, only my memory"), make("span", "tick", draft.noCv ? "✓" : ""));
+        press(none, () => pickCv(null));
+        const file = make("input");
+        file.type = "file";
+        file.accept = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        file.hidden = true;
+        file.addEventListener("change", () => {
+          const f = file.files?.[0];
+          if (!f) return;
+          if (f.size > 3 * 1024 * 1024) {
+            uploadSaid = "That file is bigger than 3 MB. Choose a smaller one.";
+            return unfold("details");
+          }
+          const r = new FileReader();
+          r.onload = () => {
+            const data = String(r.result).split(",")[1] ?? "";
+            uploading = true;
+            uploadSaid = "";
+            send({ upload: { name: f.name, data } });
+            unfold("details");
+          };
+          r.readAsDataURL(f);
+        });
+        const up = make("button", "opt up");
+        up.type = "button";
+        up.append(picture("upload"), uploading ? "Uploading…" : "Upload a new CV");
+        up.disabled = uploading || (cvs?.length ?? 0) >= 5;
+        if ((cvs?.length ?? 0) >= 5) up.title = "You have 5 CVs saved. Delete one on the Recall website first.";
+        press(up, () => file.click());
+        list.append(none, up, file);
+        lab.append(list);
+      }
+      body.append(lab);
+      if (uploadSaid) body.append(make("p", "bad0", uploadSaid));
+      const state = !draft.noCv && draft.cvId ? briefs.get(draft.cvId) : undefined;
+      const sumLab = make("div", "fld");
+      const sh = make("span", "row2");
+      sh.append("Summary of your CV");
+      const pulled = b && draft.summary === b.summary;
+      if (state === "reading") sh.append(make("small", "", "Reading your CV…"));
+      else if (b) sh.append(make("small", "", pulled ? "Pulled from your CV. Review and edit" : "Edited by you"));
+      sumLab.append(sh);
+      if (state && state !== "reading" && "failed" in state) {
+        const f = make("div", "fail");
+        f.append(make("span", "", state.failed));
+        const again = make("button", "lnk", "Try another CV");
+        again.type = "button";
+        press(again, () => {
+          cvsOpen = true;
+          unfold("details");
+        });
+        f.append(again);
+        sumLab.append(f);
+      }
+      const ta = make("textarea");
+      ta.rows = state && state !== "reading" && "failed" in state ? 3 : 5;
+      ta.value = draft.summary;
+      ta.placeholder =
+        state && state !== "reading" && "failed" in state
+          ? "Type a short summary of your work instead"
+          : "Add a CV above and its summary shows here, or write your own";
+      ta.setAttribute("aria-label", "Summary of your CV");
+      ta.addEventListener("input", () => (draft.summary = ta.value));
+      sumLab.append(ta);
+      body.append(sumLab);
+    } else if (step === 2) {
+      const two = make("div", "two2");
+      const fl = make("div", "fld");
+      const fh = make("span", "row2");
+      fh.append("Field of work");
+      if (b?.fields.includes(draft.field)) fh.append(make("small", "", "From your CV"));
+      fl.append(fh);
+      const fp = make("button", "sel");
+      fp.type = "button";
+      fp.setAttribute("aria-expanded", String(fieldsOpen));
+      const ft = make("span", "tile sm");
+      const fieldName = draft.field || "General";
+      ft.append(picture(FIELD_PICTURES[fieldName] ?? "bag"));
+      fp.append(ft, make("span", "sw2", fieldName), picture("chev"));
+      press(fp, () => {
+        fieldsOpen = !fieldsOpen;
+        unfold("details");
+      });
+      fl.append(fp);
+      if (fieldsOpen) {
+        const list = make("div", "drop2");
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", "Field of work");
+        const all = [...new Set([...(b?.fields ?? []), ...(desk?.fields.length ? desk.fields : ["General"])])];
+        for (const f of all) {
+          const o = make("button", "opt");
+          o.type = "button";
+          o.setAttribute("role", "option");
+          o.setAttribute("aria-selected", String(f === fieldName));
+          const t2 = make("span", "tile sm");
+          t2.append(picture(FIELD_PICTURES[f] ?? "bag"));
+          const w = make("span");
+          w.append(make("b", "", f));
+          if (b?.fields.includes(f)) w.append(make("small", "", "Fits your CV"));
+          o.append(t2, w, make("span", "tick", f === fieldName ? "✓" : ""));
+          press(o, () => {
+            draft.field = f;
+            fieldsOpen = false;
+            unfold("details");
+          });
+          list.append(o);
+        }
+        const own = make("div", "own");
+        const ti = make("input");
+        ti.placeholder = "Not listed? Type your field";
+        ti.setAttribute("aria-label", "Type your own field");
+        ti.maxLength = 40;
+        const use = make("button", "big s", "Use");
+        use.type = "button";
+        press(use, () => {
+          const v = ti.value.replace(/\s+/g, " ").trim();
+          if (v.length < 2) return;
+          draft.field = v;
+          fieldsOpen = false;
+          unfold("details");
+        });
+        own.append(ti, use);
+        list.append(own);
+        fl.append(list);
+      }
+      two.append(fl, input("Role", draft.role, (v) => (draft.role = v), b?.roles[0] || "For example: Senior Backend Engineer"));
+      body.append(
+        two,
+        input("Company", draft.company, (v) => (draft.company = v), "Who the meeting is with"),
+        input(
+          "Job responsibilities and description",
+          draft.job,
+          (v) => (draft.job = v),
+          "Paste or type what the job involves: duties, requirements and tools",
+          5,
+        ),
+      );
+    } else {
+      const okCv = b !== null;
+      const topics = okCv && b.topics.length ? b.topics : COMMON;
+      body.append(make("div", "fh", okCv && b.topics.length ? "Topics from your CV" : "What may they ask about?"));
+      const sub = make("div", "fs");
+      if (okCv && b.topics.length) {
+        sub.append(picture("page"), `Found in ${cvName(draft) || "your CV"}. Tap the ones they may ask about`);
+      } else {
+        sub.append("Common topics for any interview. ");
+        const add = make("button", "lnk", "Add your CV");
+        add.type = "button";
+        press(add, () => {
+          step = 1;
+          cvsOpen = true;
+          unfold("details");
+        });
+        sub.append(add, " to get topics from your own work");
+      }
+      const chips = make("div", "chips");
+      for (const t of topics) {
+        const c = make("button", "tchip", t);
+        c.type = "button";
+        const on = draft.topics.includes(t);
+        c.setAttribute("aria-pressed", String(on));
+        press(c, () => {
+          draft.topics = on ? draft.topics.filter((x) => x !== t) : [...draft.topics, t];
+          unfold("details");
+        });
+        chips.append(c);
+      }
+      body.append(sub, chips, input("Anything else", draft.more, (v) => (draft.more = v), "Topics not in the list. For example: Node.js, PostgreSQL, payments", 2));
+    }
+    const actions = make("div", "acts");
+    const cancel = make("button", "big s", "Cancel");
+    cancel.type = "button";
+    press(cancel, () => {
+      draft = { ...saved, topics: [...saved.topics] };
+      cvsOpen = fieldsOpen = false;
+      uploadSaid = "";
+      unfold(null);
+    });
+    const save = make("button", "big k", "Save");
+    save.type = "button";
+    press(save, () => {
+      saved = { ...draft, topics: [...draft.topics] };
+      justSaved = true;
+      cvsOpen = fieldsOpen = false;
+      send({ details: saved });
+      unfold(null);
+      drawRow();
+      drawBody();
+    });
+    actions.append(cancel, save);
+    const foot = make(
+      "p",
+      "foot",
+      `Step ${step} of 3. Save keeps all three steps. All optional.${step === 1 ? " PDF or Word CVs, up to 3 MB." : ""}`,
+    );
+    return [head, tabs, body, actions, foot];
+  }
   let othersNow: Others | undefined;
   const unfold = (to: Open) => {
     open = to;
@@ -589,6 +962,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     passChip.setAttribute("aria-expanded", String(to === "pass" || to === "buy"));
     if (!to) return panels.replaceChildren();
     const pop = make("div", "pop");
+    if (to === "details") {
+      pop.classList.add("det");
+      pop.style.cssText = "width:584px;margin-left:52px;padding:14px 18px 14px";
+      pop.append(...detailsPanel());
+      panels.replaceChildren(pop);
+      return;
+    }
     if (to === "pass" || to === "buy") {
       pop.classList.add("right", "plan");
       pop.style.cssText = "width:338px;padding:14px 18px 16px";
@@ -942,8 +1322,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
     return list;
   };
+  const filled = () => saved.field !== "" || saved.role !== "" || saved.company !== "" || saved.cvId !== null || saved.summary !== "";
+  const cvName = (d: Details) => (d.noCv ? "" : (cvs?.find((c) => c.id === d.cvId)?.name ?? ""));
   const readyText = () =>
-    "Add your CV and the job below, and every answer comes from your own work and fits the role.";
+    filled()
+      ? `${justSaved ? "Details saved. " : ""}${saved.role || fieldNow()}${cvName(saved) ? `, with ${cvName(saved)}` : ", from your memory only"}. Recall starts listening when you press Start, and your pass time only runs while it listens.`
+      : "Add your CV and the job below, and every answer comes from your own work and fits the role.";
   const drawBody = () => {
     if (phase === "ready" || phase === "starting") {
       const box = make("div", "center ready");
@@ -955,7 +1339,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const alt = make("span", "small-note");
       alt.append("or press ", make("kbd", "", "Alt X"), " from any app");
       box.append(
-        make("h2", "", "Ready when you are"),
+        make("h2", "", filled() && saved.company ? `Ready for ${saved.company}` : "Ready when you are"),
         make("p", "", readyText()),
         start,
         alt,
@@ -1135,7 +1519,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       nextField = m.field;
       nextSpeed = m.speed;
       card.classList.toggle("sized", m.sized);
-      if (!wrap.isConnected) document.body.append(wrap);
+      if (!wrap.isConnected) {
+        document.body.append(wrap);
+        send({ list: "cvs" });
+      }
       paint();
       drawAll();
       if (open === "pass" || open === "buy") unfold(open);
@@ -1150,6 +1537,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       drawAll();
     } else if ("ended" in m) {
       phase = "ended";
+      // A new call keeps the job and the CV, never the company.
+      saved = { ...saved, company: "" };
+      draft = { ...draft, company: "" };
+      justSaved = false;
       endedCall = m.ended;
       newest = null;
       othersNow = undefined;
@@ -1164,5 +1555,24 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     } else if ("ask" in m) {
       if (m.ask === "end" || othersNow) question(m.ask);
     } else if ("clear" in m) wrap.style.visibility = m.clear ? "hidden" : "visible";
+    else if ("cvs" in m) {
+      cvs = m.cvs;
+      if (open === "details") unfold("details");
+      else drawBody();
+    } else if ("brief" in m) {
+      const { id, brief, failed } = m.brief;
+      briefs.set(id, brief ?? { failed: failed ?? "This CV could not be read." });
+      if (brief && draft.cvId === id) fillFrom(brief);
+      if (open === "details") unfold("details");
+    } else if ("uploaded" in m) {
+      uploading = false;
+      uploadSaid = "";
+      cvs = null;
+      pickCv(m.uploaded.id);
+    } else if ("uploadFailed" in m) {
+      uploading = false;
+      uploadSaid = m.uploadFailed;
+      if (open === "details") unfold("details");
+    }
   });
 })();

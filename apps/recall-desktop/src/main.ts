@@ -23,7 +23,7 @@ import {
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Desk, DeskPass, Said, ToDesk } from "./desk";
+import type { Desk, DeskPass, Details, Said, ToDesk } from "./desk";
 import type { CardPlace } from "../../recall-extension/src/store";
 import {
   type Box,
@@ -361,7 +361,15 @@ ipcMain.on("card", (e, m: unknown) => {
     id: string;
     start: true;
     theme: "light" | "dark";
+    list: "cvs";
+    brief: string;
+    upload: { name: string; data: string };
+    details: Details;
   }>;
+  if (c.list === "cvs") void listCvs();
+  if (typeof c.brief === "string" && UUID.test(c.brief)) void cvBrief(c.brief);
+  if (c.upload && typeof c.upload.name === "string" && typeof c.upload.data === "string") void uploadCv(c.upload);
+  if (c.details && typeof c.details === "object" && !view) details = cleanDetails(c.details);
   if (c.start === true) void startCall();
   if (c.theme === "light" || c.theme === "dark") keep({ theme: c.theme });
   if (c.open === "calls") void shell.openExternal(`${__RECALL_URL__}/past`);
@@ -413,6 +421,88 @@ ipcMain.on("tall", (e, height: unknown, width: unknown) => {
 });
 
 // ── The card before a call: who is in, their pass, and Start ───────────────
+
+const UUID = /^[0-9a-f-]{36}$/;
+const NO_DETAILS: Details = {
+  name: "",
+  cvId: null,
+  noCv: false,
+  summary: "",
+  field: "",
+  role: "",
+  company: "",
+  job: "",
+  topics: [],
+  more: "",
+};
+/** What the card's three steps saved. Only in memory: a CV summary and a job stay on Recall's side, not on disk. */
+let details: Details = NO_DETAILS;
+const line = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, most) : "");
+const block = (v: unknown, most: number) => (typeof v === "string" ? v.trim().slice(0, most) : "");
+function cleanDetails(d: Partial<Details>): Details {
+  return {
+    name: line(d.name, 120),
+    cvId: typeof d.cvId === "string" && UUID.test(d.cvId) ? d.cvId : null,
+    noCv: d.noCv === true,
+    summary: block(d.summary, 4000),
+    field: line(d.field, 40),
+    role: line(d.role, 160),
+    company: line(d.company, 160),
+    job: block(d.job, 8000),
+    topics: Array.isArray(d.topics) ? d.topics.map((t) => line(t, 80)).filter(Boolean).slice(0, 20) : [],
+    more: block(d.more, 1000),
+  };
+}
+/** What goes into the call's "about" on Recall, so answers follow the job and the topics. */
+function aboutOf(d: Details): string {
+  const focus = [...d.topics, d.more].filter(Boolean).join(", ");
+  return [
+    d.name && `My name: ${d.name}`,
+    d.job && `Job responsibilities and description:\n${d.job}`,
+    focus && `Interview focus: ${focus}`,
+    d.summary && `Summary of my CV, checked by me:\n${d.summary}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 20_000);
+}
+async function listCvs(): Promise<void> {
+  try {
+    const answer = await askDesk("cvs");
+    if (answer.ok) toCard({ cvs: (await answer.json()) as never });
+    else toCard({ cvs: [] });
+  } catch {
+    toCard({ cvs: [] });
+  }
+}
+async function cvBrief(id: string): Promise<void> {
+  try {
+    const answer = await askDesk(`cvs/${id}/brief`);
+    const said = (await answer.json().catch(() => null)) as Record<string, unknown> | null;
+    if (answer.ok && said) return toCard({ brief: { id, brief: said as never } });
+    toCard({
+      brief: {
+        id,
+        failed: typeof said?.message === "string" ? said.message : "This CV could not be read. It may be a scanned picture.",
+      },
+    });
+  } catch {
+    toCard({ brief: { id, failed: "Recall did not answer. Check your connection and try again." } });
+  }
+}
+async function uploadCv(file: { name: string; data: string }): Promise<void> {
+  try {
+    const answer = await askDesk("cvs", { method: "POST", body: { name: file.name.slice(0, 200), data: file.data } });
+    const said = (await answer.json().catch(() => null)) as { cv?: unknown; message?: unknown } | null;
+    if (answer.ok && said?.cv) {
+      toCard({ uploaded: said.cv as never });
+      return void listCvs();
+    }
+    toCard({ uploadFailed: typeof said?.message === "string" ? said.message : "That CV was not saved. Try again." });
+  } catch {
+    toCard({ uploadFailed: "Recall did not answer. Check your connection and try again." });
+  }
+}
 
 let desk: Desk | null = null;
 /** The speed picked on the card for the next call. */
@@ -529,7 +619,12 @@ async function startCall(): Promise<void> {
   toCard({ phase: "starting" });
   let answer: Response;
   try {
-    answer = await askDesk("calls", { method: "POST", body: { key: crypto.randomUUID(), title: "", company: "" } });
+    const d = details;
+    const title = d.role || (d.field && d.field !== "General" ? d.field : "");
+    answer = await askDesk("calls", {
+      method: "POST",
+      body: { key: crypto.randomUUID(), title, company: d.company, about: aboutOf(d), cvId: d.cvId, noCv: d.noCv },
+    });
   } catch {
     toCard({ phase: "ready" });
     return tellCard({ good: false, title: "Couldn't start the call", text: "Recall did not answer. Check your connection and try again.", act: "again" });
@@ -619,6 +714,9 @@ function stands(call: "ready" | "stuck" | "ended"): void {
     if (!starting) return;
     tell({ start: true });
     if (speed) tell({ speed });
+    if (details.field && details.field !== "General") tell({ field: details.field });
+    // A new call keeps the job and the CV, never the company.
+    details = { ...details, company: "" };
   });
 }
 

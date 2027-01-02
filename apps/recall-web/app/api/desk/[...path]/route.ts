@@ -20,7 +20,17 @@ const ROUTES: { method: Method; path: RegExp; to: (m: RegExpMatchArray, q: URLSe
   { method: "GET", path: new RegExp(`^calls/(${ID})$`), to: (m) => `/v1/calls/${m[1]}` },
   { method: "DELETE", path: new RegExp(`^calls/(${ID})$`), to: (m) => `/v1/calls/${m[1]}` },
   { method: "PATCH", path: new RegExp(`^calls/(${ID})/talk$`), to: (m) => `/v1/calls/${m[1]}/talk` },
+  { method: "GET", path: /^cvs$/, to: () => "/v1/cvs" },
+  { method: "DELETE", path: new RegExp(`^cvs/(${ID})$`), to: (m) => `/v1/cvs/${m[1]}` },
+  { method: "GET", path: new RegExp(`^cvs/(${ID})/brief$`), to: (m) => `/v1/cvs/${m[1]}/brief` },
 ];
+/** A CV from the card: only its name, the file and the one it replaces. It is never sorted into memory from here. */
+const CvUpload = z.object({ name: z.string().min(1).max(200), data: z.string().min(1), replaces: z.uuid().optional() });
+async function upload(req: Request): Promise<Response> {
+  const read = CvUpload.safeParse(await req.json().catch(() => null));
+  if (!read.success) return Response.json({ code: "CHECK_FILE", message: "Choose a PDF or Word file." }, { status: 400 });
+  return passOn("/v1/cvs", { method: "POST", body: { ...read.data, learn: false } }, []);
+}
 
 /**
  * Starting a call from the card. The card's Start stands for the box on the website: the card says, beside Start, that
@@ -32,14 +42,16 @@ const Start = z.object({
   company: z.string().trim().max(160).default(""),
   about: z.string().trim().max(20_000).default(""),
   cvId: z.uuid().nullable().default(null),
+  /** They chose to answer from memory only. */
+  noCv: z.boolean().default(false),
 });
 async function start(req: Request): Promise<Response> {
   const read = Start.safeParse(await req.json().catch(() => null));
   if (!read.success) return Response.json({ code: "BAD_REQUEST", message: "The app sent a call Recall can't read." }, { status: 400 });
-  const v = read.data;
-  let cvId = v.cvId;
+  const { noCv, ...v } = read.data;
+  let cvId = noCv ? null : v.cvId;
   // Like the small window: with no CV picked, the one the person marked for their next call.
-  if (!cvId) {
+  if (!cvId && !noCv) {
     const cvs = await callApi("/v1/cvs").catch(() => null);
     if (cvs?.ok) cvId = ((await cvs.json().catch(() => [])) as SavedCv[]).find((c) => c.next)?.id ?? null;
   }
@@ -57,6 +69,7 @@ async function handle(req: Request, params: Promise<{ path: string[] }>, method:
   const path = (await params).path.join("/");
   const query = new URL(req.url).searchParams;
   if (method === "POST" && path === "calls") return start(req);
+  if (method === "POST" && path === "cvs") return upload(req);
   for (const r of ROUTES) {
     const m = r.method === method ? path.match(r.path) : null;
     if (!m) continue;
