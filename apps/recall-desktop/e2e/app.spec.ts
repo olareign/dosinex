@@ -193,14 +193,81 @@ test("every form opens outside the card, and the card never changes size", async
   await expect(panel.getByText("Your calls show here once they end")).toBeVisible();
 });
 
-test("the card moves by any part that is not a control", async ({ desk }) => {
+/**
+ * The controls on the card that a press cannot reach, because the computer would move the window instead. It reads the
+ * areas as the computer does: in the page's order, each one adds to the moving area or takes from it, so a later part
+ * can cover an earlier button. A scripted click never meets this.
+ */
+const covered = (card: Page) =>
+  card.evaluate(() => {
+    const areas = [...document.querySelectorAll<HTMLElement>("body *")].flatMap((n) => {
+      const what = getComputedStyle(n).getPropertyValue("app-region");
+      const r = n.getBoundingClientRect();
+      return r.width && r.height && (what === "drag" || what === "no-drag") ? [{ what, r }] : [];
+    });
+    const moves = (x: number, y: number) =>
+      areas.filter(({ r }) => x >= r.left && x < r.right && y >= r.top && y < r.bottom).at(-1)?.what === "drag";
+    const middle = (n: Element) => {
+      const r = n.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2] as const;
+    };
+    const controls = [...document.querySelectorAll<HTMLElement>(".wrap button, .wrap input, .wrap .z")].filter(
+      (n) => n.getBoundingClientRect().width && !n.closest(".drag"),
+    );
+    return {
+      count: controls.length,
+      blocked: controls.filter((n) => moves(...middle(n))).map((n) => n.getAttribute("aria-label") || n.className),
+      heading: [...document.querySelectorAll("h2")]
+        .filter((n) => n.getBoundingClientRect().width)
+        .some((n) => moves(...middle(n))),
+      grip: moves(...middle(document.querySelector(".drag button")!)),
+    };
+  });
+test("the card moves by any part that is not a control, and every control can be pressed", async ({ desk }) => {
   const { card } = desk;
   await expect(card.locator("button.start")).toBeVisible();
-  const held = (pick: string) =>
-    card.evaluate((p) => getComputedStyle(document.querySelector(p)!).getPropertyValue("app-region"), pick);
-  for (const part of [".c", ".body", ".ready h2", ".row", ".drag button"]) expect(await held(part), part).toBe("drag");
-  for (const part of ["button.start", ".ask input", ".cam", ".go"])
-    expect(await held(part), part).toBe("no-drag");
+  const ready = await covered(card);
+  expect(ready.count).toBeGreaterThan(8);
+  expect(ready).toMatchObject({ blocked: [], heading: process.platform === "darwin", grip: true });
+  const wrap = card.locator(".wrap");
+  const before = await wrap.getAttribute("style");
+  await card.getByRole("button", { name: /^(Dark|Light) mode$/ }).click();
+  await expect(wrap).not.toHaveAttribute("style", before!);
+  await card.locator("button.start").click();
+  await listens(card);
+  expect((await covered(card)).blocked).toEqual([]);
+  await end(desk);
+  expect((await covered(card)).blocked).toEqual([]);
+});
+
+test("a press outside the card closes the open form and keeps what was typed", async ({ desk }) => {
+  const { card, panel, app } = desk;
+  const outside = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === "Recall answers")!;
+      win.blur();
+      win.emit("blur");
+    });
+  const field = card.getByRole("button", { name: /^(Cloud and DevOps|General)/ });
+  await field.click();
+  await panel.getByRole("tab", { name: /Target job & role/ }).click();
+  await panel.getByLabel("Company").fill("Harbour Pay");
+  await outside();
+  await expect.poll(async () => (await shown(desk)).includes("Recall panel")).toBe(false);
+  await expect(card.getByRole("heading", { name: "Ready for Harbour Pay" })).toBeVisible();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  // The other forms too, and with nothing open it does nothing.
+  for (const opener of [
+    card.getByRole("button", { name: /^Past calls/ }),
+    card.locator(".chip[aria-expanded]").nth(1),
+  ]) {
+    await opener.click();
+    await expect.poll(async () => (await shown(desk)).includes("Recall panel")).toBe(true);
+    await outside();
+    await expect.poll(async () => (await shown(desk)).includes("Recall panel")).toBe(false);
+  }
+  await outside();
+  await expect(card.getByRole("heading", { name: "Ready for Harbour Pay" })).toBeVisible();
 });
 
 test("Start listens on the card, End says the call ended, and how it went opens beside the card", async ({ desk }) => {

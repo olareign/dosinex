@@ -91,7 +91,9 @@ export type ToDesk =
   /** Alt X was pressed: start, or ask for what is missing first. */
   | { press: "start" }
   /** The key for typing a question from any app: the card has the keyboard now, and the cursor goes to the question. */
-  | { press: "type" };
+  | { press: "type" }
+  /** Neither the card nor its form has the keyboard any more: the person pressed outside them. */
+  | { press: "away" };
 
 export type FromDesk =
   | FromCard

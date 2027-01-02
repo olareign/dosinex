@@ -745,6 +745,7 @@ the website.
 | "Not on your CV" and "From your CV" | A tag at the top right of the answer, below the pass bar. Amber when not, green when it is | Owner: at the foot the answer covers it |
 | The listening bars | Follow the real sound of the microphone and the call, and lie flat in silence. Only a loudness number reaches the card, never the sound | Owner |
 | Names of the shortcuts | The card says Option X on a Mac and Alt X on Windows, for every shortcut | Owner |
-| Moving the card | Press and hold any part that is not a control. On Windows the scrolling answer is left out, so the mouse wheel keeps working | Owner; the Windows part is a default |
+| Moving the card | Press and hold any part that is not a control. Only the card itself is marked as the moving part, never its insides: in 0.3.0 that covered the light and dark button. On Windows the scrolling answer is left out, so the mouse wheel keeps working | Owner; the Windows part is a default |
+| Pressing outside an open form | Closes it, whichever form it is, and keeps typed call details. Only Cancel throws them away. The window for choosing a CV file does not count as outside | Owner asked for the closing; keeping the text is a default |
 | Typing from any app | Option T (Alt T) brings the card up with the cursor in the question. The card already promised it | Found while testing |
 | A second call in a row | The card keeps its window while the "AI notes on" tag comes up. It used to be replaced, which flickered and could lose a press | Found while testing |

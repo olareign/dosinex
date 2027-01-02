@@ -303,6 +303,12 @@ ipcMain.on("panel", (e, size: unknown, ask: unknown) => {
   } else if (!panel.isVisible()) panel.showInactive();
 });
 
+/** A press outside closes the open form. Going between the card and its form also blurs one of them, so it waits a moment. */
+function pressedAway(): void {
+  setTimeout(() => {
+    if (panelSize && !card?.isFocused() && !panel?.isFocused()) toCard({ press: "away" });
+  }, 120);
+}
 /** Folded down to its bar. A new card always opens whole. */
 let folded = false;
 const fitted = (b: Box): Box => (kept.size ? shaped(b, kept.size, areaOf(b)) : b);
@@ -319,6 +325,7 @@ function openCard(place?: Box): void {
   card = win;
   folded = false;
   locked(win);
+  win.on("blur", pressedAway);
   win.webContents.setWindowOpenHandler(({ url, frameName }) =>
     url === "about:blank" && frameName === "recall-panel"
       ? {
@@ -336,6 +343,7 @@ function openCard(place?: Box): void {
     panelSize = null;
     stood = slid = null;
     locked(made);
+    made.on("blur", pressedAway);
     made.setContentProtection(win.isContentProtected());
     made.on("closed", () => {
       if (panel === made) panel = null;

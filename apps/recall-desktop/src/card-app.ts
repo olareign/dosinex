@@ -212,8 +212,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .a .two{justify-content:flex-end}.a .big{height:40px}.a .big.e{background:var(--bad);color:#fff}
 .fold{display:flex;align-items:center;gap:8px;height:52px;padding:0 8px;background:rgb(var(--bgrgb) / var(--a));border:1px solid var(--line);border-radius:999px;box-shadow:var(--glow);app-region:drag}
 .fold button{app-region:no-drag}
-.c{app-region:drag;user-select:none}.c *{app-region:drag}.c :is(button,input,pre,a,.ask),.c :is(button,pre,a,.ask) *,.z{app-region:no-drag}.c .drag button,.c .drag button *{app-region:drag}.c pre{user-select:text}
-.wrap.wheel .body,.wrap.wheel .body *{app-region:no-drag}
+/* Only the card itself moves the window. The computer reads these in page order, so a part inside it that also did would cover the buttons before it. The setting is inherited, so it is taken off inside. */
+.c{app-region:drag;user-select:none}.c>*{app-region:initial}.c :is(button,input,pre,a,.ask),.z{app-region:no-drag}.c .drag button{app-region:drag}.c pre{user-select:text}
+.wrap.wheel .body{app-region:no-drag}
 .fold .nm{font-size:13px;font-weight:600}.fold .clk{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-right:6px}
 .fold .again{background:var(--bad);color:#fff}.fold .again:hover{background:var(--bad)}.fold .pass{height:34px;padding:0 11px;font-variant-numeric:normal}.fold .logo{height:26px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
 .z{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none}
@@ -918,6 +919,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
           ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         file.hidden = true;
         file.addEventListener("change", () => {
+          picking = false;
           const f = file.files?.[0];
           if (!f) return;
           if (f.size > 3 * 1024 * 1024) {
@@ -937,7 +939,11 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         const up = make("button", full ? "big" : "opt up");
         up.type = "button";
         up.disabled = uploading;
-        press(up, () => file.click());
+        file.addEventListener("cancel", () => (picking = false));
+        press(up, () => {
+          picking = true;
+          file.click();
+        });
         if (oldest) {
           up.textContent = uploading ? "Uploading…" : "Replace the oldest";
           const box = make("div", "fullup", `All 5 places are used. A new CV replaces the oldest, ${oldest.name}.`);
@@ -1234,13 +1240,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       }
       const go = needing;
       needing = false;
-      saved = { ...draft, role: draft.role.trim(), topics: [...draft.topics] };
-      justSaved = true;
-      cvsOpen = fieldsOpen = allFields = rolesOpen = false;
-      send({ details: saved, keep: true });
+      keepDraft();
       unfold(null);
-      drawRow();
-      drawBody();
       if (go) startCall();
     });
     actions.append(cancel, save);
@@ -1634,6 +1635,28 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       );
     }
     fill(pop, to === "speed" ? { left: 251 } : { right: to === "opacity" ? 151 : 13 });
+  };
+  /** What is typed in the details form becomes what the next call uses. */
+  const keepDraft = () => {
+    saved = { ...draft, role: draft.role.trim(), topics: [...draft.topics] };
+    justSaved = true;
+    cvsOpen = fieldsOpen = allFields = rolesOpen = false;
+    send({ details: saved, keep: true });
+    drawRow();
+    drawBody();
+  };
+  /** The computer's own file window is open for a CV. It is part of the form, not a press outside it. */
+  let picking = false;
+  /** They pressed outside the card and its form. Typed details are kept: only Cancel throws them away. */
+  const away = () => {
+    if (picking) return;
+    if (asked) return question(null);
+    if (!open) return;
+    if (open === "details" && !live()) {
+      needing = false;
+      keepDraft();
+    }
+    unfold(null);
   };
   const escape = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
@@ -2256,6 +2279,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       if (open === "details" && step === 3) unfold("details");
     } else if ("press" in m) {
       if (m.press === "start") return startCall();
+      if (m.press === "away") return away();
       if (small) setSmall(false);
       typed.focus();
     } else if ("uploaded" in m) {
