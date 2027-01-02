@@ -1,4 +1,6 @@
-import { passOn } from "@/lib/api";
+import type { SavedCv } from "@dosinex/recall";
+import { z } from "zod";
+import { callApi, passOn } from "@/lib/api";
 
 /*
  * The desktop card's way to Recall's API. Only the app calls it: it sends a header a web page cannot send without the
@@ -20,6 +22,31 @@ const ROUTES: { method: Method; path: RegExp; to: (m: RegExpMatchArray, q: URLSe
   { method: "PATCH", path: new RegExp(`^calls/(${ID})/talk$`), to: (m) => `/v1/calls/${m[1]}/talk` },
 ];
 
+/**
+ * Starting a call from the card. The card's Start stands for the box on the website: the card says, beside Start, that
+ * pressing it confirms notes and AI help are allowed. The rest is built here, so the app can never send more than this.
+ */
+const Start = z.object({
+  key: z.string().min(8).max(80),
+  title: z.string().trim().max(160).default(""),
+  company: z.string().trim().max(160).default(""),
+  about: z.string().trim().max(20_000).default(""),
+  cvId: z.uuid().nullable().default(null),
+});
+async function start(req: Request): Promise<Response> {
+  const read = Start.safeParse(await req.json().catch(() => null));
+  if (!read.success) return Response.json({ code: "BAD_REQUEST", message: "The app sent a call Recall can't read." }, { status: 400 });
+  const v = read.data;
+  let cvId = v.cvId;
+  // Like the small window: with no CV picked, the one the person marked for their next call.
+  if (!cvId) {
+    const cvs = await callApi("/v1/cvs").catch(() => null);
+    if (cvs?.ok) cvId = ((await cvs.json().catch(() => [])) as SavedCv[]).find((c) => c.next)?.id ?? null;
+  }
+  const body = { ...v, cvId, kind: "interview", title: v.title || "Interview", allowed: true, sample: false };
+  return passOn("/v1/calls", { method: "POST", body }, []);
+}
+
 function fromApp(req: Request): boolean {
   const site = req.headers.get("sec-fetch-site");
   return req.headers.get("x-recall-desktop") === "1" && (!site || site === "none" || site === "same-origin");
@@ -29,6 +56,7 @@ async function handle(req: Request, params: Promise<{ path: string[] }>, method:
   if (!fromApp(req)) return new Response(null, { status: 403 });
   const path = (await params).path.join("/");
   const query = new URL(req.url).searchParams;
+  if (method === "POST" && path === "calls") return start(req);
   for (const r of ROUTES) {
     const m = r.method === method ? path.match(r.path) : null;
     if (!m) continue;

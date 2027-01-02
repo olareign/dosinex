@@ -21,7 +21,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | # | Flow | Boards | State |
 | - | ---- | ------ | ----- |
 | 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | done |
-| 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | not started |
+| 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | done (details form is Flow 5) |
 | 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | not started |
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | not started |
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | not started |
@@ -62,8 +62,22 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
 - Not on the board, so added quietly: the window has no frame or close button, so Esc or Ctrl/Cmd+W closes it.
 - Not run yet: the Electron e2e tests. They still look for the old windows' texts in places and are updated in Flow 8.
 
+- Flow 2 done. After sign-in the app opens the cue card at once (`openDesk` in `main.ts`) and nothing else. The card
+  (`card-app.ts`, new) follows V2Ready and V2Bottom in light and dark: connection icon, light/dark switch and pass bar
+  at the top; the ready screen with Start; the dark ask bar; the tinted bottom row with the logo, field, speed, past
+  calls, drag handle, opacity, play/pause, fold, More and End. Speed, opacity and More open below the card. The card
+  reads the person and their pass from `GET /api/desk/me`. Start (or Alt X from any app) creates the call through
+  `POST /api/desk/calls` (new: the route fills in the rest, marks it allowed because the card says so beside Start,
+  and picks the CV marked for the next call), then the hidden window loads that call's page and starts listening.
+  Errors show below the card with a plain message (no pass time left, Recall not answering, sound not allowed).
+  "Call ended" shows on the card with the minutes and hours left, "See how it went" and "Start a new call".
+  The small "Start a call" window is no longer opened. The window behind never shows.
+- Deviation from the boards, reported: before a call the ask bar and the screenshot button are greyed out, because
+  there is nothing to answer yet.
+- For now, the field chip and the past-calls icon open the website (details form is Flow 5, past calls Flow 7).
+- `rules.ts`: the card window is now 884 wide (860 plus its edge) and may grow to 960 high for the panels below.
+
 ## Next step
 
-Flow 2: the card opens straight away after Flow 1, with the new layout (V2Ready, V2Bottom), no window behind it,
-the ready screen and Start. Practice and the start page leave the app. The hidden website window then only loads a
-call's page once Start is pressed.
+Flow 3: listening and answers to the boards (V2Listening, V2Answer, V2Collapsed, V2More, V2Ended), then check
+every press on a real call on staging.

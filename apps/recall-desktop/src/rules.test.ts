@@ -40,7 +40,7 @@ describe("the card's place", () => {
   it("grows away from the nearest edge, and never off the screen", () => {
     expect(sized({ ...box, y: 30 }, 300, area)).toMatchObject({ y: 30, height: 324 });
     expect(sized({ ...box, y: 700 }, 300, area)).toMatchObject({ y: 576, height: 324 });
-    expect(sized(box, 5000, area).height).toBe(644);
+    expect(sized(box, 5000, area).height).toBe(875);
     expect(sized(box, 5000, { ...area, height: 300 })).toMatchObject({ y: 25, height: 300 });
   });
   it("takes the size it is dragged to, within reason and on the screen", () => {

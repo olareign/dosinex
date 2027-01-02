@@ -5,10 +5,10 @@ import type { CardPlace } from "../../recall-extension/src/store";
 export type Box = { x: number; y: number; width: number; height: number };
 export type Size = { w: number; h: number };
 /** The card's own width, with the room its shadowless edge needs around it. */
-export const CARD_WIDTH = 488;
+export const CARD_WIDTH = 884;
 /** The small window that starts a call. */
 export const QUICK_WIDTH = 400;
-const MOST = 644;
+const MOST = 960;
 const LEAST = 60;
 
 /** Recall stays in the app. Everything else, Dosinex too, opens in the person's own browser, or not at all. */
@@ -61,7 +61,7 @@ export function sized(b: Box, cardHeight: number, area: Box): Box {
 /** The size the person dragged it to, within reason and on the screen. */
 export const shaped = (b: Box, { w, h }: Size, area: Box): Box =>
   onScreen(
-    { ...b, width: within(w, 300, Math.min(920, area.width)), height: within(h, 300, Math.min(900, area.height)) },
+    { ...b, width: within(w, 300, Math.min(1400, area.width)), height: within(h, 300, Math.min(900, area.height)) },
     area,
   );
 export const cornerOf = (b: Box, { x, y }: Pick<CardPlace, "x" | "y">, area: Box): Box =>

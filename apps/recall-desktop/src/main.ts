@@ -23,7 +23,7 @@ import {
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ToCard } from "../../recall-extension/src/live";
+import type { Desk, DeskPass, Said, ToDesk } from "./desk";
 import type { CardPlace } from "../../recall-extension/src/store";
 import {
   type Box,
@@ -94,7 +94,7 @@ function keep(change: Partial<typeof kept>): void {
 // ── The card ────────────────────────────────────────────────────────────────
 
 const areaOf = (b: Box): Box => screen.getDisplayMatching(b).workArea;
-const toCard = (m: ToCard) => card?.webContents.send("card", m);
+const toCard = (m: ToDesk) => card?.webContents.send("card", m);
 const others = () =>
   view?.hide ? { see: othersSee, sure: keepsOut(process.platform, process.getSystemVersion()) } : undefined;
 
@@ -265,8 +265,10 @@ function openCard(place?: Box): void {
   folded = false;
   locked(win);
   win.webContents.once("did-finish-load", () => {
-    if (!view || win.isDestroyed()) return;
-    toCard({ view, place: kept.place, app: true, others: others(), sized: kept.size !== null });
+    if (win.isDestroyed()) return;
+    if (desk) toCard(deskNote(desk));
+    if (view) toCard({ view, place: kept.place, app: true, others: others(), sized: kept.size !== null });
+    else if (endedCall) toCard({ ended: endedCall });
     guard();
     // Without taking the keyboard from the call.
     if (!away) win.showInactive();
@@ -282,13 +284,6 @@ function openCard(place?: Box): void {
   });
   void win.loadFile(file("card.html"));
 }
-/** At once: a window that is asked to close while its page still loads can stay. */
-function closeCard(): void {
-  const was = card;
-  card = null;
-  closeToast();
-  was?.destroy();
-}
 function show(next: CardView | null): void {
   const first = !view;
   view = next;
@@ -303,13 +298,26 @@ function show(next: CardView | null): void {
   keys();
   if (first === !!next) drawTray();
   // The call has begun, so the small window that started it is done.
-  if (next) closeQuick();
+  if (next) {
+    closeQuick();
+    if (startLate) clearTimeout(startLate);
+    startLate = null;
+  }
   if (!next?.hide) closeTag();
   else if (!tag) openTag();
   guard();
-  if (!next) closeCard();
-  else if (first || !card) openCard();
-  else toCard({ view: next, place: undefined, app: true, others: others() });
+  if (next && first) {
+    callFrom = Date.now();
+    endedCall = null;
+  }
+  if (!next && !first) {
+    // The card stays, whether the call ended or the page went away.
+    if (callEnded && callId) endedCall = { seconds: Math.round((Date.now() - callFrom) / 1000), id: callId };
+    callEnded = false;
+    toCard(endedCall ? { ended: endedCall } : { phase: "ready" });
+    void refreshDesk();
+  } else if (next && !card) openCard();
+  else if (next) toCard({ view: next, place: undefined, app: true, others: others() });
   drawToast();
 }
 
@@ -350,8 +358,17 @@ ipcMain.on("card", (e, m: unknown) => {
     small: boolean;
     speed: Speed;
     field: string;
-    open: "plan";
+    open: "plan" | "calls" | "call";
+    id: string;
+    start: true;
+    theme: "light" | "dark";
   }>;
+  if (c.start === true) void startCall();
+  if (c.theme === "light" || c.theme === "dark") keep({ theme: c.theme });
+  if (c.open === "calls") void shell.openExternal(`${__RECALL_URL__}/past`);
+  if (c.open === "call" && typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id))
+    void shell.openExternal(`${__RECALL_URL__}/past/${c.id}`);
+  if (typeof c.speed === "string" && !view && SPEEDS.includes(c.speed)) nextSpeed = c.speed;
   if (c.place) {
     const { x, y } = c.place;
     // The slider and the arrow keys both report the place. Only the arrows change the corner.
@@ -384,12 +401,152 @@ ipcMain.on("card", (e, m: unknown) => {
   }
   if (c.card && CARD_PRESSES.includes(c.card)) press(c.card);
 });
-ipcMain.on("tall", (e, height: unknown) => {
+ipcMain.on("tall", (e, height: unknown, width: unknown) => {
   if (!card || e.sender !== card.webContents || typeof height !== "number" || !Number.isFinite(height)) return;
   // The person chose the size. A report from before their last change would put the card back.
   if (kept.size && !folded) return;
-  card.setBounds(sized(card.getBounds(), height, areaOf(card.getBounds())));
+  const now = card.getBounds();
+  const wide = typeof width === "number" && Number.isFinite(width) ? Math.round(Math.min(Math.max(width + 24, 200), CARD_WIDTH)) : now.width;
+  card.setBounds(sized({ ...now, width: wide }, height, areaOf(now)));
 });
+
+// ── The card before a call: who is in, their pass, and Start ───────────────
+
+let desk: Desk | null = null;
+/** The speed picked on the card for the next call. */
+let nextSpeed: Speed | null = null;
+/** The call this app started last, when it started listening, and whether its page said it ended. */
+let callId: string | null = null;
+let callFrom = 0;
+let callEnded = false;
+let endedCall: { seconds: number; id: string } | null = null;
+let startLate: NodeJS.Timeout | null = null;
+
+const deskNote = (d: Desk): ToDesk => ({
+  desk: d,
+  dark: kept.theme ? kept.theme === "dark" : nativeTheme.shouldUseDarkColors,
+  place: kept.place,
+  sized: kept.size !== null,
+  field: "",
+  speed: nextSpeed ?? d.speed,
+});
+/** Asks Recall with the app's own cookie. The proxy route only answers the app (apps/recall-web/app/api/desk). */
+async function askDesk(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
+  return session.defaultSession.fetch(`${__RECALL_URL__}/api/desk/${path}`, {
+    method: init.method ?? "GET",
+    headers: { "X-Recall-Desktop": "1", ...(init.body !== undefined && { "Content-Type": "application/json" }) },
+    ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+    credentials: "include",
+    signal: AbortSignal.timeout(20_000),
+  });
+}
+const PASS_NAMES: Record<number, string> = { 1: "Bronze", 7: "Silver", 30: "Gold" };
+function readDesk(me: Record<string, unknown>): Desk {
+  const plan = (me.plan ?? {}) as Record<string, unknown>;
+  const pass = (plan.pass ?? null) as Record<string, unknown> | null;
+  const features = (me.features ?? {}) as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const unlimited = plan.access === "unlimited" || plan.access === "tester";
+  const of = num(pass?.liveSeconds);
+  const left = pass ? num(pass.liveSecondsLeft) : 0;
+  const used = num(plan.usedSeconds);
+  const days = num(pass?.days);
+  const state: DeskPass["state"] = unlimited
+    ? "unlimited"
+    : !pass
+      ? "none"
+      : left < 60
+        ? "out"
+        : left <= 900
+          ? "last"
+          : left <= 1800
+            ? "low"
+            : "fine";
+  const speeds = (me.speeds ?? null) as { start?: unknown } | null;
+  return {
+    name: String(me.name ?? ""),
+    email: String(me.email ?? ""),
+    pass: {
+      leftSeconds: unlimited ? null : left,
+      ofSeconds: of,
+      usedSeconds: used,
+      part: of ? Math.min(1, Math.max(0, 1 - left / of)) : 0,
+      state,
+      name: pass ? `${PASS_NAMES[days] ?? ""} pass${days ? ` (${days} day${days === 1 ? "" : "s"})` : ""}`.trim() : "",
+      endsAt: typeof pass?.endsAt === "string" ? pass.endsAt : "",
+      selling: plan.selling === true,
+    },
+    speed: speeds && typeof speeds.start === "string" && SPEEDS.includes(speeds.start as Speed) ? (speeds.start as Speed) : null,
+    fields: Array.isArray(me.fields) ? me.fields.filter((f): f is string => typeof f === "string").slice(0, 40) : [],
+    shots: features.screenshots === true,
+  };
+}
+/** Who is in and how their pass stands. False: nobody is signed in. */
+async function refreshDesk(): Promise<boolean> {
+  try {
+    const answer = await askDesk("me");
+    if (answer.status === 401) return false;
+    if (!answer.ok) return true;
+    desk = readDesk((await answer.json()) as Record<string, unknown>);
+    if (!view) toCard(deskNote(desk));
+  } catch {
+    // Offline for now. The card says so when they press Start.
+  }
+  return true;
+}
+/** The card, straight away after sign-in. No window behind it. */
+async function openDesk(): Promise<void> {
+  if (!(await refreshDesk())) return openWelcome("sign");
+  if (!card) openCard();
+  else card.show();
+}
+function tellCard(said: Said): void {
+  toCard({ said });
+  if (card && !card.isVisible()) card.showInactive();
+}
+function stopStarting(): void {
+  if (startLate) clearTimeout(startLate);
+  startLate = null;
+  starting = null;
+}
+/** Start on the card: the call is made here, and the hidden page listens. Its pass time counts only from now. */
+async function startCall(): Promise<void> {
+  if (view || starting) return;
+  toCard({ phase: "starting" });
+  let answer: Response;
+  try {
+    answer = await askDesk("calls", { method: "POST", body: { key: crypto.randomUUID(), title: "", company: "" } });
+  } catch {
+    toCard({ phase: "ready" });
+    return tellCard({ good: false, title: "Couldn't start the call", text: "Recall did not answer. Check your connection and try again.", act: "again" });
+  }
+  if (answer.status === 401) {
+    toCard({ phase: "ready" });
+    return openWelcome("sign");
+  }
+  const said = (await answer.json().catch(() => null)) as { id?: unknown; code?: unknown; message?: unknown } | null;
+  if (!answer.ok || typeof said?.id !== "string") {
+    toCard({ phase: "ready" });
+    const noPass = answer.status === 402 || said?.code === "NO_HOURS" || said?.code === "NO_PASS";
+    return tellCard({
+      good: false,
+      title: noPass ? "No pass time left" : "Couldn't start the call",
+      text: typeof said?.message === "string" ? said.message : "Something went wrong on Recall's side. Try again in a moment.",
+      act: noPass ? "buy" : "again",
+    });
+  }
+  callId = said.id;
+  starting = { id: said.id, late: setTimeout(() => undefined, 0) };
+  // If listening has not begun by then, the card says so instead of waiting for ever.
+  startLate = setTimeout(() => {
+    stopStarting();
+    toCard({ phase: "ready" });
+    tellCard({ good: false, title: "Recall couldn't start listening", text: "Check your connection, then press Start again.", act: "again" });
+  }, 30_000);
+  const path = `/live/${said.id}`;
+  if (home) home.loadURL(__RECALL_URL__ + path).catch(() => undefined);
+  else openHome(path, false);
+}
 
 // ── Starting a call from any app ───────────────────────────────────────────
 
@@ -409,60 +566,6 @@ function showPage(): void {
   closeQuick();
   toFront();
 }
-function openQuick(): void {
-  if (quick) return void quick.focus();
-  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const win = new BrowserWindow({
-    ...quickAt(320, area),
-    title: "Start a call",
-    ...FLOATS,
-    transparent: false,
-    hasShadow: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1c3a" : "#ffffff",
-    webPreferences: { ...safe, preload: file("page.cjs") },
-  });
-  quick = win;
-  win.setAlwaysOnTop(true, "screen-saver");
-  const { webContents: web } = win;
-  // Links there, such as the one to the passes, belong in the whole window.
-  const leave = (url: string) => {
-    const to = whereTo(url, __RECALL_URL__);
-    if (to === "nowhere") return;
-    if (to === "browser" || !inApp(new URL(url).pathname)) return void shell.openExternal(url);
-    closeQuick();
-    if (home) void home.loadURL(url);
-    else openHome(url.slice(__RECALL_URL__.length));
-    toFront();
-  };
-  const elsewhere = (url: string) => url.startsWith(`${__RECALL_URL__}/`) && new URL(url).pathname !== "/quick";
-  const moved = (url: string) => {
-    if (elsewhere(url)) leave(url);
-  };
-  web.on("will-navigate", (e) => {
-    if (e.url === `${__RECALL_URL__}/quick`) return;
-    e.preventDefault();
-    moved(e.url);
-  });
-  // Someone who is not signed in is sent to the sign-in page.
-  web.on("did-navigate", (_, url, code) => (code >= 400 ? showPage() : moved(url)));
-  web.on("did-navigate-in-page", (_, url) => moved(url));
-  web.setWindowOpenHandler(({ url }) => {
-    if (whereTo(url, __RECALL_URL__) === "browser") void shell.openExternal(url);
-    return { action: "deny" };
-  });
-  web.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
-    if (isMainFrame && code !== -3) showPage();
-  });
-  win.on("closed", () => {
-    if (quick === win) closeQuick();
-  });
-  // A picture of the form at once, while the form is on its way.
-  void win.loadFile(file("quick.html")).then(() => {
-    if (quick !== win) return;
-    win.show();
-    win.loadURL(`${__RECALL_URL__}/quick`).catch(() => undefined);
-  });
-}
 function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
   if (!quick) return;
   if (m === "close") return closeQuick();
@@ -475,12 +578,29 @@ function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
 }
 /** Word from the call's page. */
 function stands(call: "ready" | "stuck" | "ended"): void {
-  if (call === "stuck") return showPage();
-  // The app comes back with its short "Call ended" card, which leads to how it went and back to the start.
-  if (call === "ended") return toFront();
+  if (call === "stuck") {
+    const during = !!view;
+    stopStarting();
+    if (!during) toCard({ phase: "ready" });
+    return tellCard(
+      during
+        ? { good: false, title: "The call didn't end", text: "Recall couldn't save it just now. Check your connection, then press End again. Your words are kept." }
+        : { good: false, title: "Recall couldn't start listening", text: "Check that Recall may use your microphone and the sound of calls, then press Start again.", act: "again" },
+    );
+  }
+  // The card shows its short "Call ended" message, which leads to how it went and to a new call.
+  if (call === "ended") {
+    callEnded = true;
+    return;
+  }
   if (!starting || !home || new URL(home.webContents.getURL()).pathname !== `/live/${starting.id}`) return;
-  // The person pressed Start in the small window. The page may only ask for sound after a press, so this one counts.
-  void home.webContents.executeJavaScript("0", true).then(() => starting && tell({ start: true }));
+  // The person pressed Start on the card. The page may only ask for sound after a press, so this one counts.
+  const speed = nextSpeed;
+  void home.webContents.executeJavaScript("0", true).then(() => {
+    if (!starting) return;
+    tell({ start: true });
+    if (speed) tell({ speed });
+  });
 }
 
 /** Works in every app, for as long as Recall is open or waiting in the background. */
@@ -488,7 +608,7 @@ const QUICK_KEY = "Alt+X";
 function quickPress(): void {
   // The first time, the two permissions and signing in come before a call.
   if (welcome) return toFront();
-  if (!view) return openQuick();
+  if (!view) return void startCall();
   askOnCard("end");
 }
 let quickTaken = false;
@@ -680,10 +800,11 @@ const isRecall = (frame: WebFrameMain | null) => frame !== null && frame.origin 
 const tell = (m: ToPage) => home?.webContents.send("page", m);
 function toFront(): void {
   if (welcome) return welcome.focus();
-  if (!home) return openHome(START);
-  if (home.isMinimized()) home.restore();
-  home.show();
-  home.focus();
+  // The app is the card. Everything else on Recall opens in the browser.
+  if (!card) return void openDesk();
+  putAway(false);
+  card.show();
+  card.focus();
 }
 /** The computer's sound may only be asked for right after a press, so this stands for one. */
 const reconnect = () => void home?.webContents.executeJavaScript("0", true).then(() => tell({ press: "again" }));
@@ -937,7 +1058,7 @@ async function afterSetup(): Promise<void> {
   const who = await whoIsIn();
   if (who === null) return openWelcome("sign");
   closeWelcome();
-  openHome(START);
+  void openDesk();
 }
 
 // ── Signing in through the browser ─────────────────────────────────────────
@@ -1027,8 +1148,7 @@ async function redeem(code: string): Promise<void> {
     // A moment to read the message, then straight to work.
     setTimeout(() => {
       closeWelcome();
-      if (home) void home.loadURL(__RECALL_URL__ + START);
-      else openHome(START);
+      void openDesk();
     }, 1500);
   } catch {
     toDoor({ step: "failed", message: "Recall did not answer. Check your connection and try again." });
@@ -1102,10 +1222,7 @@ function openHome(path: string, shown = true): void {
       return openDoor();
     }
     // Signed in by now, so the sign-in window is done and the app's own window is back.
-    if (door) {
-      closeWelcome();
-      if (!win.isVisible()) win.show();
-    }
+    if (door) closeWelcome();
   });
   // Recall asks before a call is lost. Without this the window would just refuse to close, and say nothing.
   web.on("will-prevent-unload", (e) => {
