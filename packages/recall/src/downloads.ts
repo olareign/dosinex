@@ -2,9 +2,9 @@
  * The apps a person downloads. The files sit in a release of this repository, made by `pack --all` in apps/recall-desktop
  * (docs/recall-desktop.md). `pack --all` writes the version and the fingerprint here.
  */
-export const DOWNLOADS_VERSION = "0.4.0";
+export const DOWNLOADS_VERSION = "0.4.1";
 /** The SHA-256 of the Windows setup program. Empty for a version whose app cannot be updated by itself. */
-export const WINDOWS_SHA256 = "4f2c3fa1eeff7ceb6cee84d53c517493b18f851559fa320888e0868931de2db3";
+export const WINDOWS_SHA256 = "d014b9b783b627a26fa46df122150b39b5927b0a3b621ec3e9292c835275b09c";
 /** The only place the app takes a new version of itself from. */
 export const APP_FILES = "https://github.com/olareign/dosinex/releases/download/";
 const FROM = `${APP_FILES}recall-apps-${DOWNLOADS_VERSION}`;

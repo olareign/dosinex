@@ -147,3 +147,4 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   between calls, and the question mark for help. Built from the V3 boards on the same canvas page. One thing differs: the
   board's "Writing how it went…" reads "Opening how it went…", because the remarks are already written when the card says
   the call ended, so the wait is only for opening them.
+- Jan 2, 0.4.1: the pass panel says how many free screenshots are left and what an extra one takes.
