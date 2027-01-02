@@ -95,6 +95,18 @@ export class CvsService {
     });
   }
 
+  /** The owner can review the saved text before using it on a call. */
+  text(me: Account, id: string): Promise<{ text: string }> {
+    return this.db.as(me.id, async (q) => {
+      const [row] = await q.query<{ words: string }>("select words from cvs where id = $1 and account_id = $2", [
+        id,
+        me.id,
+      ]);
+      if (!row) throw notFound("That CV");
+      return { text: row.words.slice(0, 20000) };
+    });
+  }
+
   /** The same CV twice is one entry. `learn` also sorts it into memory, for the person to check. */
   async save(me: Account, body: unknown): Promise<CvSaved> {
     const parsed = CvInput.safeParse(body);

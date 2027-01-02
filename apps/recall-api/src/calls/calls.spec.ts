@@ -88,6 +88,22 @@ describe("a live call", () => {
     expect(JSON.stringify(elsewhere)).not.toContain("budget is very tight");
     expect((await ada.get("/v1/home")).body).toMatchObject({ calls: 1, lastCall: { id } });
   });
+  it("updates the context of an active call for its owner only", async () => {
+    const id = await open();
+    const details = { title: "Platform engineer", company: "Copper Lane", about: "Distributed systems", cvId: null };
+    const url = `/v1/calls/${id}/details`;
+    expect((await bola.patch(url, details)).status).toBe(404);
+    expect((await ada.patch(url, details)).body).toMatchObject({
+      title: details.title,
+      company: details.company,
+      about: details.about,
+      cv: null,
+    });
+    expect((await ada.patch(url, { ...details, cvId: crypto.randomUUID() })).status).toBe(400);
+    await ada.post(`/v1/calls/${id}/end`, { seconds: 1, lines: [] });
+    expect((await ada.patch(url, details)).status).toBe(409);
+    await ada.del(url);
+  });
 
   it("lets them swap who said what, and deletes the talk with the call", async () => {
     const id = await open();

@@ -2,7 +2,14 @@
 
 import type { Speed } from "@dosinex/recall";
 
-import type { CardPress, CardView, DesktopBridge, FromPage } from "@dosinex/recall/extension";
+import type {
+  CardPress,
+  CardView,
+  DesktopBridge,
+  FromPage,
+  WorkspaceRequest,
+  WorkspaceReply,
+} from "@dosinex/recall/extension";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /*
@@ -25,11 +32,11 @@ type Hears = {
   speed: (to: Speed) => void;
   /** They picked or typed a field of work on the card. */
   field: (to: string) => void;
+  workspace: (request: WorkspaceRequest) => void;
 };
 export function useEars(desktop: boolean, hears: Hears) {
   /** This page is open in the desktop app. */
   const [app, setApp] = useState(false);
-  const [tags, setTags] = useState(false);
   /** It can listen again by itself, and its card has a button for it. */
   const [again, setAgain] = useState(false);
   const bridge = useRef<DesktopBridge | undefined>(undefined);
@@ -50,11 +57,11 @@ export function useEars(desktop: boolean, hears: Hears) {
       else if ("typed" in m) latest.current.typed(m.typed);
       else if ("speed" in m) latest.current.speed(m.speed);
       else if ("field" in m) latest.current.field(m.field);
+      else if ("workspace" in m) latest.current.workspace(m.workspace);
       else if ("start" in m) latest.current.start();
     });
     const known = setTimeout(() => {
       setApp(true);
-      setTags(b.tags === true);
       setAgain(b.again === true);
     });
     return () => {
@@ -80,5 +87,6 @@ export function useEars(desktop: boolean, hears: Hears) {
   const tell = useCallback((call: "ready" | "stuck" | "ended") => say({ call }), [say]);
   /** Asks the app for the computer's sound again, without a press. */
   const listen = useCallback(() => say({ listen: true }), [say]);
-  return { app, tags, again, show, clear, front, keys, tell, listen };
+  const workspaceReply = useCallback((workspace: WorkspaceReply) => say({ workspace }), [say]);
+  return { app, again, show, clear, front, keys, tell, listen, workspaceReply };
 }

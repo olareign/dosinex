@@ -60,6 +60,36 @@ export type ExtensionLink = {
  */
 export const CALL_PORT = "recall-call";
 const short = z.string().max(2000);
+/** Requests from the desktop card's panels. */
+export const WorkspaceRequest = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("details") }),
+  z.object({ kind: z.literal("history") }),
+  z.object({ kind: z.literal("cv"), id: z.uuid() }),
+  z.object({ kind: z.literal("call"), id: z.uuid() }),
+  z.object({ kind: z.literal("delete"), id: z.uuid() }),
+  z.object({
+    kind: z.literal("save"),
+    details: z.object({
+      title: z.string().min(2).max(160),
+      company: z.string().max(160),
+      about: z.string().max(20000),
+      cvId: z.uuid().nullable(),
+    }),
+    field: z.string().max(60),
+  }),
+  z.object({
+    kind: z.literal("upload"),
+    name: z.string().max(200),
+    data: z.string().max(4_200_000),
+    replaces: z.uuid().optional(),
+  }),
+]);
+export type WorkspaceRequest = z.infer<typeof WorkspaceRequest>;
+export type WorkspaceReply = {
+  kind: WorkspaceRequest["kind"];
+  error?: string | undefined;
+  data?: unknown;
+};
 /** What the card shows. The words of the call are never sent to it. */
 export const CardView = z.object({
   state: z.enum(["on", "paused"]),
@@ -87,10 +117,11 @@ export const CardView = z.object({
   id: z.string().max(80).default(""),
   note: short,
   shots: z.boolean(),
-  /** The desktop app may keep the card out of a shared screen, with a tag in its place. An older website never asks. */
+  /** The desktop app may keep the card out of a shared screen. An older website never asks. */
   hide: z.boolean().default(false),
   /** Seconds of live time left on the pass. Null: no limit, or not known yet. An older website sends none. */
   left: z.number().int().min(0).max(100_000_000).nullable().default(null),
+  passTotal: z.number().int().min(0).max(100_000_000).optional(),
   /** Listening stopped and will not start again by itself. Only Reconnect brings it back. */
   lost: z.boolean().default(false),
   /** What `note` is about, so a card that shows time and connection in its own way can leave the note out. */
@@ -110,16 +141,24 @@ export const FromPage = z.union([
   z.object({ show: CardView.nullable() }),
   z.object({ clear: z.boolean() }),
   z.object({ front: z.literal(true) }),
+  z.object({ workspaceReady: z.literal(true) }),
   z.object({ listen: z.literal(true) }),
   z.object({ still: z.literal(true) }),
   // Whether the person wants shortcuts. Only the desktop app takes them from other apps.
   z.object({ keys: z.boolean() }),
   // How the call stands. ready: it can start. stuck: the person has to see the page. ended: the remarks are there.
   z.object({ call: z.enum(["ready", "stuck", "ended"]) }),
+  z.object({
+    workspace: z.object({
+      kind: z.enum(["details", "history", "cv", "call", "delete", "save", "upload"]),
+      error: z.string().optional(),
+      data: z.unknown().optional(),
+    }),
+  }),
   // From the small window that starts a call: which one, how tall the window has to be, or that it can go.
   z.object({
     quick: z.union([
-      z.object({ open: z.uuid() }),
+      z.object({ open: z.uuid(), solid: z.number().int().min(40).max(100).optional(), dark: z.boolean().optional() }),
       z.object({ tall: z.number().min(60).max(2000) }),
       z.literal("close"),
     ]),
@@ -140,13 +179,14 @@ export type ToPage =
   | { speed: Speed }
   /** The field of work picked or typed on the desktop card, for the next answers. */
   | { field: string }
+  | { workspace: WorkspaceRequest }
   | { start: true };
 
 /** The desktop app's side of the same talk, found on Recall's page as `recallDesktop`. `on` returns how to stop. */
 export type DesktopBridge = {
   post: (m: FromPage) => void;
   on: (hear: (m: ToPage) => void) => () => void;
-  /** It has the "AI notes on" tag, and can ask the computer to keep the card out of a shared screen. Since 0.1.2. */
+  /** Legacy desktop capability, retained for older app versions. */
   tags?: true;
   /** It stays ready in the background, and starts a call from any app. Since 0.1.3. */
   quick?: true;

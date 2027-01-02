@@ -146,7 +146,11 @@ export async function chooseNewPassword(token: string, input: { password: string
 export async function approveDesktop(ask: string): Promise<Result<DesktopApproved>> {
   const id = DesktopAskId.safeParse(ask).data;
   if (!id)
-    return { ok: false, code: "OLD_CODE", message: "This sign-in link is not right. Press Sign in with your browser in the app again." };
+    return {
+      ok: false,
+      code: "OLD_CODE",
+      message: "This sign-in link is not right. Press Sign in with your browser in the app again.",
+    };
   return run(() => post<DesktopApproved>(`/v1/auth/desktop/asks/${id}/approve`, {}), false);
 }
 export async function openDemo(): Promise<Result> {
@@ -228,6 +232,29 @@ export async function sendCv(form: FormData, learn: boolean): Promise<Result<CvS
   const replaces = form.get("replaces") ?? undefined;
   // Every page is read afresh afterwards, or the list of CVs would be missing it for as long as an old copy is kept.
   return run(() => post("/v1/cvs", { ...file, learn, replaces }));
+}
+export async function workspaceCvText(cvId: string): Promise<Result<{ text: string }>> {
+  return run(() => api<{ text: string }>("/v1/cvs/" + id(cvId) + "/text"), false);
+}
+export async function liveDetails(
+  callId: string,
+  details: import("@dosinex/recall").LiveDetails,
+): Promise<Result<Call>> {
+  return run(() => api<Call>("/v1/calls/" + id(callId) + "/details", { method: "PATCH", body: details }), false);
+}
+export async function liveWorkspace(callId: string) {
+  return run(async () => {
+    const [call, me, calls] = await Promise.all([
+      api<Call>("/v1/calls/" + id(callId)),
+      api<import("@dosinex/recall").Me>("/v1/me"),
+      api<import("@dosinex/recall").Page<import("@dosinex/recall").CallSummary>>("/v1/calls"),
+    ]);
+    const cvs = me.features.callCvs ? await api<import("@dosinex/recall").SavedCv[]>("/v1/cvs") : [];
+    return { call, cvs, fields: me.fields ?? [], past: calls.items.filter((c) => c.ended && !c.plannedFor) };
+  }, false);
+}
+export async function workspaceCall(callId: string): Promise<Result<Call>> {
+  return run(() => api<Call>("/v1/calls/" + id(callId)), false);
 }
 export async function deleteCv(cvId: string): Promise<Result<undefined>> {
   return run(() => api<undefined>(`/v1/cvs/${id(cvId)}`, { method: "DELETE" }));

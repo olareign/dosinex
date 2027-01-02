@@ -161,11 +161,11 @@ export function useCallListener(
     return () => clearTimeout(t);
   }, [id, setAll, setSide]);
   useEffect(() => {
-    // Pass time stops while the connection is lost: nothing is heard, so nothing is counted.
-    if (state !== "on" || lost) return;
+    // Pass time stops while the connection is lost or broken: nothing is heard, so nothing is counted.
+    if (state !== "on" || lost || broken) return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
-  }, [state, lost]);
+  }, [state, lost, broken]);
   useEffect(() => {
     if (!raw.length) return;
     try {

@@ -124,7 +124,20 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   went and what was said." The conversation weaving (`woven`) moved to `packages/recall` so the website and the card
   share it (the card keeps a copy, `src/talk.ts`, because it is bundled on its own).
 
+- Jan 2: `main` had moved on since this branch began (0.2.1 and 0.2.2, commits b9dc309 to c64cd4f, made on the
+  owner's account from another session): a website "workspace" page for the card's panels, the "AI notes on" tag
+  removed, and 0.2.2 installers. On the owner's word ("overide all current implementation and ensure the flow works
+  as instructed") `main` was merged into this branch and the desktop app follows the approved flow: the app's own
+  files are this branch's, the tag is back (it is part of 0.2.0, which the flow keeps), and `/workspace` is only
+  where the hidden page lands after a call. The website keeps main's workspace page and CV text route; the app does
+  not use them. Pass time stops while the connection is lost or broken (both sides' rules kept).
+- Flow 8, part 1: the Electron e2e tests are rewritten for the new flow (`e2e/app.spec.ts`): the card opens straight
+  after sign-in with no other window, Start listens through the hidden page, End shows "Call ended" and "See how it
+  went" opens the call below the card, details saved on the card become the call's role and company (Cancel puts
+  back what was saved, a new call drops the company), and a call can be deleted. 3 pass on Linux; the Mac and Windows
+  permission tests and the pass-page test only run where they can (no pass for the test person here).
+
 ## Next step
 
-Flow 8: light and dark on every screen, a full run on staging, the walkthrough video from staging, and the e2e tests
-brought up to the new windows.
+Flow 8, part 2: the walkthrough video of the whole flow with captions that explain each step, from the local test
+stack (staging needs the owner's yes to deploy this branch there).

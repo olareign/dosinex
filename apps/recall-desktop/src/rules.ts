@@ -33,7 +33,8 @@ export const APP_MARK = "DosinexRecallApp";
  */
 export function inApp(path: string): boolean {
   const top = `/${path.split(/[?#]/)[0]!.split("/")[1] ?? ""}`;
-  return ["/start", "/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick"].includes(top);
+  // "/workspace": where the website sends the hidden page after a call ends. It is never shown.
+  return ["/start", "/live", "/practice", "/sign-in", "/sign-up", "/desktop", "/quick", "/workspace"].includes(top);
 }
 
 /**
