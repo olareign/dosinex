@@ -201,7 +201,7 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.getByRole("button", { name: "Get Gold" }).click();
     const pass = page.getByRole("region", { name: "Who has your hours" });
-    await expect(pass.getByText("0 of 4 places used")).toBeVisible();
+    await expect(pass.getByText("0 of 3 places used")).toBeVisible();
 
     const invite = async (name: string, more = 0) => {
       await pass.getByRole("button", { name: "Share hours" }).click();
@@ -210,7 +210,7 @@ test("an owner shares hours by a link, a friend accepts them, and the owner take
       await expect(box.getByText("Type their name, so you can tell people apart")).toBeVisible();
       await box.getByLabel("Their name").fill(name);
       for (let i = 0; i < more; i++) await box.getByRole("button", { name: "One hour more" }).click();
-      if (more) await expect(box.getByText("You keep 30 h.")).toBeVisible();
+      if (more) await expect(box.getByText("You keep 28 h.")).toBeVisible();
       if (more) await shots(page, "share-box");
       await box.getByRole("button", { name: "Make the link" }).click();
       const made = page.getByRole("dialog", { name: `Invite ${name}` });
