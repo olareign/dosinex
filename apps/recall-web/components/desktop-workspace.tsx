@@ -669,7 +669,7 @@ export function DesktopWorkspace({ live, cvs, past: initialPast, last, finished,
                 <History size={15} /> Past calls
               </button>
               <p>Shortcuts in any app</p>
-              <p>Alt X Start or end · Alt A Help · Alt S Screenshot · Alt P Pause · Alt W Hide or show</p>
+              <p>Alt X Start or end · Alt A Help · Alt S Screenshot · Alt P Pause · Alt W Minimize or open</p>
               <button className="dw-secondary" onClick={theme}>
                 {dark ? <Sun size={15} /> : <Moon size={15} />} Change appearance
               </button>

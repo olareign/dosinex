@@ -53,6 +53,19 @@ svg:not(.logo){display:block;width:16px;height:16px;fill:none;stroke:currentColo
 .ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:999px;color:var(--muted)}
 .ib:hover:not(:disabled){background:var(--soft)}
 kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink)}
+.win{position:absolute;top:14px;left:14px;z-index:3;display:flex;gap:8px}
+.win button{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:var(--soft);color:var(--ink)}
+.win button:hover{background:var(--tint);border-color:var(--acc)}.win svg{width:14px;height:14px;stroke-width:2.2}
+.ib.lg{width:40px;height:40px;margin:-3px 0}.ib.lg svg{width:23px;height:23px}
+.count{gap:2px}.count p{margin:0;font-size:15px;font-weight:600}.count div{display:flex;align-items:center;justify-content:center;width:150px;height:132px}
+.count div span{font-size:104px;font-weight:700;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--acc);animation:beat 1s cubic-bezier(.2,.7,.2,1) backwards}
+.count footer{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
+@keyframes beat{0%{opacity:0;transform:scale(.7)}14%{opacity:1;transform:scale(1.16)}30%{transform:scale(1)}44%{transform:scale(1.09)}62%,100%{transform:scale(1)}}
+.rev{height:346px;display:flex;min-height:0;outline:none}.c.sized .rev{height:auto;flex:1}
+.rev .cl{width:250px}.rev .clh b{display:block;padding:3px 0 6px 72px}.rev .cr{padding:12px 14px 0 20px}.rev .crh{gap:6px}.rev .crh>div{flex:1;min-width:0}.rev .crh h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rev.one .crh{padding-left:68px}.rev .bin{color:var(--lost)}.rev .crb{margin:0 -14px 0 -20px;padding:14px 20px}.rev .nocalls{padding:64px 40px 0}
+.go2{display:flex;align-items:center;gap:7px;height:34px;flex:none;margin:0 2px;padding:0 15px 0 12px;border-radius:999px;background:var(--acc);color:var(--onacc);font-size:13px;font-weight:600;white-space:nowrap}
+.soon{animation:soon 1ms .12s backwards}@keyframes soon{from{opacity:0}}.soon .cols{margin-top:16px}.soon .cols>div{display:flex;flex-direction:column;gap:12px}
 .top{position:relative;padding:16px 20px 0;height:280px;display:flex;flex-direction:column}
 .c.sized .top{height:auto;flex:1;min-height:0}
 .tr{position:absolute;top:11px;right:14px;z-index:2;display:flex;align-items:center;gap:8px}
@@ -80,7 +93,7 @@ kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid
 .wv.still i{animation-play-state:paused}
 .wv i:nth-child(2n){animation-duration:.7s;animation-delay:-.3s}.wv i:nth-child(3n){animation-duration:.85s;animation-delay:-.6s}.wv i:nth-child(5n){animation-duration:.6s;animation-delay:-.15s}
 @keyframes wv{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
-.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin-bottom:8px;min-height:28px;padding-right:330px}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin:-2px 0 8px;min-height:28px;padding:0 330px 0 68px}
 .status .nm{font-weight:600}
 .status .clk{font-variant-numeric:tabular-nums}
 .status .ib{width:28px;height:28px}
@@ -209,17 +222,17 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
 .said h3{margin:0;font-size:15px;font-weight:600}.said p{margin:0;font-size:13px;line-height:1.45;color:var(--sub)}
 .said .two{justify-content:flex-end}.said .big{height:38px;font-size:13px;padding:0 16px}
 .a{width:420px;padding:16px 20px 18px}.a h2{margin:0 0 6px;font-size:16px;font-weight:650}.a p{margin:0 0 12px;color:var(--sub);font-size:14px}
-.a .two{justify-content:flex-end}.a .big{height:40px}.a .big.e{background:var(--bad);color:#fff}
+.a .two{justify-content:flex-end}.a .big{height:40px;border-radius:11px}.a.three{width:470px}.a.three .two{display:grid;grid-template-columns:repeat(3,1fr)}.a.three .big{justify-content:center;padding:0 10px}.a .big.e{background:var(--bad);color:#fff}
 .fold{display:flex;align-items:center;gap:8px;height:52px;padding:0 8px;background:rgb(var(--bgrgb) / var(--a));border:1px solid var(--line);border-radius:999px;box-shadow:var(--glow);app-region:drag}
 .fold button{app-region:no-drag}
 /* Only the card itself moves the window. The computer reads these in page order, so a part inside it that also did would cover the buttons before it. The setting is inherited, so it is taken off inside. */
 .c{app-region:drag;user-select:none}.c>*{app-region:initial}.c :is(button,input,pre,a,.ask),.z{app-region:no-drag}.c .drag button{app-region:drag}.c pre{user-select:text}
-.wrap.wheel .body{app-region:no-drag}
+.wrap.wheel :is(.body,.crb,.cll),.wrap.held :is(.c,.fold){app-region:no-drag}
 .fold .nm{font-size:13px;font-weight:600}.fold .clk{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-right:6px}
 .fold .again{background:var(--bad);color:#fff}.fold .again:hover{background:var(--bad)}.fold .pass{height:34px;padding:0 11px;font-variant-numeric:normal}.fold .logo{height:26px}.fold .pass .bar{width:56px;height:8px;border-radius:4px}
 .z{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none}
 .z::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border:solid var(--faint);border-width:0 2px 2px 0;border-radius:0 0 4px}
-@media(prefers-reduced-motion:reduce){.wv i,.heard .wv i{animation:none;transform:scaleY(.6);transition:none}.wait,.note,.sk{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.wv i,.heard .wv i{animation:none;transform:scaleY(.6);transition:none}.wait,.note,.sk,.count div span{animation:none}}`;
 
   /** The same key has another name on a Mac. */
   const ALT = /mac/i.test(navigator.platform) ? "Option" : "Alt";
@@ -237,6 +250,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     left: "m15 18-6-6 6-6",
     right: "m9 18 6-6-6-6",
     less: "M5 12h14",
+    close: "M6 6l12 12M18 6 6 18",
+    stop: "M6 6h12v12H6z",
+    help: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.7 2.4-2.7 4M12 17.2h.01",
     open: "M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3",
     page: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
     up: "M12 19V5M5 12l7-7 7 7",
@@ -252,7 +268,6 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
     calls: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
     grip: "M5 9h.01M12 9h.01M19 9h.01M5 15h.01M12 15h.01M19 15h.01",
-    dots: "M5 12h.01M12 12h.01M19 12h.01",
     end: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z",
     wifi: "M2 8.8a15 15 0 0 1 20 0M5 12.6a10.500 10.500 0 0 1 14 0M8.500 16.300a5.500 5.500 0 0 1 7 0M12 20h.01",
     nowifi:
@@ -333,7 +348,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   document.adoptedStyleSheets = [sheet];
 
   // ── State ───────────────────────────────────────────────────────────────
-  type Phase = "ready" | "starting" | "call" | "ended";
+  type Phase = "ready" | "count" | "starting" | "call" | "ended";
   let phase: Phase = "ready";
   let desk: Desk | null = null;
   let dark = false;
@@ -352,6 +367,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   let openId: string | null = null;
   let callTab: "how" | "talk" = "how";
   let deleting = false;
+  /**
+   * Between calls, how a call went takes the answer's place inside the card: one call, or with the list of past calls
+   * beside it. During a call past calls open beside the card instead, so they never cover an answer.
+   */
+  let review: "one" | "list" | null = null;
+  /** What the countdown shows now: 3, 2 or 1. */
+  let count = 3;
   /** The call details: what Save kept, and what the form holds until Save or Cancel. */
   let saved: Details = { ...NO_DETAILS };
   let draft: Details = { ...NO_DETAILS };
@@ -492,6 +514,12 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     if (ms) noteLater = window.setTimeout(() => noteBox.replaceChildren(), ms);
   };
 
+  /** What a note said about one call is no longer true once that call is over. */
+  const quiet = () => {
+    clearTimeout(noteLater);
+    noteBox.replaceChildren();
+  };
+
   // ── The ask bar ─────────────────────────────────────────────────────────
   const startFirst = () => note("Press Start listening first. Then Recall can answer.", "warn", 3000);
   const askw = make("div", "askw");
@@ -576,14 +604,31 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const speedName = make("span");
   speedChip.append(speedLead, speedName, picture("chev"));
   press(speedChip, () => unfold(open === "speed" ? null : "speed"));
-  const callsButton = icon("Past calls and summaries", "calls", () => {
-    if (open === "calls") return unfold(null);
+  const readPast = () => {
     past = null;
     pastList = [];
     pastSaid = "";
     send({ pastPage: 1 });
-    unfold("calls");
-  });
+  };
+  const callsButton = icon(
+    "Past calls and summaries",
+    "calls",
+    () => {
+      if (live() || phase === "starting") {
+        if (open === "calls") return unfold(null);
+        readPast();
+        return unfold("calls");
+      }
+      // Beside the call that is open, it shows and hides the list. Otherwise it opens the list and the newest call.
+      if (review) return showReview(review === "list" ? "one" : "list");
+      openId = null;
+      openCall = null;
+      callSaid = "";
+      readPast();
+      showReview("list");
+    },
+    "ib lg",
+  );
   callsButton.style.color = "var(--iblue)";
   const drag = make("div", "drag");
   const grip = named(make("button"), "Drag to move the card", "grip");
@@ -606,15 +651,15 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   press(fadeChip, () => unfold(open === "opacity" ? null : "opacity"));
   const sep = make("span", "sep");
   sep.setAttribute("aria-hidden", "true");
-  const pp = icon("Start listening", "play", () => (live() ? send({ card: "pause" }) : startCall()));
-  const foldButton = icon(`Fold the card to a small bar (${ALT} W)`, "less", () => setSmall(true));
-  const moreButton = icon("More", "dots", () => unfold(open === "more" ? null : "more"));
-  moreButton.classList.add("bold");
+  /** The one button that starts, stops the countdown, pauses and carries on. */
+  const go = () => (live() ? send({ card: "pause" }) : phase === "count" ? stopCount() : startCall());
+  const pp = icon("Start listening", "play", go, "ib lg");
+  const moreButton = icon("Help and shortcuts", "help", () => unfold(open === "more" ? null : "more"), "ib lg");
   moreButton.setAttribute("aria-expanded", "false");
   const endButton = icon(`End call (${ALT} X)`, "end", () => question("end"), "endb");
   endButton.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
   const rowLogo = logo();
-  row.append(rowLogo, fieldChip, speedChip, callsButton, drag, fadeChip, sep, pp, foldButton, moreButton, endButton);
+  row.append(rowLogo, fieldChip, speedChip, callsButton, drag, fadeChip, sep, pp, moreButton, endButton);
 
   const SPEEDS: { id: Speed; name: string; about: string }[] = [
     { id: "fast", name: "Fast", about: "Shortest wait. Good for quick, spoken questions." },
@@ -646,8 +691,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     const paused = on && newest!.state === "paused";
     named(
       pp,
-      !on ? "Start listening" : paused ? `Carry on (${ALT} P)` : `Pause (${ALT} P)`,
-      on && !paused ? "pause" : "play",
+      phase === "count" ? "Cancel" : !on ? "Start listening" : paused ? `Carry on (${ALT} P)` : `Pause (${ALT} P)`,
+      phase === "count" ? "stop" : on && !paused ? "pause" : "play",
     );
     pp.style.color = on && !paused ? "var(--iamb)" : "var(--ok)";
     pp.disabled = phase === "starting";
@@ -1277,9 +1322,61 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     openCall = null;
     deleting = false;
     send({ pastOpen: id });
-    unfold("calls");
+    drawCalls();
   };
-  function callsPanel(): HTMLElement[] {
+  /** Where past calls are shown now: inside the card between calls, beside it during one. */
+  const drawCalls = () => {
+    if (review) showReview(review);
+    else if (open === "calls") unfold("calls");
+  };
+  const rev = make("section", "rev calls");
+  rev.setAttribute("aria-label", "How your call went");
+  rev.tabIndex = -1;
+  rev.hidden = true;
+  /** How a call went takes the place of the answer and the question bar. The bottom row stays as it is. */
+  const showReview = (to: typeof review) => {
+    const same = review !== null && to !== null;
+    const from = [".cll", ".crb"].map((c) => rev.querySelector(c)?.scrollTop ?? 0);
+    const showed = rev.dataset.shows;
+    review = to;
+    if (to && open) unfold(null);
+    // Reading about an older call while it counts means they are not ready yet.
+    if (to) {
+      stopCount();
+      quiet();
+    }
+    rev.hidden = !to;
+    top.hidden = askw.hidden = !!to;
+    callsButton.setAttribute("aria-expanded", String(to === "list"));
+    if (!to) return rev.replaceChildren();
+    rev.classList.toggle("one", to === "one");
+    rev.replaceChildren(...callsPanel(true).filter((n) => to === "list" || !n.classList.contains("cl")));
+    // Drawn again with the same call and tab, it stays where the person was reading.
+    rev.dataset.shows = `${openCall?.id} ${callTab}`;
+    if (same) {
+      const [list, text] = [".cll", ".crb"].map((c) => rev.querySelector(c));
+      if (list) list.scrollTop = from[0]!;
+      if (text && rev.dataset.shows === showed) text.scrollTop = from[1]!;
+    }
+  };
+  /** Back to the card, ready for a new call. */
+  const closeReview = () => {
+    showReview(null);
+    if (phase === "ended") phase = "ready";
+    drawAll();
+  };
+  const reviewButtons = () => {
+    const again = make("button", "go2");
+    again.type = "button";
+    again.append(picture("play"), "Start a new call");
+    press(again, startCall);
+    const close = make("button", "chip", "Close review");
+    close.type = "button";
+    close.title = "Back to the card, ready for a new call";
+    press(close, closeReview);
+    return [again, close];
+  };
+  function callsPanel(inCard = false): HTMLElement[] {
     const left = make("div", "cl");
     const top = make("div", "clh");
     top.append(make("b", "", "Past calls"));
@@ -1337,13 +1434,44 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         make("p", "", "Your calls show here once they end, with how they went and what was said."),
       );
       if (callSaid) none.append(make("p", "done", callSaid));
+      if (inCard) none.append(reviewButtons()[1]!);
       return [none];
+    }
+    const call = openCall;
+    if (inCard && !call) {
+      const head = make("div", "crh");
+      const failed = openId && pastSaid;
+      head.append(make("div"), ...reviewButtons());
+      right.append(head);
+      if (failed || (pastSaid && !pastList.length)) right.append(make("p", "bad0 pad", pastSaid));
+      else {
+        // The shape of what is coming. A call that opens at once never shows it.
+        const wait = make("div", "crb soon");
+        const say = make("p", "hl", "Opening how it went…");
+        say.setAttribute("role", "status");
+        const cols = make("div", "cols");
+        for (const side of [
+          [38, 92, 74, 84],
+          [38, 86, 94, 62],
+        ]) {
+          const c = make("div");
+          for (const w of side) {
+            const line = make("span", "sk");
+            line.style.width = `${w}%`;
+            c.append(line);
+          }
+          cols.append(c);
+        }
+        cols.setAttribute("aria-hidden", "true");
+        wait.append(say, cols);
+        right.append(wait);
+      }
+      return [left, right];
     }
     if (!openId) {
       right.append(make("p", "txt0 pad", pastList.length ? "Open a call to see how it went and what was said." : ""));
       return [left, right];
     }
-    const call = openCall;
     if (!call) {
       right.append(make("p", "txt0 pad", pastSaid || "Opening the call…"));
       return [left, right];
@@ -1361,11 +1489,17 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     );
     head.append(
       words,
-      icon("Delete this call", "bin", () => {
-        deleting = !deleting;
-        callSaid = "";
-        unfold("calls");
-      }),
+      icon(
+        "Delete this call",
+        "bin",
+        () => {
+          deleting = !deleting;
+          callSaid = "";
+          drawCalls();
+        },
+        inCard ? "ib lg bin" : "ib",
+      ),
+      ...(inCard ? reviewButtons() : []),
     );
     right.append(head);
     if (deleting) {
@@ -1377,7 +1511,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       no.type = "button";
       press(no, () => {
         deleting = false;
-        unfold("calls");
+        drawCalls();
       });
       const yes = make("button", "big e", "Delete call");
       yes.type = "button";
@@ -1398,7 +1532,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       t.append(picture(pic), name);
       press(t, () => {
         callTab = id;
-        unfold("calls");
+        drawCalls();
       });
       tabs.append(t);
     }
@@ -1485,6 +1619,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
    */
   const place = (ask = false) => {
     const pop = panels.firstElementChild as HTMLElement | null;
+    wrap.classList.toggle("held", !!pop);
     if (!pop) return panel(null);
     const at = pop.scrollTop;
     pop.classList.remove("cut");
@@ -1521,6 +1656,8 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     // A question that was waiting is taken back when something else opens.
     if (to && asked) question(null);
     if (to) saidNow = null;
+    // Changing the details while it counts means they are not ready yet.
+    if (to === "details") stopCount();
     open = to;
     fieldChip.setAttribute("aria-expanded", String(to === "details"));
     speedChip.setAttribute("aria-expanded", String(to === "speed"));
@@ -1621,13 +1758,13 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
         [`${ALT} A`, "Help me now"],
         [`${ALT} S`, "Screenshot"],
         [`${ALT} P`, "Pause or carry on"],
-        [`${ALT} W`, "Fold or open the card"],
+        [`${ALT} W`, "Minimize or open the card"],
       ] as const)
         keys.append(make("kbd", "", k), make("span", "", what));
       const rule = make("div");
       rule.style.cssText = "border-top:1px solid var(--line2);margin:4px 6px";
       pop.append(
-        make("div", "lab", "Moved here from the top bar"),
+        make("div", "lab", "On a shared screen"),
         others,
         rule,
         make("div", "lab", "Shortcuts, in any app"),
@@ -1651,6 +1788,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const away = () => {
     if (picking) return;
     if (asked) return question(null);
+    if (saidNow) return shut();
     if (!open) return;
     if (open === "details" && !live()) {
       needing = false;
@@ -1658,11 +1796,18 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
     unfold(null);
   };
+  // The card itself is outside the form too. While one is open, its empty parts take presses instead of moving the card.
+  wrap.addEventListener("pointerdown", (e) => {
+    const on = e.target as Element;
+    if (e.isTrusted && panels.firstElementChild && !on.closest("button, input, .z")) away();
+  });
   const escape = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     if (asked) question(null);
     else if (open) unfold(null);
     else if (saidNow) shut();
+    else if (phase === "count") stopCount();
+    else if (review) closeReview();
   };
   addEventListener("keydown", escape);
   beside?.addEventListener("keydown", escape);
@@ -1712,8 +1857,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   no.type = "button";
   const yes = make("button", "big p");
   yes.type = "button";
+  const hide = make("button", "big s", "Hide it");
+  hide.type = "button";
   const pick = make("div", "two");
-  pick.append(no, yes);
+  pick.append(no, hide, yes);
   dialog.append(title, why, pick);
   const QUESTIONS = {
     others: {
@@ -1728,7 +1875,23 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       yes: "End call",
       say: { card: "end" },
     },
+    close: {
+      title: "Close Recall?",
+      why: "",
+      yes: "Close Recall",
+      say: { quit: true },
+    },
+    closeCall: {
+      title: "End this call and close Recall?",
+      why: "Recall stops listening and saves how the call went. You can read it the next time you open Recall.",
+      yes: "End and close",
+      say: { quit: true },
+    },
   } as const satisfies Record<string, { title: string; why: string; yes: string; say: FromDesk }>;
+  const closeWhy = () =>
+    desk?.key
+      ? `${ALT} X won't work until you open Recall again. Hide it instead, and ${ALT} X brings it back.`
+      : `Hide it instead to keep Recall ready. Its icon ${ALT === "Option" ? "at the top of your screen" : "near the clock"} brings it back.`;
   let asked: keyof typeof QUESTIONS | null = null;
   const question = (what: keyof typeof QUESTIONS | null) => {
     if (what === asked) return;
@@ -1740,23 +1903,45 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       unfold(null);
       title.textContent = q.title;
       dialog.setAttribute("aria-label", q.title);
-      why.textContent = q.why;
+      why.textContent = what === "close" ? closeWhy() : q.why;
       yes.textContent = q.yes;
-      yes.classList.toggle("e", what === "end");
+      no.textContent = what === "closeCall" ? "Keep my call going" : "Cancel";
+      hide.hidden = what !== "close";
+      dialog.classList.toggle("three", what === "close");
+      yes.classList.toggle("e", what === "end" || what === "closeCall");
     }
     if (q) fill(dialog, "middle", true);
     else if (dialog.isConnected) empty();
     // While it asks, the app keeps this window out of a shared screen even when others may see the card.
-    if ((what ?? was) === "end") send({ asking: what === "end" });
-    (q ? no : endButton).focus();
+    const ends = (w: typeof asked) => w === "end" || w === "closeCall";
+    if (ends(what) || ends(was)) send({ asking: ends(what) });
+    (q ? no : was === "close" || was === "closeCall" ? closeButton : endButton).focus();
   };
   press(no, () => question(null));
   press(yes, () => {
     if (!asked) return;
     send(QUESTIONS[asked].say);
     if (asked === "others") question(null);
-    else yes.textContent = "Ending…";
+    else yes.textContent = asked === "close" ? "Closing…" : "Ending…";
   });
+  press(hide, () => {
+    question(null);
+    send({ hide: true });
+  });
+
+  // ── Close and minimize, in the same corner in every state ───────────────
+  const win = make("div", "win");
+  const closeButton = icon(
+    "Close Recall",
+    "close",
+    () => {
+      stopCount();
+      question(asked ? null : live() ? "closeCall" : "close");
+    },
+    "",
+  );
+  const foldButton = icon(`Minimize to a small bar (${ALT} W)`, "less", () => setSmall(true), "");
+  win.append(closeButton, foldButton);
 
   // ── Folded to a small bar ───────────────────────────────────────────────
   const fold = make("section", "fold");
@@ -1771,7 +1956,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   foldBar.append(foldFill);
   const foldPassText = make("span");
   foldPass.append(foldBar, foldPassText);
-  const foldPp = icon("Pause", "pause", () => (live() ? send({ card: "pause" }) : startCall()));
+  const foldPp = icon("Pause", "pause", go);
   const foldAgain = icon("Refresh the connection", "again", () => send({ card: "again" }), "again");
   foldAgain.hidden = true;
   const foldOpen = icon(`Open the card (${ALT} W)`, "open", () => setSmall(false));
@@ -1824,7 +2009,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     shape({ w: innerWidth + by[0]!, h: innerHeight + by[1]! });
   });
 
-  card.append(top, notes, askw, row, corner);
+  card.append(win, top, rev, notes, askw, row, corner);
   wrap.prepend(fold);
 
   // ── What the card says ──────────────────────────────────────────────────
@@ -1871,9 +2056,16 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       foldWaves.classList.add("still");
       foldWaves.style.color = "var(--sub)";
       foldName.style.color = "var(--sub)";
-      foldName.textContent = phase === "ended" ? "Call ended" : "Ready";
+      foldName.textContent =
+        phase === "ended"
+          ? "Call ended"
+          : phase === "count"
+            ? `Starting in ${count}`
+            : phase === "starting"
+              ? "Starting"
+              : "Ready";
       foldClock.textContent = "";
-      named(foldPp, "Start listening", "play");
+      named(foldPp, phase === "count" ? "Cancel" : "Start listening", phase === "count" ? "stop" : "play");
       foldPp.style.color = "var(--ok)";
     }
     foldEnd.hidden = !v;
@@ -1951,12 +2143,42 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       ? `${justSaved ? "Details saved. " : ""}${saved.role}${cvName(saved) ? `, with ${cvName(saved)}` : ""}. Recall starts listening when you press Start, and your pass time only runs while it listens.`
       : "Add your CV and the job below, and every answer comes from your own work and fits the role.";
   const drawBody = () => {
-    if (phase === "ready" || phase === "starting") {
+    if (phase === "count") {
+      // Drawn again for another reason, such as new pass hours, the number that is up goes on beating.
+      if (body.querySelector(".count")?.getAttribute("data-n") === String(count)) return;
+      const box = make("div", "center count");
+      box.dataset.n = String(count);
+      const beat = make("div");
+      beat.setAttribute("role", "timer");
+      beat.setAttribute("aria-label", `Starting in ${count}`);
+      const n = make("span", "", String(count));
+      n.setAttribute("aria-hidden", "true");
+      beat.append(n);
+      const foot = make("footer");
+      const stop = make("button", "chip", "Cancel");
+      stop.type = "button";
+      press(stop, stopCount);
+      foot.append("Your pass time has not started.", stop);
+      box.append(make("p", "", "Listening starts in"), beat, foot);
+      body.replaceChildren(box);
+      return;
+    }
+    if (phase === "starting") {
+      const box = make("div", "center");
+      const pill = make("div", "pill");
+      pill.setAttribute("role", "status");
+      const w = waves(9);
+      w.style.cssText = "color:var(--sub);height:18px";
+      pill.append(w, "Starting…");
+      box.append(pill);
+      body.replaceChildren(box);
+      return;
+    }
+    if (phase === "ready") {
       const box = make("div", "center ready");
       const start = make("button", "start");
       start.type = "button";
-      start.append(picture("play"), phase === "starting" ? "Starting…" : "Start listening");
-      start.disabled = phase === "starting";
+      start.append(picture("play"), "Start listening");
       press(start, startCall);
       const alt = make("span", "small-note");
       alt.append("or press ", make("kbd", "", `${ALT} X`), " from any app");
@@ -1987,11 +2209,9 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       see.append(picture("calls"), "See how it went");
       press(see, () => {
         if (!endedCall) return;
-        past = null;
-        pastList = [];
-        pastSaid = "";
+        readPast();
         callTab = "how";
-        send({ pastPage: 1 });
+        review = "one";
         openPast(endedCall.id);
       });
       const again = make("button", "big s");
@@ -2101,6 +2321,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     const first = phase !== "call";
     phase = "call";
     if (first) {
+      showReview(null);
       keptAnswers = [];
       shown = null;
       if (open === "speed" || open === "details") unfold(null);
@@ -2134,8 +2355,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     }
   };
 
+  let counting: number | undefined;
   function startCall(): void {
-    if (phase === "starting" || live()) return;
+    if (phase === "count" || phase === "starting" || live()) return;
+    if (review) closeReview();
     if (saidNow) shut();
     startSoon = false;
     // Everything that fills itself in comes first, so nobody is asked for what Recall already knows.
@@ -2159,9 +2382,27 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       uploadSaid = "";
       return unfold("details");
     }
-    phase = "starting";
+    unfold(null);
+    question(null);
+    phase = "count";
+    count = 3;
     drawAll();
-    send({ start: true });
+    counting = window.setInterval(() => {
+      if (phase !== "count") return clearInterval(counting);
+      count -= 1;
+      if (count) return (drawBody(), drawFold());
+      clearInterval(counting);
+      phase = "starting";
+      drawAll();
+      send({ start: true });
+    }, 1000);
+  }
+  /** Before the count is over nothing was started, so there is nothing to undo. */
+  function stopCount(): void {
+    if (phase !== "count") return;
+    clearInterval(counting);
+    phase = "ready";
+    drawAll();
   }
 
   // The window is never larger than what can be seen, so nothing under it is blocked.
@@ -2229,12 +2470,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       justSaved = false;
       endedCall = m.ended;
       newest = null;
+      quiet();
+      showReview(null);
       othersNow = undefined;
       question(null);
       if (small) setSmall(false);
       drawAll();
     } else if ("said" in m) {
-      if (phase === "starting") phase = "ready";
+      if (phase === "starting" || phase === "count") phase = "ready";
       question(null);
       drawAll();
       say(m.said);
@@ -2280,6 +2523,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
     } else if ("press" in m) {
       if (m.press === "start") return startCall();
       if (m.press === "away") return away();
+      if (m.press === "fold") return setSmall(!small);
       if (small) setSmall(false);
       typed.focus();
     } else if ("uploaded" in m) {
@@ -2293,15 +2537,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       const seen = new Set(pastList.map((c) => c.id));
       pastList = [...pastList, ...m.past.items.filter((c) => !seen.has(c.id))];
       if (!openId && pastList[0]) openPast(pastList[0].id);
-      else if (open === "calls") unfold("calls");
+      else drawCalls();
     } else if ("pastCall" in m) {
       if (m.pastCall.id !== openId) return;
       openCall = m.pastCall;
-      callTab = callTab ?? "how";
-      if (open === "calls") unfold("calls");
+      drawCalls();
     } else if ("pastFailed" in m) {
       pastSaid = m.pastFailed;
-      if (open === "calls") unfold("calls");
+      drawCalls();
     } else if ("deleted" in m) {
       pastList = pastList.filter((c) => c.id !== m.deleted);
       if (past) past = { ...past, total: Math.max(0, past.total - 1) };
@@ -2309,8 +2552,10 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       openCall = null;
       deleting = false;
       callSaid = "Call deleted";
+      // The list says it was deleted, and what is left.
+      if (review) review = "list";
       if (pastList[0]) openPast(pastList[0].id, true);
-      else if (open === "calls") unfold("calls");
+      else drawCalls();
     } else if ("uploadFailed" in m) {
       uploading = false;
       uploadSaid = m.uploadFailed;

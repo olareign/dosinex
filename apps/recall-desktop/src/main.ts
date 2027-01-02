@@ -433,6 +433,17 @@ function putAway(to: boolean): void {
   drawToast();
   drawTray();
 }
+/** They asked to close Recall during a call, so it closes as soon as the call is saved. */
+let closeAfter = false;
+/** Close on the card, which already asked. A call is ended and saved first. */
+function closeApp(): void {
+  if (view) {
+    closeAfter = true;
+    return press("end");
+  }
+  leaving = true;
+  app.quit();
+}
 /** Brings the card up to ask something only this person sees. */
 function askOnCard(what: "end" | "others"): void {
   if (!card) return;
@@ -458,6 +469,8 @@ ipcMain.on("card", (e, m: unknown) => {
     open: "plan" | "calls" | "call";
     id: string;
     start: true;
+    quit: true;
+    hide: true;
     theme: "light" | "dark";
     list: "cvs";
     brief: string;
@@ -482,6 +495,11 @@ ipcMain.on("card", (e, m: unknown) => {
   }
   if (c.topics && typeof c.topics.id === "string" && UUID.test(c.topics.id)) void readTopics(c.topics);
   if (c.start === true) void startCall();
+  if (c.quit === true) closeApp();
+  if (c.hide === true && !view) {
+    closePanel();
+    card.hide();
+  }
   if (c.theme === "light" || c.theme === "dark") keep({ theme: c.theme });
   if (c.open === "call" && typeof c.id === "string" && /^[0-9a-f-]{36}$/.test(c.id))
     void shell.openExternal(`${__RECALL_URL__}/past/${c.id}`);
@@ -708,7 +726,7 @@ let endedCall: { seconds: number; id: string } | null = null;
 let startLate: NodeJS.Timeout | null = null;
 
 const deskNote = (d: Desk): ToDesk => ({
-  desk: d,
+  desk: { ...d, key: kept.quick && !quickTaken },
   dark: kept.theme ? kept.theme === "dark" : nativeTheme.shouldUseDarkColors,
   place: kept.place,
   sized: kept.size !== null,
@@ -897,7 +915,7 @@ function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
 function stands(call: "ready" | "stuck" | "ended"): void {
   if (call === "stuck") {
     const during = !!view || endPressed;
-    endPressed = false;
+    endPressed = closeAfter = false;
     stopStarting();
     if (!during) toCard({ phase: "ready" });
     return tellCard(
@@ -918,6 +936,10 @@ function stands(call: "ready" | "stuck" | "ended"): void {
   // The card shows its short "Call ended" message, which leads to how it went and to a new call.
   if (call === "ended") {
     endPressed = false;
+    if (closeAfter) {
+      leaving = true;
+      return app.quit();
+    }
     endedCall = lastCall ?? (callId ? { seconds: Math.round((Date.now() - callFrom) / 1000), id: callId } : null);
     if (endedCall) toCard({ ended: endedCall });
     else toCard({ phase: "ready" });
@@ -945,7 +967,8 @@ function quickPress(): void {
   if (!view) {
     if (!card) return void openDesk();
     // The card starts the call, since it knows whether a CV or a role is still missing.
-    if (!card.isVisible()) card.showInactive();
+    // Put away with Hide it: the first press brings it back, and only the next one starts a call.
+    if (!card.isVisible()) return card.showInactive();
     return toCard({ press: "start" });
   }
   askOnCard("end");
@@ -955,6 +978,7 @@ function quickKey(): void {
   globalShortcut.unregister(QUICK_KEY);
   quickTaken = kept.quick && !globalShortcut.register(QUICK_KEY, quickPress);
   drawTray();
+  if (desk) toCard(deskNote(desk));
 }
 
 // ── New versions ────────────────────────────────────────────────────────────
@@ -1159,7 +1183,7 @@ const KEYS: Record<string, () => void> = {
   "Alt+S": () => press("shot"),
   "Alt+A": () => press("help"),
   "Alt+P": () => press("pause"),
-  "Alt+W": () => putAway(!away),
+  "Alt+W": () => (away ? putAway(false) : toCard({ press: "fold" })),
   "Alt+T": () => {
     if (!card) return;
     if (away) putAway(false);

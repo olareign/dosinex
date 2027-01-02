@@ -749,3 +749,11 @@ the website.
 | Pressing outside an open form | Closes it, whichever form it is, and keeps typed call details. Only Cancel throws them away. The window for choosing a CV file does not count as outside | Owner asked for the closing; keeping the text is a default |
 | Typing from any app | Option T (Alt T) brings the card up with the cursor in the question. The card already promised it | Found while testing |
 | A second call in a row | The card keeps its window while the "AI notes on" tag comes up. It used to be replaced, which flickered and could lose a press | Found while testing |
+| Closing the app | A close and a minimize button at the top left of the card, in every state. Close asks first: between calls it offers "Hide it", which keeps the shortcut working; during a call it ends and saves the call, then closes | Owner (place and buttons). Asking first and "Hide it" are defaults he approved on the canvas |
+| Minimize | Moved from the bottom row to the top left. Option W (Alt W) minimizes too; it used to put the whole card away, which its label never said. Putting the card away during a call stays in the menu of Recall's icon | Owner; the shortcut is a default |
+| The first press of the shortcut after "Hide it" | Brings the card back. Only the next press starts a call | Default: nobody starts a call by looking for the card |
+| Starting | Every way to start counts 3, 2, 1 first, one beating number at a time. The call is made, and pass time counts, only after it. Cancel, the same button, Escape and opening the details stop it | Owner |
+| How it went | Takes the answer's place inside the card, at the same size. The bottom row stays. "Close review" goes back to Ready | Owner |
+| Past calls | Inside the card between calls, with the list beside the open call. Beside the card during a call, so they never cover an answer | Owner for the first; the second is a default he approved |
+| Pressing outside a question or a form | Closes it, on the empty part of the card too, where a press would otherwise move the card. For a question it means Cancel. The dotted handle still moves the card while something is open | Owner, 2 January |
+| Help | A question mark in place of the three dots, with the shortcuts and "Show the card to others" | Owner |

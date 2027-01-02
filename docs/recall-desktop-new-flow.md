@@ -142,3 +142,8 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
   Recall (migration `0027_call_details.sql`, `GET/PUT /v1/cvs/details`), and topics come from the CV and the job
   (`POST /v1/cvs/:id/topics`). Measured against 34 boards. Two things differ on purpose: "Optional" reads "CV and
   role needed", and the shadows are smaller, because a window's clear edge would block clicks on what is under it.
+
+- Jan 2, 0.4.0: close and minimize at the top left, the 3, 2, 1 countdown, "How it went" and past calls inside the card
+  between calls, and the question mark for help. Built from the V3 boards on the same canvas page. One thing differs: the
+  board's "Writing how it went…" reads "Opening how it went…", because the remarks are already written when the card says
+  the call ended, so the wait is only for opening them.

@@ -15,7 +15,7 @@ offered for download, and an app someone already has still opens Recall but show
 | The computer's sound      | The app answers the page's request by itself (`main.ts`, `permissions`)                            |
 | The card                  | `apps/recall-extension/src/card.ts`, first written for the browser extension, in its own window     |
 | Between the page and app  | The messages at the end of `packages/recall/src/extension.ts`, found as `recallDesktop`            |
-| Shortcuts from other apps | Alt+S screenshot, Alt+A help, Alt+P pause, Alt+W put the card away or bring it back, Alt+V let others see the card or not. Only during a call, and only if the person wants them. The list people read is `APP_KEYS` in `apps/recall-web/lib/keys.ts` |
+| Shortcuts from other apps | Alt+S screenshot, Alt+A help, Alt+P pause, Alt+W minimize the card to its bar or open it, Alt+V let others see the card or not. Only during a call, and only if the person wants them. The list people read is `APP_KEYS` in `apps/recall-web/lib/keys.ts` |
 | Alt+X, in every app       | Starts a call, or asks to end the one that is on. Works while Recall waits in the background       |
 | Starting from Alt+X       | A small window with the website's `/quick` page. The call then opens in Recall's own window, out of sight |
 | Ending                    | The card asks, in the same window, so a shared screen shows it no more than the card. Recall stays out of the way afterwards |

@@ -65,7 +65,7 @@ async function launch(data: string): Promise<ElectronApplication> {
   });
   return app;
 }
-type Desk = { app: ElectronApplication; card: Page; panel: Page; data: string };
+type Desk = { app: ElectronApplication; card: Page; panel: Page; data: string; token: string };
 const CV = `Ada Obi
 Platform engineer, Copper Lane, 2019 to 2026
 Moved forty services to a new network without stopping sales.
@@ -114,10 +114,11 @@ const test = base.extend<{ has: { cv: string; role: string }; desk: Desk }>({
     const side = () => app.windows().find((w) => w.url() === "about:blank");
     await expect.poll(() => !!side()).toBe(true);
     const panel = side()!;
-    await use({ app, card: find()!, panel, data });
+    await use({ app, card: find()!, panel, data, token });
     // A call that a failed test left on holds the app open, and would hold up every test after it.
     const stuck = setTimeout(() => app.process().kill("SIGKILL"), 8_000);
-    await app.close();
+    // A test may have closed it already.
+    await app.close().catch(() => undefined);
     clearTimeout(stuck);
     rmSync(data, { recursive: true, force: true });
   },
@@ -141,6 +142,15 @@ const boxes = ({ app }: Desk) =>
         .find((w) => w.isVisible() && w.getTitle() === t)
         ?.getBounds() ?? null;
     return { card: of("Recall answers"), panel: of("Recall panel") };
+  });
+/** Another app takes the keyboard. Taking it off one of our windows by hand only gives it to the next one on a Mac. */
+const pressOutside = ({ app }: Desk) =>
+  app.evaluate(async ({ BrowserWindow }) => {
+    const ours = BrowserWindow.getAllWindows().filter((w) => /^Recall (answers|panel)$/.test(w.getTitle()));
+    for (const w of ours) w.isFocused = () => false;
+    ours[0]!.emit("blur");
+    await new Promise((r) => setTimeout(r, 250));
+    for (const w of ours) delete (w as Partial<typeof w>).isFocused;
   });
 const listens = (card: Page) =>
   expect(card.getByText(/Listening to the call|Recall is listening/).first()).toBeVisible({ timeout: 30_000 });
@@ -173,7 +183,7 @@ test("every form opens outside the card, and the card never changes size", async
     const above = b.panel!.y + b.panel!.height - 12 <= b.card!.y + 12;
     expect(below || above).toBe(true);
   };
-  for (const name of [/^(Cloud and DevOps|General)/, /^Answer speed/, /^Opacity/, /^Past calls/, "More"]) {
+  for (const name of [/^(Cloud and DevOps|General)/, /^Answer speed/, /^Opacity/, "Help and shortcuts"]) {
     const b = card.getByRole("button", { name }).first();
     await b.click();
     await apart();
@@ -182,7 +192,7 @@ test("every form opens outside the card, and the card never changes size", async
   }
   // It went back to where it stood, and both windows are kept out of a shared screen alike.
   await expect.poll(async () => (await boxes(desk)).card).toEqual(before);
-  await card.getByRole("button", { name: /^Past calls/ }).click();
+  await card.getByRole("button", { name: "Help and shortcuts" }).click();
   await apart();
   const kept = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -190,7 +200,7 @@ test("every form opens outside the card, and the card never changes size", async
       .map((w) => w.isContentProtected()),
   );
   expect(new Set(kept).size).toBe(1);
-  await expect(panel.getByText("Your calls show here once they end")).toBeVisible();
+  await expect(panel.getByText("Shortcuts, in any app")).toBeVisible();
 });
 
 /**
@@ -241,13 +251,8 @@ test("the card moves by any part that is not a control, and every control can be
 });
 
 test("a press outside the card closes the open form and keeps what was typed", async ({ desk }) => {
-  const { card, panel, app } = desk;
-  const outside = () =>
-    app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === "Recall answers")!;
-      win.blur();
-      win.emit("blur");
-    });
+  const { card, panel } = desk;
+  const outside = () => pressOutside(desk);
   const field = card.getByRole("button", { name: /^(Cloud and DevOps|General)/ });
   await field.click();
   await panel.getByRole("tab", { name: /Target job & role/ }).click();
@@ -258,7 +263,7 @@ test("a press outside the card closes the open form and keeps what was typed", a
   await expect(field).toHaveAttribute("aria-expanded", "false");
   // The other forms too, and with nothing open it does nothing.
   for (const opener of [
-    card.getByRole("button", { name: /^Past calls/ }),
+    card.getByRole("button", { name: "Help and shortcuts" }),
     card.locator(".chip[aria-expanded]").nth(1),
   ]) {
     await opener.click();
@@ -268,10 +273,22 @@ test("a press outside the card closes the open form and keeps what was typed", a
   }
   await outside();
   await expect(card.getByRole("heading", { name: "Ready for Harbour Pay" })).toBeVisible();
+  // The empty part of the card is outside the form too. It moves the card again once the form is closed.
+  const empty = { x: 430, y: 290 };
+  for (const opener of [field, card.getByRole("button", { name: "Close Recall" })]) {
+    await opener.click();
+    await expect.poll(async () => (await shown(desk)).includes("Recall panel")).toBe(true);
+    expect(await covered(card)).toMatchObject({ blocked: [], heading: false, grip: true });
+    await card.mouse.click(empty.x, empty.y);
+    await expect.poll(async () => (await shown(desk)).includes("Recall panel")).toBe(false);
+    expect((await covered(card)).heading).toBe(process.platform === "darwin");
+  }
+  // For the question, a press outside is the same as Cancel.
+  await expect(card.locator("button.start")).toBeVisible();
 });
 
-test("Start listens on the card, End says the call ended, and how it went opens beside the card", async ({ desk }) => {
-  const { card, panel } = desk;
+test("Start listens on the card, End says the call ended, and how it went shows inside the card", async ({ desk }) => {
+  const { card } = desk;
   await card.locator("button.start").click();
   await listens(card);
   // The page that listens stays hidden: the card is still the only window.
@@ -302,10 +319,157 @@ test("Start listens on the card, End says the call ended, and how it went opens 
   await expect(card.getByLabel("Ask a question")).toBeFocused();
   await end(desk);
   await card.screenshot({ path: "test-results/shots/ended.png" });
+  // What was true while it listened is not left standing.
+  await expect(card.getByText("Recall is listening. Your pass time is counting now.")).toHaveCount(0);
+  const before = (await boxes(desk)).card!;
+  const row = card.locator(".row");
+  const names = () => row.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  const buttons = await names();
   await card.getByRole("button", { name: "See how it went" }).click();
-  await expect(panel.getByText("Past calls", { exact: true }).first()).toBeVisible();
-  await expect(panel.getByRole("tab", { name: "How it went" })).toBeVisible();
-  await panel.screenshot({ path: "test-results/shots/past.png" });
+  await expect(card.getByRole("tab", { name: "How it went" })).toBeVisible();
+  // It takes the place of the answer. The card keeps its size and its bottom row, and nothing opens beside it.
+  await expect(card.getByLabel("Ask a question")).toBeHidden();
+  expect((await boxes(desk)).card).toEqual(before);
+  expect(await shown(desk)).not.toContain("Recall panel");
+  expect(await names()).toEqual(buttons);
+  expect((await covered(card)).blocked).toEqual([]);
+  await card.screenshot({ path: "test-results/shots/review.png" });
+  await card.getByRole("tab", { name: "Conversation" }).click();
+  await expect(card.getByRole("tab", { name: "Conversation" })).toHaveAttribute("aria-selected", "true");
+  // The clock in the bottom row shows the list beside it, and hides it again.
+  const clock = card.getByRole("button", { name: /^Past calls/ });
+  await clock.click();
+  await expect(card.getByRole("listitem")).toHaveCount(1);
+  expect((await boxes(desk)).card).toEqual(before);
+  await card.screenshot({ path: "test-results/shots/review-list.png" });
+  await clock.click();
+  await expect(card.getByRole("listitem")).toHaveCount(0);
+  // A form still opens from the bottom row, and a press outside closes only the form.
+  await card.getByRole("button", { name: "Help and shortcuts" }).click();
+  await expect.poll(async () => (await boxes(desk)).panel).not.toBeNull();
+  await pressOutside(desk);
+  await expect.poll(async () => (await boxes(desk)).panel).toBeNull();
+  await expect(card.getByRole("tab", { name: "How it went" })).toBeVisible();
+  await card.getByRole("button", { name: "Close review" }).click();
+  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await expect(card.getByLabel("Ask a question")).toBeVisible();
+});
+
+test("every way to start counts 3, 2, 1 first, and Cancel starts nothing", async ({ desk }) => {
+  const { card, app } = desk;
+  const made = () => app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls.length);
+  await app.evaluate(({ session }) => {
+    const g = globalThis as unknown as { calls: string[] };
+    g.calls = [];
+    const ask = session.defaultSession.fetch.bind(session.defaultSession);
+    session.defaultSession.fetch = (url, init) => {
+      if (init?.method === "POST" && String(url).endsWith("/calls")) g.calls.push(String(url));
+      return ask(url, init);
+    };
+  });
+  const timer = (n: number) => card.getByRole("timer", { name: `Starting in ${n}` });
+  const play = card.locator(".row").getByRole("button", { name: "Start listening" });
+  await play.click();
+  await expect(timer(3)).toBeVisible();
+  await card.screenshot({ path: "test-results/shots/count.png" });
+  await expect(timer(2)).toBeVisible();
+  // The same button stops it, and so does Cancel, Escape and opening the details.
+  await card.locator(".row").getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await card.locator("button.start").click();
+  await card.locator(".count").getByRole("button", { name: "Cancel" }).click();
+  await card.locator("button.start").click();
+  await expect(timer(3)).toBeVisible();
+  await card.keyboard.press("Escape");
+  await expect(card.locator("button.start")).toBeVisible();
+  const field = card.getByRole("button", { name: /^(Cloud and DevOps|General)/ });
+  await card.locator("button.start").click();
+  await field.click();
+  await expect(card.locator("button.start")).toBeVisible();
+  await field.click();
+  // So does looking at past calls.
+  await card.locator("button.start").click();
+  await card.getByRole("button", { name: /^Past calls/ }).click();
+  await new Promise((r) => setTimeout(r, 3500));
+  await card.getByRole("button", { name: "Close review" }).click();
+  await expect(card.locator("button.start")).toBeVisible();
+  expect(await made()).toBe(0);
+  // The shortcut counts too, and pressing it twice starts one call.
+  await app.evaluate(() => {
+    const press = (globalThis as unknown as { pressed: Record<string, () => void> }).pressed["Alt+X"]!;
+    press();
+    press();
+  });
+  for (const n of [3, 2, 1]) await expect(timer(n)).toBeVisible();
+  await listens(card);
+  expect(await made()).toBe(1);
+  await end(desk);
+});
+
+test("close asks first: Hide it keeps Recall and its shortcut, and minimize leaves a small bar", async ({ desk }) => {
+  const { card, panel, app } = desk;
+  const close = card.getByRole("button", { name: "Close Recall" });
+  await close.click();
+  await expect(panel.getByRole("heading", { name: "Close Recall?" })).toBeVisible();
+  await panel.screenshot({ path: "test-results/shots/close.png" });
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => shown(desk)).toEqual(["Recall answers"]);
+  await close.click();
+  await panel.getByRole("button", { name: "Hide it" }).click();
+  await expect.poll(() => shown(desk)).toEqual([]);
+  // The first press of the shortcut brings it back. It does not start a call by itself.
+  await app.evaluate(() => (globalThis as unknown as { pressed: Record<string, () => void> }).pressed["Alt+X"]!());
+  await expect.poll(() => shown(desk)).toEqual(["Recall answers"]);
+  await expect(card.locator("button.start")).toBeVisible();
+  await expect(card.getByRole("timer")).toHaveCount(0);
+  await card.getByRole("button", { name: /^Minimize/ }).click();
+  await expect(card.getByRole("button", { name: /^Open the card/ })).toBeVisible();
+  await expect.poll(async () => (await boxes(desk)).card!.height).toBeLessThan(100);
+  await card.getByRole("button", { name: /^Open the card/ }).click();
+  await expect(card.locator("button.start")).toBeVisible();
+  // What the minimize key sends, both ways.
+  const fold = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.getTitle() === "Recall answers")!
+        .webContents.send("card", { press: "fold" }),
+    );
+  await fold();
+  await expect(card.locator("button.start")).toBeHidden();
+  await fold();
+  await expect(card.locator("button.start")).toBeVisible();
+  await close.click();
+  const gone = app.waitForEvent("close");
+  await panel
+    .getByRole("button", { name: "Close Recall" })
+    .click()
+    .catch(() => undefined);
+  await gone;
+});
+
+test("close during a call asks, saves the call, then closes the app", async ({ desk }) => {
+  const { card, panel, app, token } = desk;
+  await card.locator("button.start").click();
+  await listens(card);
+  await card.getByRole("button", { name: "Close Recall" }).click();
+  await expect(panel.getByRole("heading", { name: "End this call and close Recall?" })).toBeVisible();
+  await panel.screenshot({ path: "test-results/shots/close-call.png" });
+  await panel.getByRole("button", { name: "Keep my call going" }).click();
+  await listens(card);
+  await card.getByRole("button", { name: "Close Recall" }).click();
+  const gone = app.waitForEvent("close", { timeout: 30_000 });
+  await panel
+    .getByRole("button", { name: "End and close" })
+    .click()
+    .catch(() => undefined);
+  await gone;
+  const calls = await (
+    await fetch(`${WEB}/api/desk/calls?page=1`, {
+      headers: { "x-recall-desktop": "1", Cookie: `recall_session=${token}` },
+    })
+  ).json();
+  expect(calls.items).toHaveLength(1);
+  expect(calls.items[0].ended).toBe(true);
 });
 
 test("call details go into the call, come back for the next one without the company, and a call can be deleted", async ({
@@ -339,20 +503,32 @@ test("call details go into the call, come back for the next one without the comp
   await listens(card);
   await end(desk);
   await card.getByRole("button", { name: "See how it went" }).click();
-  await expect(panel.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeVisible();
-  await panel.getByRole("button", { name: "Delete this call" }).click();
-  await panel.getByRole("button", { name: "Delete call" }).click();
-  await expect(panel.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeHidden();
-  await card.getByRole("button", { name: /^Past calls/ }).click();
+  await expect(card.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeVisible();
+  await card.getByRole("button", { name: "Delete this call" }).click();
+  await card.getByRole("button", { name: "Delete call" }).click();
+  await expect(card.getByRole("heading", { name: "Platform engineer, Harbour Pay" })).toBeHidden();
+  await expect(card.getByText("Call deleted")).toBeVisible();
+  await expect(card.getByText("Your calls show here once they end")).toBeVisible();
+  await card.getByRole("button", { name: "Close review" }).click();
   // A new call keeps the role, never the company.
-  await card.getByRole("button", { name: "Start a new call" }).click();
+  await expect(card.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+  await card.locator("button.start").click();
   await listens(card);
   // The same window all along. It used to be replaced at the start of every call after the first.
   await new Promise((r) => setTimeout(r, 1500));
   expect(card.isClosed()).toBe(false);
+  // During a call past calls open beside the card, so they never cover an answer.
+  await card.getByRole("button", { name: /^Past calls/ }).click();
+  await expect(panel.getByText("Past calls", { exact: true }).first()).toBeVisible();
+  await expect(card.getByLabel("Ask a question")).toBeVisible();
+  await card.getByRole("button", { name: /^Past calls/ }).click();
   await end(desk);
   await card.getByRole("button", { name: "See how it went" }).click();
-  await expect(panel.getByRole("heading", { name: "Platform engineer", exact: true })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Platform engineer", exact: true })).toBeVisible();
+  // A new call starts from here as well.
+  await card.getByRole("button", { name: "Start a new call" }).click();
+  await listens(card);
+  await end(desk);
 });
 
 test.describe("with no CV yet", () => {

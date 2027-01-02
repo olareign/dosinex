@@ -32,6 +32,8 @@ export type Desk = {
   speed: Speed | null;
   fields: string[];
   shots: boolean;
+  /** Alt X works in every app: the person wants it, and no other app has taken it. Said by the app, not by Recall. */
+  key?: boolean;
 };
 /** A message that ends an action, said on the card in plain words. */
 export type Said = { good: boolean; title: string; text: string; act?: "buy" | "again" };
@@ -93,11 +95,17 @@ export type ToDesk =
   /** The key for typing a question from any app: the card has the keyboard now, and the cursor goes to the question. */
   | { press: "type" }
   /** Neither the card nor its form has the keyboard any more: the person pressed outside them. */
-  | { press: "away" };
+  | { press: "away" }
+  /** The key that minimizes the card to its small bar, and opens it again. */
+  | { press: "fold" };
 
 export type FromDesk =
   | FromCard
   | { start: true }
+  /** Close the whole app. During a call it ends the call first, and closes once it is saved. */
+  | { quit: true }
+  /** Put the card away between calls. Recall goes on waiting for its key. */
+  | { hide: true }
   | { theme: "light" | "dark" }
   /** The browser page how a call went opens on. */
   | { open: "call"; id: string }
