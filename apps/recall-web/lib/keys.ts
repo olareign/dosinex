@@ -18,7 +18,7 @@ export const APP_KEYS = [
   { key: "X", text: "Start a call, or end this one" },
   { key: "S", text: "Screenshot and answer" },
   { key: "A", text: "Help me now" },
-  { key: "W", text: "Open or close the cue card" },
+  { key: "W", text: "Minimize or open the cue card" },
   { key: "V", text: "Show or hide it for others" },
   { key: "P", text: "Pause or carry on" },
 ] as const;

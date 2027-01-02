@@ -414,7 +414,7 @@ test("a computer is invited to the desktop app, and finds every download with it
   await expect(desktop).toContainText("Open Anyway");
   await expect(desktop.getByRole("heading", { name: "Shortcuts on Mac" })).toBeVisible();
   await expect(desktop.locator("dl")).toContainText("Option");
-  await expect(desktop.locator("dl")).toContainText("Open or close the cue card");
+  await expect(desktop.locator("dl")).toContainText("Minimize or open the cue card");
   await desktop.getByRole("button", { name: "Windows" }).click();
   await expect(desktop).toContainText("Not available on the Microsoft Store");
   await expect(desktop).not.toContainText("Not available on the App Store");
