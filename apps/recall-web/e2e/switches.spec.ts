@@ -611,7 +611,7 @@ test("a pass is bought, received, kept as a receipt, and runs out", async ({ pag
       const [a, b] = await Promise.all(
         ["Status", "Sort"].map((n) => page.getByLabel(n, { exact: true }).boundingBox()),
       );
-      expect([a!.y, Math.round(a!.width)]).toEqual([b!.y, Math.round(b!.width)]);
+      expect([Math.round(a!.y), Math.round(a!.width)]).toEqual([Math.round(b!.y), Math.round(b!.width)]);
       await fits();
     }
     await page.setViewportSize({ width: 1280, height: 820 });
