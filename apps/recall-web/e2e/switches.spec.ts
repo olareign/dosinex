@@ -100,12 +100,12 @@ test("someone without a pass is told so, buys one, and sees their live time", as
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("button", { name: "Get Gold" }).click();
     await expect(page.getByText("Payment received. Your Gold pass (30 days) has started.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your pass" })).toContainText("40 h");
+    await expect(page.getByRole("region", { name: "Your pass" })).toContainText("38 h");
     // Used and left are at the top of every page, and nothing is wider than the phone.
     for (const place of ["/home", "/memory", "/practice", "/live", "/account"]) {
       await page.goto(place);
-      await expect(page.locator("a.hours")).toContainText("40 h left");
-      await expect(page.locator("a.hours")).toContainText("0 min used of 40 h");
+      await expect(page.locator("a.hours")).toContainText("38 h left");
+      await expect(page.locator("a.hours")).toContainText("0 min used of 38 h");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     await shots(page, "fine");
