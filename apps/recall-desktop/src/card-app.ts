@@ -33,9 +33,10 @@ button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgb(124 92 255 / 45%);outline-offset:1px}
 button[aria-disabled=true],button:disabled{opacity:.45;cursor:default}
 svg:not(.logo){display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.logo{height:28px;width:30px;flex:none;display:block;margin:0 4px 0 2px;overflow:visible}
+.logo{height:28px;width:64px;flex:none;display:block;margin:0 4px 0 2px;overflow:visible}
 .chip{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:13px;font-weight:500;color:var(--ink);white-space:nowrap}
 .chip:hover:not([aria-disabled=true]){background:var(--hover)}
+.chip.locked[aria-disabled=true]{opacity:1;cursor:default}
 .ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:999px;color:var(--muted)}
 .ib:hover:not(:disabled){background:var(--soft)}
 kbd{font:500 12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink)}
@@ -167,9 +168,28 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       "M2 2l20 20M5 12.600a10.500 10.500 0 0 1 5-2.400M14.500 10.400A10.500 10.500 0 0 1 19 12.600M2 8.800a15 15 0 0 1 4.500-2.900M10.500 5.100A15 15 0 0 1 22 8.800M8.500 16.300a5.500 5.500 0 0 1 7 0M12 20h.01",
     again: "M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5",
     tick: "M20 6 9 17l-5-5",
+    ai: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4",
+    front: "M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01",
+    back: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
+    full: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+    cloud: "M17.5 19a4.5 4.5 0 0 0 .5-9 7 7 0 0 0-13.4 2A3.5 3.5 0 0 0 6 19z",
+    data: "M4 20V11M10 20V4M16 20v-7M2 20h20",
+    mobile: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
+    design: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
     warn: "M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   };
   type Picture = keyof typeof PICTURES;
+  /** Each field of work has its own picture. A field typed by the person gets the bag. */
+  const FIELD_PICTURES: Record<string, Picture> = {
+    "AI engineer": "ai",
+    Frontend: "front",
+    "Backend engineer": "back",
+    "Full-stack": "full",
+    "Cloud and DevOps": "cloud",
+    "Data and ML": "data",
+    Mobile: "mobile",
+    "Product and design": "design",
+  };
   const picture = (what: Picture) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
@@ -418,6 +438,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const moreButton = icon("More", "dots", () => unfold(open === "more" ? null : "more"));
   moreButton.setAttribute("aria-expanded", "false");
   const endButton = icon("End call (Alt X)", "end", () => question("end"), "endb");
+  endButton.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
   const rowLogo = logo();
   row.append(rowLogo, fieldChip, speedChip, callsButton, drag, fadeChip, sep, pp, foldButton, moreButton, endButton);
 
@@ -440,13 +461,14 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       speedChip.setAttribute("aria-label", `Answer speed: ${sp.name}`);
     }
     fieldName.textContent = fieldNow();
-    fieldLead.replaceChildren(picture("bag"));
+    fieldLead.replaceChildren(picture(FIELD_PICTURES[fieldNow()] ?? "bag"));
     fieldLead.firstElementChild!.setAttribute("style", "color:var(--acc)");
     fieldEnd.replaceChildren(picture(on ? "lock" : "chev"));
     fieldChip.title = on
       ? "Your field for this call. Change it after the call."
       : "Interview details: resume, job and focus area";
     fieldChip.setAttribute("aria-disabled", String(on));
+    fieldChip.classList.toggle("locked", on);
     const paused = on && newest!.state === "paused";
     named(pp, !on ? "Start listening" : paused ? "Carry on (Alt P)" : "Pause (Alt P)", on && !paused ? "pause" : "play");
     pp.style.color = on && !paused ? "var(--iamb)" : "var(--ok)";
@@ -668,6 +690,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
   const foldPp = icon("Pause", "pause", () => (live() ? send({ card: "pause" }) : startCall()));
   const foldOpen = icon("Open the card (Alt W)", "open", () => setSmall(false));
   const foldEnd = icon("End call (Alt X)", "end", () => question("end"), "endb");
+  foldEnd.firstElementChild!.setAttribute("style", "transform:rotate(135deg)");
   fold.append(logo(), foldWaves, foldName, foldClock, foldPass, foldPp, foldOpen, foldEnd);
   let small = false;
   const setSmall = (to: boolean) => {
@@ -1035,6 +1058,7 @@ pre{margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--field);
       drawAll();
     } else if ("said" in m) {
       if (phase === "starting") phase = "ready";
+      question(null);
       drawAll();
       say(m.said);
     } else if ("ask" in m) {

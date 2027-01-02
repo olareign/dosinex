@@ -311,10 +311,9 @@ function show(next: CardView | null): void {
     endedCall = null;
   }
   if (!next && !first) {
-    // The card stays, whether the call ended or the page went away.
-    if (callEnded && callId) endedCall = { seconds: Math.round((Date.now() - callFrom) / 1000), id: callId };
-    callEnded = false;
-    toCard(endedCall ? { ended: endedCall } : { phase: "ready" });
+    // The card stays. When End was pressed, the page is still saving the call: its word comes next.
+    lastCall = callId ? { seconds: Math.round((Date.now() - callFrom) / 1000), id: callId } : null;
+    if (!endPressed) toCard({ phase: "ready" });
     void refreshDesk();
   } else if (next && !card) openCard();
   else if (next) toCard({ view: next, place: undefined, app: true, others: others() });
@@ -418,7 +417,8 @@ let nextSpeed: Speed | null = null;
 /** The call this app started last, when it started listening, and whether its page said it ended. */
 let callId: string | null = null;
 let callFrom = 0;
-let callEnded = false;
+let endPressed = false;
+let lastCall: { seconds: number; id: string } | null = null;
 let endedCall: { seconds: number; id: string } | null = null;
 let startLate: NodeJS.Timeout | null = null;
 
@@ -579,7 +579,8 @@ function fromQuick(m: Extract<FromPage, { quick: unknown }>["quick"]): void {
 /** Word from the call's page. */
 function stands(call: "ready" | "stuck" | "ended"): void {
   if (call === "stuck") {
-    const during = !!view;
+    const during = !!view || endPressed;
+    endPressed = false;
     stopStarting();
     if (!during) toCard({ phase: "ready" });
     return tellCard(
@@ -590,7 +591,11 @@ function stands(call: "ready" | "stuck" | "ended"): void {
   }
   // The card shows its short "Call ended" message, which leads to how it went and to a new call.
   if (call === "ended") {
-    callEnded = true;
+    endPressed = false;
+    endedCall = lastCall ?? (callId ? { seconds: Math.round((Date.now() - callFrom) / 1000), id: callId } : null);
+    if (endedCall) toCard({ ended: endedCall });
+    else toCard({ phase: "ready" });
+    void refreshDesk();
     return;
   }
   if (!starting || !home || new URL(home.webContents.getURL()).pathname !== `/live/${starting.id}`) return;
@@ -811,6 +816,7 @@ const reconnect = () => void home?.webContents.executeJavaScript("0", true).then
 function press(what: CardPress): void {
   if (what === "again") return reconnect();
   // Ending was asked about on the card. The page stays where it is: the remarks are not for a shared screen.
+  if (what === "end") endPressed = true;
   tell(what === "end" ? { press: what, sure: true } : { press: what });
 }
 

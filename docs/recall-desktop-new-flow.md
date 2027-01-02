@@ -22,7 +22,7 @@ below is built screen for screen from its boards. Board names are given so the c
 | - | ---- | ------ | ----- |
 | 1 | Permissions, then sign-in only when not signed in, with done and waiting states | V2Permissions, V2PermDone, V2SignIn, V2SignInWait, V2SignInDone | done |
 | 2 | Card opens straight away: new layout, movable, no background, ready screen, Start | V2Ready, V2ReadyDark, V2ReadyFilled, V2Bottom, V2Speed, V2Opacity, V2Field | done (details form is Flow 5) |
-| 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | not started |
+| 3 | Listening and answers: sound bars, notices, ask bar, pause, fold, end, call ended | V2Listening, V2Answer, V2AnswerDark, V2Collapsed, V2More, V2Ended | done, real call on staging still to check |
 | 4 | Pass bar at the top with used and left, buying more in its panel | V2Plan, V2Buy | not started |
 | 5 | Call details in 3 steps (CV with up to 5 saved and its summary, target job and role, focus topics), Save and Cancel on each | V2Details, V2SavedCVs, V2CvReading, V2CvSummary, V2CvFailed, V2Job, V2Focus, V2FocusNoCV | not started |
 | 6 | Connection icon, refresh and reconnect | V2Lost, V2Reconnect, V2Back, V2LostAnswer | not started |
@@ -77,7 +77,13 @@ The e2e tests start a local API and website. See `docs/recall-desktop.md`, "Comm
 - For now, the field chip and the past-calls icon open the website (details form is Flow 5, past calls Flow 7).
 - `rules.ts`: the card window is now 884 wide (860 plus its edge) and may grow to 960 high for the panels below.
 
+- Flow 3 done in the card and the app: listening pill with moving sound bars, the answer with its status row and
+  earlier/later pages, the note "Recall is listening. Your pass time is counting now.", the dark ask bar (Help me now
+  turns into a send arrow while typing), pause and carry on, fold to the small bar and back (the window shrinks to the
+  bar), More below the card (show to others, shortcuts), End with its question, then "Call ended". The field chip is
+  locked during a call. Field icons and the real DXR logo are used as on the boards. When End is pressed, the card
+  waits for the page to save the call before it says "Call ended"; if saving fails it says so and keeps the call.
+
 ## Next step
 
-Flow 3: listening and answers to the boards (V2Listening, V2Answer, V2Collapsed, V2More, V2Ended), then check
-every press on a real call on staging.
+Flow 4: the pass panel below the card (V2Plan, V2Buy): used and left, the pass name and end date, and buying more.
